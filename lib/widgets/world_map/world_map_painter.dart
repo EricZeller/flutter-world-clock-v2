@@ -181,9 +181,10 @@ class MarkerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final projection = MapProjection(size);
-    // Draw the selected cities last so they are on top, above those with
-    // the time of the highlighted one.
-    bool onTop(City city) => selectedCities.contains(city);
+    // Draw the selected cities and the highlighted one last so they are on
+    // top, above those with the time of the highlighted one.
+    bool onTop(City city) =>
+        selectedCities.contains(city) || city == highlighted;
     bool inStrip(City city) => !onTop(city) && sameTime.contains(city);
     final ordered = [
       ...cities.where((city) => !onTop(city) && !inStrip(city)),

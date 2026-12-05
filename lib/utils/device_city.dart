@@ -42,7 +42,7 @@ City? deviceCity(
   }
 
   final country = countryCode?.toLowerCase();
-  if (country == null) return null;
+  if (country == null || country.isEmpty) return null;
   City? best;
   for (final city in cities) {
     if (CountryZone.countryCode(city.flag) != country) continue;

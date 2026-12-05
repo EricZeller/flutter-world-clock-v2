@@ -110,14 +110,20 @@ class _HomePageState extends State<HomePage> {
     if (mounted) _loadFavorites();
   }
 
+  // A Selector rather than context.select: this state syncs the home
+  // screen widget whenever one of its dependencies changes, and the view
+  // is none of the widget's business.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Selector<SettingsProvider, bool>(
+    selector: (context, settings) => settings.homeOverview,
+    builder: (_, overview, _) => _page(overview),
+  );
+
+  Widget _page(bool overview) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final favorites = _favorites;
     final controller = _controller;
-    final overview =
-        context.select<SettingsProvider, bool>((s) => s.homeOverview);
     final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
@@ -150,20 +156,24 @@ class _HomePageState extends State<HomePage> {
                   // also for the home screen widget.
                   Offstage(
                     offstage: overview,
-                    // Their clocks stand still meanwhile.
+                    // Their clocks stand still meanwhile, and the keyboard
+                    // does not reach their buttons.
                     child: TickerMode(
                       enabled: !overview,
-                      child: PageView.builder(
-                        controller: controller,
-                        itemCount: favorites.length,
-                        onPageChanged: _onPageChanged,
-                        itemBuilder: (context, index) => CityPage(
-                          key: ValueKey(favorites[index]),
-                          city: favorites[index],
-                          isActive: index == _index,
-                          refreshGeneration: _refreshGeneration,
-                          onWeatherUpdated: _syncHomeWidget,
-                          onManageCities: _manageCities,
+                      child: ExcludeFocus(
+                        excluding: overview,
+                        child: PageView.builder(
+                          controller: controller,
+                          itemCount: favorites.length,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (context, index) => CityPage(
+                            key: ValueKey(favorites[index]),
+                            city: favorites[index],
+                            isActive: index == _index,
+                            refreshGeneration: _refreshGeneration,
+                            onWeatherUpdated: _syncHomeWidget,
+                            onManageCities: _manageCities,
+                          ),
                         ),
                       ),
                     ),

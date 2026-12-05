@@ -25,6 +25,8 @@ const newYork = City(
 );
 
 void main() {
+  setUpAll(initializeAppTimeZones);
+
   /// Whether the check box of [name] in the list of all cities is set.
   bool isFavorite(WidgetTester tester, String name) => tester
       .widget<CheckboxListTile>(find.ancestor(

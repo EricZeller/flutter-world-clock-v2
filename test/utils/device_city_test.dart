@@ -91,6 +91,8 @@ void main() {
     expect(find('US', berlinTime), isNull,
         reason: 'many countries share the time of Berlin');
     expect(find(null, berlinTime), isNull);
+    expect(find('', berlinTime, among: [city('Home', 'Europe/Berlin', '')]),
+        isNull, reason: 'a locale without a country');
     expect(find('de', berlinTime), berlin, reason: 'in any case');
   });
 

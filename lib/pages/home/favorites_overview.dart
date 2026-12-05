@@ -69,6 +69,8 @@ class FavoritesOverview extends StatelessWidget {
     return SecondTicker(builder: (context) {
       final now = clock();
       return ListView.builder(
+        // The kept city page scrolls with the route's primary controller.
+        primary: false,
         // Room for the settings button below the last city.
         padding: const EdgeInsets.only(top: 8, bottom: 96),
         itemCount: cities.length,
