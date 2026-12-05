@@ -1,0 +1,3 @@
+• Nuevo: vista general de todas tus ciudades de un vistazo, con hora, día, diferencia con tu hora local y día o noche; cambia con el botón de arriba a la izquierda
+• Mapa: toca una ciudad y se ilumina la tierra donde ahora es la misma hora
+• Gestionar ciudades: sugiere la ciudad de la zona horaria de tu teléfono para añadirla con un toque
