@@ -4,13 +4,15 @@ import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/city_page.dart';
+import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_menu.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
 
-/// The favorite cities, one page each; swipe to switch between them.
+/// The favorite cities, one page each; swipe to switch between them. The
+/// overview lists all of them instead.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -88,6 +90,15 @@ class _HomePageState extends State<HomePage> {
     context.read<CityRepository>().saveCurrentIndex(index);
   }
 
+  /// Leaves the overview for the page of the city at [index].
+  void _showCity(int index) {
+    HapticFeedback.lightImpact();
+    _controller?.jumpToPage(index);
+    // The hidden pages do not always report the change.
+    if (index != _index) _onPageChanged(index);
+    context.read<SettingsProvider>().setHomeOverview(false);
+  }
+
   Future<void> _openSettings() async {
     await Navigator.pushNamed(context, '/settings');
     // The server may have changed.
@@ -99,15 +110,34 @@ class _HomePageState extends State<HomePage> {
     if (mounted) _loadFavorites();
   }
 
+  // A Selector rather than context.select: this state syncs the home
+  // screen widget whenever one of its dependencies changes, and the view
+  // is none of the widget's business.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Selector<SettingsProvider, bool>(
+    selector: (context, settings) => settings.homeOverview,
+    builder: (_, overview, _) => _page(overview),
+  );
+
+  Widget _page(bool overview) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final favorites = _favorites;
     final controller = _controller;
+    final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: viewLabel,
+          icon: Icon(overview
+              ? Icons.view_carousel_outlined
+              : Icons.view_agenda_outlined),
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            context.read<SettingsProvider>().setHomeOverview(!overview);
+          },
+        ),
         actions: [
           HomeMenu(onOpenSettings: _openSettings, onChangeCity: _manageCities),
         ],
@@ -121,20 +151,36 @@ class _HomePageState extends State<HomePage> {
             ? const SizedBox.shrink()
             : Stack(
                 children: [
-                  PageView.builder(
-                    controller: controller,
-                    itemCount: favorites.length,
-                    onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) => CityPage(
-                      key: ValueKey(favorites[index]),
-                      city: favorites[index],
-                      isActive: index == _index,
-                      refreshGeneration: _refreshGeneration,
-                      onWeatherUpdated: _syncHomeWidget,
-                      onManageCities: _manageCities,
+                  // Kept while the overview is shown, so the pages keep
+                  // the city they were on and its weather stays current,
+                  // also for the home screen widget.
+                  Offstage(
+                    offstage: overview,
+                    // Their clocks stand still meanwhile, and the keyboard
+                    // does not reach their buttons.
+                    child: TickerMode(
+                      enabled: !overview,
+                      child: ExcludeFocus(
+                        excluding: overview,
+                        child: PageView.builder(
+                          controller: controller,
+                          itemCount: favorites.length,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (context, index) => CityPage(
+                            key: ValueKey(favorites[index]),
+                            city: favorites[index],
+                            isActive: index == _index,
+                            refreshGeneration: _refreshGeneration,
+                            onWeatherUpdated: _syncHomeWidget,
+                            onManageCities: _manageCities,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  if (favorites.length > 1)
+                  if (overview)
+                    FavoritesOverview(cities: favorites, onSelected: _showCity)
+                  else if (favorites.length > 1)
                     Positioned(
                       left: 0,
                       right: 0,

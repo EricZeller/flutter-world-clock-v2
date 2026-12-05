@@ -24,6 +24,7 @@ void main() {
       expect(settings.wttrServer, 'https://wttr.in');
       expect(settings.widgetOpacity, 0.8);
       expect(settings.widgetLayout, 'detailed');
+      expect(settings.homeOverview, isFalse);
     });
 
     test('loads values stored by previous app versions', () async {

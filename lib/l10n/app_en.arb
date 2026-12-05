@@ -112,6 +112,9 @@
   "nextHours": "Next hours",
   "today": "Today",
   "tomorrow": "Tomorrow",
+  "yesterday": "Yesterday",
+  "showOverview": "Show all cities",
+  "showSingleCity": "Show one city",
   "feelsLike": "Feels like {temperature}",
   "@feelsLike": {
     "placeholders": {
@@ -217,5 +220,6 @@
       }
     }
   },
-  "offsetChangeTooltip": "Daylight saving time change in this city"
+  "offsetChangeTooltip": "Daylight saving time change in this city",
+  "deviceTimeZone": "Your time zone"
 }

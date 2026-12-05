@@ -91,6 +91,9 @@
   "nextHours": "Próximas horas",
   "today": "Hoy",
   "tomorrow": "Mañana",
+  "yesterday": "Ayer",
+  "showOverview": "Mostrar todas las ciudades",
+  "showSingleCity": "Mostrar una ciudad",
   "feelsLike": "Sensación {temperature}",
   "humidity": "Humedad",
   "wind": "Viento",
@@ -125,5 +128,6 @@
   "offsetChangeToday": "Cambio de hora hoy: {change}",
   "offsetChangeTomorrow": "Cambio de hora mañana: {change}",
   "offsetChangeInDays": "Cambio de hora en {days} días: {change}",
-  "offsetChangeTooltip": "Cambio de horario de verano en esta ciudad"
+  "offsetChangeTooltip": "Cambio de horario de verano en esta ciudad",
+  "deviceTimeZone": "Tu zona horaria"
 }

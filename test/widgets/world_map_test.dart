@@ -6,6 +6,7 @@ import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
 
 import '../helpers/test_app.dart';
+import '../helpers/time_zones.dart';
 
 const funafuti = City(
   name: 'Funafuti',
@@ -16,7 +17,19 @@ const funafuti = City(
   weatherZone: 'Funafuti',
 );
 
+City _city(String name, String timeZone, {int? population}) => City(
+  name: name,
+  country: '',
+  timeZone: timeZone,
+  flag: '',
+  utc: '',
+  weatherZone: name,
+  population: population,
+);
+
 void main() {
+  setUpAll(initializeAppTimeZones);
+
   const viewport = Size(400, 800);
   final cities = [City.berlin, tokyo, funafuti];
 
@@ -97,6 +110,101 @@ void main() {
 
     expect(tapped, isEmpty);
   });
+  group('cities with the time of the tapped one', () {
+    final lagos = _city('Lagos', 'Africa/Lagos');
+    final johannesburg = _city('Johannesburg', 'Africa/Johannesburg');
+    final all = [City.berlin, tokyo, lagos, johannesburg];
+
+    test('share its offset right now, whatever their zone', () {
+      expect(
+        citiesWithTimeOf(City.berlin, all, now: DateTime.utc(2026, 7, 1)),
+        {City.berlin, johannesburg},
+        reason: 'summer time in Berlin',
+      );
+      expect(
+        citiesWithTimeOf(City.berlin, all, now: DateTime.utc(2026, 1, 1)),
+        {City.berlin, lagos},
+      );
+      expect(citiesWithTimeOf(tokyo, all), {tokyo});
+    });
+
+    // A town too small for a marker on the whole map, 20 degrees south of
+    // Berlin and in its time zone.
+    final town = City(
+      name: 'Town',
+      country: '',
+      timeZone: 'Europe/Berlin',
+      flag: '',
+      utc: '',
+      weatherZone: 'Town',
+      latitude: 32.52,
+      longitude: 13.40,
+      population: 600000,
+    );
+
+    Future<List<City>> pumpWithTapped(WidgetTester tester, City? tapped) async {
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final taps = <City>[];
+      await tester.pumpWidget(MaterialApp(
+        home: WorldMap(
+          cities: [City.berlin, tokyo, town],
+          selectedCities: const [City.berlin],
+          highlighted: tapped,
+          onCityTap: taps.add,
+        ),
+      ));
+      return taps;
+    }
+
+    MarkerPainter markers(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<MarkerPainter>()
+        .single;
+
+    testWidgets('stand out once a city is tapped', (tester) async {
+      await pumpWithTapped(tester, null);
+      expect(markers(tester).sameTime, isEmpty);
+
+      await pumpWithTapped(tester, City.berlin);
+      expect(markers(tester).sameTime, {City.berlin, town});
+
+      await pumpWithTapped(tester, tokyo);
+      expect(markers(tester).sameTime, {tokyo});
+      expect(
+        markers(tester).shouldRepaint(MarkerPainter(
+          cities: markers(tester).cities,
+          selectedCities: markers(tester).selectedCities,
+          highlighted: tokyo,
+          sameTime: {tokyo, town},
+          nameOf: markers(tester).nameOf,
+          language: markers(tester).language,
+          scale: markers(tester).scale,
+          markerColor: markers(tester).markerColor,
+          labelBackground: markers(tester).labelBackground,
+          labelColor: markers(tester).labelColor,
+        )),
+        isTrue,
+      );
+    });
+
+    testWidgets('can be tapped even when too small for the whole map',
+        (tester) async {
+      Future<void> tapTown() => tester.tapAt(
+          Offset(viewport.width / 2, _screenY(tester, town)));
+
+      final ignored = await pumpWithTapped(tester, tokyo);
+      await tapTown();
+      expect(ignored, isEmpty, reason: 'no marker at this zoom');
+
+      final taps = await pumpWithTapped(tester, City.berlin);
+      await tapTown();
+      expect(taps, [town]);
+    });
+  });
+
   testWidgets('wide screens never crash while centering', (tester) async {
     // At this width the map rounds to a hair narrower than the screen.
     tester.view.physicalSize = const Size(3120, 900);

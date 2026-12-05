@@ -91,6 +91,9 @@
   "nextHours": "Nächste Stunden",
   "today": "Heute",
   "tomorrow": "Morgen",
+  "yesterday": "Gestern",
+  "showOverview": "Alle Städte anzeigen",
+  "showSingleCity": "Einzelne Stadt anzeigen",
   "feelsLike": "Gefühlt {temperature}",
   "humidity": "Luftfeuchtigkeit",
   "wind": "Wind",
@@ -125,5 +128,6 @@
   "offsetChangeToday": "Zeitumstellung heute: {change}",
   "offsetChangeTomorrow": "Zeitumstellung morgen: {change}",
   "offsetChangeInDays": "Zeitumstellung in {days} Tagen: {change}",
-  "offsetChangeTooltip": "Zeitumstellung in dieser Stadt"
+  "offsetChangeTooltip": "Zeitumstellung in dieser Stadt",
+  "deviceTimeZone": "Deine Zeitzone"
 }

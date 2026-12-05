@@ -17,6 +17,7 @@ class PrefKeys {
   static const wttrServer = 'wttrServer';
   static const widgetOpacity = 'widgetOpacity';
   static const widgetLayout = 'widgetLayout';
+  static const homeOverview = 'homeOverview';
 }
 
 class SettingsProvider extends ChangeNotifier {
@@ -42,6 +43,7 @@ class SettingsProvider extends ChangeNotifier {
   String _wttrServer = defaultWttrServer;
   double _widgetOpacity = 0.8;
   String _widgetLayout = 'detailed'; // 'detailed' or 'compact'
+  bool _homeOverview = false;
 
   ThemeMode get themeMode => _themeMode;
   bool get use24hr => _use24hr;
@@ -55,6 +57,9 @@ class SettingsProvider extends ChangeNotifier {
   String get wttrServer => _wttrServer;
   double get widgetOpacity => _widgetOpacity;
   String get widgetLayout => _widgetLayout;
+
+  /// Whether the home screen lists all cities instead of one per page.
+  bool get homeOverview => _homeOverview;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -80,6 +85,7 @@ class SettingsProvider extends ChangeNotifier {
     _wttrServer = prefs.getString(PrefKeys.wttrServer) ?? defaultWttrServer;
     _widgetOpacity = prefs.getDouble(PrefKeys.widgetOpacity) ?? 0.8;
     _widgetLayout = prefs.getString(PrefKeys.widgetLayout) ?? 'detailed';
+    _homeOverview = prefs.getBool(PrefKeys.homeOverview) ?? false;
     notifyListeners();
   }
 
@@ -138,6 +144,9 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(PrefKeys.widgetLayout, value);
   }
+
+  Future<void> setHomeOverview(bool value) =>
+      _setBool(PrefKeys.homeOverview, value, () => _homeOverview = value);
 
   Future<void> _setBool(String key, bool value, VoidCallback apply) async {
     apply();

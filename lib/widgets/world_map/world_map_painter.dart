@@ -151,6 +151,7 @@ class MarkerPainter extends CustomPainter {
     required this.cities,
     required this.selectedCities,
     this.highlighted,
+    this.sameTime = const {},
     required this.nameOf,
     required this.language,
     required this.scale,
@@ -165,6 +166,10 @@ class MarkerPainter extends CustomPainter {
   /// The city last tapped, drawn like a selected one until it is added.
   final City? highlighted;
 
+  /// The cities where it is as late as in [highlighted]. They stand out
+  /// from the others, which are dimmed, and are drawn at every zoom.
+  final Set<City> sameTime;
+
   /// The name a city is labeled with, in the app's language [language].
   final String Function(City) nameOf;
   final String language;
@@ -176,26 +181,44 @@ class MarkerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final projection = MapProjection(size);
-    // Draw the selected cities last so they are on top.
+    // Draw the selected cities and the highlighted one last so they are on
+    // top, above those with the time of the highlighted one.
+    bool onTop(City city) =>
+        selectedCities.contains(city) || city == highlighted;
+    bool inStrip(City city) => !onTop(city) && sameTime.contains(city);
     final ordered = [
-      ...cities.where((city) => !selectedCities.contains(city)),
-      ...cities.where(selectedCities.contains),
+      ...cities.where((city) => !onTop(city) && !inStrip(city)),
+      ...cities.where(inStrip),
+      ...cities.where(onTop),
     ];
     for (final city in ordered) {
       final isSelected = selectedCities.contains(city) || city == highlighted;
-      if (!isMarkerVisible(city, isSelected: isSelected, scale: scale)) {
+      final hasSameTime = sameTime.contains(city);
+      if (!isMarkerVisible(
+        city,
+        isSelected: isSelected || hasSameTime,
+        scale: scale,
+      )) {
         continue;
       }
       final point = projection.project(cityPosition(city));
-      _paintMarker(canvas, point, city, isSelected);
+      _paintMarker(canvas, point, city, isSelected, hasSameTime);
       if (isLabelVisible(city, isSelected: isSelected, scale: scale)) {
         _paintLabel(canvas, point, nameOf(city), isSelected);
       }
     }
   }
 
-  void _paintMarker(Canvas canvas, Offset point, City city, bool isSelected) {
+  void _paintMarker(
+    Canvas canvas,
+    Offset point,
+    City city,
+    bool isSelected,
+    bool hasSameTime,
+  ) {
     final unit = 1 / scale;
+    // With a strip shown, the cities outside of it step back.
+    final dimmed = sameTime.isNotEmpty && !hasSameTime && !isSelected;
     final radius =
         (isSelected
             ? 6.0
@@ -215,16 +238,32 @@ class MarkerPainter extends CustomPainter {
     canvas.drawCircle(
       point,
       radius + 1.5 * unit,
-      Paint()..color = labelBackground,
+      Paint()..color = labelBackground.withValues(alpha: dimmed ? 0.3 : 1),
     );
     canvas.drawCircle(
       point,
       radius,
       Paint()
-        ..color = isSelected
+        ..color = isSelected || hasSameTime
             ? markerColor
-            : markerColor.withValues(alpha: city.isCustom ? 0.9 : 0.75),
+            : markerColor.withValues(
+                alpha: dimmed
+                    ? 0.3
+                    : city.isCustom
+                    ? 0.9
+                    : 0.75,
+              ),
     );
+    if (hasSameTime && !isSelected) {
+      canvas.drawCircle(
+        point,
+        radius + 3.5 * unit,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 * unit
+          ..color = markerColor,
+      );
+    }
   }
 
   /// Laid-out labels by name, selection and color: laying out the names of
@@ -281,6 +320,7 @@ class MarkerPainter extends CustomPainter {
       oldDelegate.cities != cities ||
       !setEquals(oldDelegate.selectedCities, selectedCities) ||
       oldDelegate.highlighted != highlighted ||
+      !setEquals(oldDelegate.sameTime, sameTime) ||
       oldDelegate.scale != scale ||
       oldDelegate.language != language ||
       oldDelegate.markerColor != markerColor ||

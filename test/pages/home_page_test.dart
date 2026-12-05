@@ -546,6 +546,58 @@ void main() {
       expect(prefs.getInt(CityRepository.currentIndexKey), 1);
     });
 
+    testWidgets('the overview lists all cities and opens the tapped one',
+        (tester) async {
+      await storeFavorites([City.berlin, tokyo, newYork]);
+      final wttr = FakeWttr();
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+      expect(find.text('Tokyo'), findsNothing);
+
+      await tester.tap(find.byTooltip('Show all cities'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Berlin'), findsOneWidget);
+      expect(find.text('Tokyo'), findsOneWidget);
+      expect(find.text('New York'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('City 1 of')), findsNothing);
+      expect(wttr.requests.map((uri) => uri.path), ['/Berlin'],
+          reason: 'the overview downloads no weather');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('homeOverview'), isTrue);
+
+      await tester.tap(find.text('New York'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New York'), findsOneWidget);
+      expect(find.text('Berlin'), findsNothing);
+      expect(find.bySemanticsLabel('City 3 of 3'), findsOneWidget);
+      expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/New%20York']);
+      expect(prefs.getInt(CityRepository.currentIndexKey), 2);
+      expect(prefs.getBool('homeOverview'), isFalse);
+    });
+
+    testWidgets('opens the overview when it was shown last', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        CityRepository.favoritesKey:
+            jsonEncode([City.berlin.toJson(), tokyo.toJson()]),
+        CityRepository.currentIndexKey: 1,
+        'homeOverview': true,
+      });
+
+      await pumpPage(tester, const HomePage(), settings: await loadSettings());
+
+      expect(find.text('Berlin'), findsOneWidget);
+      expect(find.text('Tokyo'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Show one city'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tokyo'), findsOneWidget);
+      expect(find.text('Berlin'), findsNothing);
+      expect(find.bySemanticsLabel('City 2 of 2'), findsOneWidget);
+    });
+
     testWidgets('opens the city shown last', (tester) async {
       await storeFavorites([City.berlin, tokyo, newYork], index: 2);
 

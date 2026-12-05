@@ -608,6 +608,24 @@ abstract class AppLocalizations {
   /// **'Tomorrow'**
   String get tomorrow;
 
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @showOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all cities'**
+  String get showOverview;
+
+  /// No description provided for @showSingleCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Show one city'**
+  String get showSingleCity;
+
   /// No description provided for @feelsLike.
   ///
   /// In en, this message translates to:
@@ -817,6 +835,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daylight saving time change in this city'**
   String get offsetChangeTooltip;
+
+  /// No description provided for @deviceTimeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your time zone'**
+  String get deviceTimeZone;
 }
 
 class _AppLocalizationsDelegate

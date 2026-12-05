@@ -22,4 +22,34 @@ void main() {
     }
     expect(builds, 4);
   });
+
+  testWidgets('pauses while tickers are off and shows the time afterwards',
+      (tester) async {
+    var builds = 0;
+    // The same widget every time, so only the mode can rebuild it.
+    final clock = SecondTicker(builder: (_) {
+      builds++;
+      return const SizedBox();
+    });
+    Widget ticker({required bool enabled}) =>
+        TickerMode(enabled: enabled, child: clock);
+    await tester.pumpWidget(ticker(enabled: false));
+    expect(builds, 1);
+    for (var second = 0; second < 3; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(builds, 1);
+
+    await tester.pumpWidget(ticker(enabled: true));
+    expect(builds, 2, reason: 'the current time at once');
+    await tester.pump(const Duration(seconds: 1));
+    expect(builds, 3);
+
+    await tester.pumpWidget(ticker(enabled: false));
+    final paused = builds;
+    for (var second = 0; second < 3; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(builds, paused);
+  });
 }

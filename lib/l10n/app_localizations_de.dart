@@ -280,6 +280,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tomorrow => 'Morgen';
 
   @override
+  String get yesterday => 'Gestern';
+
+  @override
+  String get showOverview => 'Alle Städte anzeigen';
+
+  @override
+  String get showSingleCity => 'Einzelne Stadt anzeigen';
+
+  @override
   String feelsLike(String temperature) {
     return 'Gefühlt $temperature';
   }
@@ -399,4 +408,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Zeitumstellung in dieser Stadt';
+
+  @override
+  String get deviceTimeZone => 'Deine Zeitzone';
 }

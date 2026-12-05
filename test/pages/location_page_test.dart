@@ -25,6 +25,8 @@ const newYork = City(
 );
 
 void main() {
+  setUpAll(initializeAppTimeZones);
+
   /// Whether the check box of [name] in the list of all cities is set.
   bool isFavorite(WidgetTester tester, String name) => tester
       .widget<CheckboxListTile>(find.ancestor(
@@ -585,5 +587,103 @@ void main() {
     expect(await repository.loadFavorites(), [City.berlin]);
     expect(await repository.loadWidgetCities(), {9: tokyo},
         reason: 'widget 7 falls back to the first favorite');
+  });
+
+  group('the city of the device\'s time zone', () {
+    setUp(() {
+      initializeAppTimeZones();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    Future<FakeCityRepository> pumpIn(
+        WidgetTester tester, String timeZone, List<City> favorites,
+        {String country = 'DE'}) async {
+      tester.platformDispatcher.localeTestValue = Locale('en', country);
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      final repository = FakeCityRepository([City.berlin, tokyo, newYork]);
+      await repository.saveFavorites(favorites);
+      await pumpPage(tester, LocationPage(deviceOffset: offsetsOf(timeZone)),
+          settings: await loadSettings(), cities: repository);
+      return repository;
+    }
+
+    Finder suggestion() => find.byType(DeviceCityTile);
+
+    testWidgets('is suggested and added on request', (tester) async {
+      final repository = await pumpIn(tester, 'Europe/Berlin', [tokyo]);
+      expect(tester.widget<DeviceCityTile>(suggestion()).city, City.berlin);
+      expect(
+        find.descendant(of: suggestion(), matching: find.text('Berlin')),
+        findsOneWidget,
+      );
+      expect(find.text('Your time zone'), findsOneWidget);
+      expect(
+        tester.getTopLeft(suggestion()).dy,
+        lessThan(tester.getTopLeft(find.text('Your cities')).dy),
+        reason: 'above the favorites',
+      );
+
+      await tester.tap(
+        find.descendant(of: suggestion(), matching: find.byTooltip('Add')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(suggestion(), findsNothing);
+      expect(favoriteNames(tester), ['Tokyo', 'Berlin']);
+      expect(isFavorite(tester, 'Berlin'), isTrue);
+      expect(await repository.loadFavorites(), [tokyo, City.berlin]);
+    });
+
+    testWidgets('is the one of the device, not of the app', (tester) async {
+      await pumpIn(tester, 'America/New_York', [City.berlin], country: 'US');
+      expect(tester.widget<DeviceCityTile>(suggestion()).city, newYork);
+    });
+
+    testWidgets('is not guessed in another country than the device\'s',
+        (tester) async {
+      await pumpIn(tester, 'Europe/Berlin', [tokyo], country: 'US');
+      expect(suggestion(), findsNothing);
+    });
+
+    testWidgets('is not suggested if it is a favorite', (tester) async {
+      await pumpIn(tester, 'Europe/Berlin', [City.berlin, tokyo]);
+      expect(suggestion(), findsNothing);
+    });
+
+    testWidgets('is not suggested once it is checked in the list',
+        (tester) async {
+      await pumpIn(tester, 'Europe/Berlin', [tokyo]);
+
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Berlin'));
+      await tester.pumpAndSettle();
+      expect(suggestion(), findsNothing);
+
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Berlin'));
+      await tester.pumpAndSettle();
+      expect(suggestion(), findsOneWidget);
+    });
+
+    testWidgets('is not suggested if no city matches', (tester) async {
+      await pumpIn(tester, 'Asia/Kolkata', [tokyo]);
+      expect(suggestion(), findsNothing);
+    });
+
+    testWidgets('is not suggested while searching or on the map',
+        (tester) async {
+      await pumpIn(tester, 'Europe/Berlin', [tokyo]);
+
+      await tester.enterText(find.byType(TextField), 'ber');
+      await tester.pump();
+      expect(suggestion(), findsNothing);
+      expect(find.text('Berlin'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(suggestion(), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.map_rounded));
+      await tester.pumpAndSettle();
+      expect(suggestion(), findsNothing);
+    });
   });
 }
