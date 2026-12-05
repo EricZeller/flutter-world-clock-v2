@@ -3,26 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:world_clock_v2/models/city.dart';
-import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/utils/place_names.dart';
-import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
+import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
-
-/// The [cities] where it is as late as in [city] at [now]: the strip of the
-/// map with its time, wherever the borders of the time zones run.
-Set<City> citiesWithTimeOf(City city, List<City> cities, {DateTime? now}) {
-  final instant = now ?? DateTime.now();
-  Duration offset(City city) => tz.TZDateTime.from(
-    instant,
-    findLocation(city.timeZone),
-  ).timeZoneOffset;
-  final wanted = offset(city);
-  return {
-    for (final other in cities)
-      if (offset(other) == wanted) other,
-  };
-}
 
 /// Dot matrix world map with day and night shading. The map keeps its
 /// proportions, covers the available space and can be panned and zoomed;
@@ -41,8 +25,8 @@ class WorldMap extends StatefulWidget {
   /// Highlighted cities; the map opens centered on the first one.
   final List<City> selectedCities;
 
-  /// The city last tapped, highlighted as well, along with the cities
-  /// where it is as late as there.
+  /// The city last tapped, highlighted as well, along with the land where
+  /// it is as late as there.
   final City? highlighted;
   final ValueChanged<City> onCityTap;
 
@@ -64,14 +48,18 @@ class _WorldMapState extends State<WorldMap> {
   late LatLng _sun;
   late final Timer _sunTimer;
 
-  /// The cities with the time of the highlighted one.
-  Set<City> _sameTime = const {};
+  /// Which city is nearest to each part of the map, found once per list of
+  /// cities when the first one is tapped.
+  NearestCities? _nearest;
+
+  /// The land with the time of the highlighted city.
+  TimeStrip? _strip;
 
   @override
   void initState() {
     super.initState();
     _sun = subsolarPoint(DateTime.now());
-    _updateSameTime();
+    _updateStrip();
     // The day/night boundary moves a quarter degree per minute.
     _sunTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       setState(() => _sun = subsolarPoint(DateTime.now()));
@@ -86,16 +74,22 @@ class _WorldMapState extends State<WorldMap> {
   void didUpdateWidget(WorldMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.highlighted != widget.highlighted ||
-        oldWidget.cities != widget.cities) {
-      _updateSameTime();
+        _nearest?.isOf(widget.cities) == false) {
+      _updateStrip();
     }
   }
 
-  void _updateSameTime() {
+  void _updateStrip() {
     final highlighted = widget.highlighted;
-    _sameTime = highlighted == null
-        ? const {}
-        : citiesWithTimeOf(highlighted, widget.cities);
+    if (highlighted == null) {
+      _strip = null;
+      return;
+    }
+    var nearest = _nearest;
+    if (nearest == null || !nearest.isOf(widget.cities)) {
+      nearest = _nearest = NearestCities(widget.cities);
+    }
+    _strip = nearest.stripOf(highlighted);
   }
 
   @override
@@ -170,6 +164,8 @@ class _WorldMapState extends State<WorldMap> {
                         sun: _sun,
                         color: colorScheme.primary,
                         scale: _scale,
+                        strip: _strip,
+                        stripColor: colorScheme.tertiary,
                       ),
                     ),
                   ),
@@ -179,7 +175,6 @@ class _WorldMapState extends State<WorldMap> {
                       cities: widget.cities,
                       selectedCities: widget.selectedCities.toSet(),
                       highlighted: widget.highlighted,
-                      sameTime: _sameTime,
                       nameOf: PlaceNames.of(context).name,
                       language: Localizations.localeOf(context).languageCode,
                       scale: _scale,
@@ -207,7 +202,7 @@ class _WorldMapState extends State<WorldMap> {
       if (!isMarkerVisible(
         city,
         isSelected:
-            widget.selectedCities.contains(city) || _sameTime.contains(city),
+            widget.selectedCities.contains(city) || city == widget.highlighted,
         scale: _scale,
       )) {
         continue;
