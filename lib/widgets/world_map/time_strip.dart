@@ -14,32 +14,58 @@ class NearestCities {
   NearestCities(List<City> cities)
     : _cities = List.of(cities),
       _source = cities {
+    // The cities from south to north: the search of a row starts at its
+    // latitude and stops in both directions once a city is further north
+    // or south than the nearest one found is away, which leaves a few
+    // dozen of the cities to look at instead of all of them.
     final count = _cities.length;
+    final positions = [for (final city in _cities) cityPosition(city)];
+    final order = List.generate(count, (i) => i)
+      ..sort((a, b) => positions[a].latitude.compareTo(positions[b].latitude));
     final latitudes = Float64List(count);
     final longitudes = Float64List(count);
     for (var i = 0; i < count; i++) {
-      final position = cityPosition(_cities[i]);
-      latitudes[i] = position.latitude;
-      longitudes[i] = position.longitude;
+      latitudes[i] = positions[order[i]].latitude;
+      longitudes[i] = positions[order[i]].longitude;
     }
     for (var row = 0; row < landMaskRows; row++) {
       final latitude = landMaskNorth - (row + 0.5) * landMaskStep;
       // A degree of longitude is shorter the further from the equator.
       final shrink = math.cos(latitude * math.pi / 180);
+      var north = 0;
+      while (north < count && latitudes[north] < latitude) {
+        north++;
+      }
       for (var column = 0; column < landMaskColumns; column++) {
         final longitude = -180 + (column + 0.5) * landMaskStep;
         var nearest = -1;
         var best = double.infinity;
-        for (var i = 0; i < count; i++) {
-          final dy = latitudes[i] - latitude;
-          if (dy * dy >= best) continue;
-          var dx = (longitudes[i] - longitude).abs();
-          if (dx > 180) dx = 360 - dx;
-          dx *= shrink;
-          final distance = dx * dx + dy * dy;
-          if (distance < best) {
-            best = distance;
-            nearest = i;
+        var up = north;
+        var down = north - 1;
+        while (up < count || down >= 0) {
+          for (final i in [if (up < count) up, if (down >= 0) down]) {
+            final dy = latitudes[i] - latitude;
+            if (dy * dy >= best) {
+              if (i == up) {
+                up = count;
+              } else {
+                down = -1;
+              }
+              continue;
+            }
+            var dx = (longitudes[i] - longitude).abs();
+            if (dx > 180) dx = 360 - dx;
+            dx *= shrink;
+            final distance = dx * dx + dy * dy;
+            if (distance < best) {
+              best = distance;
+              nearest = order[i];
+            }
+            if (i == up) {
+              up++;
+            } else {
+              down--;
+            }
           }
         }
         _nearest[row * landMaskColumns + column] = nearest;
@@ -52,9 +78,16 @@ class NearestCities {
   final _nearest = Int32List(landMaskRows * landMaskColumns);
 
   /// Whether this was made from [cities] as they are now: the list may
-  /// have got or lost a custom city since.
-  bool isOf(List<City> cities) =>
-      identical(cities, _source) && cities.length == _cities.length;
+  /// have got or lost a custom city since, or an edited one in its place.
+  bool isOf(List<City> cities) {
+    if (!identical(cities, _source) || cities.length != _cities.length) {
+      return false;
+    }
+    for (var i = 0; i < cities.length; i++) {
+      if (!identical(cities[i], _cities[i])) return false;
+    }
+    return true;
+  }
 
   /// The city nearest to the coarse cell [cell], see [coarseCellAt], or
   /// `null` without any city.
@@ -63,7 +96,8 @@ class NearestCities {
   /// The part of the map where it is as late as in [city] at [now].
   TimeStrip stripOf(City city, {DateTime? now}) {
     final instant = now ?? DateTime.now();
-    Duration offset(City city) => tz.TZDateTime.from(
+    final offsets = <String, Duration>{};
+    Duration offset(City city) => offsets[city.timeZone] ??= tz.TZDateTime.from(
       instant,
       findLocation(city.timeZone),
     ).timeZoneOffset;

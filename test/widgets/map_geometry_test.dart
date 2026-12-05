@@ -119,6 +119,10 @@ void main() {
       expect(coarseCellAt(landMaskNorth, -180), 0);
       expect(coarseCellAt(landMaskSouth, 180),
           landMaskRows * landMaskColumns - 1);
+      expect(coarseCellAt(landMaskNorth, 180), landMaskColumns - 1,
+          reason: 'row by row');
+      expect(coarseCellAt(landMaskSouth, -180),
+          (landMaskRows - 1) * landMaskColumns);
       final coarse = LandGrid.coarse.data;
       expect(coarse.coarseCells.toSet().length, coarse.length,
           reason: 'each coarse cell is its own');

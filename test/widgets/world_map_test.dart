@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/widgets/world_map/land_mask.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
@@ -127,9 +130,62 @@ void main() {
       expect(nearest.at(coarseCellAt(43.1, 141.3)), tokyo, reason: 'Sapporo');
       expect(nearest.at(coarseCellAt(-33.9, 18.4)), johannesburg,
           reason: 'Cape Town');
-      expect(nearest.at(coarseCellAt(-17.7, 178.0)), tokyo,
-          reason: 'Fiji, across the date line from nothing closer');
+      expect(nearest.at(coarseCellAt(-13.8, -171.8)), tokyo,
+          reason: 'Samoa: 48 degrees across the date line, not 312');
       expect(NearestCities(const []).at(coarseCellAt(0, 0)), isNull);
+    });
+
+    test('is the same as when every city is compared', () {
+      final cities = [
+        for (var i = 0; i < 60; i++)
+          City(
+            name: 'City $i',
+            country: '',
+            timeZone: 'Europe/Berlin',
+            flag: '',
+            utc: '',
+            weatherZone: '',
+            latitude: -58 + (i * 37 % 140).toDouble(),
+            longitude: -179 + (i * 101 % 358).toDouble(),
+          ),
+      ];
+      final nearest = NearestCities(cities);
+      for (var cell = 0; cell < landMaskRows * landMaskColumns; cell += 53) {
+        final latitude =
+            landMaskNorth - (cell ~/ landMaskColumns + 0.5) * landMaskStep;
+        final longitude = -180 + (cell % landMaskColumns + 0.5) * landMaskStep;
+        double distance(City city) {
+          var dx = (city.longitude! - longitude).abs();
+          if (dx > 180) dx = 360 - dx;
+          dx *= math.cos(latitude * math.pi / 180);
+          final dy = city.latitude! - latitude;
+          return dx * dx + dy * dy;
+        }
+
+        final closest = cities.map(distance).reduce(math.min);
+        expect(distance(nearest.at(cell)!), closeTo(closest, 1e-9),
+            reason: 'cell $cell');
+      }
+    });
+
+    test('is found fast enough for a tap', () {
+      final cities = [
+        for (var i = 0; i < 850; i++)
+          City(
+            name: 'City $i',
+            country: '',
+            timeZone: 'Europe/Berlin',
+            flag: '',
+            utc: '',
+            weatherZone: '',
+            latitude: -58 + (i * 37 % 140).toDouble(),
+            longitude: -179 + (i * 101 % 358).toDouble(),
+          ),
+      ];
+      final watch = Stopwatch()..start();
+      NearestCities(cities);
+      expect(watch.elapsedMilliseconds, lessThan(500),
+          reason: 'comparing every city with every cell takes seconds here');
     });
 
     test('shares its offset right now, whatever the zone', () {
@@ -151,8 +207,11 @@ void main() {
       final nearest = NearestCities(cities);
       expect(nearest.isOf(cities), isTrue);
       expect(nearest.isOf([City.berlin, tokyo]), isFalse);
-      cities.add(lagos);
-      expect(nearest.isOf(cities), isFalse, reason: 'a custom city was added');
+      cities[1] = lagos;
+      expect(nearest.isOf(cities), isFalse, reason: 'a city was edited');
+      expect(NearestCities(cities).isOf(cities), isTrue);
+      cities.add(johannesburg);
+      expect(nearest.isOf(cities), isFalse, reason: 'a city was added');
     });
 
     Future<void> pumpWithTapped(WidgetTester tester, City? tapped) async {

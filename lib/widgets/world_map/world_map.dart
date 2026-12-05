@@ -201,7 +201,8 @@ class _WorldMapState extends State<WorldMap> {
     for (final city in widget.cities) {
       if (!isMarkerVisible(
         city,
-        isSelected: widget.selectedCities.contains(city),
+        isSelected:
+            widget.selectedCities.contains(city) || city == widget.highlighted,
         scale: _scale,
       )) {
         continue;
