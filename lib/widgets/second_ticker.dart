@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 /// Rebuilds [builder] at the start of every second, so clocks change in sync
-/// with the device clock without rebuilding the rest of the page.
+/// with the device clock without rebuilding the rest of the page. It
+/// pauses where a [TickerMode] turns animations off, such as on a page
+/// that is kept but not shown.
 class SecondTicker extends StatefulWidget {
   const SecondTicker({super.key, required this.builder});
 
@@ -17,9 +19,13 @@ class _SecondTickerState extends State<SecondTicker> {
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _scheduleTick();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also called when the mode changes; the rebuild that follows shows
+    // the current time again.
+    _timer?.cancel();
+    _timer = null;
+    if (TickerMode.valuesOf(context).enabled) _scheduleTick();
   }
 
   void _scheduleTick() {

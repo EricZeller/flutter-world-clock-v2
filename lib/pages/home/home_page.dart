@@ -150,17 +150,21 @@ class _HomePageState extends State<HomePage> {
                   // also for the home screen widget.
                   Offstage(
                     offstage: overview,
-                    child: PageView.builder(
-                      controller: controller,
-                      itemCount: favorites.length,
-                      onPageChanged: _onPageChanged,
-                      itemBuilder: (context, index) => CityPage(
-                        key: ValueKey(favorites[index]),
-                        city: favorites[index],
-                        isActive: index == _index,
-                        refreshGeneration: _refreshGeneration,
-                        onWeatherUpdated: _syncHomeWidget,
-                        onManageCities: _manageCities,
+                    // Their clocks stand still meanwhile.
+                    child: TickerMode(
+                      enabled: !overview,
+                      child: PageView.builder(
+                        controller: controller,
+                        itemCount: favorites.length,
+                        onPageChanged: _onPageChanged,
+                        itemBuilder: (context, index) => CityPage(
+                          key: ValueKey(favorites[index]),
+                          city: favorites[index],
+                          isActive: index == _index,
+                          refreshGeneration: _refreshGeneration,
+                          onWeatherUpdated: _syncHomeWidget,
+                          onManageCities: _manageCities,
+                        ),
                       ),
                     ),
                   ),
