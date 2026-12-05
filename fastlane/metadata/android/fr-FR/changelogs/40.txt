@@ -1,0 +1,3 @@
+• Nouveau : vue d'ensemble de toutes vos villes en un coup d'œil, avec l'heure, le jour, le décalage avec votre heure locale et le jour ou la nuit ; changez avec le bouton en haut à gauche
+• Carte : touchez une ville pour voir toutes les villes où il est la même heure en ce moment
+• Gérer les villes : suggère la ville du fuseau horaire de votre téléphone, à ajouter d'un seul geste

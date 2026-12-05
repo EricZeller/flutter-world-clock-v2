@@ -1,0 +1,3 @@
+• Novo: visão geral de todas as suas cidades de relance, com hora, dia, diferença para a sua hora local e dia ou noite; alterne com o botão no canto superior esquerdo
+• Mapa: toque em uma cidade para ver todas as cidades onde é a mesma hora agora
+• Gerenciar cidades: sugere a cidade do fuso horário do seu telefone para adicionar com um toque

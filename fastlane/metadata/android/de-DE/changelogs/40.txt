@@ -1,0 +1,3 @@
+• Neu: Übersicht aller deiner Städte auf einen Blick, mit Uhrzeit, Tag, Differenz zur Ortszeit und Tag oder Nacht; Wechsel über den Knopf oben links
+• Karte: Stadt antippen und alle Städte sehen, in denen es gerade gleich spät ist
+• Städte verwalten: schlägt die Stadt der Zeitzone deines Handys vor, mit einem Tipp hinzugefügt

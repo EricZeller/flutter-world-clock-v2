@@ -1,0 +1,3 @@
+• New: overview of all your cities at a glance, with time, day, difference to your local time and day or night; switch with the button at the top left
+• Map: tap a city to see all cities where it is the same time right now
+• Manage cities: suggests the city of your phone's time zone to add with one tap
