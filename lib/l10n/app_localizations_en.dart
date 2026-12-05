@@ -278,6 +278,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tomorrow => 'Tomorrow';
 
   @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get showOverview => 'Show all cities';
+
+  @override
+  String get showSingleCity => 'Show one city';
+
+  @override
   String feelsLike(String temperature) {
     return 'Feels like $temperature';
   }

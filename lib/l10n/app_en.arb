@@ -112,6 +112,9 @@
   "nextHours": "Next hours",
   "today": "Today",
   "tomorrow": "Tomorrow",
+  "yesterday": "Yesterday",
+  "showOverview": "Show all cities",
+  "showSingleCity": "Show one city",
   "feelsLike": "Feels like {temperature}",
   "@feelsLike": {
     "placeholders": {

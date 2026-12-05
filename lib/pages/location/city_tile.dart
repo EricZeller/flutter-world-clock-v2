@@ -3,7 +3,8 @@ import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 
-Widget _flag(City city) => SizedBox(
+/// The flag of [city], or a star for a custom city without one.
+Widget cityFlag(City city) => SizedBox(
       width: 40,
       child: city.flag.isEmpty
           ? const Icon(Icons.star_rounded)
@@ -45,7 +46,7 @@ class CityTile extends StatelessWidget {
       secondary: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _flag(city),
+          cityFlag(city),
           if (city.isCustom)
             PopupMenuButton<String>(
               onSelected: (action) {
@@ -82,7 +83,7 @@ class FavoriteTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: ListTile(
-        leading: _flag(city),
+        leading: cityFlag(city),
         title: Text(
           PlaceNames.of(context).name(city),
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),

@@ -280,6 +280,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tomorrow => 'Demain';
 
   @override
+  String get yesterday => 'Hier';
+
+  @override
+  String get showOverview => 'Afficher toutes les villes';
+
+  @override
+  String get showSingleCity => 'Afficher une seule ville';
+
+  @override
   String feelsLike(String temperature) {
     return 'Ressenti $temperature';
   }
