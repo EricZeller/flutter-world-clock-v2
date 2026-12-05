@@ -90,6 +90,7 @@ class LandCells {
     cosLatitudes = Float64List(count);
     sinLongitudes = Float64List(count);
     cosLongitudes = Float64List(count);
+    coarseCells = Int32List(count);
     final rowsPerBand = (bandDegrees / grid.step).round();
     final starts = <int>[];
     var cell = 0;
@@ -105,6 +106,7 @@ class LandCells {
         cosLatitudes[cell] = math.cos(latitude * math.pi / 180);
         sinLongitudes[cell] = math.sin(longitude * math.pi / 180);
         cosLongitudes[cell] = math.cos(longitude * math.pi / 180);
+        coarseCells[cell] = coarseCellAt(latitude, longitude);
         cell++;
       }
     }
@@ -124,6 +126,9 @@ class LandCells {
   late final Float64List sinLongitudes;
   late final Float64List cosLongitudes;
 
+  /// The cell of the coarse grid each cell lies in, see [coarseCellAt].
+  late final Int32List coarseCells;
+
   /// The index of the first cell of each band, and [length] at the end.
   late final List<int> bandStarts;
 
@@ -138,6 +143,21 @@ class LandCells {
 /// The zoom level from which the fine dot grid is drawn: its dots are then
 /// as big on screen as the coarse ones are without zoom.
 const fineLandFrom = 3.0;
+
+/// The cell of the coarse grid, land or sea, that a point lies in: its row
+/// times [landMaskColumns] plus its column. What is known per region of the
+/// map, such as its time, is kept by these cells for both grids.
+int coarseCellAt(double latitude, double longitude) {
+  final row = ((landMaskNorth - latitude) / landMaskStep).floor().clamp(
+    0,
+    landMaskRows - 1,
+  );
+  final column = ((longitude + 180) / landMaskStep).floor().clamp(
+    0,
+    landMaskColumns - 1,
+  );
+  return row * landMaskColumns + column;
+}
 
 /// Centers of all land cells of the coarse dot grid.
 List<LatLng> get landCells => LandGrid.coarse.cells;

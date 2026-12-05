@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/widgets/world_map/land_mask.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
+import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
 
 /// Draws the land dots, dimmed where it is night. Repaints when the minute,
 /// size, colors or zoom level change; panning merely moves the cached
@@ -14,16 +15,30 @@ import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 ///
 /// The dots are drawn in bands of [LandCells.bandDegrees], so that the
 /// bands off screen are skipped when the map is zoomed in.
+///
+/// The land of [strip] is drawn in [stripColor] and stronger: the part of
+/// the world with the time of the tapped city.
 class LandPainter extends CustomPainter {
-  LandPainter({required this.sun, required this.color, required this.scale});
+  LandPainter({
+    required this.sun,
+    required this.color,
+    required this.scale,
+    this.strip,
+    Color? stripColor,
+  }) : stripColor = stripColor ?? color;
 
   final LatLng sun;
   final Color color;
   final double scale;
 
+  /// See [TimeStrip]; `null` while no city is tapped.
+  final TimeStrip? strip;
+  final Color stripColor;
+
   LandGrid get grid => LandGrid.at(scale);
 
-  /// Coordinates of the dots of a band by daylight, reused between paints.
+  /// Coordinates of the dots of a band by daylight, outside and inside of
+  /// the strip, reused between paints.
   static final _buffers = <LandGrid, List<Float32List>>{};
 
   @override
@@ -35,17 +50,21 @@ class LandPainter extends CustomPainter {
         cells.bandStarts.length - 1,
         (i) => cells.bandStarts[i + 1] - cells.bandStarts[i],
       ).fold(0, math.max);
-      return [for (final _ in Daylight.values) Float32List(2 * longest)];
+      return [
+        for (var i = 0; i < 2 * Daylight.values.length; i++)
+          Float32List(2 * longest),
+      ];
     });
+    final diameter = MapProjection(size).dotDiameter(grid: grid, scale: scale);
     final paints = [
-      for (final daylight in Daylight.values)
-        Paint()
-          ..color = color.withValues(alpha: _alphas[daylight]!)
-          ..strokeWidth = MapProjection(
-            size,
-          ).dotDiameter(grid: grid, scale: scale)
-          ..strokeCap = StrokeCap.round,
+      for (final (color, alphas) in [(color, _alphas), (stripColor, _stripAlphas)])
+        for (final daylight in Daylight.values)
+          Paint()
+            ..color = color.withValues(alpha: alphas[daylight]!)
+            ..strokeWidth = diameter
+            ..strokeCap = StrokeCap.round,
     ];
+    final inStrip = strip?.cells;
 
     // The sun's elevation at a cell, like sunElevation, from the sines and
     // cosines decoded with the cells.
@@ -57,7 +76,7 @@ class LandPainter extends CustomPainter {
     final yPerDegree = size.height / (landMaskNorth - landMaskSouth);
 
     for (var band = 0; band < cells.bandStarts.length - 1; band++) {
-      final lengths = List.filled(Daylight.values.length, 0);
+      final lengths = List.filled(paints.length, 0);
       for (var i = cells.bandStarts[band]; i < cells.bandStarts[band + 1]; i++) {
         final elevation =
             cells.sinLatitudes[i] * sinSun +
@@ -70,22 +89,21 @@ class LandPainter extends CustomPainter {
             : elevation > twilightLimit
                 ? Daylight.twilight
                 : Daylight.night;
-        final buffer = buffers[daylight.index];
-        final at = lengths[daylight.index];
+        final slot = inStrip != null && inStrip[cells.coarseCells[i]] != 0
+            ? daylight.index + Daylight.values.length
+            : daylight.index;
+        final buffer = buffers[slot];
+        final at = lengths[slot];
         buffer[at] = (cells.longitudes[i] + 180) * xPerDegree;
         buffer[at + 1] = (landMaskNorth - cells.latitudes[i]) * yPerDegree;
-        lengths[daylight.index] = at + 2;
+        lengths[slot] = at + 2;
       }
-      for (final daylight in Daylight.values) {
-        if (lengths[daylight.index] == 0) continue;
+      for (var slot = 0; slot < paints.length; slot++) {
+        if (lengths[slot] == 0) continue;
         canvas.drawRawPoints(
           ui.PointMode.points,
-          Float32List.sublistView(
-            buffers[daylight.index],
-            0,
-            lengths[daylight.index],
-          ),
-          paints[daylight.index],
+          Float32List.sublistView(buffers[slot], 0, lengths[slot]),
+          paints[slot],
         );
       }
     }
@@ -97,11 +115,21 @@ class LandPainter extends CustomPainter {
     Daylight.night: 0.14,
   };
 
+  // Strong enough to stand out at night as well, where it is a little
+  // darker still.
+  static const _stripAlphas = {
+    Daylight.day: 1.0,
+    Daylight.twilight: 0.9,
+    Daylight.night: 0.8,
+  };
+
   @override
   bool shouldRepaint(covariant LandPainter oldDelegate) =>
       oldDelegate.sun != sun ||
       oldDelegate.color != color ||
-      oldDelegate.scale != scale;
+      oldDelegate.scale != scale ||
+      oldDelegate.strip != strip ||
+      oldDelegate.stripColor != stripColor;
 }
 
 /// Whether the marker of [city] is drawn at the zoom level [scale]: those
@@ -151,7 +179,6 @@ class MarkerPainter extends CustomPainter {
     required this.cities,
     required this.selectedCities,
     this.highlighted,
-    this.sameTime = const {},
     required this.nameOf,
     required this.language,
     required this.scale,
@@ -166,10 +193,6 @@ class MarkerPainter extends CustomPainter {
   /// The city last tapped, drawn like a selected one until it is added.
   final City? highlighted;
 
-  /// The cities where it is as late as in [highlighted]. They stand out
-  /// from the others, which are dimmed, and are drawn at every zoom.
-  final Set<City> sameTime;
-
   /// The name a city is labeled with, in the app's language [language].
   final String Function(City) nameOf;
   final String language;
@@ -182,43 +205,28 @@ class MarkerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final projection = MapProjection(size);
     // Draw the selected cities and the highlighted one last so they are on
-    // top, above those with the time of the highlighted one.
+    // top.
     bool onTop(City city) =>
         selectedCities.contains(city) || city == highlighted;
-    bool inStrip(City city) => !onTop(city) && sameTime.contains(city);
     final ordered = [
-      ...cities.where((city) => !onTop(city) && !inStrip(city)),
-      ...cities.where(inStrip),
+      ...cities.where((city) => !onTop(city)),
       ...cities.where(onTop),
     ];
     for (final city in ordered) {
-      final isSelected = selectedCities.contains(city) || city == highlighted;
-      final hasSameTime = sameTime.contains(city);
-      if (!isMarkerVisible(
-        city,
-        isSelected: isSelected || hasSameTime,
-        scale: scale,
-      )) {
+      final isSelected = onTop(city);
+      if (!isMarkerVisible(city, isSelected: isSelected, scale: scale)) {
         continue;
       }
       final point = projection.project(cityPosition(city));
-      _paintMarker(canvas, point, city, isSelected, hasSameTime);
+      _paintMarker(canvas, point, city, isSelected);
       if (isLabelVisible(city, isSelected: isSelected, scale: scale)) {
         _paintLabel(canvas, point, nameOf(city), isSelected);
       }
     }
   }
 
-  void _paintMarker(
-    Canvas canvas,
-    Offset point,
-    City city,
-    bool isSelected,
-    bool hasSameTime,
-  ) {
+  void _paintMarker(Canvas canvas, Offset point, City city, bool isSelected) {
     final unit = 1 / scale;
-    // With a strip shown, the cities outside of it step back.
-    final dimmed = sameTime.isNotEmpty && !hasSameTime && !isSelected;
     final radius =
         (isSelected
             ? 6.0
@@ -238,32 +246,16 @@ class MarkerPainter extends CustomPainter {
     canvas.drawCircle(
       point,
       radius + 1.5 * unit,
-      Paint()..color = labelBackground.withValues(alpha: dimmed ? 0.3 : 1),
+      Paint()..color = labelBackground,
     );
     canvas.drawCircle(
       point,
       radius,
       Paint()
-        ..color = isSelected || hasSameTime
+        ..color = isSelected
             ? markerColor
-            : markerColor.withValues(
-                alpha: dimmed
-                    ? 0.3
-                    : city.isCustom
-                    ? 0.9
-                    : 0.75,
-              ),
+            : markerColor.withValues(alpha: city.isCustom ? 0.9 : 0.75),
     );
-    if (hasSameTime && !isSelected) {
-      canvas.drawCircle(
-        point,
-        radius + 3.5 * unit,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5 * unit
-          ..color = markerColor,
-      );
-    }
   }
 
   /// Laid-out labels by name, selection and color: laying out the names of
@@ -320,7 +312,6 @@ class MarkerPainter extends CustomPainter {
       oldDelegate.cities != cities ||
       !setEquals(oldDelegate.selectedCities, selectedCities) ||
       oldDelegate.highlighted != highlighted ||
-      !setEquals(oldDelegate.sameTime, sameTime) ||
       oldDelegate.scale != scale ||
       oldDelegate.language != language ||
       oldDelegate.markerColor != markerColor ||
