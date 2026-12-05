@@ -27,7 +27,7 @@ World Clock is a Flutter app that displays the current time and weather for vari
 - 850 bundled cities with flags: the big cities of every country and the capital of every state and inhabited territory, shown and searchable in English, German, Spanish, French and Portuguese
 - Custom cities for any place, with the time zones of its country
 - Current weather and forecast for the next hours and days, including sunrise and sunset, UV index and moon phase, from a [wttr.in](https://wttr.in) server of your choice (also works offline with the last report)
-- World map with day and night, showing your cities and, for a tapped city, all cities with the same time
+- World map with day and night, showing your cities and, for a tapped city, the land where it is the same time
 - Home screen widgets for Android and macOS, detailed or compact
 - Material You theme with dynamic or custom colors, light and dark mode
 - Translated into English, German, Spanish, French and Portuguese
