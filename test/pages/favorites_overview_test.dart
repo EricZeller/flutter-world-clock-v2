@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 
@@ -94,6 +95,24 @@ void main() {
       findsOneWidget,
       reason: '05:00 on the 4th',
     );
+  });
+
+  testWidgets('names the weekday of a city two days ahead', (tester) async {
+    const kiritimati = City(
+      name: 'Kiritimati',
+      country: 'Kiribati',
+      timeZone: 'Pacific/Kiritimati',
+      flag: 'ki.webp',
+      utc: '+14:00',
+      weatherZone: 'Kiritimati',
+    );
+    // A device in Pago Pago, 25 hours behind: Monday 23:30 there.
+    final pagoPago = tz.TZDateTime(
+        tz.getLocation('Pacific/Pago_Pago'), 2026, 10, 5, 23, 30);
+    await pumpOverview(tester, pagoPago, cities: [kiritimati]);
+
+    expect(find.text('Wednesday · +25:00'), findsOneWidget);
+    expect(find.text('00:30:00'), findsOneWidget);
   });
 
   testWidgets('shows day and night', (tester) async {

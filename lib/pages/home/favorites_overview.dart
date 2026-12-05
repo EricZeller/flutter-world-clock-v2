@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
@@ -29,16 +30,19 @@ class FavoritesOverview extends StatelessWidget {
   static const _maxWidth = 600.0;
 
   /// Today, or the day before or after, as the city's date differs from the
-  /// device's.
+  /// device's. Two days apart, as between Pago Pago and Kiritimati around
+  /// midnight, it is the weekday.
   static String dayLabel(AppLocalizations l10n, City city, DateTime now) {
+    final cityNow = wallClockIn(city.timeZone, now: now);
     final days = calendarDaysBetween(
       DateTime.utc(now.year, now.month, now.day),
-      wallClockIn(city.timeZone, now: now),
+      cityNow,
     );
     return switch (days) {
-      < 0 => l10n.yesterday,
+      -1 => l10n.yesterday,
       0 => l10n.today,
-      _ => l10n.tomorrow,
+      1 => l10n.tomorrow,
+      _ => DateFormat.EEEE(l10n.localeName).format(cityNow),
     };
   }
 

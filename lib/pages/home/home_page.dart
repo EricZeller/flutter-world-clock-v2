@@ -146,7 +146,8 @@ class _HomePageState extends State<HomePage> {
             : Stack(
                 children: [
                   // Kept while the overview is shown, so the pages keep
-                  // their weather and the city they were on.
+                  // the city they were on and its weather stays current,
+                  // also for the home screen widget.
                   Offstage(
                     offstage: overview,
                     child: PageView.builder(
@@ -156,7 +157,7 @@ class _HomePageState extends State<HomePage> {
                       itemBuilder: (context, index) => CityPage(
                         key: ValueKey(favorites[index]),
                         city: favorites[index],
-                        isActive: !overview && index == _index,
+                        isActive: index == _index,
                         refreshGeneration: _refreshGeneration,
                         onWeatherUpdated: _syncHomeWidget,
                         onManageCities: _manageCities,
