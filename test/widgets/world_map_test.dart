@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/widgets/world_map/land_mask.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
+import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
 
@@ -110,98 +114,155 @@ void main() {
 
     expect(tapped, isEmpty);
   });
-  group('cities with the time of the tapped one', () {
+  group('the land with the time of the tapped city', () {
     final lagos = _city('Lagos', 'Africa/Lagos');
     final johannesburg = _city('Johannesburg', 'Africa/Johannesburg');
     final all = [City.berlin, tokyo, lagos, johannesburg];
+    bool inStrip(TimeStrip strip, City city) {
+      final position = cityPosition(city);
+      return strip.contains(position.latitude, position.longitude);
+    }
 
-    test('share its offset right now, whatever their zone', () {
-      expect(
-        citiesWithTimeOf(City.berlin, all, now: DateTime.utc(2026, 7, 1)),
-        {City.berlin, johannesburg},
-        reason: 'summer time in Berlin',
-      );
-      expect(
-        citiesWithTimeOf(City.berlin, all, now: DateTime.utc(2026, 1, 1)),
-        {City.berlin, lagos},
-      );
-      expect(citiesWithTimeOf(tokyo, all), {tokyo});
+    test('belongs to the nearest city', () {
+      final nearest = NearestCities(all);
+      expect(nearest.at(coarseCellAt(48.1, 11.6)), City.berlin,
+          reason: 'Munich');
+      expect(nearest.at(coarseCellAt(43.1, 141.3)), tokyo, reason: 'Sapporo');
+      expect(nearest.at(coarseCellAt(-33.9, 18.4)), johannesburg,
+          reason: 'Cape Town');
+      expect(nearest.at(coarseCellAt(-13.8, -171.8)), tokyo,
+          reason: 'Samoa: 48 degrees across the date line, not 312');
+      expect(NearestCities(const []).at(coarseCellAt(0, 0)), isNull);
     });
 
-    // A town too small for a marker on the whole map, 20 degrees south of
-    // Berlin and in its time zone.
-    final town = City(
-      name: 'Town',
-      country: '',
-      timeZone: 'Europe/Berlin',
-      flag: '',
-      utc: '',
-      weatherZone: 'Town',
-      latitude: 32.52,
-      longitude: 13.40,
-      population: 600000,
-    );
+    test('is the same as when every city is compared', () {
+      final cities = [
+        for (var i = 0; i < 60; i++)
+          City(
+            name: 'City $i',
+            country: '',
+            timeZone: 'Europe/Berlin',
+            flag: '',
+            utc: '',
+            weatherZone: '',
+            latitude: -58 + (i * 37 % 140).toDouble(),
+            longitude: -179 + (i * 101 % 358).toDouble(),
+          ),
+      ];
+      final nearest = NearestCities(cities);
+      for (var cell = 0; cell < landMaskRows * landMaskColumns; cell += 53) {
+        final latitude =
+            landMaskNorth - (cell ~/ landMaskColumns + 0.5) * landMaskStep;
+        final longitude = -180 + (cell % landMaskColumns + 0.5) * landMaskStep;
+        double distance(City city) {
+          var dx = (city.longitude! - longitude).abs();
+          if (dx > 180) dx = 360 - dx;
+          dx *= math.cos(latitude * math.pi / 180);
+          final dy = city.latitude! - latitude;
+          return dx * dx + dy * dy;
+        }
 
-    Future<List<City>> pumpWithTapped(WidgetTester tester, City? tapped) async {
+        final closest = cities.map(distance).reduce(math.min);
+        expect(distance(nearest.at(cell)!), closeTo(closest, 1e-9),
+            reason: 'cell $cell');
+      }
+    });
+
+    test('is found fast enough for a tap', () {
+      final cities = [
+        for (var i = 0; i < 850; i++)
+          City(
+            name: 'City $i',
+            country: '',
+            timeZone: 'Europe/Berlin',
+            flag: '',
+            utc: '',
+            weatherZone: '',
+            latitude: -58 + (i * 37 % 140).toDouble(),
+            longitude: -179 + (i * 101 % 358).toDouble(),
+          ),
+      ];
+      final watch = Stopwatch()..start();
+      NearestCities(cities);
+      expect(watch.elapsedMilliseconds, lessThan(500),
+          reason: 'comparing every city with every cell takes seconds here');
+    });
+
+    test('shares its offset right now, whatever the zone', () {
+      final nearest = NearestCities(all);
+      final summer = nearest.stripOf(City.berlin, now: DateTime.utc(2026, 7));
+      expect(inStrip(summer, City.berlin), isTrue);
+      expect(inStrip(summer, johannesburg), isTrue,
+          reason: 'summer time in Berlin');
+      expect(inStrip(summer, lagos), isFalse);
+      expect(inStrip(summer, tokyo), isFalse);
+
+      final winter = nearest.stripOf(City.berlin, now: DateTime.utc(2026));
+      expect(inStrip(winter, lagos), isTrue);
+      expect(inStrip(winter, johannesburg), isFalse);
+    });
+
+    test('is found again once the list of cities changed', () {
+      final cities = [City.berlin, tokyo];
+      final nearest = NearestCities(cities);
+      expect(nearest.isOf(cities), isTrue);
+      expect(nearest.isOf([City.berlin, tokyo]), isFalse);
+      cities[1] = lagos;
+      expect(nearest.isOf(cities), isFalse, reason: 'a city was edited');
+      expect(NearestCities(cities).isOf(cities), isTrue);
+      cities.add(johannesburg);
+      expect(nearest.isOf(cities), isFalse, reason: 'a city was added');
+    });
+
+    Future<void> pumpWithTapped(WidgetTester tester, City? tapped) async {
       tester.view.physicalSize = viewport;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final taps = <City>[];
       await tester.pumpWidget(MaterialApp(
         home: WorldMap(
-          cities: [City.berlin, tokyo, town],
+          cities: cities,
           selectedCities: const [City.berlin],
           highlighted: tapped,
-          onCityTap: taps.add,
+          onCityTap: (_) {},
         ),
       ));
-      return taps;
     }
 
-    MarkerPainter markers(WidgetTester tester) => tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((paint) => paint.painter)
-        .whereType<MarkerPainter>()
-        .single;
+    LandPainter land(WidgetTester tester) =>
+        tester.widget<CustomPaint>(_land).painter as LandPainter;
 
-    testWidgets('stand out once a city is tapped', (tester) async {
+    testWidgets('is drawn in another color once a city is tapped',
+        (tester) async {
       await pumpWithTapped(tester, null);
-      expect(markers(tester).sameTime, isEmpty);
-
-      await pumpWithTapped(tester, City.berlin);
-      expect(markers(tester).sameTime, {City.berlin, town});
+      expect(land(tester).strip, isNull);
+      final untouched = land(tester);
 
       await pumpWithTapped(tester, tokyo);
-      expect(markers(tester).sameTime, {tokyo});
-      expect(
-        markers(tester).shouldRepaint(MarkerPainter(
-          cities: markers(tester).cities,
-          selectedCities: markers(tester).selectedCities,
-          highlighted: tokyo,
-          sameTime: {tokyo, town},
-          nameOf: markers(tester).nameOf,
-          language: markers(tester).language,
-          scale: markers(tester).scale,
-          markerColor: markers(tester).markerColor,
-          labelBackground: markers(tester).labelBackground,
-          labelColor: markers(tester).labelColor,
-        )),
-        isTrue,
-      );
+      final strip = land(tester).strip!;
+      expect(inStrip(strip, tokyo), isTrue);
+      expect(inStrip(strip, City.berlin), isFalse);
+      expect(land(tester).stripColor, isNot(land(tester).color));
+      expect(land(tester).shouldRepaint(untouched), isTrue);
+
+      await pumpWithTapped(tester, City.berlin);
+      expect(inStrip(land(tester).strip!, City.berlin), isTrue);
+      expect(inStrip(land(tester).strip!, tokyo), isFalse);
+
+      await pumpWithTapped(tester, null);
+      expect(land(tester).strip, isNull);
     });
 
-    testWidgets('can be tapped even when too small for the whole map',
-        (tester) async {
-      Future<void> tapTown() => tester.tapAt(
-          Offset(viewport.width / 2, _screenY(tester, town)));
-
-      final ignored = await pumpWithTapped(tester, tokyo);
-      await tapTown();
-      expect(ignored, isEmpty, reason: 'no marker at this zoom');
-
-      final taps = await pumpWithTapped(tester, City.berlin);
-      await tapTown();
-      expect(taps, [town]);
+    testWidgets('is painted on both grids without errors', (tester) async {
+      await pumpWithTapped(tester, tokyo);
+      expect(land(tester).grid, LandGrid.coarse);
+      expect(tester.takeException(), isNull);
+      tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!
+          .value = Matrix4.diagonal3Values(4, 4, 1);
+      await tester.pump();
+      expect(land(tester).grid, LandGrid.fine);
+      expect(tester.takeException(), isNull);
     });
   });
 

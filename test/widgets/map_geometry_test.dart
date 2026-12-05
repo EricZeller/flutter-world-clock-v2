@@ -115,6 +115,26 @@ void main() {
       }
     });
 
+    test('knows the coarse cell of every cell of both grids', () {
+      expect(coarseCellAt(landMaskNorth, -180), 0);
+      expect(coarseCellAt(landMaskSouth, 180),
+          landMaskRows * landMaskColumns - 1);
+      expect(coarseCellAt(landMaskNorth, 180), landMaskColumns - 1,
+          reason: 'row by row');
+      expect(coarseCellAt(landMaskSouth, -180),
+          (landMaskRows - 1) * landMaskColumns);
+      final coarse = LandGrid.coarse.data;
+      expect(coarse.coarseCells.toSet().length, coarse.length,
+          reason: 'each coarse cell is its own');
+      final fine = LandGrid.fine.data;
+      for (var i = 0; i < fine.length; i += 211) {
+        expect(fine.coarseCells[i],
+            coarseCellAt(fine.latitudes[i], fine.longitudes[i]));
+      }
+      expect(fine.coarseCells.reduce((a, b) => a > b ? a : b),
+          lessThan(landMaskRows * landMaskColumns));
+    });
+
     test('the fine grid shows the same continents, in more detail', () {
       expect(isLand(LandGrid.fine, 52.5, 13.4), isTrue, reason: 'Berlin');
       expect(isLand(LandGrid.fine, -25.0, 135.0), isTrue, reason: 'Australia');
