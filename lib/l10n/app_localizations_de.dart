@@ -408,4 +408,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Zeitumstellung in dieser Stadt';
+
+  @override
+  String get deviceTimeZone => 'Deine Zeitzone';
 }

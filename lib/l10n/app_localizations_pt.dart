@@ -407,4 +407,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Mudança de horário de verão nesta cidade';
+
+  @override
+  String get deviceTimeZone => 'Seu fuso horário';
 }

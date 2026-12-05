@@ -11,13 +11,21 @@ import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/city_sorting.dart';
+import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 
 /// Manages the favorite cities shown on the home screen.
 class LocationPage extends StatefulWidget {
-  const LocationPage({super.key});
+  const LocationPage({
+    super.key,
+    this.deviceOffset = deviceTimeZoneOffset,
+  });
+
+  /// The UTC offset of the device's time zone at an instant, by which its
+  /// city is suggested.
+  final Duration Function(DateTime instant) deviceOffset;
 
   @override
   State<LocationPage> createState() => _LocationPageState();
@@ -26,6 +34,9 @@ class LocationPage extends StatefulWidget {
 class _LocationPageState extends State<LocationPage> {
   List<City> _cities = [];
   List<City> _favorites = [City.berlin];
+
+  /// The city of the device's time zone, suggested while it is no favorite.
+  City? _deviceCity;
   String _query = '';
   CitySort _sort = CitySort.city;
   bool _showMap = false;
@@ -59,10 +70,17 @@ class _LocationPageState extends State<LocationPage> {
   Future<void> _loadCities() async {
     final cities = await _repository.loadAllCities();
     final favorites = await _repository.loadFavorites();
+    final bundled = await _repository.loadBundledCities();
     if (!mounted) return;
+    final locale = WidgetsBinding.instance.platformDispatcher.locale;
     setState(() {
       _cities = cities;
       _favorites = favorites;
+      _deviceCity = deviceCity(
+        bundled,
+        countryCode: locale.countryCode,
+        deviceOffset: widget.deviceOffset,
+      );
     });
   }
 
@@ -247,6 +265,7 @@ class _LocationPageState extends State<LocationPage> {
       names,
     );
     final showFavorites = _query.trim().isEmpty;
+    final deviceCity = _deviceCity;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
@@ -295,6 +314,14 @@ class _LocationPageState extends State<LocationPage> {
                     primary: true,
                     slivers: [
                       if (showFavorites) ...[
+                        if (deviceCity != null &&
+                            !_favorites.contains(deviceCity))
+                          SliverToBoxAdapter(
+                            child: DeviceCityTile(
+                              city: deviceCity,
+                              onAdd: () => _toggleFavorite(deviceCity),
+                            ),
+                          ),
                         SliverToBoxAdapter(child: _header(l10n.favorites)),
                         SliverReorderableList(
                           itemCount: _favorites.length,

@@ -409,4 +409,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get offsetChangeTooltip =>
       'Cambio de horario de verano en esta ciudad';
+
+  @override
+  String get deviceTimeZone => 'Tu zona horaria';
 }

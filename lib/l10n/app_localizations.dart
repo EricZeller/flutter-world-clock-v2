@@ -835,6 +835,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daylight saving time change in this city'**
   String get offsetChangeTooltip;
+
+  /// No description provided for @deviceTimeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your time zone'**
+  String get deviceTimeZone;
 }
 
 class _AppLocalizationsDelegate

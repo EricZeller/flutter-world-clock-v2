@@ -408,4 +408,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Changement d\'heure dans cette ville';
+
+  @override
+  String get deviceTimeZone => 'Votre fuseau horaire';
 }

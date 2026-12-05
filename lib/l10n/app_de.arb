@@ -128,5 +128,6 @@
   "offsetChangeToday": "Zeitumstellung heute: {change}",
   "offsetChangeTomorrow": "Zeitumstellung morgen: {change}",
   "offsetChangeInDays": "Zeitumstellung in {days} Tagen: {change}",
-  "offsetChangeTooltip": "Zeitumstellung in dieser Stadt"
+  "offsetChangeTooltip": "Zeitumstellung in dieser Stadt",
+  "deviceTimeZone": "Deine Zeitzone"
 }

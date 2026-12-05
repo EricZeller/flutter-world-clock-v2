@@ -406,4 +406,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Daylight saving time change in this city';
+
+  @override
+  String get deviceTimeZone => 'Your time zone';
 }

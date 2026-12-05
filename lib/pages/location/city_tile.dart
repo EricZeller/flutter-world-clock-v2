@@ -64,6 +64,35 @@ class CityTile extends StatelessWidget {
   }
 }
 
+/// Suggests the city of the device's time zone as a favorite.
+class DeviceCityTile extends StatelessWidget {
+  const DeviceCityTile({super.key, required this.city, required this.onAdd});
+
+  final City city;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: ListTile(
+        leading: cityFlag(city),
+        title: Text(
+          PlaceNames.of(context).name(city),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(l10n.deviceTimeZone),
+        trailing: IconButton(
+          tooltip: l10n.add,
+          icon: const Icon(Icons.add_circle_outline),
+          onPressed: onAdd,
+        ),
+      ),
+    );
+  }
+}
+
 /// Entry of the favorites; must be placed in a reorderable list at [index].
 class FavoriteTile extends StatelessWidget {
   const FavoriteTile({

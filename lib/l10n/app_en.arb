@@ -220,5 +220,6 @@
       }
     }
   },
-  "offsetChangeTooltip": "Daylight saving time change in this city"
+  "offsetChangeTooltip": "Daylight saving time change in this city",
+  "deviceTimeZone": "Your time zone"
 }
