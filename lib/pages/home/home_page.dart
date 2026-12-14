@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +15,19 @@ import 'package:world_clock_v2/services/weather_service.dart';
 /// The favorite cities, one page each; swipe to switch between them. The
 /// overview lists all of them instead.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({
+    super.key,
+    this.embedded = false,
+    this.reloadSignal,
+  });
+
+  /// Whether this page is hosted inside [AppShell], where Cities and Settings
+  /// live in the persistent navigation chrome.
+  final bool embedded;
+
+  /// Notifies this page to reload favorites and refresh weather (e.g. after
+  /// editing cities or changing settings in another tab).
+  final ValueListenable<int>? reloadSignal;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -32,10 +45,20 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadFavorites();
+    widget.reloadSignal?.addListener(_onReloadSignal);
     // A widget may have got its own city while the app was in the
     // background, e.g. one whose weather is not cached yet; the city pages
     // only sync once their own weather is due again.
     _lifecycle = AppLifecycleListener(onResume: _syncHomeWidget);
+  }
+
+  @override
+  void didUpdateWidget(HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloadSignal != widget.reloadSignal) {
+      oldWidget.reloadSignal?.removeListener(_onReloadSignal);
+      widget.reloadSignal?.addListener(_onReloadSignal);
+    }
   }
 
   @override
@@ -47,9 +70,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    widget.reloadSignal?.removeListener(_onReloadSignal);
     _lifecycle.dispose();
     _controller?.dispose();
     super.dispose();
+  }
+
+  Future<void> _onReloadSignal() async {
+    await _loadFavorites();
+    if (mounted) setState(() => _refreshGeneration++);
   }
 
   Future<void> _loadFavorites() async {
@@ -99,9 +128,25 @@ class _HomePageState extends State<HomePage> {
     context.read<SettingsProvider>().setHomeOverview(false);
   }
 
+  /// Selects a city in the tablet split-view without changing `homeOverview`.
+  void _selectCityInSplitView(int index) {
+    HapticFeedback.lightImpact();
+    final controller = _controller;
+    if (controller != null && controller.hasClients) {
+      controller.jumpToPage(index);
+    } else {
+      controller?.dispose();
+      _controller = PageController(initialPage: index);
+    }
+    if (index != _index) _onPageChanged(index);
+  }
+
   Future<void> _openSettings() async {
     await Navigator.pushNamed(context, '/settings');
-    // The server may have changed.
+    if (!mounted) return;
+    // A restored backup may have replaced favorites and settings, or the
+    // weather server may have changed.
+    await _loadFavorites();
     if (mounted) setState(() => _refreshGeneration++);
   }
 
@@ -122,24 +167,35 @@ class _HomePageState extends State<HomePage> {
   Widget _page(bool overview) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final isExpanded = width >= 840;
+    final isCompact = width < 600;
+    final bottomInset =
+        widget.embedded && isCompact ? MediaQuery.paddingOf(context).bottom : 0.0;
     final favorites = _favorites;
     final controller = _controller;
     final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: viewLabel,
-          icon: Icon(overview
-              ? Icons.view_carousel_outlined
-              : Icons.view_agenda_outlined),
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            context.read<SettingsProvider>().setHomeOverview(!overview);
-          },
-        ),
+        automaticallyImplyLeading: false,
+        leading: isExpanded
+            ? null
+            : IconButton(
+                tooltip: viewLabel,
+                icon: Icon(overview
+                    ? Icons.view_carousel_outlined
+                    : Icons.view_agenda_outlined),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  context.read<SettingsProvider>().setHomeOverview(!overview);
+                },
+              ),
         actions: [
-          HomeMenu(onOpenSettings: _openSettings, onChangeCity: _manageCities),
+          HomeMenu(
+            onOpenSettings: widget.embedded ? null : _openSettings,
+            onChangeCity: widget.embedded ? null : _manageCities,
+          ),
         ],
         backgroundColor: colorScheme.primaryContainer,
         foregroundColor: colorScheme.onPrimaryContainer,
@@ -147,58 +203,114 @@ class _HomePageState extends State<HomePage> {
         centerTitle: true,
       ),
       body: SafeArea(
+        bottom: !(widget.embedded && isCompact),
         child: favorites == null || controller == null
             ? const SizedBox.shrink()
-            : Stack(
-                children: [
-                  // Kept while the overview is shown, so the pages keep
-                  // the city they were on and its weather stays current,
-                  // also for the home screen widget.
-                  Offstage(
-                    offstage: overview,
-                    // Their clocks stand still meanwhile, and the keyboard
-                    // does not reach their buttons.
-                    child: TickerMode(
-                      enabled: !overview,
-                      child: ExcludeFocus(
-                        excluding: overview,
-                        child: PageView.builder(
-                          controller: controller,
-                          itemCount: favorites.length,
-                          onPageChanged: _onPageChanged,
-                          itemBuilder: (context, index) => CityPage(
-                            key: ValueKey(favorites[index]),
-                            city: favorites[index],
-                            isActive: index == _index,
-                            refreshGeneration: _refreshGeneration,
-                            onWeatherUpdated: _syncHomeWidget,
-                            onManageCities: _manageCities,
+            : isExpanded
+                ? Row(
+                    children: [
+                      SizedBox(
+                        width: 340,
+                        child: FavoritesOverview(
+                          cities: favorites,
+                          selectedIndex: _index,
+                          onSelected: _selectCityInSplitView,
+                          padding: EdgeInsets.only(
+                            top: 8,
+                            bottom: widget.embedded ? 24 : 96,
                           ),
                         ),
                       ),
-                    ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: colorScheme.outlineVariant
+                            .withValues(alpha: 0.4),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 600),
+                            child: CityPage(
+                              key: ValueKey(favorites[_index]),
+                              city: favorites[_index],
+                              isActive: true,
+                              refreshGeneration: _refreshGeneration,
+                              onWeatherUpdated: _syncHomeWidget,
+                              onManageCities: _manageCities,
+                              showManageButton: !widget.embedded,
+                              bottomPadding: widget.embedded ? 32 : 80,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      // Kept while the overview is shown, so the pages keep
+                      // the city they were on and its weather stays current,
+                      // also for the home screen widget.
+                      Offstage(
+                        offstage: overview,
+                        // Their clocks stand still meanwhile, and the keyboard
+                        // does not reach their buttons.
+                        child: TickerMode(
+                          enabled: !overview,
+                          child: ExcludeFocus(
+                            excluding: overview,
+                            child: PageView.builder(
+                              controller: controller,
+                              itemCount: favorites.length,
+                              onPageChanged: _onPageChanged,
+                              itemBuilder: (context, index) => CityPage(
+                                key: ValueKey(favorites[index]),
+                                city: favorites[index],
+                                isActive: index == _index,
+                                refreshGeneration: _refreshGeneration,
+                                onWeatherUpdated: _syncHomeWidget,
+                                onManageCities: _manageCities,
+                                showManageButton: !widget.embedded,
+                                bottomPadding: widget.embedded && isCompact
+                                    ? bottomInset + 56
+                                    : 80,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (overview)
+                        FavoritesOverview(
+                          cities: favorites,
+                          onSelected: _showCity,
+                          padding: widget.embedded && isCompact
+                              ? EdgeInsets.only(top: 8, bottom: bottomInset + 32)
+                              : null,
+                        )
+                      else if (favorites.length > 1)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: widget.embedded && isCompact
+                              ? bottomInset + 16
+                              : 28,
+                          child:
+                              _PageDots(count: favorites.length, index: _index),
+                        ),
+                    ],
                   ),
-                  if (overview)
-                    FavoritesOverview(cities: favorites, onSelected: _showCity)
-                  else if (favorites.length > 1)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 28,
-                      child: _PageDots(count: favorites.length, index: _index),
-                    ),
-                ],
-              ),
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          _openSettings();
-        },
-        child: Icon(Icons.settings, semanticLabel: l10n.settings),
-      ),
+      floatingActionButton: widget.embedded
+          ? null
+          : FloatingActionButton(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                _openSettings();
+              },
+              child: Icon(Icons.settings, semanticLabel: l10n.settings),
+            ),
     );
   }
 }

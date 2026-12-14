@@ -19,12 +19,16 @@ class FavoritesOverview extends StatelessWidget {
     super.key,
     required this.cities,
     required this.onSelected,
+    this.selectedIndex,
     this.clock = DateTime.now,
+    this.padding,
   });
 
   final List<City> cities;
   final ValueChanged<int> onSelected;
+  final int? selectedIndex;
   final DateTime Function() clock;
+  final EdgeInsetsGeometry? padding;
 
   // Wider rows only move the time away from the name.
   static const _maxWidth = 600.0;
@@ -65,87 +69,71 @@ class FavoritesOverview extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsProvider>();
     final names = PlaceNames.of(context);
-    final color = Theme.of(context).colorScheme.onPrimaryContainer;
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasSelection = selectedIndex != null;
     return SecondTicker(builder: (context) {
       final now = clock();
       return ListView.builder(
         // The kept city page scrolls with the route's primary controller.
         primary: false,
         // Room for the settings button below the last city.
-        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        padding: padding ?? const EdgeInsets.only(top: 8, bottom: 96),
         itemCount: cities.length,
         itemBuilder: (context, index) {
           final city = cities[index];
           final daylight = daylightIcon(city, now);
+          final isSelected = selectedIndex == index;
+          final color = isSelected
+              ? colorScheme.onSecondaryContainer
+              : colorScheme.onPrimaryContainer;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxWidth),
               child: LayoutBuilder(
                 builder: (context, constraints) => MergeSemantics(
-                  child: InkWell(
-                    onTap: () => onSelected(index),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      child: Row(
-                        children: [
-                          cityFlag(city),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  names.name(city),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: color,
-                                  ),
+                  child: Semantics(
+                    selected: hasSelection ? isSelected : null,
+                    child: hasSelection
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            child: Material(
+                              color: isSelected
+                                  ? colorScheme.secondaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => onSelected(index),
+                                child: _buildRow(
+                                  city: city,
+                                  daylight: daylight,
+                                  now: now,
+                                  l10n: l10n,
+                                  settings: settings,
+                                  names: names,
+                                  color: color,
+                                  maxWidth: constraints.maxWidth,
+                                  horizontalPadding: 12,
                                 ),
-                                Text(
-                                  '${dayLabel(l10n, city, now)} · '
-                                  '${formatOffset(differenceToLocal(city.timeZone, now: now))}',
-                                  style: TextStyle(color: color),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // A long time with large fonts shrinks instead of
-                          // pushing the name off a small screen.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxWidth: constraints.maxWidth * 0.42),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                children: [
-                                  if (daylight != null) ...[
-                                    Icon(daylight, size: 20, color: color),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  Text(
-                                    formatTimeInZone(
-                                      city.timeZone,
-                                      use24hr: settings.use24hr,
-                                      showSeconds: settings.showSeconds,
-                                      now: now,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      color: color,
-                                    ),
-                                  ),
-                                ],
                               ),
                             ),
+                          )
+                        : InkWell(
+                            onTap: () => onSelected(index),
+                            child: _buildRow(
+                              city: city,
+                              daylight: daylight,
+                              now: now,
+                              l10n: l10n,
+                              settings: settings,
+                              names: names,
+                              color: color,
+                              maxWidth: constraints.maxWidth,
+                              horizontalPadding: 16,
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ),
@@ -154,5 +142,81 @@ class FavoritesOverview extends StatelessWidget {
         },
       );
     });
+  }
+
+  Widget _buildRow({
+    required City city,
+    required IconData? daylight,
+    required DateTime now,
+    required AppLocalizations l10n,
+    required SettingsProvider settings,
+    required PlaceNames names,
+    required Color color,
+    required double maxWidth,
+    required double horizontalPadding,
+  }) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 10,
+      ),
+      child: Row(
+        children: [
+          cityFlag(city),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  names.name(city),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+                Text(
+                  '${dayLabel(l10n, city, now)} · '
+                  '${formatOffset(differenceToLocal(city.timeZone, now: now))}',
+                  style: TextStyle(color: color),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          // A long time with large fonts shrinks instead of
+          // pushing the name off a small screen.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth * 0.42),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  if (daylight != null) ...[
+                    Icon(daylight, size: 20, color: color),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    formatTimeInZone(
+                      city.timeZone,
+                      use24hr: settings.use24hr,
+                      showSeconds: settings.showSeconds,
+                      now: now,
+                    ),
+                    style: TextStyle(
+                      fontSize: 24,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

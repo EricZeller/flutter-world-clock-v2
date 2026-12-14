@@ -22,6 +22,8 @@ class CityPage extends StatefulWidget {
     required this.refreshGeneration,
     required this.onWeatherUpdated,
     required this.onManageCities,
+    this.showManageButton = true,
+    this.bottomPadding = 80,
   });
 
   final City city;
@@ -35,6 +37,8 @@ class CityPage extends StatefulWidget {
 
   final VoidCallback onWeatherUpdated;
   final VoidCallback onManageCities;
+  final bool showManageButton;
+  final double bottomPadding;
 
   @override
   State<CityPage> createState() => _CityPageState();
@@ -217,26 +221,28 @@ class _CityPageState extends State<CityPage> {
                 color: colorScheme.primary,
               ),
               LocalTimeSection(city: widget.city),
-              const SizedBox(height: 20),
-              TextButton.icon(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  widget.onManageCities();
-                },
-                label: Text(
-                  l10n.manageCities,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
+              if (widget.showManageButton) ...[
+                const SizedBox(height: 20),
+                TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    widget.onManageCities();
+                  },
+                  label: Text(
+                    l10n.manageCities,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.edit_location_alt_outlined,
                     color: colorScheme.primary,
+                    semanticLabel: l10n.manageCities,
                   ),
                 ),
-                icon: Icon(
-                  Icons.edit_location_alt_outlined,
-                  color: colorScheme.primary,
-                  semanticLabel: l10n.manageCities,
-                ),
-              ),
-              const SizedBox(height: 80),
+              ],
+              SizedBox(height: widget.bottomPadding),
             ],
           ),
         ),
