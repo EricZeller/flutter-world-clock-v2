@@ -2,15 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
+import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/pages/settings/color_picker_tile.dart';
 import 'package:world_clock_v2/pages/settings/settings_widgets.dart';
 import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
+import 'package:world_clock_v2/services/backup_service.dart';
+import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_service.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({
+    super.key,
+    this.backupService,
+    this.embedded = false,
+  });
+
+  final BackupService? backupService;
+  final bool embedded;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -18,11 +28,13 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _urlController;
+  late final BackupService _backupService;
   bool _isValidUrl = true;
 
   @override
   void initState() {
     super.initState();
+    _backupService = widget.backupService ?? BackupService();
     _urlController = TextEditingController(
       text: context.read<SettingsProvider>().wttrServer,
     );
@@ -73,6 +85,92 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _exportBackup(AppLocalizations l10n) async {
+    HapticFeedback.lightImpact();
+    final cities = context.read<CityRepository>();
+    final settings = context.read<SettingsProvider>();
+    try {
+      final backup = await _backupService.createBackup(
+        cities: cities,
+        settings: settings,
+      );
+      final saved = await _backupService.exportBackup(
+        backup,
+        dialogTitle: l10n.backupExport,
+      );
+      if (!mounted || !saved) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.backupExported)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showInfoDialog(context, l10n.backupExport, l10n.backupExportFailed);
+    }
+  }
+
+  Future<void> _importBackup(AppLocalizations l10n) async {
+    HapticFeedback.lightImpact();
+    final cities = context.read<CityRepository>();
+    final settings = context.read<SettingsProvider>();
+
+    final AppBackup? backup;
+    try {
+      backup = await _backupService.pickBackup(dialogTitle: l10n.backupImport);
+    } on BackupException catch (e) {
+      if (!mounted) return;
+      final message = e.error == BackupError.unsupportedVersion
+          ? l10n.backupUnsupportedVersion(e.schemaVersion ?? 0)
+          : l10n.backupInvalidFile;
+      showInfoDialog(context, l10n.backupImport, message);
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      showInfoDialog(context, l10n.backupImport, l10n.backupImportFailed);
+      return;
+    }
+
+    if (backup == null || !mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupImportConfirmTitle),
+        content: Text(
+          l10n.backupImportConfirmBody(
+            backup!.favorites.length,
+            backup.customCities.length,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.backupRestoreAction),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    await _backupService.restoreBackup(
+      backup: backup,
+      cities: cities,
+      settings: settings,
+    );
+    if (!mounted) return;
+    setState(() {
+      _urlController.text = backup!.settings.wttrServer;
+      _isValidUrl = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.backupRestored)),
+    );
+  }
+
   String _themeModeLabel(AppLocalizations l10n, ThemeMode mode) {
     return switch (mode) {
       ThemeMode.system => l10n.themeSystem,
@@ -95,6 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Scaffold(
         backgroundColor: colorScheme.surfaceContainer,
         appBar: AppBar(
+          automaticallyImplyLeading: !widget.embedded,
           centerTitle: true,
           title: Text(
             l10n.settings,
@@ -105,19 +204,24 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           backgroundColor: colorScheme.primaryContainer,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back,
-              color: colorScheme.onPrimaryContainer,
-              semanticLabel: l10n.ok,
-            ),
-            onPressed: () => _close(l10n),
-          ),
+          leading: widget.embedded
+              ? null
+              : IconButton(
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: colorScheme.onPrimaryContainer,
+                    semanticLabel: l10n.ok,
+                  ),
+                  onPressed: () => _close(l10n),
+                ),
         ),
         body: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
               children: [
                 SettingsCard(
                   child: Column(
@@ -225,6 +329,69 @@ class _SettingsPageState extends State<SettingsPage> {
                         value: settings.showMoreInfo,
                         onChanged: settings.setShowMoreInfo,
                       ),
+                      if (settings.showMoreInfo)
+                        SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final chip in [
+                                  (
+                                    label: l10n.chipSunTimes,
+                                    selected: settings.showSunTimes,
+                                    onChanged: settings.setShowSunTimes,
+                                  ),
+                                  (
+                                    label: l10n.chipMoonPhase,
+                                    selected: settings.showMoonPhase,
+                                    onChanged: settings.setShowMoonPhase,
+                                  ),
+                                  (
+                                    label: l10n.chipTimeDiff,
+                                    selected: settings.showTimeDiff,
+                                    onChanged: settings.setShowTimeDiff,
+                                  ),
+                                  (
+                                    label: l10n.chipCalendarWeek,
+                                    selected: settings.showCalendarWeek,
+                                    onChanged: settings.setShowCalendarWeek,
+                                  ),
+                                  (
+                                    label: l10n.chipDayOfYear,
+                                    selected: settings.showDayOfYear,
+                                    onChanged: settings.setShowDayOfYear,
+                                  ),
+                                  (
+                                    label: l10n.chipUtcOffset,
+                                    selected: settings.showUtcOffset,
+                                    onChanged: settings.setShowUtcOffset,
+                                  ),
+                                  (
+                                    label: l10n.chipIanaZone,
+                                    selected: settings.showIanaZone,
+                                    onChanged: settings.setShowIanaZone,
+                                  ),
+                                  (
+                                    label: l10n.chipCoordinates,
+                                    selected: settings.showCoordinates,
+                                    onChanged: settings.setShowCoordinates,
+                                  ),
+                                ])
+                                  FilterChip(
+                                    label: Text(chip.label),
+                                    selected: chip.selected,
+                                    onSelected: (value) {
+                                      HapticFeedback.lightImpact();
+                                      chip.onChanged(value);
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -244,17 +411,40 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 80),
+                const SizedBox(height: 12.0),
+                SettingsCard(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.upload_file_outlined),
+                        title: Text(l10n.backupExport),
+                        subtitle: Text(l10n.backupExportSubtitle),
+                        onTap: () => _exportBackup(l10n),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.download_outlined),
+                        title: Text(l10n.backupImport),
+                        subtitle: Text(l10n.backupImportSubtitle),
+                        onTap: () => _importBackup(l10n),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 116),
               ],
             ),
           ),
         ),
-        floatingActionButton: FloatingActionButton(
-          backgroundColor: colorScheme.primary,
-          foregroundColor: colorScheme.onPrimary,
-          onPressed: () => _close(l10n),
-          child: Icon(Icons.check, semanticLabel: l10n.ok),
         ),
+        ),
+        floatingActionButton: widget.embedded
+            ? null
+            : FloatingActionButton(
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                onPressed: () => _close(l10n),
+                child: Icon(Icons.check, semanticLabel: l10n.ok),
+              ),
       ),
     );
   }

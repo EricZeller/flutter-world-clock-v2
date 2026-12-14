@@ -412,4 +412,94 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deviceTimeZone => 'Tu zona horaria';
+
+  @override
+  String get backupExport => 'Exportar copia de seguridad';
+
+  @override
+  String get backupExportSubtitle =>
+      'Guardar ciudades y ajustes como archivo JSON';
+
+  @override
+  String get backupImport => 'Importar copia de seguridad';
+
+  @override
+  String get backupImportSubtitle =>
+      'Restaurar ciudades y ajustes desde un archivo JSON';
+
+  @override
+  String get backupExported => 'Copia de seguridad exportada';
+
+  @override
+  String get backupExportFailed => 'No se pudo exportar la copia de seguridad.';
+
+  @override
+  String get backupImportConfirmTitle => '¿Restaurar copia de seguridad?';
+
+  @override
+  String backupImportConfirmBody(int favorites, int custom) {
+    return 'Esto reemplazará tus favoritos ($favorites), ciudades personalizadas ($custom) y ajustes actuales.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restaurar';
+
+  @override
+  String get backupRestored => 'Copia de seguridad restaurada';
+
+  @override
+  String get backupInvalidFile =>
+      'El archivo seleccionado no es una copia de seguridad válida de World Clock.';
+
+  @override
+  String backupUnsupportedVersion(int version) {
+    return 'Esta copia de seguridad se creó con una versión más reciente de la aplicación (esquema v$version). Actualiza la aplicación primero.';
+  }
+
+  @override
+  String get backupImportFailed =>
+      'No se pudo leer el archivo de copia de seguridad.';
+
+  @override
+  String get chipSunTimes => 'Amanecer y atardecer';
+
+  @override
+  String get chipMoonPhase => 'Fase lunar';
+
+  @override
+  String get chipTimeDiff => 'Diferencia horaria';
+
+  @override
+  String get chipCalendarWeek => 'Semana del año';
+
+  @override
+  String get chipDayOfYear => 'Día del año';
+
+  @override
+  String get chipUtcOffset => 'Desfase UTC';
+
+  @override
+  String get chipIanaZone => 'Zona horaria IANA';
+
+  @override
+  String get chipCoordinates => 'Coordenadas';
+
+  @override
+  String calendarWeekShort(int week) {
+    return 'Sem $week';
+  }
+
+  @override
+  String dayOfYearShort(int day) {
+    return 'Día $day';
+  }
+
+  @override
+  String get navClocks => 'Relojes';
+
+  @override
+  String get navCities => 'Ciudades';
+
+  @override
+  String get navSettings => 'Ajustes';
 }

@@ -1,7 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:world_clock_v2/models/backup.dart';
+import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
+import 'package:world_clock_v2/services/backup_service.dart';
 
 import '../helpers/test_app.dart';
 
@@ -105,5 +111,132 @@ void main() {
 
     expect(find.text('Unsaved changes'), findsOneWidget);
     expect(find.byType(SettingsPage), findsOneWidget);
+  });
+
+  testWidgets('exports a backup and shows confirmation', (tester) async {
+    Uint8List? savedBytes;
+    final backupService = BackupService(
+      appVersionLoader: () async => '1.14.0',
+      saveFile: ({required fileName, required bytes, dialogTitle}) async {
+        savedBytes = bytes;
+        return true;
+      },
+    );
+    final settings = await loadSettings();
+    await pumpPage(
+      tester,
+      SettingsPage(backupService: backupService),
+      settings: settings,
+    );
+
+    await tester.ensureVisible(find.text('Export backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export backup'));
+    await tester.pumpAndSettle();
+
+    expect(savedBytes, isNotNull);
+    expect(find.text('Backup exported'), findsOneWidget);
+  });
+
+  testWidgets('imports a backup after confirmation and updates settings',
+      (tester) async {
+    final backup = AppBackup(
+      appVersion: '1.14.0',
+      exportedAt: DateTime.utc(2026, 12, 14),
+      favorites: const [City.berlin],
+      currentCityIndex: 0,
+      customCities: const [],
+      settings: const BackupSettings(
+        themeMode: ThemeMode.dark,
+        useFahrenheit: true,
+        wttrServer: 'https://restored.example.org',
+      ),
+    );
+    final backupService = BackupService(
+      readFile: ({dialogTitle}) async =>
+          Uint8List.fromList(utf8.encode(backup.toJsonString())),
+    );
+    final settings = await loadSettings();
+    await pumpPage(
+      tester,
+      SettingsPage(backupService: backupService),
+      settings: settings,
+    );
+
+    await tester.ensureVisible(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import backup'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore backup?'), findsOneWidget);
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+
+    expect(settings.themeMode, ThemeMode.dark);
+    expect(settings.useFahrenheit, isTrue);
+    expect(settings.wttrServer, 'https://restored.example.org');
+    expect(find.text('Backup restored'), findsOneWidget);
+  });
+
+  testWidgets('shows an error dialog for an unsupported backup schema version',
+      (tester) async {
+    final futureJson = jsonEncode({
+      'format': AppBackup.formatId,
+      'schemaVersion': 99,
+      'data': {
+        'favorites': [City.berlin.toJson()],
+      },
+    });
+    final backupService = BackupService(
+      readFile: ({dialogTitle}) async =>
+          Uint8List.fromList(utf8.encode(futureJson)),
+    );
+    final settings = await loadSettings();
+    await pumpPage(
+      tester,
+      SettingsPage(backupService: backupService),
+      settings: settings,
+    );
+
+    await tester.ensureVisible(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import backup'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('schema v99'), findsOneWidget);
+  });
+
+  testWidgets('toggles configurable info chips and hides them when master off',
+      (tester) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, const SettingsPage(), settings: settings);
+
+    expect(find.widgetWithText(FilterChip, 'Calendar week'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'UTC offset'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'UTC offset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'UTC offset'));
+    await tester.pumpAndSettle();
+    expect(settings.showUtcOffset, isTrue);
+
+    await tester.ensureVisible(switchFor('Display more info on homescreen'));
+    await tester.pumpAndSettle();
+    await tester.tap(switchFor('Display more info on homescreen'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FilterChip), findsNothing);
+  });
+
+  testWidgets('embedded mode hides back button and floating action button',
+      (tester) async {
+    final settings = await loadSettings();
+    await pumpPage(
+      tester,
+      const SettingsPage(embedded: true),
+      settings: settings,
+    );
+
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
   });
 }

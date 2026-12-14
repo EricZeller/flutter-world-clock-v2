@@ -411,4 +411,94 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deviceTimeZone => 'Votre fuseau horaire';
+
+  @override
+  String get backupExport => 'Exporter la sauvegarde';
+
+  @override
+  String get backupExportSubtitle =>
+      'Enregistrer les villes et paramètres en fichier JSON';
+
+  @override
+  String get backupImport => 'Importer la sauvegarde';
+
+  @override
+  String get backupImportSubtitle =>
+      'Restaurer les villes et paramètres depuis un fichier JSON';
+
+  @override
+  String get backupExported => 'Sauvegarde exportée';
+
+  @override
+  String get backupExportFailed => 'Impossible d\'exporter la sauvegarde.';
+
+  @override
+  String get backupImportConfirmTitle => 'Restaurer la sauvegarde ?';
+
+  @override
+  String backupImportConfirmBody(int favorites, int custom) {
+    return 'Cela remplace vos favoris ($favorites), villes personnalisées ($custom) et paramètres actuels.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restaurer';
+
+  @override
+  String get backupRestored => 'Sauvegarde restaurée';
+
+  @override
+  String get backupInvalidFile =>
+      'Le fichier sélectionné n\'est pas une sauvegarde World Clock valide.';
+
+  @override
+  String backupUnsupportedVersion(int version) {
+    return 'Cette sauvegarde a été créée par une version plus récente de l\'application (schéma v$version). Veuillez d\'abord mettre à jour l\'application.';
+  }
+
+  @override
+  String get backupImportFailed =>
+      'Impossible de lire le fichier de sauvegarde.';
+
+  @override
+  String get chipSunTimes => 'Lever et coucher du soleil';
+
+  @override
+  String get chipMoonPhase => 'Phase de la lune';
+
+  @override
+  String get chipTimeDiff => 'Décalage horaire';
+
+  @override
+  String get chipCalendarWeek => 'Semaine';
+
+  @override
+  String get chipDayOfYear => 'Jour de l\'année';
+
+  @override
+  String get chipUtcOffset => 'Décalage UTC';
+
+  @override
+  String get chipIanaZone => 'Fuseau horaire IANA';
+
+  @override
+  String get chipCoordinates => 'Coordonnées';
+
+  @override
+  String calendarWeekShort(int week) {
+    return 'S$week';
+  }
+
+  @override
+  String dayOfYearShort(int day) {
+    return 'Jour $day';
+  }
+
+  @override
+  String get navClocks => 'Horloges';
+
+  @override
+  String get navCities => 'Villes';
+
+  @override
+  String get navSettings => 'Paramètres';
 }

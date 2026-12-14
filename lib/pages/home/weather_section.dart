@@ -44,6 +44,10 @@ class WeatherSection extends StatelessWidget {
         : formatWttrTime(report!.today!.sunset, use24hr: settings.use24hr);
     final moonPhase = report?.today?.moonPhase;
 
+    final showSunrise = settings.showSunTimes && sunrise != null;
+    final showSunset = settings.showSunTimes && sunset != null;
+    final showMoon = settings.showMoonPhase && moonPhase != null;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -102,8 +106,7 @@ class WeatherSection extends StatelessWidget {
               ),
             ],
           ),
-        if (settings.showMoreInfo &&
-            (sunrise != null || sunset != null || moonPhase != null))
+        if (settings.showMoreInfo && (showSunrise || showSunset || showMoon))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Wrap(
@@ -111,21 +114,21 @@ class WeatherSection extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (sunrise != null)
+                if (showSunrise)
                   Tooltip(
                     triggerMode: TooltipTriggerMode.tap,
                     message: l10n.sunrise,
                     child: InfoChip(
                         icon: Icons.wb_twilight_rounded, label: sunrise),
                   ),
-                if (sunset != null)
+                if (showSunset)
                   Tooltip(
                     triggerMode: TooltipTriggerMode.tap,
                     message: l10n.sunset,
                     child: InfoChip(
                         icon: Icons.nights_stay_rounded, label: sunset),
                   ),
-                if (moonPhase != null)
+                if (showMoon)
                   Tooltip(
                     triggerMode: TooltipTriggerMode.tap,
                     message: l10n.moonPhase,

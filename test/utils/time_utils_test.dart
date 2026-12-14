@@ -241,4 +241,45 @@ void main() {
       }
     });
   });
+
+  group('isoWeekNumber', () {
+    test('handles regular dates and Jan 1 / Dec 31 ISO edge cases', () {
+      expect(isoWeekNumber(DateTime.utc(2026, 1, 1)), 1);
+      expect(isoWeekNumber(DateTime.utc(2023, 1, 1)), 52);
+      expect(isoWeekNumber(DateTime.utc(2020, 12, 31)), 53);
+      expect(isoWeekNumber(DateTime.utc(2021, 1, 1)), 53);
+      expect(isoWeekNumber(DateTime.utc(2021, 1, 4)), 1);
+      expect(isoWeekNumber(DateTime.utc(2026, 12, 14)), 51);
+    });
+  });
+
+  group('dayOfYear', () {
+    test('counts 1-based days in normal and leap years', () {
+      expect(dayOfYear(DateTime.utc(2026, 1, 1)), 1);
+      expect(dayOfYear(DateTime.utc(2026, 3, 1)), 60);
+      expect(dayOfYear(DateTime.utc(2026, 12, 31)), 365);
+      expect(dayOfYear(DateTime.utc(2024, 3, 1)), 61);
+      expect(dayOfYear(DateTime.utc(2024, 12, 31)), 366);
+    });
+  });
+
+  group('liveUtcOffset', () {
+    test('formats live UTC offset including DST and half-hour zones', () {
+      expect(liveUtcOffset('Europe/Berlin', now: winter), 'UTC+01:00');
+      expect(liveUtcOffset('Europe/Berlin', now: summer), 'UTC+02:00');
+      expect(liveUtcOffset('America/New_York', now: winter), 'UTC-05:00');
+      expect(liveUtcOffset('Asia/Kolkata', now: winter), 'UTC+05:30');
+      expect(liveUtcOffset('Europe/London', now: winter), 'UTC+00:00');
+    });
+  });
+
+  group('formatCoordinates', () {
+    test('formats N/S and E/W with two decimal places', () {
+      expect(formatCoordinates(52.52, 13.406), '52.52° N, 13.41° E');
+      expect(formatCoordinates(-33.8688, 151.2093), '33.87° S, 151.21° E');
+      expect(formatCoordinates(40.7128, -74.006), '40.71° N, 74.01° W');
+      expect(formatCoordinates(-34.6037, -58.3816), '34.60° S, 58.38° W');
+      expect(formatCoordinates(0, 0), '0.00° N, 0.00° E');
+    });
+  });
 }

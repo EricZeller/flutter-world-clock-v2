@@ -68,6 +68,18 @@ class CityRepository {
     return (City city) => city.isCustom ? city : bundled[city] ?? city;
   }
 
+  /// Replaces bundled cities in [cities] with their current bundled version,
+  /// deduplicating while keeping order.
+  Future<List<City>> resolveCities(Iterable<City> cities) async {
+    final resolve = await _resolver();
+    final resolved = <City>[];
+    for (final city in cities) {
+      final current = resolve(city);
+      if (!resolved.contains(current)) resolved.add(current);
+    }
+    return resolved;
+  }
+
   /// The time zones of each country by ISO code, from the tz database.
   /// Loaded once, when the first custom city dialog opens.
   Future<Map<String, List<CountryZone>>> loadCountryZones() =>

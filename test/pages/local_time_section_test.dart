@@ -47,5 +47,26 @@ void main() {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
 
     expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+    expect(find.byIcon(Icons.calendar_today_outlined), findsNothing);
+  });
+
+  testWidgets('shows configurable info chips according to settings',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'showTimeDiff': false,
+      'showCalendarWeek': true,
+      'showDayOfYear': true,
+      'showUtcOffset': true,
+      'showIanaZone': true,
+      'showCoordinates': true,
+    });
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 12, 14, 12));
+
+    expect(find.byIcon(Icons.schedule_rounded), findsNothing);
+    expect(find.text('CW 51'), findsOneWidget);
+    expect(find.text('Day 348'), findsOneWidget);
+    expect(find.text('UTC+01:00'), findsOneWidget);
+    expect(find.text('Europe/Berlin'), findsOneWidget);
+    expect(find.text('52.52° N, 13.40° E'), findsOneWidget);
   });
 }

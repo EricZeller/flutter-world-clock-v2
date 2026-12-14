@@ -1,0 +1,236 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:world_clock_v2/models/backup.dart';
+import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/services/settings_provider.dart';
+
+void main() {
+  const tokyo = City(
+    name: 'Tokyo',
+    country: 'Japan',
+    timeZone: 'Asia/Tokyo',
+    flag: 'jp.webp',
+    utc: '+09:00',
+    weatherZone: 'Tokyo',
+    latitude: 35.6895,
+    longitude: 139.6917,
+    population: 13960000,
+    isCapital: true,
+  );
+
+  const customCity = City(
+    name: 'My Village',
+    country: 'Germany',
+    timeZone: 'Europe/Berlin',
+    flag: 'de.webp',
+    utc: '+01:00',
+    weatherZone: 'My Village',
+    isCustom: true,
+  );
+
+  AppBackup sampleBackup() => AppBackup(
+        appVersion: '1.14.0',
+        exportedAt: DateTime.utc(2026, 12, 14, 10, 30),
+        favorites: const [City.berlin, tokyo, customCity],
+        currentCityIndex: 1,
+        customCities: const [customCity],
+        settings: const BackupSettings(
+          themeMode: ThemeMode.dark,
+          useCustomColor: true,
+          colorIndex: 2,
+          use24hr: false,
+          showSeconds: false,
+          showSecondsLocal: true,
+          showMoreInfo: false,
+          showSunTimes: false,
+          showMoonPhase: false,
+          showTimeDiff: false,
+          showCalendarWeek: false,
+          showUtcOffset: true,
+          showIanaZone: true,
+          showDayOfYear: true,
+          showCoordinates: true,
+          useFahrenheit: true,
+          homeOverview: true,
+          wttrServer: 'https://weather.example.org',
+          widgetOpacity: 0.65,
+          widgetLayout: 'compact',
+        ),
+      );
+
+  test('round-trips through JSON without losing data', () {
+    final original = sampleBackup();
+    final encoded = original.toJsonString();
+    final decoded = AppBackup.fromJsonString(encoded);
+
+    expect(decoded.schemaVersion, AppBackup.currentSchemaVersion);
+    expect(decoded.appVersion, '1.14.0');
+    expect(decoded.exportedAt, DateTime.utc(2026, 12, 14, 10, 30));
+    expect(decoded.favorites, [City.berlin, tokyo, customCity]);
+    expect(decoded.currentCityIndex, 1);
+    expect(decoded.customCities, [customCity]);
+
+    expect(decoded.settings.themeMode, ThemeMode.dark);
+    expect(decoded.settings.useCustomColor, isTrue);
+    expect(decoded.settings.colorIndex, 2);
+    expect(decoded.settings.use24hr, isFalse);
+    expect(decoded.settings.showSeconds, isFalse);
+    expect(decoded.settings.showSecondsLocal, isTrue);
+    expect(decoded.settings.showMoreInfo, isFalse);
+    expect(decoded.settings.showSunTimes, isFalse);
+    expect(decoded.settings.showMoonPhase, isFalse);
+    expect(decoded.settings.showTimeDiff, isFalse);
+    expect(decoded.settings.showCalendarWeek, isFalse);
+    expect(decoded.settings.showUtcOffset, isTrue);
+    expect(decoded.settings.showIanaZone, isTrue);
+    expect(decoded.settings.showDayOfYear, isTrue);
+    expect(decoded.settings.showCoordinates, isTrue);
+    expect(decoded.settings.useFahrenheit, isTrue);
+    expect(decoded.settings.homeOverview, isTrue);
+    expect(decoded.settings.wttrServer, 'https://weather.example.org');
+    expect(decoded.settings.widgetOpacity, 0.65);
+    expect(decoded.settings.widgetLayout, 'compact');
+  });
+
+  test('ignores unknown keys for forward compatibility', () {
+    final json = sampleBackup().toJson();
+    json['futureRootField'] = {'enabled': true};
+    (json['data'] as Map<String, dynamic>)['groups'] = ['Work', 'Family'];
+    ((json['data'] as Map<String, dynamic>)['settings']
+        as Map<String, dynamic>)['analogClock'] = true;
+
+    final decoded = AppBackup.fromJsonString(jsonEncode(json));
+    expect(decoded.favorites.length, 3);
+    expect(decoded.settings.themeMode, ThemeMode.dark);
+  });
+
+  test('fills missing optional fields with defaults', () {
+    final minimal = {
+      'format': AppBackup.formatId,
+      'schemaVersion': 1,
+      'data': {
+        'favorites': [City.berlin.toJson()],
+      },
+    };
+
+    final decoded = AppBackup.fromJson(minimal);
+    expect(decoded.favorites, [City.berlin]);
+    expect(decoded.currentCityIndex, 0);
+    expect(decoded.customCities, isEmpty);
+    expect(decoded.settings.themeMode, ThemeMode.system);
+    expect(decoded.settings.use24hr, isTrue);
+    expect(decoded.settings.showSunTimes, isTrue);
+    expect(decoded.settings.showMoonPhase, isTrue);
+    expect(decoded.settings.showTimeDiff, isTrue);
+    expect(decoded.settings.showCalendarWeek, isTrue);
+    expect(decoded.settings.showUtcOffset, isFalse);
+    expect(decoded.settings.showIanaZone, isFalse);
+    expect(decoded.settings.showDayOfYear, isFalse);
+    expect(decoded.settings.showCoordinates, isFalse);
+    expect(decoded.settings.wttrServer, SettingsProvider.defaultWttrServer);
+    expect(decoded.settings.widgetOpacity, 0.8);
+    expect(decoded.settings.widgetLayout, 'detailed');
+  });
+
+  test('sanitizes out-of-range values and deduplicates favorites', () {
+    final raw = {
+      'format': AppBackup.formatId,
+      'schemaVersion': 1,
+      'data': {
+        'favorites': [
+          {...City.berlin.toJson(), 'flag': 'de.png'},
+          City.berlin.toJson(),
+        ],
+        'currentCityIndex': 99,
+        'settings': {
+          'themeMode': 'unknown',
+          'colorIndex': 999,
+          'wttrServer': 'not-a-valid-url',
+          'widget': {
+            'opacity': 5.0,
+            'layout': 'huge',
+          },
+        },
+      },
+    };
+
+    final decoded = AppBackup.fromJson(raw);
+    expect(decoded.favorites.length, 1);
+    expect(decoded.favorites.first.flag, 'de.webp');
+    expect(decoded.currentCityIndex, 0);
+    expect(decoded.settings.themeMode, ThemeMode.system);
+    expect(decoded.settings.colorIndex, SettingsProvider.defaultColorIndex);
+    expect(decoded.settings.wttrServer, SettingsProvider.defaultWttrServer);
+    expect(decoded.settings.widgetOpacity, 1.0);
+    expect(decoded.settings.widgetLayout, 'detailed');
+  });
+
+  test('rejects invalid JSON and non-object roots', () {
+    expect(
+      () => AppBackup.fromJsonString('{broken'),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidJson),
+      ),
+    );
+    expect(
+      () => AppBackup.fromJsonString('[1, 2, 3]'),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidJson),
+      ),
+    );
+  });
+
+  test('rejects wrong format or empty favorites', () {
+    expect(
+      () => AppBackup.fromJson({'format': 'other.app', 'schemaVersion': 1}),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidFormat),
+      ),
+    );
+    expect(
+      () => AppBackup.fromJson({
+        'format': AppBackup.formatId,
+        'schemaVersion': 1,
+        'data': {'favorites': []},
+      }),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidFormat),
+      ),
+    );
+  });
+
+  test('rejects newer unsupported schema versions with version number', () {
+    expect(
+      () => AppBackup.fromJson({
+        'format': AppBackup.formatId,
+        'schemaVersion': AppBackup.currentSchemaVersion + 1,
+        'data': {
+          'favorites': [City.berlin.toJson()],
+        },
+      }),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.unsupportedVersion)
+            .having(
+              (e) => e.schemaVersion,
+              'schemaVersion',
+              AppBackup.currentSchemaVersion + 1,
+            ),
+      ),
+    );
+  });
+
+  test('generates a cross-platform date-based file name', () {
+    final backup = sampleBackup();
+    expect(
+      backup.suggestedFileName,
+      matches(RegExp(r'^world-clock-backup-\d{4}-\d{2}-\d{2}\.json$')),
+    );
+  });
+}
