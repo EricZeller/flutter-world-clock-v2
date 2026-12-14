@@ -6,7 +6,10 @@ import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 
+import '../helpers/time_zones.dart';
+
 void main() {
+  setUpAll(initializeAppTimeZones);
   const tokyo = City(
     name: 'Tokyo',
     country: 'Japan',
@@ -232,5 +235,108 @@ void main() {
       backup.suggestedFileName,
       matches(RegExp(r'^world-clock-backup-\d{4}-\d{2}-\d{2}\.json$')),
     );
+  });
+
+  test('rejects unknown time zones', () {
+    expect(
+      () => AppBackup.fromJson({
+        'format': AppBackup.formatId,
+        'schemaVersion': 1,
+        'data': {
+          'favorites': [
+            {...City.berlin.toJson(), 'timeZone': 'Invalid/Zone'},
+          ],
+        },
+      }),
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidFormat),
+      ),
+    );
+  });
+
+  test('rejects flag paths with path traversal or separators', () {
+    for (final badFlag in ['../secret.webp', 'sub/de.webp', r'sub\de.webp']) {
+      expect(
+        () => AppBackup.fromJson({
+          'format': AppBackup.formatId,
+          'schemaVersion': 1,
+          'data': {
+            'favorites': [
+              {...City.berlin.toJson(), 'flag': badFlag},
+            ],
+          },
+        }),
+        throwsA(
+          isA<BackupException>()
+              .having((e) => e.error, 'error', BackupError.invalidFormat),
+        ),
+        reason: badFlag,
+      );
+    }
+  });
+
+  test('rejects out-of-range or non-finite coordinates', () {
+    for (final coords in [
+      {'latitude': 95, 'longitude': 13.4},
+      {'latitude': -91, 'longitude': 13.4},
+      {'latitude': 52.5, 'longitude': 185},
+      {'latitude': 52.5, 'longitude': -185},
+      {'latitude': double.nan, 'longitude': 13.4},
+    ]) {
+      expect(
+        () => AppBackup.fromJson({
+          'format': AppBackup.formatId,
+          'schemaVersion': 1,
+          'data': {
+            'favorites': [
+              {...City.berlin.toJson(), ...coords},
+            ],
+          },
+        }),
+        throwsA(
+          isA<BackupException>()
+              .having((e) => e.error, 'error', BackupError.invalidFormat),
+        ),
+        reason: coords.toString(),
+      );
+    }
+  });
+
+  test('adds favorite custom cities missing from customCities without duplicates', () {
+    const secondCustom = City(
+      name: 'Second Village',
+      country: 'Germany',
+      timeZone: 'Europe/Berlin',
+      flag: 'de.webp',
+      utc: '+01:00',
+      weatherZone: 'Second Village',
+      isCustom: true,
+    );
+
+    final decoded = AppBackup.fromJson({
+      'format': AppBackup.formatId,
+      'schemaVersion': 1,
+      'data': {
+        'favorites': [
+          City.berlin.toJson(),
+          customCity.toJson(),
+          secondCustom.toJson(),
+        ],
+        'customCities': [secondCustom.toJson()],
+      },
+    });
+
+    expect(decoded.customCities, [secondCustom, customCity]);
+
+    final minimalDecoded = AppBackup.fromJson({
+      'format': AppBackup.formatId,
+      'schemaVersion': 1,
+      'data': {
+        'favorites': [customCity.toJson()],
+      },
+    });
+
+    expect(minimalDecoded.customCities, [customCity]);
   });
 }

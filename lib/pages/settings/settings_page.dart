@@ -185,12 +185,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final settings = context.watch<SettingsProvider>();
     final colorScheme = Theme.of(context).colorScheme;
 
-    return PopScope(
-      canPop: !_isUnsaved(settings),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close(l10n);
-      },
-      child: Scaffold(
+    final scaffold = Scaffold(
         backgroundColor: colorScheme.surfaceContainer,
         appBar: AppBar(
           automaticallyImplyLeading: !widget.embedded,
@@ -445,7 +440,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 onPressed: () => _close(l10n),
                 child: Icon(Icons.check, semanticLabel: l10n.ok),
               ),
-      ),
+      );
+
+    if (widget.embedded) return scaffold;
+
+    return PopScope(
+      canPop: !_isUnsaved(settings),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close(l10n);
+      },
+      child: scaffold,
     );
   }
 }

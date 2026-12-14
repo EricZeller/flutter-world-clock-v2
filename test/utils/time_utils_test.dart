@@ -280,6 +280,7 @@ void main() {
       expect(formatCoordinates(40.7128, -74.006), '40.71° N, 74.01° W');
       expect(formatCoordinates(-34.6037, -58.3816), '34.60° S, 58.38° W');
       expect(formatCoordinates(0, 0), '0.00° N, 0.00° E');
+      expect(formatCoordinates(-0.001, -0.004), '0.00° N, 0.00° E');
     });
   });
 }

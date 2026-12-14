@@ -182,8 +182,10 @@ String liveUtcOffset(String timeZone, {DateTime? now}) {
 
 /// Formats geographic coordinates with 2 decimal places, e.g. `52.52° N, 13.41° E`.
 String formatCoordinates(double latitude, double longitude) {
-  final latDir = latitude >= 0 ? 'N' : 'S';
-  final lonDir = longitude >= 0 ? 'E' : 'W';
-  return '${latitude.abs().toStringAsFixed(2)}° $latDir, '
-      '${longitude.abs().toStringAsFixed(2)}° $lonDir';
+  final lat = (latitude * 100).round() / 100;
+  final lon = (longitude * 100).round() / 100;
+  final latDir = lat >= 0 ? 'N' : 'S';
+  final lonDir = lon >= 0 ? 'E' : 'W';
+  return '${lat.abs().toStringAsFixed(2)}° $latDir, '
+      '${lon.abs().toStringAsFixed(2)}° $lonDir';
 }

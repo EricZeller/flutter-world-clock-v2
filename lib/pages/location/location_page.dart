@@ -410,7 +410,9 @@ class _LocationPageState extends State<LocationPage> {
         l10n: l10n,
         colorScheme: colorScheme,
         isExpanded: isExpanded,
-        hasFloatingBar: widget.embedded && MediaQuery.sizeOf(context).width < 600,
+        hasFloatingBar: widget.embedded &&
+            MediaQuery.sizeOf(context).width < 600 &&
+            MediaQuery.viewInsetsOf(context).bottom == 0,
       ),
     );
   }

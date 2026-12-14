@@ -18,6 +18,8 @@ typedef BackupFileReader = Future<Uint8List?> Function({String? dialogTitle});
 
 /// Creates, exports, imports and restores [AppBackup] files.
 class BackupService {
+  static const maxBackupBytes = 5 * 1024 * 1024;
+
   BackupService({
     BackupFileSaver? saveFile,
     BackupFileReader? readFile,
@@ -78,6 +80,12 @@ class BackupService {
   Future<AppBackup?> pickBackup({String? dialogTitle}) async {
     final bytes = await _readFile(dialogTitle: dialogTitle);
     if (bytes == null) return null;
+    if (bytes.length > maxBackupBytes) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'Backup file is too large.',
+      );
+    }
 
     final String content;
     try {
@@ -137,6 +145,13 @@ class BackupService {
       allowedExtensions: ['json'],
     );
     if (file == null) return null;
+    final length = await file.length();
+    if (length != null && length > maxBackupBytes) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'Backup file is too large.',
+      );
+    }
     return file.readAsBytes();
   }
 }

@@ -156,4 +156,18 @@ void main() {
     expect(restored.single.flag, 'de.webp');
     expect(restored.single.utc, isNot('+99:00'));
   });
+
+  test('rejects oversized backup payloads', () async {
+    final service = BackupService(
+      readFile: ({dialogTitle}) async =>
+          Uint8List(BackupService.maxBackupBytes + 1),
+    );
+    expect(
+      service.pickBackup,
+      throwsA(
+        isA<BackupException>()
+            .having((e) => e.error, 'error', BackupError.invalidFormat),
+      ),
+    );
+  });
 }

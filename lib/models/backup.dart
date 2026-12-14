@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
@@ -307,7 +308,14 @@ class AppBackup {
       );
     }
 
-    final customCities = _parseCityList(data['customCities'], required: false);
+    final customCities = List<City>.of(
+      _parseCityList(data['customCities'], required: false),
+    );
+    for (final city in favorites) {
+      if (city.isCustom && !customCities.contains(city)) {
+        customCities.add(city);
+      }
+    }
 
     final rawIndex = data['currentCityIndex'];
     final currentCityIndex = rawIndex is int
@@ -412,13 +420,42 @@ class AppBackup {
         );
       }
     }
+    final flag = json['flag'] as String;
+    if (flag.contains('/') || flag.contains(r'\') || flag.contains('..')) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'Invalid flag path.',
+      );
+    }
+    final timeZone = json['timeZone'] as String;
+    if (tz.timeZoneDatabase.locations.isNotEmpty) {
+      try {
+        tz.getLocation(timeZone);
+      } on tz.LocationNotFoundException {
+        throw BackupException(
+          BackupError.invalidFormat,
+          details: 'Unknown time zone "$timeZone".',
+        );
+      }
+    }
+    final City city;
     try {
-      return City.fromJson(json);
+      city = City.fromJson(json);
     } catch (e) {
       throw BackupException(
         BackupError.invalidFormat,
         details: 'Invalid city entry: $e',
       );
     }
+    final lat = city.latitude;
+    final lon = city.longitude;
+    if ((lat != null && (!lat.isFinite || lat < -90 || lat > 90)) ||
+        (lon != null && (!lon.isFinite || lon < -180 || lon > 180))) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'Invalid coordinates.',
+      );
+    }
+    return city;
   }
 }

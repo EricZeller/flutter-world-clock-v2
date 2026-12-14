@@ -60,21 +60,31 @@ class _AppShellState extends State<AppShell> {
       key: _stackKey,
       index: _selectedTab,
       children: [
-        HomePage(
-          embedded: true,
-          reloadSignal: _reloadCounter,
+        TickerMode(
+          enabled: _selectedTab == 0,
+          child: HomePage(
+            embedded: true,
+            reloadSignal: _reloadCounter,
+          ),
         ),
-        LocationPage(
-          embedded: true,
-          onFavoritesChanged: _notifyReload,
-          reloadSignal: _citiesReloadCounter,
+        TickerMode(
+          enabled: _selectedTab == 1,
+          child: LocationPage(
+            embedded: true,
+            onFavoritesChanged: _notifyReload,
+            reloadSignal: _citiesReloadCounter,
+          ),
         ),
-        const SettingsPage(embedded: true),
+        TickerMode(
+          enabled: _selectedTab == 2,
+          child: const SettingsPage(embedded: true),
+        ),
       ],
     );
 
+    final Widget scaffold;
     if (useRail) {
-      return Scaffold(
+      scaffold = Scaffold(
         body: Row(
           children: [
             NavigationRail(
@@ -129,32 +139,44 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       );
+    } else {
+      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+      scaffold = Scaffold(
+        extendBody: true,
+        resizeToAvoidBottomInset: false,
+        body: pages,
+        bottomNavigationBar: keyboardOpen
+            ? null
+            : FloatingTabBar(
+                selectedIndex: _selectedTab,
+                onSelected: _selectTab,
+                items: [
+                  FloatingTabItem(
+                    icon: Icons.schedule_outlined,
+                    selectedIcon: Icons.schedule,
+                    label: l10n.navClocks,
+                  ),
+                  FloatingTabItem(
+                    icon: Icons.public_outlined,
+                    selectedIcon: Icons.public,
+                    label: l10n.navCities,
+                  ),
+                  FloatingTabItem(
+                    icon: Icons.settings_outlined,
+                    selectedIcon: Icons.settings,
+                    label: l10n.navSettings,
+                  ),
+                ],
+              ),
+      );
     }
 
-    return Scaffold(
-      extendBody: true,
-      body: pages,
-      bottomNavigationBar: FloatingTabBar(
-        selectedIndex: _selectedTab,
-        onSelected: _selectTab,
-        items: [
-          FloatingTabItem(
-            icon: Icons.schedule_outlined,
-            selectedIcon: Icons.schedule,
-            label: l10n.navClocks,
-          ),
-          FloatingTabItem(
-            icon: Icons.public_outlined,
-            selectedIcon: Icons.public,
-            label: l10n.navCities,
-          ),
-          FloatingTabItem(
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings,
-            label: l10n.navSettings,
-          ),
-        ],
-      ),
+    return PopScope(
+      canPop: _selectedTab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedTab != 0) _selectTab(0);
+      },
+      child: scaffold,
     );
   }
 }
