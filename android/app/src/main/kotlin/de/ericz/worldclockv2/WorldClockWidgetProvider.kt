@@ -51,9 +51,9 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                 val timeZone = cityValue("timeZone", "Europe/Berlin")
 
                 // Settings
-                val widgetOpacity = getFloatPreference(data, "widgetOpacity", 0.8f)
+                val widgetOpacity = data.widgetOpacity()
                 val widgetLayout = data.getString("widgetLayout", "detailed")
-                val use24Hour = getBooleanPreference(data, "use24hr", true)
+                val use24Hour = data.use24Hour()
 
                 // Colors
                 val bgColorStr = data.getString("bgColor", "#042c4d")
@@ -287,33 +287,6 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             cities.opt(oldId.toString())?.let { result.put(newId.toString(), it) }
         }
         prefs.edit().putString(FLUTTER_WIDGET_CITIES, result.toString()).apply()
-    }
-
-    private fun getFloatPreference(
-        data: android.content.SharedPreferences,
-        key: String,
-        defaultValue: Float
-    ): Float {
-        return when (val value = data.all[key]) {
-            is Float -> value
-            is Double -> value.toFloat()
-            is Long -> value.toFloat()
-            is Int -> value.toFloat()
-            is String -> value.toFloatOrNull() ?: defaultValue
-            else -> defaultValue
-        }.coerceIn(0.1f, 1f)
-    }
-
-    private fun getBooleanPreference(
-        data: android.content.SharedPreferences,
-        key: String,
-        defaultValue: Boolean
-    ): Boolean {
-        return when (val value = data.all[key]) {
-            is Boolean -> value
-            is String -> value.toBooleanStrictOrNull() ?: defaultValue
-            else -> defaultValue
-        }
     }
 
     /**

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Uhrzeit und Wetter deiner Stadt</string>
+    <string name="widget_list_name">Favoriten</string>
+    <string name="widget_list_description">Uhrzeit in bis zu fünf deiner Favoriten</string>
 </resources>

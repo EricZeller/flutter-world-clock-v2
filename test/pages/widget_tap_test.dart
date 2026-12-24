@@ -169,5 +169,8 @@ void main() {
     expect(await cityOf('worldclock://widget/7'), tokyo,
         reason: 'a widget without its own city shows the first favorite');
     expect(await cityOf(''), tokyo);
+    expect(await cityOf('worldclock://favorite/1'), City.berlin);
+    expect(await cityOf('worldclock://favorite/9'), tokyo,
+        reason: 'the list is older than the favorites');
   });
 }
