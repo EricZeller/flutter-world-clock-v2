@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -869,6 +870,101 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pumpShell(tester, logicalSize: phone);
     expect(find.textContaining('closed during the last export'), findsNothing);
+  });
+
+  group('scrolling', () {
+    final cities = [
+      City.berlin,
+      for (var i = 10; i < 40; i++)
+        City(
+          name: 'City $i',
+          country: 'Country',
+          timeZone: 'Europe/Berlin',
+          flag: 'de.webp',
+          utc: '+02:00',
+          weatherZone: 'City $i',
+        ),
+    ];
+
+    Future<void> tapStatusBar(WidgetTester tester) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/status_bar',
+        const JSONMethodCodec()
+            .encodeMethodCall(const MethodCall('handleScrollToTop')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    ScrollPosition positionIn(WidgetTester tester, Type page, Type scrollView) =>
+        tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.descendant(
+                      of: find.byType(page),
+                      matching: find.byType(scrollView),
+                    ),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+
+    for (final (name, size) in [
+      ('phone', const Size(480, 480)),
+      ('rail', const Size(700, 480)),
+      ('split view', const Size(1024, 480)),
+    ]) {
+      testWidgets('$name: a tap on the status bar scrolls the shown tab only',
+          (tester) async {
+        tester.view.padding = const FakeViewPadding(top: 40);
+        await pumpShell(tester,
+            logicalSize: size, cities: FakeCityRepository(cities));
+        ScrollPosition clocks() =>
+            positionIn(tester, CityPage, SingleChildScrollView);
+        ScrollPosition list() =>
+            positionIn(tester, LocationPage, CustomScrollView);
+        ScrollPosition settings() =>
+            positionIn(tester, SettingsPage, SingleChildScrollView);
+
+        clocks().jumpTo(50);
+        await openTab(tester, 'Settings');
+        settings().jumpTo(100);
+        await openTab(tester, 'Cities');
+        list().jumpTo(200);
+        await tester.pumpAndSettle();
+
+        await tapStatusBar(tester);
+        expect(list().pixels, 0);
+        await openTab(tester, 'Settings');
+        expect(settings().pixels, 100);
+        await openTab(tester, 'Clocks');
+        expect(clocks().pixels, 50);
+
+        await tapStatusBar(tester);
+        expect(clocks().pixels, 0);
+        await openTab(tester, 'Settings');
+        expect(settings().pixels, 100);
+        await tapStatusBar(tester);
+        expect(settings().pixels, 0);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    testWidgets('beside the rail a checked city keeps its place',
+        (tester) async {
+      await pumpShell(tester,
+          logicalSize: tablet, cities: FakeCityRepository(cities));
+      await openTab(tester, 'Cities');
+      positionIn(tester, LocationPage, CustomScrollView).jumpTo(400);
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(CheckboxListTile, 'City 14');
+      final before = tester.getTopLeft(tile).dy;
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(tile).value, isTrue);
+      expect(tester.getTopLeft(tile).dy, moreOrLessEquals(before, epsilon: 1));
+    });
   });
 
   group('nothing covers anything', () {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
+import 'package:world_clock_v2/pages/location/anchored_scroll_controller.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_widgets.dart';
@@ -36,6 +37,9 @@ class _AppShellState extends State<AppShell> {
   /// keeps cities that are gone.
   int _restores = 0;
 
+  final _citiesScrollController = AnchoredScrollController();
+  final _settingsScrollController = ScrollController();
+
   final GlobalKey _stackKey = GlobalKey();
   final _settingsKey = GlobalKey<SettingsPageState>();
   late final AppLifecycleListener _lifecycle;
@@ -52,6 +56,8 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _lifecycle.dispose();
     _reloadCounter.dispose();
+    _citiesScrollController.dispose();
+    _settingsScrollController.dispose();
     super.dispose();
   }
 
@@ -89,13 +95,25 @@ class _AppShellState extends State<AppShell> {
     if (_selectedTab == 0) _reloadEditedFavorites();
   }
 
+  /// Each tab has its own, so a tap on the iOS status bar scrolls only the
+  /// shown one. The clocks keep the one of the route, which the keyboard
+  /// scrolls while nothing has the focus.
+  ScrollController _scrollControllerOf(int tab) => switch (tab) {
+        0 => PrimaryScrollController.of(context),
+        1 => _citiesScrollController,
+        _ => _settingsScrollController,
+      };
+
   /// One page of the stack. Each has its own messenger, so a message shows
   /// up above the buttons of its page and stays there.
   Widget _tab(int index, Widget page) {
     if (!_openedTabs.contains(index)) return const SizedBox.shrink();
     return TickerMode(
       enabled: _selectedTab == index,
-      child: ScaffoldMessenger(child: page),
+      child: PrimaryScrollController(
+        controller: _scrollControllerOf(index),
+        child: ScaffoldMessenger(child: page),
+      ),
     );
   }
 
@@ -124,6 +142,7 @@ class _AppShellState extends State<AppShell> {
             key: ValueKey(_restores),
             embedded: true,
             onFavoritesChanged: _onFavoritesChanged,
+            scrollController: _citiesScrollController,
           ),
         ),
         _tab(
@@ -253,7 +272,13 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _selectedTab != 0) _selectTab(0);
       },
-      child: scaffold,
+      // Beside the rail only the scaffold of the shell gets a tap on the
+      // status bar. The rail itself does not scroll with the page.
+      child: PrimaryScrollController(
+        controller: _scrollControllerOf(_selectedTab),
+        automaticallyInheritForPlatforms: const {},
+        child: scaffold,
+      ),
     );
   }
 }

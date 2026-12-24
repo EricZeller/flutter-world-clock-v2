@@ -23,6 +23,7 @@ class LocationPage extends StatefulWidget {
     this.deviceOffset = deviceTimeZoneOffset,
     this.embedded = false,
     this.onFavoritesChanged,
+    this.scrollController,
   });
 
   /// The UTC offset of the device's time zone at an instant, by which its
@@ -34,6 +35,10 @@ class LocationPage extends StatefulWidget {
 
   /// Called after favorites or custom cities are persisted.
   final VoidCallback? onFavoritesChanged;
+
+  /// Scrolls the list of cities, one of its own by default. The [AppShell]
+  /// passes one to scroll the list from its own scaffold.
+  final AnchoredScrollController? scrollController;
 
   @override
   State<LocationPage> createState() => _LocationPageState();
@@ -48,7 +53,8 @@ class _LocationPageState extends State<LocationPage> {
   String _query = '';
   CitySort _sort = CitySort.city;
   bool _showMap = false;
-  final _scrollController = AnchoredScrollController();
+  late final _scrollController =
+      widget.scrollController ?? AnchoredScrollController();
 
   // The field is built anew when the layout changes and must keep its text.
   final _searchController = TextEditingController();
@@ -78,7 +84,7 @@ class _LocationPageState extends State<LocationPage> {
     // this one returns to, where its button would act on a disposed state.
     _mapSnackBar?.close();
     _lifecycle.dispose();
-    _scrollController.dispose();
+    if (widget.scrollController == null) _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
