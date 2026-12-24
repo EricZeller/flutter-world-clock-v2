@@ -295,6 +295,75 @@ void main() {
     expect(painter(), isNot(same(last)));
   });
 
+  testWidgets('keeps the zoom and the place when its size changes',
+      (tester) async {
+    await pumpMap(tester, City.berlin);
+    final controller = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    // Tokyo in the middle, six times as big.
+    Offset tokyoOnMap() => MapProjection(tester.getSize(_land))
+        .project(cityPosition(tokyo));
+    final middle = tester.view.physicalSize.center(Offset.zero);
+    controller.value =
+        Matrix4.translationValues(middle.dx, middle.dy, 0)
+          ..scaleByDouble(6, 6, 1, 1)
+          ..translateByDouble(-tokyoOnMap().dx, -tokyoOnMap().dy, 0, 1);
+    await tester.pump();
+
+    for (final size in const [Size(400, 480), Size(401, 480), Size(900, 700)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(6, 0.001));
+      final shown = MatrixUtils.transformPoint(controller.value, tokyoOnMap());
+      expect((shown - size.center(Offset.zero)).distance, lessThan(1),
+          reason: '$size');
+    }
+  });
+
+  testWidgets('taps go through cities at the same place in turn',
+      (tester) async {
+    final kassel = _city('Kassel', 'Europe/Berlin');
+    final fulda = _city('Fulda', 'Europe/Berlin');
+    City? tapped;
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => WorldMap(
+          cities: [kassel, fulda],
+          selectedCities: [kassel],
+          highlighted: tapped,
+          onCityTap: (city) => setState(() => tapped = city),
+        ),
+      ),
+    ));
+
+    final names = <String>[];
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(
+          Offset(viewport.width / 2, _screenY(tester, kassel)));
+      await tester.pumpAndSettle();
+      names.add(tapped!.name);
+    }
+    expect(names, ['Kassel', 'Fulda', 'Kassel']);
+  });
+
+  testWidgets('a name at the right edge is left of its marker',
+      (tester) async {
+    await pumpMap(tester, funafuti);
+    final markers = find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is MarkerPainter);
+
+    expect(
+        markers,
+        paints
+          ..something((method, arguments) =>
+              method == #drawRRect && (arguments.first as RRect).right < 0));
+  });
+
   testWidgets('wide screens never crash while centering', (tester) async {
     // At this width the map rounds to a hair narrower than the screen.
     tester.view.physicalSize = const Size(3120, 900);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -743,6 +744,22 @@ void main() {
       expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt(CityRepository.currentIndexKey), 1);
+    });
+
+    testWidgets('the mouse and the dots change the city as well',
+        (tester) async {
+      await FakeCityRepository().saveFavorites([City.berlin, tokyo]);
+      await pumpPage(tester, const HomePage(), settings: await loadSettings());
+
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000,
+          deviceKind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Tokyo'), findsOneWidget);
+
+      await tester.tap(find.byType(AnimatedContainer).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Berlin'), findsOneWidget);
+      expect(await CityRepository().loadCurrentIndex(), 0);
     });
 
     testWidgets('the overview lists all cities and opens the tapped one',

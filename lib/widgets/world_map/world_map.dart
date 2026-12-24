@@ -122,15 +122,40 @@ class _WorldMapState extends State<WorldMap> {
     final point = MapProjection(
       mapSize,
     ).project(cityPosition(widget.selectedCities.first));
+    _centerOn(point, 1, viewport, mapSize);
+  }
+
+  /// Keeps the zoom and the place in the middle when the size of the map
+  /// changes, such as with the keyboard or the window.
+  void _keepCenter(Size from, Size to) {
+    if (from.isEmpty || to.isEmpty) return;
+    final before = mapSizeFor(from);
+    final after = mapSizeFor(to);
+    final middle = _controller.toScene(from.center(Offset.zero));
+    _centerOn(
+      Offset(
+        middle.dx / before.width * after.width,
+        middle.dy / before.height * after.height,
+      ),
+      _controller.value.getMaxScaleOnAxis(),
+      to,
+      after,
+    );
+  }
+
+  /// Shows [point] of the map in the middle of [viewport], or as close to it
+  /// as its edges allow.
+  void _centerOn(Offset point, double scale, Size viewport, Size mapSize) {
     // math.min: rounding can make the map a hair narrower than the viewport,
     // and clamp() throws if its lower limit ends up above the upper one.
-    final dx = (viewport.width / 2 - point.dx)
-        .clamp(math.min(0.0, viewport.width - mapSize.width), 0.0)
+    final dx = (viewport.width / 2 - point.dx * scale)
+        .clamp(math.min(0.0, viewport.width - mapSize.width * scale), 0.0)
         .toDouble();
-    final dy = (viewport.height / 2 - point.dy)
-        .clamp(math.min(0.0, viewport.height - mapSize.height), 0.0)
+    final dy = (viewport.height / 2 - point.dy * scale)
+        .clamp(math.min(0.0, viewport.height - mapSize.height * scale), 0.0)
         .toDouble();
-    _controller.value = Matrix4.translationValues(dx, dy, 0);
+    _controller.value = Matrix4.translationValues(dx, dy, 0)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   @override
@@ -140,15 +165,15 @@ class _WorldMapState extends State<WorldMap> {
       builder: (context, constraints) {
         final viewport = constraints.biggest;
         final mapSize = mapSizeFor(viewport);
-        if (viewport != _viewport) {
-          final isFirstLayout = _viewport == null;
+        final previous = _viewport;
+        if (viewport != previous) {
           _viewport = viewport;
-          if (isFirstLayout) {
+          if (previous == null) {
             // Nothing listens to the controller yet, so it can be set now.
             _centerOnSelectedCity(viewport, mapSize);
           } else {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _centerOnSelectedCity(viewport, mapSize);
+              if (mounted) _keepCenter(previous, viewport);
             });
           }
         }
@@ -203,11 +228,13 @@ class _WorldMapState extends State<WorldMap> {
     );
   }
 
-  /// The drawn marker closest to [position] within [tapRadius], if any.
+  /// The drawn marker closest to [position] within [tapRadius], if any. Of
+  /// several at the same place, such as custom cities of one time zone, the
+  /// one after the city last tapped.
   @visibleForTesting
   City? nearestCity(Offset position, Size mapSize) {
     final projection = MapProjection(mapSize);
-    City? nearest;
+    var nearest = <City>[];
     var distance = tapRadius / _scale;
     for (final city in widget.cities) {
       if (!isMarkerVisible(
@@ -220,11 +247,16 @@ class _WorldMapState extends State<WorldMap> {
       }
       final current =
           (projection.project(cityPosition(city)) - position).distance;
-      if (current < distance) {
+      if (nearest.isNotEmpty && current == distance) {
+        nearest.add(city);
+      } else if (current < distance) {
         distance = current;
-        nearest = city;
+        nearest = [city];
       }
     }
-    return nearest;
+    if (nearest.isEmpty) return null;
+    final last = widget.highlighted;
+    final next = last == null ? 0 : nearest.indexOf(last) + 1;
+    return nearest[next % nearest.length];
   }
 }

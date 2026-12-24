@@ -62,18 +62,39 @@ String foldForSearch(String text, {bool german = false}) {
 /// umlauts are added a second time spelled out, so `Muenchen` finds
 /// `München` just like `Munchen` and `münchen` do.
 String searchTextOf(Iterable<String> parts) {
-  final text = parts.where((part) => part.isNotEmpty).join(' ');
+  final text =
+      _withoutPunctuation(parts.where((part) => part.isNotEmpty).join(' '));
   final folded = foldForSearch(text);
   final german = foldForSearch(text, german: true);
   return german == folded ? folded : '$folded $german';
 }
 
+/// `New-York`, `Berlin, Germany` and `Washington, D.C.` are searched as they
+/// are spoken. Sorting does not leave these out.
+String _withoutPunctuation(String text) =>
+    text.replaceAll(RegExp('[,-]'), ' ').replaceAll('.', '');
+
+/// What is typed instead of a name, and the name it stands for. Such a short
+/// word only counts as a whole: `usa` is also in Jerusalem.
+const _abbreviations = {
+  'usa': 'united states',
+  'us': 'united states',
+  'uk': 'united kingdom',
+  'uae': 'united arab emirates',
+  'st': 'saint',
+};
+
 /// Whether [searchText] of [searchTextOf] contains every word of [query],
 /// ignoring case and diacritics. An empty query matches everything.
-bool matchesSearch(String searchText, String query) => foldForSearch(query)
+bool matchesSearch(String searchText, String query) =>
+    foldForSearch(_withoutPunctuation(query))
     .split(' ')
     .where((word) => word.isNotEmpty)
-    .every(searchText.contains);
+    .every((word) => switch (_abbreviations[word]) {
+          null => searchText.contains(word),
+          final name =>
+            searchText.contains(name) || ' $searchText '.contains(' $word '),
+        });
 
 /// Orders names alphabetically, ignoring case and diacritics, so that
 /// `Österreich` comes before `Polen` rather than after `Zypern`.

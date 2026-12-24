@@ -98,7 +98,7 @@ void main() {
 
   group('searchText', () {
     test('finds a city by its names and countries', () {
-      final text = german.searchText(munich, now: DateTime.utc(2026, 12, 24));
+      final text = german.searchText(munich);
       for (final query in [
         'munich',
         'München',
@@ -106,7 +106,6 @@ void main() {
         'germany',
         'deutschland',
         'europe/berlin',
-        '+01:00',
       ]) {
         expect(matchesSearch(text, query), isTrue, reason: query);
       }
