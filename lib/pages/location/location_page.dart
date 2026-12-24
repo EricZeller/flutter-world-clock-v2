@@ -6,6 +6,7 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/location/anchored_scroll_controller.dart';
 import 'package:world_clock_v2/pages/location/city_tile.dart';
 import 'package:world_clock_v2/pages/location/custom_city_dialog.dart';
+import 'package:world_clock_v2/pages/location/rename_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/sort_menu.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
@@ -214,6 +215,26 @@ class _LocationPageState extends State<LocationPage> {
     _persistFavorites();
   }
 
+  /// Gives a bundled city a name of the user's own. A custom city has one
+  /// already, which is edited along with the rest of it.
+  Future<void> _editFavorite(City city) async {
+    final custom = _cities.where((item) => city.isCustom && item == city);
+    if (custom.isNotEmpty) return _editCustomCity(editing: custom.first);
+    final name = await showRenameCityDialog(context, city);
+    if (name == null || !mounted) return;
+    final cityName = PlaceNames.of(context).cityName(city);
+    final renamed =
+        city.withLabel(name.isEmpty || name == cityName ? null : name);
+    setState(() {
+      _favorites = [
+        for (final item in _favorites) item == city ? renamed : item,
+      ];
+    });
+    await _repository.saveFavorites(_favorites);
+    await _repository.replaceWidgetCity(city, renamed);
+    widget.onFavoritesChanged?.call();
+  }
+
   Future<void> _editCustomCity({City? editing}) async {
     final countryZones = await _repository.loadCountryZones();
     // Another tab may have been opened meanwhile, which turns the tickers of
@@ -355,6 +376,7 @@ class _LocationPageState extends State<LocationPage> {
                     key: ValueKey(_favorites[index]),
                     city: _favorites[index],
                     index: index,
+                    onEdit: () => _editFavorite(_favorites[index]),
                     onRemove: () => _toggleFavorite(_favorites[index]),
                   ),
                 ),

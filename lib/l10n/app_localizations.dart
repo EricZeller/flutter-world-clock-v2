@@ -518,6 +518,18 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get edit;
 
+  /// No description provided for @ownName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own name'**
+  String get ownName;
+
+  /// No description provided for @ownNameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to show {city}.'**
+  String ownNameHelp(String city);
+
   /// No description provided for @delete.
   ///
   /// In en, this message translates to:

@@ -69,6 +69,8 @@
   "cancel": "Cancelar",
   "editCustomCity": "Editar cidade personalizada",
   "edit": "Editar",
+  "ownName": "Nome personalizado",
+  "ownNameHelp": "Deixe em branco para mostrar {city}.",
   "delete": "Excluir",
   "@searchHint": {
     "placeholders": {

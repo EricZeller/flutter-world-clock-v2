@@ -138,6 +138,29 @@ void main() {
     expect(favorites.last.isCustom, isTrue);
   });
 
+  test('a city keeps the name the user gave it with the current data',
+      () async {
+    final chicago = (await repository.loadBundledCities()).singleWhere(
+      (city) => city.name == 'Chicago',
+    );
+    final stale = {...chicago.toJson(), 'utc': '-06:00', 'label': 'Mama'};
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: jsonEncode([stale]),
+      CityRepository.widgetCitiesKey: jsonEncode({'3': stale}),
+    });
+
+    for (final city in [
+      (await repository.loadFavorites()).single,
+      (await repository.loadWidgetCities())[3]!,
+      (await repository.resolveCities([City.fromJson(stale)])).single,
+    ]) {
+      expect(city.label, 'Mama');
+      expect(city.utc, '-05:00');
+      expect(city.population, chicago.population);
+    }
+    expect(chicago.label, isNull);
+  });
+
   test('keeps stored cities that are no longer bundled', () async {
     const gone = City(
       name: 'Atlantis',

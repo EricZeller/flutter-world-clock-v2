@@ -33,9 +33,13 @@ class PlaceNames {
     return countryNames[languageCode]?[code] ?? city.country;
   }
 
-  /// The name [city] is shown with: München for Munich in German. A custom
-  /// city is shown as it was entered.
-  String name(City city) => city.isCustom
+  /// The name [city] is shown with: the one the user gave it, or else its
+  /// [cityName].
+  String name(City city) => city.label ?? cityName(city);
+
+  /// The name of [city] itself: München for Munich in German. A custom city
+  /// is called as it was entered.
+  String cityName(City city) => city.isCustom
       ? city.name
       : cityNames[languageCode]?[key(city)] ?? city.name;
 
@@ -46,12 +50,13 @@ class PlaceNames {
       '${city.name}|${CountryZone.countryCode(city.flag)}';
 
   /// The country and current offset shown below a city, such as
-  /// `Deutschland, UTC+01:00` in winter.
-  String details(City city, {DateTime? now}) {
-    final country = this.country(city);
-    return '${country.isEmpty ? '' : '$country, '}'
-        '${liveUtcOffset(city.timeZone, now: now)}';
-  }
+  /// `Deutschland, UTC+01:00` in winter. A city the user gave a name comes
+  /// with its own: `Toronto, Kanada, UTC-05:00` below `Mama`.
+  String details(City city, {DateTime? now}) => [
+        if (city.label != null) cityName(city),
+        country(city),
+        liveUtcOffset(city.timeZone, now: now),
+      ].where((part) => part.isNotEmpty).join(', ');
 
   /// Other names of the bundled [city] in the language, such as München for
   /// Munich. A custom city is only found by its own name.

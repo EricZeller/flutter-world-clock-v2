@@ -85,6 +85,18 @@ void main() {
       expect(restored.isCustom, isTrue);
     });
 
+    test('keeps the name the user gave it, which does not identify it', () {
+      final city = City.berlin.withLabel('Oma');
+      final restored = City.fromJson(city.toJson());
+
+      expect(restored.label, 'Oma');
+      expect(restored.name, 'Berlin');
+      expect(restored, equals(City.berlin));
+      expect(restored.hashCode, City.berlin.hashCode);
+      expect(restored.withLabel(null).toJson(), City.berlin.toJson(),
+          reason: 'nothing else is lost or stored');
+    });
+
     test('compares by identity fields, not by reference', () {
       final restored = City.fromJson(City.berlin.toJson());
       const custom = City(

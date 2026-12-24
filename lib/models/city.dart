@@ -16,6 +16,9 @@ class City {
   final bool isCapital;
   final bool isCustom;
 
+  /// The name the user gave a favorite, shown instead of [name].
+  final String? label;
+
   const City({
     required this.name,
     required this.country,
@@ -28,6 +31,7 @@ class City {
     this.population,
     this.isCapital = false,
     this.isCustom = false,
+    this.label,
   });
 
   /// City shown when nothing has been selected yet.
@@ -53,6 +57,7 @@ class City {
       if (population != null) 'population': population,
       if (isCapital) 'capital': true,
       'isCustom': isCustom,
+      if (label != null) 'label': label,
     };
   }
 
@@ -69,8 +74,25 @@ class City {
       population: (json['population'] as num?)?.toInt(),
       isCapital: json['capital'] == true,
       isCustom: json['isCustom'] == true,
+      label: json['label'],
     );
   }
+
+  /// This city with another [label], or without one.
+  City withLabel(String? label) => City(
+        name: name,
+        country: country,
+        timeZone: timeZone,
+        flag: flag,
+        utc: utc,
+        weatherZone: weatherZone,
+        latitude: latitude,
+        longitude: longitude,
+        population: population,
+        isCapital: isCapital,
+        isCustom: isCustom,
+        label: label,
+      );
 
   /// Maps a stored flag file name to the bundled flag asset.
   ///

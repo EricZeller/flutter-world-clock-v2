@@ -231,6 +231,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edit => 'Edit';
 
   @override
+  String get ownName => 'Your own name';
+
+  @override
+  String ownNameHelp(String city) {
+    return 'Leave empty to show $city.';
+  }
+
+  @override
   String get delete => 'Delete';
 
   @override

@@ -233,6 +233,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get edit => 'Modifier';
 
   @override
+  String get ownName => 'Nom personnalisé';
+
+  @override
+  String ownNameHelp(String city) {
+    return 'Laissez vide pour afficher $city.';
+  }
+
+  @override
   String get delete => 'Supprimer';
 
   @override

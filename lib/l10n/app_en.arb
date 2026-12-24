@@ -83,6 +83,15 @@
   "cancel": "Cancel",
   "editCustomCity": "Edit custom city",
   "edit": "Edit",
+  "ownName": "Your own name",
+  "ownNameHelp": "Leave empty to show {city}.",
+  "@ownNameHelp": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
   "delete": "Delete",
   "@searchHint": {
     "placeholders": {
