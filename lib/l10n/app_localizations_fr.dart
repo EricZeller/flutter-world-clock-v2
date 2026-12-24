@@ -29,16 +29,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get loading => 'Chargement...';
+  String get weatherLoading => 'Chargement...';
 
   @override
-  String get weatherLoading => '🛰️ Chargement...';
+  String get connectionError => 'Erreur de connexion';
 
   @override
-  String get connectionError => '🛜 Erreur de connexion';
-
-  @override
-  String get apiError => '🛜 Impossible de se connecter à l\'API';
+  String get apiError => 'Météo indisponible';
 
   @override
   String get searchCity => 'Rechercher une ville';
@@ -227,6 +224,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cancel => 'Annuler';
 
   @override
+  String linkFailed(String url) {
+    return 'Impossible d\'ouvrir $url';
+  }
+
+  @override
   String get editCustomCity => 'Modifier la ville personnalisée';
 
   @override
@@ -320,6 +322,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chanceOfRain => 'Risque de pluie';
+
+  @override
+  String weatherFor(String place) {
+    return 'Météo pour $place';
+  }
 
   @override
   String get chanceOfSnow => 'Risque de neige';
@@ -485,6 +492,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String backupImportServer(String server) {
     return 'Le serveur wttr.in devient $server.';
   }
+
+  @override
+  String get backupImportWidgets =>
+      'Les villes choisies pour certains widgets ne font pas partie de la sauvegarde.';
 
   @override
   String get backupRestoreAction => 'Restaurer';

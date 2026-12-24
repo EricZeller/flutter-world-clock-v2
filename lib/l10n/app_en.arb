@@ -13,10 +13,9 @@
       }
     }
   },
-  "loading": "Loading...",
-  "weatherLoading": "🛰️ Loading...",
-  "connectionError": "🛜 Connection error",
-  "apiError": "🛜 Couldn't connect to API",
+  "weatherLoading": "Loading...",
+  "connectionError": "Connection error",
+  "apiError": "Weather unavailable",
   "searchCity": "Search for city",
   "aboutThisApp": "About this app",
   "license": "License",
@@ -81,6 +80,14 @@
   "customCityOfflineHint": "Time works offline. Weather may be unavailable if wttr.in does not know this city.",
   "add": "Add",
   "cancel": "Cancel",
+  "linkFailed": "Could not open {url}",
+  "@linkFailed": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "editCustomCity": "Edit custom city",
   "edit": "Edit",
   "ownName": "Your own name",
@@ -143,6 +150,14 @@
   "humidity": "Humidity",
   "wind": "Wind",
   "chanceOfRain": "Chance of rain",
+  "weatherFor": "Weather for {place}",
+  "@weatherFor": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
   "chanceOfSnow": "Chance of snow",
   "uvIndex": "UV index",
   "uvIndexValue": "UV {index} · {risk}",
@@ -287,6 +302,7 @@
     }
   },
   "backupImportServer": "The wttr.in server changes to {server}.",
+  "backupImportWidgets": "Cities chosen for single widgets are not part of a backup.",
   "@backupImportServer": {
     "placeholders": {
       "server": {

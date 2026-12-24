@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -54,14 +55,14 @@ class SettingsPageState extends State<SettingsPage> {
   bool get _hasUnsavedServer => _isUnsaved(context.read<SettingsProvider>());
 
   bool _isUnsaved(SettingsProvider settings) =>
-      settings.wttrServer != _urlController.text;
+      settings.wttrServer != _urlController.text.trim();
 
   void _saveUrl(AppLocalizations l10n) {
     if (!_hasUnsavedServer) {
       showInfoDialog(context, l10n.noChanges, '');
       return;
     }
-    final enteredUrl = _urlController.text;
+    final enteredUrl = _urlController.text.trim();
     if (WttrServerTile.isValidUrl(enteredUrl)) {
       context.read<SettingsProvider>().setWttrServer(enteredUrl);
       showInfoDialog(context, l10n.urlSaved, l10n.serverSuccessNotice);
@@ -164,6 +165,8 @@ class SettingsPageState extends State<SettingsPage> {
           // It gets the names of all cities, so it never changes unnoticed.
           if (backup.settings.wttrServer != settings.wttrServer)
             l10n.backupImportServer(backup.settings.wttrServer),
+          if (defaultTargetPlatform == TargetPlatform.android)
+            l10n.backupImportWidgets,
         ].join('\n\n')),
         actions: [
           TextButton(
@@ -296,18 +299,21 @@ class SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 12.0),
-                SettingsCard(
-                  child: ListTile(
-                    leading: const Icon(Icons.widgets_outlined),
-                    title: Text(l10n.widgetSettings),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.pushNamed(context, '/widget_settings');
-                    },
+                // Only those of Android read the settings.
+                if (defaultTargetPlatform == TargetPlatform.android) ...[
+                  SettingsCard(
+                    child: ListTile(
+                      leading: const Icon(Icons.widgets_outlined),
+                      title: Text(l10n.widgetSettings),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.pushNamed(context, '/widget_settings');
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12.0),
+                  const SizedBox(height: 12.0),
+                ],
                 SettingsCard(
                   child: Column(
                     children: [
@@ -425,7 +431,7 @@ class SettingsPageState extends State<SettingsPage> {
                       isValid: _isValidUrl,
                       hint: settings.wttrServer,
                       onChanged: (value) => setState(
-                        () => _isValidUrl = WttrServerTile.isValidUrl(value),
+                        () => _isValidUrl = WttrServerTile.isValidUrl(value.trim()),
                       ),
                       onSave: () => _saveUrl(l10n),
                       onReset: () => _resetUrl(l10n),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
+import 'package:world_clock_v2/utils/open_link.dart';
 
 class HomeMenu extends StatelessWidget {
   const HomeMenu({
@@ -32,9 +32,9 @@ class HomeMenu extends StatelessWidget {
           case 'about':
             Navigator.pushNamed(context, '/about');
           case 'source_code':
-            _launchUrl(_githubUrl);
+            openLink(context, _githubUrl);
           case 'bug_report':
-            _launchUrl(_issueUrl);
+            openLink(context, _issueUrl);
         }
       },
       icon: const Icon(Icons.more_vert),
@@ -58,11 +58,5 @@ class HomeMenu extends StatelessWidget {
         leading: Icon(icon, semanticLabel: label),
       ),
     );
-  }
-
-  Future<void> _launchUrl(Uri url) async {
-    if (!await launchUrl(url)) {
-      throw Exception('Could not launch $url');
-    }
   }
 }

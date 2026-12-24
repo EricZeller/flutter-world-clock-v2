@@ -61,15 +61,16 @@ void main() {
     final swift = File('macos/WorldClockWidget/CountryNames.swift')
         .readAsStringSync()
         .replaceAll('\r\n', '\n');
-    for (final language in languages.difference({'en'})) {
-      final block = [
-        '        "$language": [',
-        for (final MapEntry(key: code, value: name)
-            in countryNames[language]!.entries)
-          '            "$code": "$name",',
-        '        ],',
-      ].join('\n');
-      expect(swift, contains(block), reason: language);
+    for (final names in [countryNames, cityNames]) {
+      for (final language in languages.difference({'en'})) {
+        final block = [
+          '        "$language": [',
+          for (final MapEntry(:key, value: name) in names[language]!.entries)
+            '            "$key": "$name",',
+          '        ],',
+        ].join('\n');
+        expect(swift, contains(block), reason: language);
+      }
     }
   });
 

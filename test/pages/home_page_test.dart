@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
@@ -89,6 +92,78 @@ void main() {
         reason: 'where a custom city is, only its weather tells');
   });
 
+  testWidgets('sun times and moon phase can be switched off',
+      (tester) async {
+    for (final (key, sun, moon) in [
+      ('showSunTimes', false, true),
+      ('showMoonPhase', true, false),
+    ]) {
+      SharedPreferences.setMockInitialValues({key: false});
+      await pumpPage(tester, HomePage(key: UniqueKey()),
+          settings: await loadSettings());
+
+      expect(find.byType(SunTimesChip), sun ? findsOneWidget : findsNothing);
+      expect(find.text('Last quarter · 53%'),
+          moon ? findsOneWidget : findsNothing);
+    }
+  });
+
+  testWidgets('shows the moon of the day in the city', (tester) async {
+    // The answer begins with yesterday, as after midnight in the city.
+    final json = jsonDecode(wttrBerlinFixture) as Map<String, dynamic>;
+    final now = DateTime.now();
+    await WeatherService(
+      client: MockClient((_) async {
+        final yesterday = wallClockIn('Europe/Berlin', now: now)
+            .subtract(const Duration(days: 1));
+        for (final (index, day) in (json['weather'] as List).indexed) {
+          day['date'] = yesterday
+              .add(Duration(days: index))
+              .toIso8601String()
+              .substring(0, 10);
+        }
+        return http.Response.bytes(utf8.encode(jsonEncode(json)), 200);
+      }),
+    ).refresh(server: 'https://wttr.in', zone: 'Berlin');
+
+    await pumpPage(tester, const HomePage(),
+        settings: await loadSettings(), weather: FakeWttr().service);
+    expect(find.text('Waning crescent · 42%'), findsOneWidget);
+
+    await tester.tap(find.text('☁️ Cloudy +20°C'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(ForecastSheet),
+            matching: find.textContaining('Waning crescent')),
+        findsOneWidget);
+    expect(find.text('2-day forecast'), findsOneWidget);
+  });
+
+  testWidgets('shows the name the user gave a city', (tester) async {
+    await FakeCityRepository()
+        .saveFavorites([City.berlin.withLabel('Oma'), tokyo]);
+    final settings = await loadSettings();
+    await pumpPage(tester, const HomePage(), settings: settings);
+    expect(find.text('Oma'), findsOneWidget);
+    expect(find.textContaining('Berlin'), findsOneWidget,
+        reason: 'only in the line below');
+
+    await tester.tap(find.text('☁️ Cloudy +20°C'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(ForecastSheet), matching: find.text('Oma')),
+        findsOneWidget);
+    Navigator.pop(tester.element(find.byType(ForecastSheet)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Show all cities'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oma'), findsOneWidget);
+    expect(find.text('Berlin'), findsNothing);
+  });
+
   testWidgets('shows the moon phase in the app language', (tester) async {
     await pumpPage(tester, const HomePage(),
         settings: await loadSettings(), locale: const Locale('de'));
@@ -149,7 +224,7 @@ void main() {
     await pumpPage(tester, const HomePage(),
         settings: await loadSettings(), weather: wttr.service);
 
-    expect(find.text('🛰️ Loading...'), findsOneWidget);
+    expect(find.text('Loading...'), findsOneWidget);
     wttr.hold!.complete();
     await tester.pumpAndSettle();
     expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
@@ -188,7 +263,7 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(offline: true).service);
 
-    expect(find.text('🛜 Connection error'), findsOneWidget);
+    expect(find.text('Connection error'), findsOneWidget);
   });
 
   testWidgets('shows an API error when wttr.in rejects the city',
@@ -197,14 +272,14 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(statusCode: 500).service);
 
-    expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+    expect(find.text('Weather unavailable'), findsOneWidget);
   });
 
   testWidgets('recovers when the connection comes back', (tester) async {
     final wttr = FakeWttr(offline: true);
     await pumpPage(tester, const HomePage(),
         settings: await loadSettings(), weather: wttr.service);
-    expect(find.text('🛜 Connection error'), findsOneWidget);
+    expect(find.text('Connection error'), findsOneWidget);
 
     wttr.offline = false;
     await tester.fling(
@@ -273,7 +348,7 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(offline: true).service);
 
-    await tester.tap(find.text('🛜 Connection error'));
+    await tester.tap(find.text('Connection error'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ForecastSheet), findsNothing);
@@ -333,9 +408,9 @@ void main() {
       await tester.pumpAndSettle();
       await flushWidgetUpdates(tester);
 
-      expect(find.text('🛜 Connection error'), findsOneWidget);
+      expect(find.text('Connection error'), findsOneWidget);
       expect(widget.current['city'], 'Tokyo');
-      expect(widget.weather(), ('🛜', '', '🛜 Connection error'));
+      expect(widget.weather(), ('📡', '', 'Connection error'));
     });
 
     // Sends the app to the background and back, one step at a time.
@@ -521,7 +596,7 @@ void main() {
       final wttr = FakeWttr(statusCode: 503);
       await pumpPage(tester, const HomePage(),
           settings: await loadSettings(), weather: wttr.service);
-      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+      expect(find.text('Weather unavailable'), findsOneWidget);
       expect(wttr.requests, hasLength(1));
 
       wttr.statusCode = 200;
@@ -530,6 +605,94 @@ void main() {
       await tester.pumpAndSettle();
       expect(wttr.requests, hasLength(2));
       expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
+
+    testWidgets('a server that failed is asked again after two minutes',
+        (tester) async {
+      var now = DateTime.now();
+      final wttr = FakeWttr(clock: () => now, statusCode: 503);
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+      expect(find.text('Weather unavailable'), findsOneWidget);
+      wttr.statusCode = 200;
+
+      now = now.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 15));
+      expect(wttr.requests, hasLength(1));
+      now = now.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(wttr.requests, hasLength(2));
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
+
+    testWidgets('a server that is too slow is not asked twice in a row',
+        (tester) async {
+      HomeWidgetRecorder.install();
+      final wttr = FakeWttr()..hold = Completer();
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+
+      // The page gives up and has the widgets updated.
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Connection error'), findsOneWidget);
+      expect(wttr.requests, hasLength(1));
+      wttr.hold!.complete();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a page shown again tells of an error it missed',
+        (tester) async {
+      HomeWidgetRecorder.install();
+      final repository = FakeCityRepository();
+      final wttr = FakeWttr();
+      final reload = ValueNotifier(0);
+      final isShown = ValueNotifier(true);
+      addTearDown(reload.dispose);
+      addTearDown(isShown.dispose);
+      await pumpPage(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: isShown,
+          builder: (context, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: HomePage(embedded: true, reloadSignal: reload),
+        ),
+        settings: await loadSettings(),
+        cities: repository,
+        weather: wttr.service,
+      );
+
+      isShown.value = false;
+      wttr.statusCode = 503;
+      await repository.saveFavorites([tokyo]);
+      reload.value++;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(wttr.requests.last.path, '/Tokyo', reason: 'for the widgets');
+      isShown.value = true;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loading...'), findsNothing);
+      expect(find.text('Weather unavailable'), findsOneWidget);
+    });
+
+    testWidgets('old weather says so while the new one is loading',
+        (tester) async {
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      await FakeWttr(clock: () => yesterday)
+          .service
+          .refresh(server: 'https://wttr.in', zone: 'Berlin');
+      final wttr = FakeWttr()..hold = Completer();
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+      expect(find.textContaining('Last updated'), findsOneWidget);
+      wttr.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Last updated'), findsNothing);
     });
 
     testWidgets('changing to a server that just failed asks it at once',
@@ -586,18 +749,18 @@ void main() {
       await pumpPage(tester, const HomePage(),
           settings: await loadSettings(), weather: wttr.service);
 
-      expect(find.text('🛜 Connection error'), findsOneWidget);
+      expect(find.text('Connection error'), findsOneWidget);
       wttr
         ..offline = false
         ..statusCode = 503;
       await returnToApp(tester);
-      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+      expect(find.text('Weather unavailable'), findsOneWidget);
 
       wttr.statusCode = 200;
       final requests = wttr.requests.length;
       await returnToApp(tester);
       expect(wttr.requests, hasLength(requests));
-      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+      expect(find.text('Weather unavailable'), findsOneWidget);
 
       // The retry is made up for when the server may be asked again.
       now = now.add(WeatherService.retryInterval);
@@ -655,6 +818,22 @@ void main() {
       expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt(CityRepository.currentIndexKey), 1);
+    });
+
+    testWidgets('the mouse and the dots change the city as well',
+        (tester) async {
+      await FakeCityRepository().saveFavorites([City.berlin, tokyo]);
+      await pumpPage(tester, const HomePage(), settings: await loadSettings());
+
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000,
+          deviceKind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Tokyo'), findsOneWidget);
+
+      await tester.tap(find.byType(AnimatedContainer).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Berlin'), findsOneWidget);
+      expect(await CityRepository().loadCurrentIndex(), 0);
     });
 
     testWidgets('the overview lists all cities and opens the tapped one',

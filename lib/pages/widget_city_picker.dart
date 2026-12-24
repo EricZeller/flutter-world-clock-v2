@@ -80,9 +80,16 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
     // download below is cut short when the configuration ends.
     await sync.sync(context, settings, download: false);
     if (!mounted) return;
+    var isDone = false;
     await sync
         .sync(context, settings)
-        .timeout(WidgetCityPickerPage.downloadLimit, onTimeout: () {});
+        .then((_) => isDone = true)
+        .timeout(WidgetCityPickerPage.downloadLimit, onTimeout: () => false);
+    // The download ends along with the configuration, so the widget must not
+    // say that it is still loading.
+    if (!isDone && mounted) {
+      await sync.sync(context, settings, download: false, isLoading: false);
+    }
     await HomeWidgetService.finishConfigure();
   }
 

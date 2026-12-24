@@ -30,6 +30,9 @@ class WeatherSection extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onTap;
 
+  /// After this the age of a report is shown while a newer one is loading.
+  static const _currentFor = Duration(hours: 1);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -38,7 +41,11 @@ class WeatherSection extends StatelessWidget {
     final color = colorScheme.onPrimaryContainer;
     final report = this.report;
 
-    final text = report?.summary(fahrenheit: settings.useFahrenheit) ??
+    final text = report?.summary(
+          fahrenheit: settings.useFahrenheit,
+          night: isNightIn(city, DateTime.now(),
+              weatherLocation: report.current.location),
+        ) ??
         weatherStatusText(l10n, failure: failure, isLoading: isLoading);
 
     final today = report?.dayOf(wallClockIn(city.timeZone));
@@ -73,6 +80,10 @@ class WeatherSection extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (report == null && failure != null) ...[
+                        Icon(Icons.cloud_off_rounded, size: 20, color: color),
+                        const SizedBox(width: 8),
+                      ],
                       Text(text, style: TextStyle(fontSize: 20.0, color: color)),
                       if (report != null) ...[
                         const SizedBox(width: 6),
@@ -89,7 +100,9 @@ class WeatherSection extends StatelessWidget {
             ),
           ),
         ),
-        if (report != null && failure != null)
+        if (report != null &&
+            (failure != null ||
+                !report.isYoungerThan(_currentFor, DateTime.now())))
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

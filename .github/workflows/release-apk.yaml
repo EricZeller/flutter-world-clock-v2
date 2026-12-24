@@ -151,19 +151,6 @@ jobs:
           
           echo "aab_name=${AAB_NAME}" >> $GITHUB_OUTPUT
 
-      - name: Upload to Google Play
-        if: github.event_name == 'release'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
-          packageName: de.ericz.worldclockv2
-          releaseFiles: build/app/outputs/bundle/release/${{ steps.rename_aab.outputs.aab_name }}
-          tracks: production
-          status: completed
-          # One file per language: whatsnew-<locale>, at most 500 characters.
-          # Update them for every release.
-          whatsNewDirectory: distribution/whatsnew
-
       - name: Upload build artifacts (Workflow Artifacts)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -182,3 +169,19 @@ jobs:
             build/app/outputs/bundle/release/${{ steps.rename_aab.outputs.aab_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Last, since it cannot be repeated: Play takes each version code only
+      # once, and a second run would stop here.
+      - name: Upload to Google Play
+        # Pre-releases stay on GitHub.
+        if: github.event_name == 'release' && !github.event.release.prerelease
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
+          packageName: de.ericz.worldclockv2
+          releaseFiles: build/app/outputs/bundle/release/${{ steps.rename_aab.outputs.aab_name }}
+          tracks: production
+          status: completed
+          # One file per language: whatsnew-<locale>, at most 500 characters.
+          # Update them for every release.
+          whatsNewDirectory: distribution/whatsnew

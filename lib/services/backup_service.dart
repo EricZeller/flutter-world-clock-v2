@@ -179,8 +179,9 @@ class BackupService {
   static Future<Uint8List?> _defaultReadFile({String? dialogTitle}) async {
     final file = await FilePicker.pickFile(
       dialogTitle: dialogTitle,
-      type: FileType.custom,
-      allowedExtensions: ['json'],
+      // Not only `.json`: the file may have lost its ending, or come from an
+      // app that does not name its type. What is no backup is rejected.
+      type: FileType.any,
     );
     if (file == null) return null;
     try {

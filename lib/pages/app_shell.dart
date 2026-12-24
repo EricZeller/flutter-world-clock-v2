@@ -65,7 +65,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     // The home screen widgets show the favorites as well.
-    _lifecycle = AppLifecycleListener(onInactive: _reloadEditedFavorites);
+    _lifecycle = AppLifecycleListener(onInactive: _onInactive);
     _taps = widget.tappedCities.listen(_openTappedCity);
     _reportInterruptedExport();
   }
@@ -89,15 +89,18 @@ class _AppShellState extends State<AppShell> {
 
   void _openTappedCity(City city) {
     if (!mounted) return;
+    final navigator = Navigator.of(context);
+    late final Route<dynamic> top;
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
     // A city or name that is being entered in Cities is not thrown away.
-    if (_selectedTab == 1 && ModalRoute.of(context)?.isCurrent == false) {
-      return;
-    }
+    if (_selectedTab == 1 && top is RawDialogRoute) return;
+    navigator.popUntil((route) => route.isFirst);
     _selectTab(0);
     // Settings keeps its tab while the server is not saved.
-    if (_selectedTab != 0) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    _tappedCity.value = city;
+    if (_selectedTab == 0) _tappedCity.value = city;
   }
 
   void _selectTab(int index) {
@@ -110,6 +113,12 @@ class _AppShellState extends State<AppShell> {
       if (leavingSettings) _settingsRevision++;
     });
     if (index == 0) _reloadEditedFavorites();
+  }
+
+  void _onInactive() {
+    _reloadEditedFavorites();
+    // The widgets show the temperature in the unit that was just chosen.
+    if (_selectedTab == 2) setState(() => _settingsRevision++);
   }
 
   /// The home page reloads the favorites when it is shown or the app is
@@ -197,49 +206,51 @@ class _AppShellState extends State<AppShell> {
       scaffold = Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              scrollable: true,
-              selectedIndex: _selectedTab,
-              onDestinationSelected: (index) {
-                HapticFeedback.selectionClick();
-                _selectTab(index);
-              },
-              labelType: NavigationRailLabelType.all,
-              backgroundColor: colorScheme.surfaceContainerLow,
-              useIndicator: true,
-              indicatorColor: colorScheme.secondaryContainer,
-              selectedIconTheme: IconThemeData(
-                color: colorScheme.onSecondaryContainer,
-              ),
-              unselectedIconTheme: IconThemeData(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              selectedLabelTextStyle:
-                  Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-              unselectedLabelTextStyle:
-                  Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-              destinations: [
-                NavigationRailDestination(
-                  icon: const Icon(Icons.schedule_outlined),
-                  selectedIcon: const Icon(Icons.schedule),
-                  label: Text(l10n.navClocks),
+            FocusTraversalGroup(
+              child: NavigationRail(
+                scrollable: true,
+                selectedIndex: _selectedTab,
+                onDestinationSelected: (index) {
+                  HapticFeedback.selectionClick();
+                  _selectTab(index);
+                },
+                labelType: NavigationRailLabelType.all,
+                backgroundColor: colorScheme.surfaceContainerLow,
+                useIndicator: true,
+                indicatorColor: colorScheme.secondaryContainer,
+                selectedIconTheme: IconThemeData(
+                  color: colorScheme.onSecondaryContainer,
                 ),
-                NavigationRailDestination(
-                  icon: const Icon(Icons.public_outlined),
-                  selectedIcon: const Icon(Icons.public),
-                  label: Text(l10n.navCities),
+                unselectedIconTheme: IconThemeData(
+                  color: colorScheme.onSurfaceVariant,
                 ),
-                NavigationRailDestination(
-                  icon: const Icon(Icons.settings_outlined),
-                  selectedIcon: const Icon(Icons.settings),
-                  label: Text(l10n.navSettings),
-                ),
-              ],
+                selectedLabelTextStyle:
+                    Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                unselectedLabelTextStyle:
+                    Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                destinations: [
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.schedule_outlined),
+                    selectedIcon: const Icon(Icons.schedule),
+                    label: Text(l10n.navClocks),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.public_outlined),
+                    selectedIcon: const Icon(Icons.public),
+                    label: Text(l10n.navCities),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings),
+                    label: Text(l10n.navSettings),
+                  ),
+                ],
+            ),
             ),
             VerticalDivider(
               width: 1,
@@ -247,11 +258,17 @@ class _AppShellState extends State<AppShell> {
               color: colorScheme.outlineVariant.withValues(alpha: 0.3),
             ),
             Expanded(
-              // The rail already keeps clear of a cutout on its side.
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: true,
-                child: pages,
+              child: FocusTraversalGroup(
+                // The scaffold already keeps clear of the keyboard, which only
+                // the context below it knows, and the rail of a cutout on its
+                // side.
+                child: Builder(
+                  builder: (context) => MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: true,
+                    child: pages,
+                  ),
+                ),
               ),
             ),
           ],

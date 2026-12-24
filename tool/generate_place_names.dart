@@ -306,12 +306,14 @@ Future<void> generate(HttpClient client) async {
     ..writeAsStringSync(
       dartSource(countryNames, cityNames, cityExonyms, license),
     );
-  File(swiftOutputPath).writeAsStringSync(swiftSource(countryNames, license));
+  File(swiftOutputPath).writeAsStringSync(
+    swiftSource(countryNames, cityNames, license),
+  );
   print(
     'Wrote ${codes.length} countries and '
     '${cityExonyms.values.fold(0, (sum, cities) => sum + cities.length)} '
     'city names (${File(outputPath).lengthSync()} bytes) to $outputPath, '
-    'and the countries to $swiftOutputPath',
+    'and those the macOS widget shows to $swiftOutputPath',
   );
 }
 
@@ -533,10 +535,11 @@ String dartSource(
   return out.toString();
 }
 
-/// The countryNames of the languages besides English for the macOS widget,
-/// which shows the English names of cities.json itself.
+/// The countryNames and cityNames of the languages besides English for the
+/// macOS widget, which has the English names of cities.json itself.
 String swiftSource(
   Map<String, Map<String, String>> countryNames,
+  Map<String, Map<String, String>> cityNames,
   String license,
 ) {
   final out = StringBuffer(header(license))
@@ -550,18 +553,34 @@ String swiftSource(
       'English is',
     )
     ..writeln('/// the country of cities.json.')
-    ..writeln('enum CountryNames {')
-    ..writeln('    static let byLanguage: [String: [String: String]] = [');
-  for (final MapEntry(key: language, value: names) in countryNames.entries) {
+    ..writeln('enum CountryNames {');
+  _writeSwiftNames(out, countryNames);
+  out
+    ..writeln('}')
+    ..writeln()
+    ..writeln(
+      '/// The bundled cities by language and the name and code of the flag '
+      'they are',
+    )
+    ..writeln('/// stored with (Munich|de), where they differ: München for Munich.')
+    ..writeln('enum CityNames {');
+  _writeSwiftNames(out, cityNames);
+  out.writeln('}');
+  return out.toString();
+}
+
+void _writeSwiftNames(
+  StringBuffer out,
+  Map<String, Map<String, String>> namesByLanguage,
+) {
+  out.writeln('    static let byLanguage: [String: [String: String]] = [');
+  for (final MapEntry(key: language, value: names) in namesByLanguage.entries) {
     if (language == 'en') continue;
     out.writeln('        ${swiftLiteral(language)}: [');
-    for (final MapEntry(key: code, value: name) in names.entries) {
-      out.writeln('            ${swiftLiteral(code)}: ${swiftLiteral(name)},');
+    for (final MapEntry(key: key, value: name) in names.entries) {
+      out.writeln('            ${swiftLiteral(key)}: ${swiftLiteral(name)},');
     }
     out.writeln('        ],');
   }
-  out
-    ..writeln('    ]')
-    ..writeln('}');
-  return out.toString();
+  out.writeln('    ]');
 }

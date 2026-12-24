@@ -37,7 +37,7 @@ struct Weather: Codable, Sendable {
 
     /// Whether the report is too old to be shown at [date].
     func isStale(at date: Date) -> Bool {
-        date.timeIntervalSince(fetchedAt) >= WeatherLoader.staleAfter
+        !WeatherLoader.isWithin(WeatherLoader.staleAfter, since: fetchedAt, now: date)
     }
 
     init(code: Int, description: String, tempC: Int, tempF: Int,
@@ -55,27 +55,36 @@ struct Weather: Codable, Sendable {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let current = (json["current_condition"] as? [[String: Any]])?.first
         else { return nil }
+        // A missing temperature must not be shown as zero degrees.
+        guard let tempC = Self.rounded(current["temp_C"]),
+              let tempF = Self.rounded(current["temp_F"])
+        else { return nil }
         let area = (json["nearest_area"] as? [[String: Any]])?.first
         self.init(
-            code: Self.int(current["weatherCode"]),
+            code: Self.rounded(current["weatherCode"]) ?? 0,
             description: Self.description(current, lang: lang),
-            tempC: Self.int(current["temp_C"]),
-            tempF: Self.int(current["temp_F"]),
+            tempC: tempC,
+            tempF: tempF,
             latitude: Double("\(area?["latitude"] ?? "")"),
             longitude: Double("\(area?["longitude"] ?? "")"),
             fetchedAt: fetchedAt
         )
     }
 
-    private static func int(_ value: Any?) -> Int {
-        Int("\(value ?? "")".trimmingCharacters(in: .whitespaces)) ?? 0
+    private static func rounded(_ value: Any?) -> Int? {
+        Double("\(value ?? "")".trimmingCharacters(in: .whitespaces))
+            .flatMap { Int(exactly: $0.rounded()) }
     }
 
     /// Prefers the translation (`lang_de`, ...) and falls back to English.
     private static func description(_ json: [String: Any], lang: String?) -> String {
-        let translated = lang.flatMap { json["lang_\($0)"] as? [[String: Any]] }
-        let values = translated ?? json["weatherDesc"] as? [[String: Any]] ?? []
-        return "\(values.first?["value"] ?? "")".trimmingCharacters(in: .whitespaces)
+        for key in [lang.map { "lang_\($0)" }, "weatherDesc"].compactMap({ $0 }) {
+            let values = json[key] as? [[String: Any]]
+            let text = "\(values?.first?["value"] ?? "")"
+                .trimmingCharacters(in: .whitespaces)
+            if !text.isEmpty { return text }
+        }
+        return ""
     }
 }
 
@@ -95,6 +104,12 @@ enum WeatherLoader {
     static let maxAge: TimeInterval = 15 * 60
     /// Older reports are not shown at all.
     static let staleAfter: TimeInterval = 6 * 60 * 60
+
+    /// Whether [since] is less than [age] ago. A time in the future is not:
+    /// the clock was set back since.
+    static func isWithin(_ age: TimeInterval, since: Date, now: Date) -> Bool {
+        (0..<age).contains(now.timeIntervalSince(since))
+    }
 
     /// The language of the widget's texts when wttr.in should translate the
     /// description; English needs no parameter.
@@ -119,7 +134,7 @@ enum WeatherLoader {
         let lang = language
         let key = "weather|\(server)|\(zone)|\(lang ?? "en")"
         let cached = cached(key: key)
-        if let cached, now.timeIntervalSince(cached.fetchedAt) < maxAge {
+        if let cached, isWithin(maxAge, since: cached.fetchedAt, now: now) {
             return WeatherResult(weather: cached, isFresh: true)
         }
         let fresh = await downloads.weather(key: key) {
@@ -227,7 +242,9 @@ enum Sun {
         let elevation = sin(rad(latitude)) * sin(rad(sun.latitude))
             + cos(rad(latitude)) * cos(rad(sun.latitude))
             * cos(rad(longitude - sun.longitude))
-        return elevation < 0
+        // The upper edge of the sun, bent up by the air, is at the horizon
+        // when its middle is 0.833 degrees below.
+        return elevation < sin(rad(-0.833))
     }
 
     /// The point where the sun is directly overhead, accurate to about a degree.

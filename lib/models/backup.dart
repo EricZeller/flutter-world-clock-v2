@@ -103,7 +103,7 @@ class BackupSettings {
 
     final rawOpacity = widget['opacity'];
     final widgetOpacity = rawOpacity is num
-        ? rawOpacity.toDouble().clamp(0.0, 1.0)
+        ? rawOpacity.toDouble().clamp(SettingsProvider.minWidgetOpacity, 1.0)
         : 0.8;
 
     final rawLayout = widget['layout'];
@@ -299,7 +299,8 @@ class AppBackup {
       );
     }
 
-    final favorites = _parseCityList(data['favorites'], required: true);
+    final listed = _parseCityList(data['favorites'], required: true);
+    final favorites = listed.toSet().toList();
     if (favorites.isEmpty) {
       throw const BackupException(
         BackupError.invalidFormat,
@@ -307,18 +308,15 @@ class AppBackup {
       );
     }
 
-    final customCities = List<City>.of(
-      _parseCityList(data['customCities'], required: false),
-    );
-    for (final city in favorites) {
-      if (city.isCustom && !customCities.contains(city)) {
-        customCities.add(city);
-      }
-    }
+    // The favorites can hold custom cities that are missing in the list.
+    final customCities = [
+      ..._parseCityList(data['customCities'], required: false),
+      ...favorites,
+    ].where((city) => city.isCustom).toSet().toList();
 
     final rawIndex = data['currentCityIndex'];
     final currentCityIndex = rawIndex is int
-        ? rawIndex.clamp(0, favorites.length - 1)
+        ? favorites.indexOf(listed[rawIndex.clamp(0, listed.length - 1)])
         : 0;
 
     final rawSettings = data['settings'];
@@ -385,21 +383,29 @@ class AppBackup {
         details: 'City list must be an array.',
       );
     }
-    final result = <City>[];
-    for (final entry in raw) {
-      if (entry is! Map<String, dynamic>) {
-        throw const BackupException(
-          BackupError.invalidFormat,
-          details: 'City entry must be an object.',
-        );
-      }
-      final city = _parseCity(entry);
-      if (!result.contains(city)) {
-        result.add(city);
-      }
+    if (raw.length > _maxCities) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'City list is too long.',
+      );
     }
-    return result;
+    return [
+      for (final entry in raw)
+        if (entry is Map<String, dynamic>)
+          _parseCity(entry)
+        else
+          throw const BackupException(
+            BackupError.invalidFormat,
+            details: 'City entry must be an object.',
+          ),
+    ];
   }
+
+  /// More than twice as many as the app has.
+  static const _maxCities = 2000;
+
+  /// Longer texts are no names, and could not be handed to a widget.
+  static const _maxTextLength = 300;
 
   static City _parseCity(Map<String, dynamic> json) {
     // Custom cities could be saved without a country or flag up to 1.10.
@@ -414,12 +420,21 @@ class AppBackup {
     for (final MapEntry(key: field, value: mustHaveText)
         in requiredStringFields.entries) {
       final value = json[field];
-      if (value is! String || (mustHaveText && value.isEmpty)) {
+      if (value is! String ||
+          (mustHaveText && value.trim().isEmpty) ||
+          value.length > _maxTextLength) {
         throw BackupException(
           BackupError.invalidFormat,
-          details: 'City is missing required string field "$field".',
+          details: 'City has no valid string field "$field".',
         );
       }
+    }
+    final label = json['label'];
+    if (label != null && (label is! String || label.length > _maxTextLength)) {
+      throw const BackupException(
+        BackupError.invalidFormat,
+        details: 'Invalid name of the user.',
+      );
     }
     final flag = json['flag'] as String;
     if (flag.contains('/') || flag.contains(r'\') || flag.contains('..')) {

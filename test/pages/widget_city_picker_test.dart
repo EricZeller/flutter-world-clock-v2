@@ -80,12 +80,15 @@ void main() {
 
     expect(widget.current['city_5'], 'Tokyo',
         reason: 'the widget shows the chosen city right away');
-    expect(widget.weather(5), ('🛰️', '', '🛰️ Loading...'));
+    expect(widget.weather(5), ('🛰️', '', 'Loading...'));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(widget.methods, isNot(contains('finishHomeWidgetConfigure')));
 
     await tester.pump(WidgetCityPickerPage.downloadLimit);
+    await tester.pump(const Duration(seconds: 1));
     expect(widget.methods.last, 'finishHomeWidgetConfigure');
+    expect(widget.weatherParts(5), isEmpty,
+        reason: 'the download ends along with the configuration');
 
     // Lets the held download finish; the progress bar keeps running, since
     // only Android closes the page.

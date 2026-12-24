@@ -61,7 +61,7 @@ void main() {
     final backup = await service.createBackup(
       cities: cities,
       settings: settings,
-      now: DateTime.utc(2026, 12, 14, 12),
+      now: DateTime(2026, 12, 14, 12),
     );
     final exported = await service.exportBackup(backup);
 
