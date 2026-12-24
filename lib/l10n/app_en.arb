@@ -13,10 +13,9 @@
       }
     }
   },
-  "loading": "Loading...",
-  "weatherLoading": "🛰️ Loading...",
-  "connectionError": "🛜 Connection error",
-  "apiError": "🛜 Couldn't connect to API",
+  "weatherLoading": "Loading...",
+  "connectionError": "Connection error",
+  "apiError": "Weather unavailable",
   "searchCity": "Search for city",
   "aboutThisApp": "About this app",
   "license": "License",
@@ -151,6 +150,14 @@
   "humidity": "Humidity",
   "wind": "Wind",
   "chanceOfRain": "Chance of rain",
+  "weatherFor": "Weather for {place}",
+  "@weatherFor": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
   "chanceOfSnow": "Chance of snow",
   "uvIndex": "UV index",
   "uvIndexValue": "UV {index} · {risk}",

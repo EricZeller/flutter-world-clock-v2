@@ -40,7 +40,7 @@ void main() {
             city: City.berlin,
             report: WeatherReport.fromWttr({
               'current_condition': [
-                {'weatherCode': '326'}
+                {'weatherCode': '326', 'temp_C': '-3', 'temp_F': '27'}
               ],
               'weather': days,
             }, fetchedAt: DateTime.now()),
@@ -49,6 +49,36 @@ void main() {
         ),
         settings: await loadSettings(),
       );
+
+  testWidgets('says for a custom city where its weather is from',
+      (tester) async {
+    final report = WeatherReport.fromWttr({
+      'current_condition': [
+        {'weatherCode': '113', 'temp_C': '7', 'temp_F': '45'}
+      ],
+      'nearest_area': [
+        {
+          'areaName': [
+            {'value': 'Steinrode'}
+          ],
+        }
+      ],
+    }, fetchedAt: DateTime.now());
+    for (final isCustom in [true, false]) {
+      final city = City.fromJson(
+          {...City.berlin.toJson(), 'name': 'Hamburgg', 'isCustom': isCustom});
+      await pumpPage(
+        tester,
+        Scaffold(
+            body:
+                ForecastSheet(city: city, report: report, isOffline: false)),
+        settings: await loadSettings(),
+      );
+
+      expect(find.text('Weather for Steinrode'),
+          isCustom ? findsOneWidget : findsNothing);
+    }
+  });
 
   testWidgets('leaves out the days that are over in the city', (tester) async {
     await pumpSheet(tester, [day(-1), day(0), day(1)]);

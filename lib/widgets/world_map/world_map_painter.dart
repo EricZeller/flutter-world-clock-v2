@@ -84,7 +84,7 @@ class LandPainter extends CustomPainter {
                 cosSun *
                 (cells.cosLongitudes[i] * cosSunLon +
                     cells.sinLongitudes[i] * sinSunLon);
-        final daylight = elevation > 0
+        final daylight = elevation > dayLimit
             ? Daylight.day
             : elevation > twilightLimit
                 ? Daylight.twilight

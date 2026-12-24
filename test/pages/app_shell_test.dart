@@ -803,7 +803,7 @@ void main() {
         (tester) async {
       final wttr = FakeWttr(offline: true);
       await pumpShell(tester, logicalSize: phone, weather: wttr.service);
-      expect(find.text('🛜 Connection error'), findsOneWidget);
+      expect(find.text('Connection error'), findsOneWidget);
 
       await openTab(tester, 'Settings');
       wttr.offline = false;
@@ -821,7 +821,7 @@ void main() {
       const rail = Size(700, 840);
       for (final size in [rail, tablet, rail, phone, tablet]) {
         await resize(tester, size);
-        expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+        expect(find.text('Weather unavailable'), findsOneWidget);
       }
       expect(wttr.requests, hasLength(1));
 

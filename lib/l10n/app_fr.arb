@@ -13,10 +13,9 @@
       }
     }
   },
-  "loading": "Chargement...",
-  "weatherLoading": "🛰️ Chargement...",
-  "connectionError": "🛜 Erreur de connexion",
-  "apiError": "🛜 Impossible de se connecter à l'API",
+  "weatherLoading": "Chargement...",
+  "connectionError": "Erreur de connexion",
+  "apiError": "Météo indisponible",
   "searchCity": "Rechercher une ville",
   "aboutThisApp": "À propos de cette application",
   "license": "Licence",
@@ -116,6 +115,7 @@
   "humidity": "Humidité",
   "wind": "Vent",
   "chanceOfRain": "Risque de pluie",
+  "weatherFor": "Météo pour {place}",
   "chanceOfSnow": "Risque de neige",
   "uvIndex": "Indice UV",
   "uvIndexValue": "UV {index} · {risk}",

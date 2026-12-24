@@ -70,6 +70,35 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('counts the days until the clocks change by the date here',
+      (tester) async {
+    // Friday evening in London, Saturday in Athens; the clocks change on
+    // Sunday in both.
+    const athens = City(
+      name: 'Athens',
+      country: 'Greece',
+      timeZone: 'Europe/Athens',
+      flag: 'gr.webp',
+      utc: '+03:00',
+      weatherZone: 'Athens',
+    );
+    await pumpSection(tester, athens, DateTime.utc(2026, 10, 23, 22),
+        deviceZone: 'Europe/London');
+
+    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+  });
+
+  testWidgets('without the time difference only the clocks there count',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'showTimeDiff': false});
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
+        deviceZone: 'Asia/Tokyo');
+    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+
+    await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 23, 12));
+    expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+  });
+
   testWidgets('announces only one of both changes', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
         deviceZone: 'Asia/Tokyo');

@@ -58,7 +58,6 @@ class _WorldMapState extends State<WorldMap> {
   @override
   void initState() {
     super.initState();
-    _updateStrip();
     _controller.addListener(() {
       final scale = _controller.value.getMaxScaleOnAxis();
       if ((scale - _scale).abs() > .05) setState(() => _scale = scale);
@@ -71,6 +70,8 @@ class _WorldMapState extends State<WorldMap> {
     // Also called when the tickers of a hidden tab are turned off or on; the
     // rebuild that follows shows the current sun again.
     _sun = subsolarPoint(DateTime.now());
+    // The clocks may have changed meanwhile.
+    _updateStrip();
     _sunTimer?.cancel();
     _sunTimer = null;
     if (!TickerMode.valuesOf(context).enabled) return;

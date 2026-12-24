@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
+import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
 
 import '../helpers/test_app.dart';
@@ -99,6 +100,20 @@ void main() {
 
     expect(settings.wttrServer, 'https://example.org');
     expect(find.text('URL saved'), findsOneWidget);
+  });
+
+  testWidgets('saves a server with a port and a space at the end',
+      (tester) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, const SettingsPage(), settings: settings);
+
+    await tester.enterText(
+        find.byType(TextField), 'http://192.168.1.10:8002 ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(settings.wttrServer, 'http://192.168.1.10:8002');
+    expect(WttrServerTile.isValidUrl('https://example.org:123456'), isFalse);
   });
 
   testWidgets('warns about an unsaved server before leaving', (tester) async {

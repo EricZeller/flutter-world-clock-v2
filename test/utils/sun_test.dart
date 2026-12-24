@@ -102,6 +102,43 @@ void main() {
         isTrue);
   });
 
+  test('the sun still rises or sets once when the midnight sun begins', () {
+    // The night before and after differ from midday by enough to tell.
+    const tromso = (latitude: 69.65, longitude: 18.96);
+    final begins = timesOn('2030-05-18', tromso, 'Europe/Oslo');
+    expect(clock(begins.sunrise!, 'Europe/Oslo'), '00:50');
+    expect(begins.sunset, isNull);
+    expect(timesOn('2030-06-21', tromso, 'Europe/Oslo').isPolarDay, isTrue);
+
+    final ends = timesOn('2027-08-24', longyearbyen, 'Arctic/Longyearbyen');
+    expect(ends.sunrise, isNull);
+    expect(clock(ends.sunset!, 'Arctic/Longyearbyen'),
+        anyOf('00:44', '00:45'));
+  });
+
+  test('it is night from the sunset to the sunrise', () {
+    const minute = Duration(minutes: 1);
+    for (final (zone, point) in const [
+      ('Europe/Berlin', (latitude: 52.52, longitude: 13.41)),
+      ('Atlantic/Reykjavik', (latitude: 64.14, longitude: -21.9)),
+      ('Africa/Nairobi', (latitude: -1.28, longitude: 36.82)),
+      ('Pacific/Auckland', (latitude: -36.85, longitude: 174.76)),
+    ]) {
+      for (final date in ['2026-03-20', '2026-06-21', '2026-12-24']) {
+        final times = timesOn(date, point, zone);
+        for (final (time, nightBefore) in [
+          (times.sunrise!, true),
+          (times.sunset!, false),
+        ]) {
+          expect(isNightAt(point, time.subtract(minute)), nightBefore,
+              reason: '$zone $date');
+          expect(isNightAt(point, time.add(minute)), !nightBefore,
+              reason: '$zone $date');
+        }
+      }
+    }
+  });
+
   test('the sunset follows the sunrise on every day of the year', () {
     for (final (zone, point) in [
       // Far from the sun of their time zone, on both sides of the date line.
@@ -162,6 +199,27 @@ void main() {
       final times = citySunTimes(custom, weatherLocation: munich, now: now)!;
       expect(clock(times.sunrise!, 'Europe/Berlin'), '08:01');
       expect(clock(times.sunset!, 'Europe/Berlin'), '16:22');
+    });
+
+    test('tells whether it is night in the city', () {
+      const mcMurdo = City(
+        name: 'McMurdo',
+        country: 'Antarctica',
+        timeZone: 'Pacific/Auckland',
+        flag: 'aq.webp',
+        utc: '+12:00',
+        weatherZone: 'McMurdo',
+        latitude: -77.85,
+        longitude: 166.67,
+      );
+      for (var hour = 0; hour < 24; hour++) {
+        expect(isNightIn(mcMurdo, DateTime.utc(2026, 12, 21, hour)), isFalse);
+        expect(isNightIn(mcMurdo, DateTime.utc(2026, 6, 21, hour)), isTrue);
+      }
+      final night = DateTime.utc(2026, 12, 21, 22);
+      final custom = City.fromJson({...mcMurdo.toJson(), 'isCustom': true});
+      expect(isNightIn(custom, night), isFalse, reason: 'its place is unknown');
+      expect(isNightIn(custom, night, weatherLocation: munich), isTrue);
     });
 
     test('is unknown for a city without coordinates', () {

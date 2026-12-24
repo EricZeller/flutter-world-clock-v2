@@ -29,16 +29,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get loading => 'Chargement...';
+  String get weatherLoading => 'Chargement...';
 
   @override
-  String get weatherLoading => '🛰️ Chargement...';
+  String get connectionError => 'Erreur de connexion';
 
   @override
-  String get connectionError => '🛜 Erreur de connexion';
-
-  @override
-  String get apiError => '🛜 Impossible de se connecter à l\'API';
+  String get apiError => 'Météo indisponible';
 
   @override
   String get searchCity => 'Rechercher une ville';
@@ -325,6 +322,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chanceOfRain => 'Risque de pluie';
+
+  @override
+  String weatherFor(String place) {
+    return 'Météo pour $place';
+  }
 
   @override
   String get chanceOfSnow => 'Risque de neige';

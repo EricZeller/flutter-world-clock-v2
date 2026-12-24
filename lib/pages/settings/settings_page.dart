@@ -55,14 +55,14 @@ class SettingsPageState extends State<SettingsPage> {
   bool get _hasUnsavedServer => _isUnsaved(context.read<SettingsProvider>());
 
   bool _isUnsaved(SettingsProvider settings) =>
-      settings.wttrServer != _urlController.text;
+      settings.wttrServer != _urlController.text.trim();
 
   void _saveUrl(AppLocalizations l10n) {
     if (!_hasUnsavedServer) {
       showInfoDialog(context, l10n.noChanges, '');
       return;
     }
-    final enteredUrl = _urlController.text;
+    final enteredUrl = _urlController.text.trim();
     if (WttrServerTile.isValidUrl(enteredUrl)) {
       context.read<SettingsProvider>().setWttrServer(enteredUrl);
       showInfoDialog(context, l10n.urlSaved, l10n.serverSuccessNotice);
@@ -431,7 +431,7 @@ class SettingsPageState extends State<SettingsPage> {
                       isValid: _isValidUrl,
                       hint: settings.wttrServer,
                       onChanged: (value) => setState(
-                        () => _isValidUrl = WttrServerTile.isValidUrl(value),
+                        () => _isValidUrl = WttrServerTile.isValidUrl(value.trim()),
                       ),
                       onSave: () => _saveUrl(l10n),
                       onReset: () => _resetUrl(l10n),

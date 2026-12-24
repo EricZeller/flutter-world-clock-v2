@@ -12,6 +12,7 @@ import 'package:world_clock_v2/pages/home/local_time_section.dart';
 import 'package:world_clock_v2/pages/home/weather_section.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 /// Clock, weather and local time of one city on the home screen.
 class CityPage extends StatefulWidget {
@@ -99,11 +100,12 @@ class _CityPageState extends State<CityPage> {
         (!oldWidget.isActive && _isDue)) {
       _refreshWeather();
     } else if (!oldWidget.isShown) {
-      if (_weatherFailure == WeatherFailure.network) {
+      if (_weatherFailure == WeatherFailure.network &&
+          _recentServerFailure == null) {
         _refreshWeather();
-      } else if (_isDue) {
-        // From the cache if a sync of the home screen widgets got it while
-        // the tab was hidden.
+      } else if (_isDue || _weatherLoading) {
+        // A sync of the home screen widgets may have got it, or an error,
+        // while the tab was hidden.
         _loadWeather();
       }
     }
@@ -131,11 +133,12 @@ class _CityPageState extends State<CityPage> {
     if (_recentServerFailure != null) return false;
     final last = _lastWeatherAttempt;
     if (last == null) return true;
-    // Retry sooner while offline so the weather recovers quickly.
-    final interval = _weatherFailure == WeatherFailure.network
+    // Retry sooner after a failure so the weather recovers quickly.
+    final interval = _weatherFailure != null
         ? WeatherService.retryInterval
         : WeatherService.refreshInterval;
-    return DateTime.now().difference(last) >= interval;
+    return !isWithin(interval,
+        since: last, now: context.read<WeatherService>().now());
   }
 
   /// Shows the cached report at once and only downloads a new one when the
@@ -183,8 +186,9 @@ class _CityPageState extends State<CityPage> {
 
   Future<void> _fetchWeather(
       String request, City city, String server, String? language) async {
-    final attempt = _lastWeatherAttempt = DateTime.now();
-    final result = await context.read<WeatherService>().refresh(
+    final weather = context.read<WeatherService>();
+    final attempt = _lastWeatherAttempt = weather.now();
+    final result = await weather.refresh(
           server: server,
           zone: city.weatherZone,
           lang: language,
