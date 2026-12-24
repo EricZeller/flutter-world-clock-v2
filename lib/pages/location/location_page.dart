@@ -210,7 +210,12 @@ class _LocationPageState extends State<LocationPage> {
 
   Future<void> _editCustomCity({City? editing}) async {
     final countryZones = await _repository.loadCountryZones();
-    if (!mounted) return;
+    // Another tab may have been opened meanwhile, which turns the tickers of
+    // this one off.
+    if (!mounted ||
+        !TickerMode.getValuesNotifier(context).value.enabled) {
+      return;
+    }
     final city = await showCustomCityDialog(
       context,
       cities: _cities,

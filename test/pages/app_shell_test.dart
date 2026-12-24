@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,10 +7,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/models/country_zone.dart';
 import 'package:world_clock_v2/pages/app_shell.dart';
 import 'package:world_clock_v2/pages/home/city_page.dart';
 import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
+import 'package:world_clock_v2/pages/location/custom_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
@@ -628,6 +631,24 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('a custom city dialog that loads slowly stays in its tab',
+      (tester) async {
+    final repository = _SlowZonesRepository();
+    await pumpShell(tester, logicalSize: phone, cities: repository);
+    await openTab(tester, 'Cities');
+    await tester.tap(find.byTooltip('Add custom city'));
+    await openTab(tester, 'Clocks');
+    repository.zones.complete({});
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsNothing);
+
+    await openTab(tester, 'Cities');
+    expect(find.byType(CustomCityDialog), findsNothing);
+    await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+  });
+
   group('weather requests', () {
     testWidgets('editing the favorites costs none', (tester) async {
       storeFavorites([City.berlin]);
@@ -787,4 +808,12 @@ void main() {
       );
     });
   });
+}
+
+/// Has the time zones of the countries only once [zones] is completed.
+class _SlowZonesRepository extends FakeCityRepository {
+  final zones = Completer<Map<String, List<CountryZone>>>();
+
+  @override
+  Future<Map<String, List<CountryZone>>> loadCountryZones() => zones.future;
 }
