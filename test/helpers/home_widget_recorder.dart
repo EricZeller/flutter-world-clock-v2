@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_clock_v2/services/home_widget_service.dart';
@@ -20,6 +22,19 @@ class HomeWidgetRecorder {
 
   /// The latest value per key, i.e. what the widget would display.
   Map<String, Object?> get current => {for (final (k, v) in writes) k: v};
+
+  /// The weather parts of a widget with its own city, or of all others.
+  List<Map<String, dynamic>> weatherParts([int? widgetId]) =>
+      (jsonDecode(current['weather${HomeWidgetService.keySuffix(widgetId)}']
+              as String) as List)
+          .cast();
+
+  /// The weather the widget shows until the forecast begins, as its icon,
+  /// temperature and text.
+  (String, String, String) weather([int? widgetId]) {
+    final part = weatherParts(widgetId).first;
+    return (part['icon'], part['temperature'], part['text']);
+  }
 
   /// Values written for [key], in order.
   List<Object?> valuesOf(String key) =>

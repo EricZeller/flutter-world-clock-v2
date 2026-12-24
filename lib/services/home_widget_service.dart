@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:world_clock_v2/models/city.dart';
@@ -9,9 +11,21 @@ typedef WidgetCity = ({
 
   /// The name shown, in the app's language.
   String name,
-  String weather,
-  String weatherIcon,
+
+  /// The weather now and the forecast after it, in the order of time.
+  List<WidgetWeather> weather,
+});
+
+/// What a widget shows as the weather [from] a time until the next one
+/// begins. The last one counts for three hours; after it the widget shows no
+/// weather, rather than an old one, until the app is opened again.
+typedef WidgetWeather = ({
+  DateTime from,
+  String icon,
   String temperature,
+
+  /// Read by screen readers.
+  String text,
 });
 
 /// Pushes data to the Android home screen widget. Failures are only logged,
@@ -45,11 +59,7 @@ class HomeWidgetService {
         final suffix = keySuffix(entry.widgetId);
         await HomeWidget.saveWidgetData<String>('city$suffix', entry.name);
         await HomeWidget.saveWidgetData<String>(
-            'weather$suffix', entry.weather);
-        await HomeWidget.saveWidgetData<String>(
-            'weather_icon$suffix', entry.weatherIcon);
-        await HomeWidget.saveWidgetData<String>(
-            'weather_temp$suffix', entry.temperature);
+            'weather$suffix', _encodeWeather(entry.weather));
         await HomeWidget.saveWidgetData<String>(
             'timeZone$suffix', entry.city.timeZone);
       }
@@ -77,9 +87,17 @@ class HomeWidgetService {
   }
 
   /// Keys that each widget can have for its own city.
-  static const cityKeys = [
-    'city', 'weather', 'weather_icon', 'weather_temp', 'timeZone', //
-  ];
+  static const cityKeys = ['city', 'weather', 'timeZone'];
+
+  static String _encodeWeather(List<WidgetWeather> weather) => jsonEncode([
+        for (final part in weather)
+          {
+            'from': part.from.millisecondsSinceEpoch,
+            'icon': part.icon,
+            'temperature': part.temperature,
+            'text': part.text,
+          },
+      ]);
 
   /// The native widget reads `city_<id>` first and falls back to `city`.
   static String keySuffix(int? widgetId) =>

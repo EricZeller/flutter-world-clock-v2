@@ -42,14 +42,13 @@
                 android:scaleType="fitStart"
                 android:adjustViewBounds="false" />
 
-            <!-- Weather symbol and temperature, e.g. "☀️ 18°" -->
+            <!-- Weather symbol and temperature, e.g. "☀️ 18°"; empty until
+                 the app has loaded the weather. -->
             <TextView
                 android:id="@+id/widget_weather_icon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="☀️"
-                tools:ignore="HardcodedText"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:fontFamily="@font/red_hat_display"

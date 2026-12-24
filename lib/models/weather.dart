@@ -6,6 +6,11 @@ import 'package:world_clock_v2/utils/weather_symbols.dart';
 String formatTemperature(int value, {required bool fahrenheit}) =>
     '${value > 0 ? '+' : ''}$value°${fahrenheit ? 'F' : 'C'}';
 
+String _summary(
+        String symbol, String description, int temperature, bool fahrenheit) =>
+    '$symbol $description '
+    '${formatTemperature(temperature, fahrenheit: fahrenheit)}';
+
 typedef HourlySlot = ({DateTime time, HourlyForecast forecast});
 
 /// Current weather and a short forecast for one location, parsed from the
@@ -51,9 +56,8 @@ class WeatherReport {
   }
 
   /// One-line summary like `☀️ Sunny +18°C`, also used by the home widget.
-  String summary({required bool fahrenheit}) =>
-      '${current.symbol} ${current.description} '
-      '${formatTemperature(current.temperature(fahrenheit), fahrenheit: fahrenheit)}';
+  String summary({required bool fahrenheit}) => _summary(current.symbol,
+      current.description, current.temperature(fahrenheit), fahrenheit);
 
   /// [lang] selects the translated descriptions requested via `&lang=`.
   factory WeatherReport.fromWttr(
@@ -407,6 +411,10 @@ class HourlyForecast {
 
   String get symbol => weatherSymbol(code, night: isNight);
   int temperature(bool fahrenheit) => fahrenheit ? tempF : tempC;
+
+  /// Like [WeatherReport.summary].
+  String summary({required bool fahrenheit}) =>
+      _summary(symbol, description, temperature(fahrenheit), fahrenheit);
 
   factory HourlyForecast.fromWttr(Map<String, dynamic> json, String? lang) =>
       HourlyForecast(

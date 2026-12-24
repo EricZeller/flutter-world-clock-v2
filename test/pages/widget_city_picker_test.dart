@@ -80,8 +80,7 @@ void main() {
 
     expect(widget.current['city_5'], 'Tokyo',
         reason: 'the widget shows the chosen city right away');
-    expect(widget.current['weather_5'], '🛰️ Loading...');
-    expect(widget.current['weather_icon_5'], '🛰️');
+    expect(widget.weather(5), ('🛰️', '', '🛰️ Loading...'));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(widget.methods, isNot(contains('finishHomeWidgetConfigure')));
 

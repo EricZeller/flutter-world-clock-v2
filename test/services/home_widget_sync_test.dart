@@ -7,12 +7,15 @@ import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
 import '../helpers/test_app.dart';
+import '../helpers/time_zones.dart';
 
 void main() {
+  setUpAll(initializeAppTimeZones);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   /// Runs one sync through a page so it has a real BuildContext.
@@ -44,7 +47,7 @@ void main() {
 
     expect(widget.current['city'], 'Tokyo');
     expect(widget.current['timeZone'], 'Asia/Tokyo');
-    expect(widget.current['weather'], '☁️ Cloudy +20°C');
+    expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
     expect(widget.methods.last, 'updateWidget');
   });
 
@@ -58,8 +61,7 @@ void main() {
     expect(widget.current['city'], 'Berlin');
     expect(widget.current['city_7'], 'Tokyo');
     expect(widget.current['timeZone_7'], 'Asia/Tokyo');
-    expect(widget.current['weather_icon_7'], '☁️');
-    expect(widget.current['weather_temp_7'], '20°');
+    expect(widget.weather(7), ('☁️', '20°', '☁️ Cloudy +20°C'));
     expect(widget.current['city_8'], isNull,
         reason: 'widget 8 follows the first favorite');
   });
@@ -73,6 +75,33 @@ void main() {
     expect(widget.valuesOf('city_7'), [null]);
     expect(widget.valuesOf('timeZone_7'), [null]);
     expect(widget.current['city'], 'Berlin');
+  });
+
+  testWidgets('gets the forecast for while the app is closed', (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    await CityRepository().saveFavorites([tokyo]);
+    // Noon in Tokyo.
+    final today = wallClockIn('Europe/Berlin');
+    final fetchedAt = DateTime.utc(today.year, today.month, today.day, 3);
+    await FakeWttr(clock: () => fetchedAt)
+        .service
+        .refresh(server: 'https://wttr.in', zone: 'Tokyo');
+
+    await sync(tester, weather: FakeWttr(offline: true).service);
+
+    final parts = widget.weatherParts();
+    DateTime from(int index) =>
+        DateTime.fromMillisecondsSinceEpoch(parts[index]['from'], isUtc: true);
+    expect(from(0), fetchedAt);
+    expect(from(1), fetchedAt.add(const Duration(hours: 1, minutes: 30)),
+        reason: 'the forecast for 15:00 counts from 13:30');
+    for (var i = 2; i < parts.length; i++) {
+      expect(from(i).difference(from(i - 1)), const Duration(hours: 3));
+    }
+    expect(parts, hasLength(1 + 3 + 2 * 8),
+        reason: 'now, 15, 18 and 21 o\'clock, and the next two days');
+    expect(parts[12]['icon'], '🌙', reason: 'clear at midnight');
+    expect(parts[12]['text'], '🌙 Clear +15°C');
   });
 
   testWidgets('removed widgets are forgotten', (tester) async {
@@ -105,8 +134,6 @@ void main() {
 
     await sync(tester, weather: FakeWttr(offline: true).service);
 
-    expect(widget.current['weather_7'], '🛜 Connection error');
-    expect(widget.current['weather_icon_7'], '🛜');
-    expect(widget.current['weather_temp_7'], '');
+    expect(widget.weather(7), ('🛜', '', '🛜 Connection error'));
   });
 }
