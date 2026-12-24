@@ -430,6 +430,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offsetChangeTooltip => 'Daylight saving time change in this city';
 
   @override
+  String differenceChangeToday(String difference) {
+    return 'Time difference from today: $difference';
+  }
+
+  @override
+  String differenceChangeTomorrow(String difference) {
+    return 'Time difference from tomorrow: $difference';
+  }
+
+  @override
+  String differenceChangeInDays(int days, String difference) {
+    return 'Time difference in $days days: $difference';
+  }
+
+  @override
+  String get differenceChangeTooltip =>
+      'The clocks change in only one of the two places';
+
+  @override
   String get deviceTimeZone => 'Your time zone';
 
   @override

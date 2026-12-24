@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
+import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
@@ -15,10 +16,33 @@ class LocalTimeSection extends StatelessWidget {
     super.key,
     required this.city,
     this.clock = DateTime.now,
+    this.deviceOffset = deviceTimeZoneOffset,
   });
 
   final City city;
   final DateTime Function() clock;
+
+  /// The UTC offset of the device's time zone at an instant.
+  final Duration Function(DateTime instant) deviceOffset;
+
+  /// E.g. "Time difference in 3 days: -05:00", or `null` if it stays the same
+  /// for the next two weeks.
+  String? _differenceChangeText(AppLocalizations l10n, DateTime now) {
+    final next = nextDifferenceChange(
+      city.timeZone,
+      deviceOffset: deviceOffset,
+      now: now,
+    );
+    if (next == null) return null;
+    DateTime dayHere(DateTime instant) =>
+        instant.toUtc().add(deviceOffset(instant));
+    final difference = formatOffset(next.difference);
+    return switch (calendarDaysBetween(dayHere(now), dayHere(next.at))) {
+      0 => l10n.differenceChangeToday(difference),
+      1 => l10n.differenceChangeTomorrow(difference),
+      final days => l10n.differenceChangeInDays(days, difference),
+    };
+  }
 
   /// E.g. "Clocks change in 3 days: +01:00", or `null` without a change in
   /// the next two weeks.
@@ -74,8 +98,12 @@ class LocalTimeSection extends StatelessWidget {
         use24hr: settings.use24hr,
         showSeconds: settings.showSecondsLocal,
       ).format(now);
-      final offsetChange =
-          settings.showMoreInfo ? _offsetChangeText(l10n, now) : null;
+      final differenceChange =
+          settings.showMoreInfo ? _differenceChangeText(l10n, now) : null;
+      // Of interest on its own when the clocks here change along.
+      final offsetChange = settings.showMoreInfo && differenceChange == null
+          ? _offsetChangeText(l10n, now)
+          : null;
       final facts = settings.showMoreInfo
           ? _facts(l10n, settings, now)
           : const <(String, String)>[];
@@ -90,13 +118,15 @@ class LocalTimeSection extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
-          if (offsetChange != null)
+          if (differenceChange ?? offsetChange case final change?)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: InfoChip(
                 icon: Icons.more_time_rounded,
-                tooltip: l10n.offsetChangeTooltip,
-                label: offsetChange,
+                tooltip: differenceChange == null
+                    ? l10n.offsetChangeTooltip
+                    : l10n.differenceChangeTooltip,
+                label: change,
               ),
             ),
           if (facts.isNotEmpty) ...[

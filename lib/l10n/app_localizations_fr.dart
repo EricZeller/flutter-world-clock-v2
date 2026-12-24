@@ -432,6 +432,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get offsetChangeTooltip => 'Changement d\'heure dans cette ville';
 
   @override
+  String differenceChangeToday(String difference) {
+    return 'Décalage horaire dès aujourd\'hui : $difference';
+  }
+
+  @override
+  String differenceChangeTomorrow(String difference) {
+    return 'Décalage horaire dès demain : $difference';
+  }
+
+  @override
+  String differenceChangeInDays(int days, String difference) {
+    return 'Décalage horaire dans $days jours : $difference';
+  }
+
+  @override
+  String get differenceChangeTooltip =>
+      'Le changement d\'heure n\'a lieu que dans l\'un des deux endroits';
+
+  @override
   String get deviceTimeZone => 'Votre fuseau horaire';
 
   @override

@@ -860,6 +860,30 @@ abstract class AppLocalizations {
   /// **'Daylight saving time change in this city'**
   String get offsetChangeTooltip;
 
+  /// No description provided for @differenceChangeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference from today: {difference}'**
+  String differenceChangeToday(String difference);
+
+  /// No description provided for @differenceChangeTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference from tomorrow: {difference}'**
+  String differenceChangeTomorrow(String difference);
+
+  /// No description provided for @differenceChangeInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference in {days} days: {difference}'**
+  String differenceChangeInDays(int days, String difference);
+
+  /// No description provided for @differenceChangeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'The clocks change in only one of the two places'**
+  String get differenceChangeTooltip;
+
   /// No description provided for @deviceTimeZone.
   ///
   /// In en, this message translates to:

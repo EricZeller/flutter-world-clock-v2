@@ -431,6 +431,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get offsetChangeTooltip => 'Mudança de horário de verão nesta cidade';
 
   @override
+  String differenceChangeToday(String difference) {
+    return 'Diferença horária a partir de hoje: $difference';
+  }
+
+  @override
+  String differenceChangeTomorrow(String difference) {
+    return 'Diferença horária a partir de amanhã: $difference';
+  }
+
+  @override
+  String differenceChangeInDays(int days, String difference) {
+    return 'Diferença horária em $days dias: $difference';
+  }
+
+  @override
+  String get differenceChangeTooltip =>
+      'A mudança de horário ocorre em apenas um dos dois lugares';
+
+  @override
   String get deviceTimeZone => 'Seu fuso horário';
 
   @override

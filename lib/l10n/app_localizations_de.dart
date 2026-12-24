@@ -432,6 +432,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get offsetChangeTooltip => 'Zeitumstellung in dieser Stadt';
 
   @override
+  String differenceChangeToday(String difference) {
+    return 'Zeitunterschied ab heute: $difference';
+  }
+
+  @override
+  String differenceChangeTomorrow(String difference) {
+    return 'Zeitunterschied ab morgen: $difference';
+  }
+
+  @override
+  String differenceChangeInDays(int days, String difference) {
+    return 'Zeitunterschied in $days Tagen: $difference';
+  }
+
+  @override
+  String get differenceChangeTooltip =>
+      'Nur an einem der beiden Orte wird die Uhr umgestellt';
+
+  @override
   String get deviceTimeZone => 'Deine Zeitzone';
 
   @override
