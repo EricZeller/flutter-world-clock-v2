@@ -200,7 +200,8 @@ class DailyForecast {
   final int minF;
   final int maxF;
 
-  /// Local times as sent by wttr.in, e.g. `07:11 AM` or `No sunrise`.
+  /// Local times as sent by wttr.in, e.g. `07:11 AM` or `No sunrise`; empty
+  /// if there is none.
   final String sunrise;
   final String sunset;
   final List<HourlyForecast> hours;
@@ -232,14 +233,16 @@ class DailyForecast {
   factory DailyForecast.fromWttr(Map<String, dynamic> json, String? lang,
       {LatLng? location}) {
     final astronomy = (json['astronomy'] as List?)?.firstOrNull ?? const {};
+    final (sunrise, sunset) =
+        _sunTimes(astronomy['sunrise'], astronomy['sunset']);
     return DailyForecast(
       date: DateTime.parse(json['date']),
       minC: _int(json['mintempC']),
       maxC: _int(json['maxtempC']),
       minF: _int(json['mintempF']),
       maxF: _int(json['maxtempF']),
-      sunrise: '${astronomy['sunrise'] ?? ''}',
-      sunset: '${astronomy['sunset'] ?? ''}',
+      sunrise: sunrise,
+      sunset: sunset,
       hours: [
         for (final hour in json['hourly'] as List? ?? const [])
           HourlyForecast.fromWttr(hour, lang),
@@ -251,22 +254,28 @@ class DailyForecast {
   }
 
   factory DailyForecast.fromJson(Map<String, dynamic> json,
-          {LatLng? location}) =>
-      DailyForecast(
-        date: DateTime.parse(json['date']),
-        minC: json['minC'],
-        maxC: json['maxC'],
-        minF: json['minF'],
-        maxF: json['maxF'],
-        sunrise: json['sunrise'],
-        sunset: json['sunset'],
-        hours: [
-          for (final hour in json['hours'] as List) HourlyForecast.fromJson(hour),
-        ],
-        uvIndex: json['uvIndex'],
-        moonPhase: MoonPhase.values.asNameMap()[json['moonPhase']],
-        moonIllumination: json['moonIllumination'],
-      ).._markNight(location);
+      {LatLng? location}) {
+    final (sunrise, sunset) = _sunTimes(json['sunrise'], json['sunset']);
+    return DailyForecast(
+      date: DateTime.parse(json['date']),
+      minC: json['minC'],
+      maxC: json['maxC'],
+      minF: json['minF'],
+      maxF: json['maxF'],
+      sunrise: sunrise,
+      sunset: sunset,
+      hours: [
+        for (final hour in json['hours'] as List) HourlyForecast.fromJson(hour),
+      ],
+      uvIndex: json['uvIndex'],
+      moonPhase: MoonPhase.values.asNameMap()[json['moonPhase']],
+      moonIllumination: json['moonIllumination'],
+    ).._markNight(location);
+  }
+
+  /// Where the sun does not rise or set, wttr.in sends midnight for both.
+  static (String, String) _sunTimes(Object? sunrise, Object? sunset) =>
+      sunrise == sunset ? ('', '') : ('${sunrise ?? ''}', '${sunset ?? ''}');
 
   /// Marks the hours before sunrise and after sunset of this day.
   ///

@@ -397,6 +397,31 @@ void main() {
         expect(nights(restored), everyElement(isTrue));
       });
 
+      test('midnight for both means neither', () {
+        // What wttr.in sends for Longyearbyen in winter and McMurdo in
+        // summer.
+        WeatherReport midnight(String date, String latitude) => polar(date,
+            latitude: latitude, sunrise: '12:00 AM', sunset: '12:00 AM');
+        final night = midnight('2026-12-24', '78.223');
+        final day = midnight('2026-12-24', '-77.846');
+
+        expect(nights(night), everyElement(isTrue));
+        expect(nights(day), everyElement(isFalse));
+        expect(night.days.first.sunrise, isEmpty);
+        expect(night.days.first.sunset, isEmpty);
+      });
+
+      test('midnight for both in an older cache means neither as well', () {
+        final json = polar('2026-12-24', latitude: '-77.846').toJson();
+        (json['days'] as List).first
+          ..['sunrise'] = '12:00 AM'
+          ..['sunset'] = '12:00 AM';
+        final restored = WeatherReport.fromJson(json);
+
+        expect(nights(restored), everyElement(isFalse));
+        expect(restored.days.first.sunrise, isEmpty);
+      });
+
       test('polar day has day all day', () {
         expect(nights(polar('2026-06-21')), everyElement(isFalse));
       });
