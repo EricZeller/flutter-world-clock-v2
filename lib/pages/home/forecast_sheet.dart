@@ -49,7 +49,8 @@ class ForecastSheet extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final current = report.current;
-    final today = report.today;
+    final cityNow = wallClockIn(city.timeZone);
+    final today = report.dayOf(cityNow);
     final sunrise = today == null
         ? null
         : formatWttrTime(today.sunrise, use24hr: settings.use24hr);
@@ -58,7 +59,7 @@ class ForecastSheet extends StatelessWidget {
         : formatWttrTime(today.sunset, use24hr: settings.use24hr);
     final uvIndex = current.uvIndex;
     final moonPhase = today?.moonPhase;
-    final cityNow = wallClockIn(city.timeZone);
+    final days = report.upcomingDays(cityNow);
     final hours = report.upcomingHours(cityNow);
     final wind = fahrenheit
         ? '${current.windMph} mph'
@@ -152,9 +153,9 @@ class ForecastSheet extends StatelessWidget {
               ),
             ),
           ],
-          if (report.days.isNotEmpty) ...[
+          if (days.isNotEmpty) ...[
             const SizedBox(height: 24),
-            Text(l10n.forecast, style: textTheme.titleMedium),
+            Text(l10n.forecast(days.length), style: textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               elevation: 0,
@@ -162,7 +163,7 @@ class ForecastSheet extends StatelessWidget {
               margin: EdgeInsets.zero,
               child: Column(
                 children: [
-                  for (final day in report.days)
+                  for (final day in days)
                     _DayTile(day: day, cityToday: cityNow),
                 ],
               ),

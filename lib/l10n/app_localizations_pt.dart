@@ -264,7 +264,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sunset => 'Pôr do sol';
 
   @override
-  String get forecast => 'Previsão de 3 dias';
+  String forecast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Previsão de $count dias',
+      one: 'Previsão de 1 dia',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get nextHours => 'Próximas horas';

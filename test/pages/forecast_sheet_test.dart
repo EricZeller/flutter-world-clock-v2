@@ -50,6 +50,24 @@ void main() {
         settings: await loadSettings(),
       );
 
+  testWidgets('leaves out the days that are over in the city', (tester) async {
+    await pumpSheet(tester, [day(-1), day(0), day(1)]);
+
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.text('2-day forecast'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('-10° / 10°'), findsOneWidget);
+    expect(find.text('-11° / 9°'), findsNothing);
+  });
+
+  testWidgets('shows no days of a forecast that is used up', (tester) async {
+    await pumpSheet(tester, [day(-3), day(-2), day(-1)]);
+
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.textContaining('forecast'), findsNothing);
+  });
+
   testWidgets('shows the chance of snow where it is higher than that of rain',
       (tester) async {
     final semantics = tester.ensureSemantics();

@@ -86,7 +86,7 @@
   "lastUpdated": "Última atualização {time}",
   "sunrise": "Nascer do sol",
   "sunset": "Pôr do sol",
-  "forecast": "Previsão de 3 dias",
+  "forecast": "{count, plural, =1{Previsão de 1 dia} other{Previsão de {count} dias}}",
   "nextHours": "Próximas horas",
   "today": "Hoje",
   "tomorrow": "Amanhã",

@@ -1,4 +1,5 @@
 import 'package:world_clock_v2/utils/sun.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_symbols.dart';
 
 /// Formats a temperature like wttr.in does, e.g. `+18°C` or `-3°F`.
@@ -20,7 +21,18 @@ class WeatherReport {
   final List<DailyForecast> days;
   final DateTime fetchedAt;
 
-  DailyForecast? get today => days.isEmpty ? null : days.first;
+  /// The days from the one of [cityNow] (the city's wall-clock time from
+  /// `wallClockIn`) on. The first day of [days] may be over: after midnight,
+  /// or while offline.
+  List<DailyForecast> upcomingDays(DateTime cityNow) => [
+        for (final day in days)
+          if (calendarDaysBetween(cityNow, day.date) >= 0) day,
+      ];
+
+  /// The forecast for the day of [cityNow], if there is one.
+  DailyForecast? dayOf(DateTime cityNow) => days
+      .where((day) => calendarDaysBetween(cityNow, day.date) == 0)
+      .firstOrNull;
 
   /// The next [count] three-hourly slots after [cityNow] (the city's
   /// wall-clock time from `wallClockIn`), starting with the running slot.

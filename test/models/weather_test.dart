@@ -38,7 +38,7 @@ void main() {
       final report = parse(lang: 'de');
 
       expect(report.days, hasLength(3));
-      final today = report.today!;
+      final today = report.days.first;
       expect(today.date, DateTime(2026, 10, 3));
       expect(today.min(false), 15);
       expect(today.max(false), 20);
@@ -67,14 +67,14 @@ void main() {
 
       expect(report.current.tempC, 5);
       expect(report.current.description, '');
-      expect(report.today!.sunrise, '');
-      expect(report.today!.hours, isEmpty);
-      expect(report.today!.representative, isNull);
-      expect(report.today!.chanceOfRain, 0);
+      expect(report.days.first.sunrise, '');
+      expect(report.days.first.hours, isEmpty);
+      expect(report.days.first.representative, isNull);
+      expect(report.days.first.chanceOfRain, 0);
       expect(report.current.uvIndex, isNull);
-      expect(report.today!.uvIndex, isNull);
-      expect(report.today!.moonPhase, isNull);
-      expect(report.today!.moonIllumination, isNull);
+      expect(report.days.first.uvIndex, isNull);
+      expect(report.days.first.moonPhase, isNull);
+      expect(report.days.first.moonIllumination, isNull);
     });
   });
 
@@ -114,9 +114,9 @@ void main() {
           parseWith(uvIndex: 7, phase: ' full MOON ', lit: ' 100 ');
 
       expect(report.current.uvIndex, 7);
-      expect(report.today!.uvIndex, 7);
-      expect(report.today!.moonPhase, MoonPhase.fullMoon);
-      expect(report.today!.moonIllumination, 100);
+      expect(report.days.first.uvIndex, 7);
+      expect(report.days.first.moonPhase, MoonPhase.fullMoon);
+      expect(report.days.first.moonIllumination, 100);
     });
 
     test('stay unknown for garbage', () {
@@ -125,9 +125,9 @@ void main() {
             parseWith(uvIndex: garbage, phase: garbage, lit: garbage);
 
         expect(report.current.uvIndex, isNull, reason: garbage);
-        expect(report.today!.uvIndex, isNull, reason: garbage);
-        expect(report.today!.moonPhase, isNull, reason: garbage);
-        expect(report.today!.moonIllumination, isNull, reason: garbage);
+        expect(report.days.first.uvIndex, isNull, reason: garbage);
+        expect(report.days.first.moonPhase, isNull, reason: garbage);
+        expect(report.days.first.moonIllumination, isNull, reason: garbage);
       }
     });
 
@@ -174,9 +174,9 @@ void main() {
           WeatherReport.fromJson(jsonDecode(jsonEncode(parse().toJson())));
 
       expect(restored.current.uvIndex, 0);
-      expect(restored.today!.uvIndex, 2);
-      expect(restored.today!.moonPhase, MoonPhase.lastQuarter);
-      expect(restored.today!.moonIllumination, 53);
+      expect(restored.days.first.uvIndex, 2);
+      expect(restored.days.first.moonPhase, MoonPhase.lastQuarter);
+      expect(restored.days.first.moonIllumination, 53);
     });
 
     test('older caches without them still load', () {
@@ -192,9 +192,9 @@ void main() {
       final restored = WeatherReport.fromJson(json);
 
       expect(restored.current.uvIndex, isNull);
-      expect(restored.today!.uvIndex, isNull);
-      expect(restored.today!.moonPhase, isNull);
-      expect(restored.today!.moonIllumination, isNull);
+      expect(restored.days.first.uvIndex, isNull);
+      expect(restored.days.first.moonPhase, isNull);
+      expect(restored.days.first.moonIllumination, isNull);
       expect(restored.summary(fahrenheit: false), '☁️ Cloudy +20°C');
     });
 
@@ -202,7 +202,7 @@ void main() {
       final json = jsonDecode(jsonEncode(parse().toJson()));
       (json['days'] as List).first['moonPhase'] = 'blueMoon';
 
-      expect(WeatherReport.fromJson(json).today!.moonPhase, isNull);
+      expect(WeatherReport.fromJson(json).days.first.moonPhase, isNull);
     });
   });
 
@@ -228,6 +228,24 @@ void main() {
     expect(restored.toJson(), report.toJson());
     expect(restored.fetchedAt, fetchedAt);
     expect(restored.summary(fahrenheit: false), '☁️ Wolkig +20°C');
+  });
+
+  group('the day in the city', () {
+    test('is not the first one after midnight or while offline', () {
+      final report = parse();
+
+      final nextDay = DateTime.utc(2026, 10, 4, 0, 15);
+      expect(report.dayOf(nextDay)!.date, DateTime(2026, 10, 4));
+      expect(report.upcomingDays(nextDay).map((day) => day.date),
+          [DateTime(2026, 10, 4), DateTime(2026, 10, 5)]);
+    });
+
+    test('is unknown once the forecast is used up', () {
+      final report = parse();
+
+      expect(report.dayOf(DateTime.utc(2026, 10, 6)), isNull);
+      expect(report.upcomingDays(DateTime.utc(2026, 10, 6)), isEmpty);
+    });
   });
 
   group('the chance of snow', () {
@@ -345,7 +363,7 @@ void main() {
     });
 
     test('hours before sunrise and after sunset are night', () {
-      final today = parse().today!;
+      final today = parse().days.first;
 
       expect([for (final hour in today.hours) hour.isNight],
           [true, true, true, false, false, false, false, true]);
@@ -385,13 +403,13 @@ void main() {
           }, fetchedAt: fetchedAt);
 
       List<bool> nights(WeatherReport report) =>
-          [for (final hour in report.today!.hours) hour.isNight];
+          [for (final hour in report.days.first.hours) hour.isNight];
 
       test('polar night has night all day', () {
         final report = polar('2026-12-15');
 
         expect(nights(report), everyElement(isTrue));
-        expect(report.today!.hours[4].symbol, '🌙');
+        expect(report.days.first.hours[4].symbol, '🌙');
         final restored =
             WeatherReport.fromJson(jsonDecode(jsonEncode(report.toJson())));
         expect(nights(restored), everyElement(isTrue));
@@ -473,8 +491,8 @@ void main() {
           WeatherReport.fromJson(jsonDecode(jsonEncode(report.toJson())));
 
       expect(restored.current.location, report.current.location);
-      expect(restored.today!.hours.first.isNight, isTrue);
-      expect(restored.today!.hours[4].isNight, isFalse);
+      expect(restored.days.first.hours.first.isNight, isTrue);
+      expect(restored.days.first.hours[4].isNight, isFalse);
     });
 
     test('older caches without a location still load', () {

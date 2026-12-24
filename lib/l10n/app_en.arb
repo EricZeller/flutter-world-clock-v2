@@ -107,7 +107,14 @@
   },
   "sunrise": "Sunrise",
   "sunset": "Sunset",
-  "forecast": "3-day forecast",
+  "forecast": "{count, plural, =1{1-day forecast} other{{count}-day forecast}}",
+  "@forecast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nextHours": "Next hours",
   "today": "Today",
   "tomorrow": "Tomorrow",

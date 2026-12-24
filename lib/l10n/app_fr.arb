@@ -100,7 +100,7 @@
   "lastUpdated": "Dernière mise à jour {time}",
   "sunrise": "Lever du soleil",
   "sunset": "Coucher du soleil",
-  "forecast": "Prévisions sur 3 jours",
+  "forecast": "{count, plural, =1{Prévisions sur 1 jour} other{Prévisions sur {count} jours}}",
   "nextHours": "Prochaines heures",
   "today": "Aujourd'hui",
   "tomorrow": "Demain",
