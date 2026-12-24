@@ -9,6 +9,7 @@ import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
@@ -27,7 +28,7 @@ void main() {
         settings: await loadSettings(), weather: wttr.service);
 
     expect(find.text('Berlin'), findsOneWidget);
-    expect(find.text('Germany, UTC+02:00'), findsOneWidget);
+    expect(find.text('Germany, ${liveUtcOffset('Europe/Berlin')}'), findsOneWidget);
     expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
     expect(wttr.requests.single.path, '/Berlin');
     expect(wttr.requests.single.queryParameters, {'format': 'j1'});
@@ -52,8 +53,8 @@ void main() {
         settings: await loadSettings(), locale: const Locale('de'));
 
     expect(find.text('Berlin'), findsOneWidget);
-    expect(find.text('Deutschland, UTC+02:00'), findsOneWidget);
-    expect(find.text('Germany, UTC+02:00'), findsNothing);
+    expect(find.text('Deutschland, ${liveUtcOffset('Europe/Berlin')}'), findsOneWidget);
+    expect(find.textContaining('Germany'), findsNothing);
   });
 
   testWidgets('shows sunrise and sunset with the extra info',
@@ -88,7 +89,7 @@ void main() {
 
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
-    expect(find.text('Germany, UTC+02:00'), findsNothing);
+    expect(find.textContaining('Germany'), findsNothing);
     expect(find.text('Time difference'), findsNothing);
     expect(find.textContaining('07:11'), findsNothing);
     expect(find.textContaining('Last quarter'), findsNothing);

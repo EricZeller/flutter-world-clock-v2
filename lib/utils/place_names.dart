@@ -3,6 +3,7 @@ import 'package:world_clock_v2/data/place_names.g.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/country_zone.dart';
 import 'package:world_clock_v2/utils/search.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 /// Countries and cities in an app language. Cities are stored with their
 /// English name and the English name of their country, which are translated
@@ -44,10 +45,12 @@ class PlaceNames {
   static String key(City city) =>
       '${city.name}|${CountryZone.countryCode(city.flag)}';
 
-  /// The country and offset shown below a city: `Deutschland, UTC+02:00`.
-  String details(City city) {
+  /// The country and current offset shown below a city, such as
+  /// `Deutschland, UTC+01:00` in winter.
+  String details(City city, {DateTime? now}) {
     final country = this.country(city);
-    return '${country.isEmpty ? '' : '$country, '}UTC${city.utc}';
+    return '${country.isEmpty ? '' : '$country, '}'
+        '${liveUtcOffset(city.timeZone, now: now)}';
   }
 
   /// Other names of the bundled [city] in the language, such as München for
@@ -57,14 +60,14 @@ class PlaceNames {
       : cityExonyms[languageCode]?[key(city)] ?? const [];
 
   /// Everything [city] is found by: its names, its country in English and
-  /// in the language, its time zone and offset. See [matchesSearch].
-  String searchText(City city) => searchTextOf([
+  /// in the language, its time zone and current offset. See [matchesSearch].
+  String searchText(City city, {DateTime? now}) => searchTextOf([
     city.name,
     ...otherNames(city),
     city.country,
     country(city),
     city.timeZone,
-    city.utc,
+    liveUtcOffset(city.timeZone, now: now),
   ]);
 
   @override
