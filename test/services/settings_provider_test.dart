@@ -73,6 +73,25 @@ void main() {
       expect(settings.colorIndex, SettingsProvider.defaultColorIndex);
     });
 
+    test('leaves out values of another type', () async {
+      SharedPreferences.setMockInitialValues({
+        PrefKeys.use24hr: 'no',
+        PrefKeys.colorIndex: 'red',
+        PrefKeys.widgetOpacity: true,
+        PrefKeys.themeMode: 3,
+        PrefKeys.useFahrenheit: true,
+      });
+      final settings = SettingsProvider();
+
+      await settings.load();
+
+      expect(settings.use24hr, isTrue);
+      expect(settings.colorIndex, SettingsProvider.defaultColorIndex);
+      expect(settings.widgetOpacity, 0.8);
+      expect(settings.themeMode, ThemeMode.system);
+      expect(settings.useFahrenheit, isTrue, reason: 'the others are read');
+    });
+
     test('setters notify listeners and persist values', () async {
       final settings = SettingsProvider();
       await settings.load();

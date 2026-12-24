@@ -295,6 +295,7 @@
     }
   },
   "backupImportServer": "The wttr.in server changes to {server}.",
+  "backupImportWidgets": "Cities chosen for single widgets are not part of a backup.",
   "@backupImportServer": {
     "placeholders": {
       "server": {

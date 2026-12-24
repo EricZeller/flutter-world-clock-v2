@@ -77,12 +77,7 @@ class CityRepository {
   /// deduplicating while keeping order.
   Future<List<City>> resolveCities(Iterable<City> cities) async {
     final resolve = await _resolver();
-    final resolved = <City>[];
-    for (final city in cities) {
-      final current = resolve(city);
-      if (!resolved.contains(current)) resolved.add(current);
-    }
-    return resolved;
+    return cities.map(resolve).toSet().toList();
   }
 
   /// The time zones of each country by ISO code, from the tz database.
@@ -102,56 +97,75 @@ class CityRepository {
 
   Future<List<City>> loadCustomCities() async {
     final prefs = await SharedPreferences.getInstance();
-    final custom = prefs.getString(customCitiesKey);
-    if (custom == null) return [];
+    return _decodeCities(prefs.getString(customCitiesKey));
+  }
+
+  /// The cities of a stored list. One that cannot be read is left out, so it
+  /// does not take the others with it.
+  static List<City> _decodeCities(String? stored) {
+    if (stored == null) return [];
+    final Object? list;
     try {
-      return (jsonDecode(custom) as List)
-          .map((city) => City.fromJson(city as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
+      list = jsonDecode(stored);
+    } on FormatException catch (e) {
+      debugPrint('Could not read the stored cities: $e');
       return [];
+    }
+    return [
+      if (list is List)
+        for (final json in list) ?_decodeCity(json),
+    ];
+  }
+
+  static City? _decodeCity(Object? json) {
+    try {
+      return City.fromJson(json as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Could not read a stored city: $e');
+      return null;
     }
   }
 
   /// Returns `false` if the platform could not store them.
-  Future<bool> saveCustomCities(Iterable<City> cities) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.setString(
-      customCitiesKey,
-      jsonEncode(cities.map((city) => city.toJson()).toList()),
-    );
-  }
+  Future<bool> saveCustomCities(Iterable<City> cities) =>
+      _store((prefs) => prefs.setString(
+            customCitiesKey,
+            jsonEncode(cities.map((city) => city.toJson()).toList()),
+          ));
 
   /// The cities shown on the home screen, never empty. Older versions stored
   /// a single city, which becomes the first favorite.
   Future<List<City>> loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString(favoritesKey);
-    if (stored != null) {
-      try {
-        final resolve = await _resolver();
-        final favorites = <City>[];
-        for (final json in jsonDecode(stored) as List) {
-          final city = resolve(City.fromJson(json as Map<String, dynamic>));
-          if (!favorites.contains(city)) favorites.add(city);
-        }
-        if (favorites.isNotEmpty) return favorites;
-      } catch (_) {
-        // Fall back to the migration below.
-      }
-    }
+    final favorites =
+        await resolveCities(_decodeCities(prefs.getString(favoritesKey)));
+    if (favorites.isNotEmpty) return favorites;
     return [await loadSelectedCity() ?? (await _resolver())(City.berlin)];
   }
 
   /// Returns `false` if the platform could not store them.
-  Future<bool> saveFavorites(List<City> favorites) async {
+  Future<bool> saveFavorites(List<City> favorites) {
     assert(favorites.isNotEmpty, 'at least one city must stay');
-    final prefs = await SharedPreferences.getInstance();
-    final stored = await prefs.setString(
-      favoritesKey,
-      jsonEncode(favorites.map((city) => city.toJson()).toList()),
-    );
-    return await saveSelectedCity(favorites.first) && stored;
+    return _store((prefs) async {
+      final stored = await prefs.setString(
+        favoritesKey,
+        jsonEncode(favorites.map((city) => city.toJson()).toList()),
+      );
+      return await prefs.setString(
+              selectedCityKey, jsonEncode(favorites.first.toJson())) &&
+          stored;
+    });
+  }
+
+  // One after another: a reload that began before a save would bring the old
+  // value back from the platform.
+  Future<void> _storing = Future.value();
+
+  Future<T> _store<T>(Future<T> Function(SharedPreferences prefs) action) {
+    final result = _storing
+        .then((_) async => action(await SharedPreferences.getInstance()));
+    _storing = result.then((_) {}, onError: (_) {});
+    return result;
   }
 
   /// Index of the favorite shown last on the home screen.
@@ -161,30 +175,34 @@ class CityRepository {
   }
 
   /// Returns `false` if the platform could not store it.
-  Future<bool> saveCurrentIndex(int index) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.setInt(currentIndexKey, index);
-  }
+  Future<bool> saveCurrentIndex(int index) =>
+      _store((prefs) => prefs.setInt(currentIndexKey, index));
 
   /// Cities of home screen widgets that were given their own city, by
   /// Android widget ID. Other widgets show the first favorite.
   Future<Map<int, City>> loadWidgetCities() async {
-    final prefs = await SharedPreferences.getInstance();
-    // Android configures a widget in a second instance of the app, whose
-    // writes this instance's cached preferences would not see.
-    await prefs.reload();
-    final stored = prefs.getString(widgetCitiesKey);
+    final stored = await _store((prefs) async {
+      // Android configures a widget in a second instance of the app, whose
+      // writes this instance's cached preferences would not see.
+      await prefs.reload();
+      return prefs.getString(widgetCitiesKey);
+    });
     if (stored == null) return {};
+    final Object? cities;
     try {
-      final resolve = await _resolver();
-      return {
-        for (final MapEntry(:key, :value)
-            in (jsonDecode(stored) as Map<String, dynamic>).entries)
-          int.parse(key): resolve(City.fromJson(value as Map<String, dynamic>)),
-      };
-    } catch (_) {
+      cities = jsonDecode(stored);
+    } on FormatException catch (e) {
+      debugPrint('Could not read the cities of the widgets: $e');
       return {};
     }
+    final resolve = await _resolver();
+    return {
+      if (cities is Map<String, dynamic>)
+        for (final MapEntry(:key, :value) in cities.entries)
+          if ((int.tryParse(key), _decodeCity(value))
+              case (final id?, final city?))
+            id: resolve(city),
+    };
   }
 
   Future<void> saveWidgetCity(int widgetId, City city) =>
@@ -229,13 +247,11 @@ class CityRepository {
     return change;
   }
 
-  Future<void> _saveWidgetCities(Map<int, City> cities) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(widgetCitiesKey, jsonEncode({
-      for (final MapEntry(:key, :value) in cities.entries)
-        '$key': value.toJson(),
-    }));
-  }
+  Future<void> _saveWidgetCities(Map<int, City> cities) =>
+      _store((prefs) => prefs.setString(widgetCitiesKey, jsonEncode({
+            for (final MapEntry(:key, :value) in cities.entries)
+              '$key': value.toJson(),
+          })));
 
   /// Returns the stored selection, or `null` if there is none or it is broken.
   Future<City?> loadSelectedCity() async {
@@ -248,11 +264,5 @@ class CityRepository {
     } catch (_) {
       return null;
     }
-  }
-
-  /// Returns `false` if the platform could not store it.
-  Future<bool> saveSelectedCity(City city) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.setString(selectedCityKey, jsonEncode(city.toJson()));
   }
 }

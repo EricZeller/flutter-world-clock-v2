@@ -165,6 +165,8 @@ class SettingsPageState extends State<SettingsPage> {
           // It gets the names of all cities, so it never changes unnoticed.
           if (backup.settings.wttrServer != settings.wttrServer)
             l10n.backupImportServer(backup.settings.wttrServer),
+          if (defaultTargetPlatform == TargetPlatform.android)
+            l10n.backupImportWidgets,
         ].join('\n\n')),
         actions: [
           TextButton(

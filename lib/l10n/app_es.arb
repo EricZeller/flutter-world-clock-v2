@@ -148,6 +148,7 @@
   "backupImportConfirmTitle": "¿Restaurar copia de seguridad?",
   "backupImportConfirmBody": "Esto reemplazará tus ciudades y ajustes actuales por los de la copia de seguridad.\n\nFavoritos: {favorites}\nCiudades personalizadas: {custom}",
   "backupImportServer": "El servidor wttr.in cambia a {server}.",
+  "backupImportWidgets": "Las ciudades elegidas para widgets concretos no forman parte de la copia de seguridad.",
   "backupRestoreAction": "Restaurar",
   "backupRestored": "Copia de seguridad restaurada",
   "backupInvalidFile": "El archivo seleccionado no es una copia de seguridad válida de World Clock.",

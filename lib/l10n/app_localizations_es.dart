@@ -493,6 +493,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get backupImportWidgets =>
+      'Las ciudades elegidas para widgets concretos no forman parte de la copia de seguridad.';
+
+  @override
   String get backupRestoreAction => 'Restaurar';
 
   @override

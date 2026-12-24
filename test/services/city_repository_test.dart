@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 
@@ -189,9 +190,44 @@ void main() {
   test('stores and restores the selected city', () async {
     expect(await repository.loadSelectedCity(), isNull);
 
-    await repository.saveSelectedCity(custom);
+    await repository.saveFavorites([custom, City.berlin]);
 
     expect(await repository.loadSelectedCity(), custom);
+  });
+
+  test('one unreadable city does not take the others with it', () async {
+    final cities =
+        jsonEncode([City.berlin.toJson(), {'name': 1}, 'x', custom.toJson()]);
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: cities,
+      CityRepository.customCitiesKey: cities,
+      CityRepository.widgetCitiesKey: jsonEncode({
+        '3': City.berlin.toJson(),
+        '4': {'name': 1},
+        'x': custom.toJson(),
+        '5': custom.toJson(),
+      }),
+    });
+
+    expect(await repository.loadFavorites(), [City.berlin, custom]);
+    expect(await repository.loadCustomCities(), [City.berlin, custom]);
+    expect(await repository.loadWidgetCities(), {3: City.berlin, 5: custom});
+  });
+
+  test('favorites saved while the preferences are read again stay', () async {
+    SharedPreferences.setMockInitialValues({});
+    await repository.saveFavorites([City.berlin]);
+    final store = _SlowStore(await SharedPreferencesStorePlatform.instance
+        .getAllWithParameters(GetAllParameters(
+            filter: PreferencesFilter(prefix: 'flutter.'))));
+    SharedPreferencesStorePlatform.instance = store;
+
+    await Future.wait([
+      repository.loadWidgetCities(),
+      repository.saveFavorites([City.berlin, custom]),
+    ]);
+
+    expect(await repository.loadFavorites(), [City.berlin, custom]);
   });
 
   test('ignores broken stored data', () async {
@@ -210,7 +246,9 @@ void main() {
     });
 
     test('take over the single city of older versions', () async {
-      await repository.saveSelectedCity(custom);
+      SharedPreferences.setMockInitialValues({
+        CityRepository.selectedCityKey: jsonEncode(custom.toJson()),
+      });
 
       expect(await repository.loadFavorites(), [custom]);
     });
@@ -325,4 +363,30 @@ void main() {
       expect(await repository.loadWidgetCities(), {5: custom});
     });
   });
+}
+
+/// Answers one call after the other, each after a moment, as Android does.
+class _SlowStore extends InMemorySharedPreferencesStore {
+  _SlowStore(super.data) : super.withData();
+
+  Future<void> _turn = Future.value();
+
+  Future<T> _inTurn<T>(Future<T> Function() action) {
+    final result = _turn.then((_) async {
+      final value = await action();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return value;
+    });
+    _turn = result.then((_) {});
+    return result;
+  }
+
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+          GetAllParameters parameters) =>
+      _inTurn(() => super.getAllWithParameters(parameters));
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) =>
+      _inTurn(() => super.setValue(valueType, key, value));
 }

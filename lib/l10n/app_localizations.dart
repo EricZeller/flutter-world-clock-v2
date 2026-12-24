@@ -950,6 +950,12 @@ abstract class AppLocalizations {
   /// **'The wttr.in server changes to {server}.'**
   String backupImportServer(String server);
 
+  /// No description provided for @backupImportWidgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities chosen for single widgets are not part of a backup.'**
+  String get backupImportWidgets;
+
   /// No description provided for @backupRestoreAction.
   ///
   /// In en, this message translates to:

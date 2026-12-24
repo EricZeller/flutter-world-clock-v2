@@ -74,7 +74,7 @@ class City {
       population: (json['population'] as num?)?.toInt(),
       isCapital: json['capital'] == true,
       isCustom: json['isCustom'] == true,
-      label: json['label'],
+      label: _nonBlank(json['label']),
     );
   }
 
@@ -93,6 +93,10 @@ class City {
         isCustom: isCustom,
         label: label,
       );
+
+  /// A blank name would leave the city without one.
+  static String? _nonBlank(String? label) =>
+      label == null || label.trim().isEmpty ? null : label;
 
   /// Maps a stored flag file name to the bundled flag asset.
   ///

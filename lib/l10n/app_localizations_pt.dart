@@ -491,6 +491,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get backupImportWidgets =>
+      'As cidades escolhidas para widgets específicos não fazem parte do backup.';
+
+  @override
   String get backupRestoreAction => 'Restaurar';
 
   @override
