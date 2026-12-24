@@ -45,9 +45,6 @@ class CityPage extends StatefulWidget {
 }
 
 class _CityPageState extends State<CityPage> {
-  // Retry sooner while offline so the weather recovers quickly.
-  static const _offlineRetryInterval = Duration(minutes: 2);
-
   late final Timer _timer;
   late final AppLifecycleListener _lifecycle;
   WeatherReport? _weather;
@@ -69,9 +66,9 @@ class _CityPageState extends State<CityPage> {
       if (widget.isActive && _isDue) _refreshWeather();
     });
     _lifecycle = AppLifecycleListener(onResume: () {
-      if (widget.isActive && (_weatherFailure != null || _isDue)) {
-        _refreshWeather();
-      }
+      // After a failure the weather is due as soon as the server may be asked.
+      if (_weatherFailure != null) _lastWeatherAttempt = null;
+      if (widget.isActive && _isDue) _refreshWeather();
     });
   }
 
@@ -106,6 +103,9 @@ class _CityPageState extends State<CityPage> {
         lang: _weatherLanguage,
       );
 
+  WeatherResult? get _recentServerFailure =>
+      context.read<WeatherService>().recentServerFailure(_request);
+
   @override
   void dispose() {
     _timer.cancel();
@@ -114,10 +114,12 @@ class _CityPageState extends State<CityPage> {
   }
 
   bool get _isDue {
+    if (_recentServerFailure != null) return false;
     final last = _lastWeatherAttempt;
     if (last == null) return true;
+    // Retry sooner while offline so the weather recovers quickly.
     final interval = _weatherFailure == WeatherFailure.network
-        ? _offlineRetryInterval
+        ? WeatherService.retryInterval
         : WeatherService.refreshInterval;
     return DateTime.now().difference(last) >= interval;
   }
@@ -125,18 +127,23 @@ class _CityPageState extends State<CityPage> {
   /// Shows the cached report at once and only downloads a new one when the
   /// cached one is outdated, so swiping between cities costs no data.
   Future<void> _loadWeather() async {
+    final weather = context.read<WeatherService>();
     final request = _request;
+    // A changed server or language is asked at once; a page built anew, as
+    // in another layout, waits like the one before.
+    if (_shownRequest != null) weather.forgetServerFailures();
     _shownRequest = request;
-    final cached = await context.read<WeatherService>().loadCached(
+    final cached = await weather.loadCached(
           server: _server,
           zone: widget.city.weatherZone,
           lang: _weatherLanguage,
         );
     // A newer load (other place, server or language) supersedes this one.
     if (!mounted || _shownRequest != request) return;
+    final failed = _recentServerFailure;
     setState(() {
-      _weather = cached;
-      _weatherFailure = null;
+      _weather = cached ?? failed?.report;
+      _weatherFailure = failed?.failure;
       _lastWeatherAttempt = cached?.fetchedAt;
       _weatherLoading = _isDue;
     });
@@ -160,7 +167,7 @@ class _CityPageState extends State<CityPage> {
 
   Future<void> _fetchWeather(
       String request, City city, String server, String? language) async {
-    _lastWeatherAttempt = DateTime.now();
+    final attempt = _lastWeatherAttempt = DateTime.now();
     final result = await context.read<WeatherService>().refresh(
           server: server,
           zone: city.weatherZone,
@@ -177,6 +184,8 @@ class _CityPageState extends State<CityPage> {
       _weather = result.report ?? _weather;
       _weatherFailure = result.failure;
       _weatherLoading = false;
+      // The app may have been left and opened again meanwhile.
+      _lastWeatherAttempt = attempt;
     });
     widget.onWeatherUpdated();
   }

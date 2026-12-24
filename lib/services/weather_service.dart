@@ -51,12 +51,18 @@ class WeatherService {
 
   /// How long a report counts as current.
   static const refreshInterval = Duration(minutes: 15);
+
+  /// How long to wait after a failure before asking again unprompted.
+  static const retryInterval = Duration(minutes: 2);
   static const _timeout = Duration(seconds: 15);
 
   final http.Client _client;
   final DateTime Function() _clock;
   // Requests that are running, so callers asking for the same place share one.
   final _inFlight = <String, Future<WeatherResult>>{};
+  // Requests the server answered last with an error, such as one for too
+  // many requests, and when.
+  final _serverFailures = <String, ({DateTime at, WeatherResult result})>{};
 
   static Uri buildUri(String server, String zone, {String? lang}) {
     return Uri.parse(
@@ -110,8 +116,25 @@ class WeatherService {
         });
   }
 
+  /// The result of [request], see [cacheKeyFor], if the server answered it
+  /// with an error less than [retryInterval] ago. Until then only the user
+  /// may ask it again. A failed connection does not count, since retrying it
+  /// costs the server nothing.
+  WeatherResult? recentServerFailure(String request) {
+    final failure = _serverFailures[request];
+    if (failure == null ||
+        _clock().difference(failure.at) >= retryInterval) {
+      return null;
+    }
+    return failure.result;
+  }
+
+  /// Lets every request be sent again at once, e.g. to a server the user
+  /// just changed to.
+  void forgetServerFailures() => _serverFailures.clear();
+
   /// The cached report while it is younger than [refreshInterval], otherwise
-  /// a [refresh]. Never throws.
+  /// the [recentServerFailure] or a [refresh]. Never throws.
   Future<WeatherResult> current({
     required String server,
     required String zone,
@@ -122,7 +145,9 @@ class WeatherService {
         _clock().difference(cached.fetchedAt) < refreshInterval) {
       return WeatherResult(report: cached);
     }
-    return refresh(server: server, zone: zone, lang: lang);
+    final key = cacheKeyFor(server: server, zone: zone, lang: lang);
+    return recentServerFailure(key) ??
+        await refresh(server: server, zone: zone, lang: lang);
   }
 
   Future<WeatherResult> _refresh({
@@ -130,6 +155,8 @@ class WeatherService {
     required String zone,
     String? lang,
   }) async {
+    final key = cacheKeyFor(server: server, zone: zone, lang: lang);
+    _serverFailures.remove(key);
     final WeatherReport report;
     try {
       report = await fetch(server: server, zone: zone, lang: lang);
@@ -137,10 +164,14 @@ class WeatherService {
       // Offline, an older report in another language beats none at all.
       final cached = await loadCached(server: server, zone: zone, lang: lang) ??
           await _loadAnyCached(zone);
-      return WeatherResult(report: cached, failure: e.failure);
+      final result = WeatherResult(report: cached, failure: e.failure);
+      if (e.failure == WeatherFailure.server) {
+        _serverFailures[key] = (at: _clock(), result: result);
+      }
+      return result;
     }
     try {
-      await _store(cacheKeyFor(server: server, zone: zone, lang: lang), report);
+      await _store(key, report);
     } catch (e) {
       // A failing cache must not hide the fresh report.
       debugPrint('Could not cache weather: $e');

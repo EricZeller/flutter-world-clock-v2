@@ -685,6 +685,27 @@ void main() {
       expect(wttr.requests, hasLength(requests));
       expect(widget.writes, hasLength(updates));
     });
+
+    testWidgets('another layout does not ask a server that just failed',
+        (tester) async {
+      var now = DateTime.now();
+      final wttr = FakeWttr(clock: () => now, statusCode: 429);
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      expect(wttr.requests, hasLength(1));
+
+      const rail = Size(700, 840);
+      for (final size in [rail, tablet, rail, phone, tablet]) {
+        await resize(tester, size);
+        expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+      }
+      expect(wttr.requests, hasLength(1));
+
+      now = now.add(WeatherService.retryInterval);
+      wttr.statusCode = 200;
+      await resize(tester, phone);
+      expect(wttr.requests, hasLength(2));
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
   });
 
   testWidgets('an unsaved server keeps the Settings tab open', (tester) async {
