@@ -260,6 +260,12 @@ void main() {
       expect(weatherSymbol(389), '🌩');
       expect(weatherSymbol(999), '✨');
     });
+
+    test('haze, dust and smoke are fog, also where wttr.in has no emoji', () {
+      for (var code = 125; code <= 161; code += 3) {
+        expect(weatherSymbol(code), '🌫', reason: '$code');
+      }
+    });
   });
 
   group('night', () {
