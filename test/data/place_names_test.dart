@@ -139,4 +139,26 @@ void main() {
         reason: 'Hamburg is Hamburg in German');
     expect(cityExonyms['de']!['Kyiv|ua'], containsAll(['Kiew', 'Kyjiw']));
   });
+
+  test('never show an alternative name where the English one is preferred', () {
+    expect(cityNames['de']!['Łódź|pl'], isNull,
+        reason: 'GeoNames also has its name under German occupation');
+    expect(cityNames['de']!['Bern|ch'], isNull, reason: 'Bundesstadt');
+    expect(cityNames['es']!['Zaragoza|es'], isNull, reason: 'Zaragosa');
+    expect(cityNames['fr']!['San Salvador|sv'], isNull,
+        reason: 'Salvador is a city in Brazil');
+    expect(cityNames['pt']!['Belo Horizonte|br'], isNull, reason: 'B.H.');
+    for (final MapEntry(key: language, value: shown) in cityNames.entries) {
+      expect(shown.values.where((name) => name.contains('(')), isEmpty,
+          reason: language);
+    }
+  });
+
+  test('translate cities whose zone CLDR lists under an older id', () {
+    expect(cityNames['de']!['Kolkata|in'], 'Kalkutta');
+    expect(cityNames['es']!['Yangon|mm'], 'Rangún');
+    expect(cityNames['fr']!['Kathmandu|np'], 'Katmandou');
+    expect(cityNames['fr']!['Barcelona|es'], 'Barcelone');
+    expect(cityNames['fr']!['Barcelona|ve'], isNull);
+  });
 }
