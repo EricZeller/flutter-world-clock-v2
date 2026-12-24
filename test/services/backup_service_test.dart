@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
@@ -274,6 +275,57 @@ void main() {
       expect(await repository.loadFavorites(), [City.berlin, newYork, paris]);
       expect(await repository.loadCurrentIndex(), 1);
     });
+
+    test('on a full disk fails and leaves the cities as they were', () async {
+      final store = _DiskStore();
+      SharedPreferencesStorePlatform.instance = store;
+      final repository = CityRepository();
+      await repository.saveCustomCities([customCity]);
+      await repository.saveFavorites([customCity, City.berlin]);
+
+      for (final failing in [
+        CityRepository.favoritesKey,
+        CityRepository.customCitiesKey,
+      ]) {
+        store.failing = 'flutter.$failing';
+        await expectLater(
+          BackupService().restoreBackup(
+            backup: backup(),
+            cities: repository,
+            settings: SettingsProvider(),
+          ),
+          throwsException,
+          reason: failing,
+        );
+        // Also after a widget sync, which reads them from the platform again.
+        await (await SharedPreferences.getInstance()).reload();
+        expect(await repository.loadFavorites(), [customCity, City.berlin]);
+        expect(await repository.loadSelectedCity(), customCity);
+        expect(await repository.loadCustomCities(), [customCity]);
+      }
+    });
+
+    test('fails when a setting could not be stored', () async {
+      final store = _DiskStore();
+      SharedPreferencesStorePlatform.instance = store;
+      for (final failing in [
+        CityRepository.currentIndexKey,
+        PrefKeys.themeMode,
+        PrefKeys.useFahrenheit,
+        PrefKeys.widgetLayout,
+      ]) {
+        store.failing = 'flutter.$failing';
+        await expectLater(
+          BackupService().restoreBackup(
+            backup: backup(),
+            cities: CityRepository(),
+            settings: SettingsProvider(),
+          ),
+          throwsException,
+          reason: failing,
+        );
+      }
+    });
   });
 
   group('an export that never finished', () {
@@ -315,6 +367,20 @@ void main() {
       expect(await BackupService.takeInterruptedExport(), isFalse);
     });
   });
+}
+
+/// Tells that [failing] could not be written, but keeps the new value in
+/// memory, as Android, Windows and Linux do.
+class _DiskStore extends InMemorySharedPreferencesStore {
+  _DiskStore() : super.empty();
+
+  String? failing;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await super.setValue(valueType, key, value);
+    return key != failing;
+  }
 }
 
 /// Resolves [oldBerlin] to the bundled Berlin.

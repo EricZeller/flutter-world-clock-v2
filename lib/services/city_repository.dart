@@ -108,9 +108,10 @@ class CityRepository {
     }
   }
 
-  Future<void> saveCustomCities(Iterable<City> cities) async {
+  /// Returns `false` if the platform could not store them.
+  Future<bool> saveCustomCities(Iterable<City> cities) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    return prefs.setString(
       customCitiesKey,
       jsonEncode(cities.map((city) => city.toJson()).toList()),
     );
@@ -137,14 +138,15 @@ class CityRepository {
     return [await loadSelectedCity() ?? City.berlin];
   }
 
-  Future<void> saveFavorites(List<City> favorites) async {
+  /// Returns `false` if the platform could not store them.
+  Future<bool> saveFavorites(List<City> favorites) async {
     assert(favorites.isNotEmpty, 'at least one city must stay');
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    final stored = await prefs.setString(
       favoritesKey,
       jsonEncode(favorites.map((city) => city.toJson()).toList()),
     );
-    await saveSelectedCity(favorites.first);
+    return await saveSelectedCity(favorites.first) && stored;
   }
 
   /// Index of the favorite shown last on the home screen.
@@ -153,9 +155,10 @@ class CityRepository {
     return prefs.getInt(currentIndexKey) ?? 0;
   }
 
-  Future<void> saveCurrentIndex(int index) async {
+  /// Returns `false` if the platform could not store it.
+  Future<bool> saveCurrentIndex(int index) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(currentIndexKey, index);
+    return prefs.setInt(currentIndexKey, index);
   }
 
   /// Cities of home screen widgets that were given their own city, by
@@ -242,8 +245,9 @@ class CityRepository {
     }
   }
 
-  Future<void> saveSelectedCity(City city) async {
+  /// Returns `false` if the platform could not store it.
+  Future<bool> saveSelectedCity(City city) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(selectedCityKey, jsonEncode(city.toJson()));
+    return prefs.setString(selectedCityKey, jsonEncode(city.toJson()));
   }
 }

@@ -327,6 +327,6 @@ void main() {
 
 class _FullDiskRepository extends FakeCityRepository {
   @override
-  Future<void> saveFavorites(List<City> favorites) async =>
+  Future<bool> saveFavorites(List<City> favorites) async =>
       throw Exception('No space left on device');
 }

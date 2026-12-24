@@ -117,7 +117,7 @@ class BackupService {
   }
 
   /// Persists all data from [backup] into [cities] and [settings] and updates
-  /// the home screen widgets.
+  /// the home screen widgets. Throws if the platform could not store it.
   Future<void> restoreBackup({
     required AppBackup backup,
     required CityRepository cities,
@@ -131,17 +131,26 @@ class BackupService {
     ]);
     final index = resolvedFavorites.indexOf(current);
 
+    final previousFavorites = await cities.loadFavorites();
     final previousCustomCities = await cities.loadCustomCities();
-    await cities.saveFavorites(resolvedFavorites);
-    await cities.saveCustomCities(backup.customCities);
+    if (!await cities.saveFavorites(resolvedFavorites) ||
+        !await cities.saveCustomCities(backup.customCities)) {
+      // The platform keeps in memory what it could not store and would store
+      // it along with the next change.
+      await cities.saveFavorites(previousFavorites);
+      await cities.saveCustomCities(previousCustomCities);
+      throw Exception('The cities of the backup could not be stored.');
+    }
     // Widgets let go of a custom city that is gone, as when it is deleted.
     for (final city in previousCustomCities) {
       if (!backup.customCities.contains(city)) {
         await cities.replaceWidgetCity(city, null);
       }
     }
-    await cities.saveCurrentIndex(index);
-    await settings.applyBackup(backup.settings);
+    if (!await cities.saveCurrentIndex(index) ||
+        !await settings.applyBackup(backup.settings)) {
+      throw Exception('The settings of the backup could not be stored.');
+    }
 
     HomeWidgetService.updateTimeFormat(backup.settings.use24hr);
     HomeWidgetService.updateAppearance(

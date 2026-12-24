@@ -206,8 +206,9 @@ class SettingsProvider extends ChangeNotifier {
       _setBool(PrefKeys.homeOverview, value, () => _homeOverview = value);
 
   /// Applies all settings from a restored [BackupSettings] snapshot and
-  /// persists them in one batch.
-  Future<void> applyBackup(BackupSettings backup) async {
+  /// persists them in one batch. Returns `false` if the platform could not
+  /// store one of them.
+  Future<bool> applyBackup(BackupSettings backup) async {
     _themeMode = backup.themeMode;
     _useCustomColor = backup.useCustomColor;
     _colorIndex = backup.colorIndex;
@@ -232,27 +233,28 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(PrefKeys.themeMode, _themeModeNames[_themeMode]!);
-    await prefs.setBool(PrefKeys.useCustomColor, _useCustomColor);
-    await prefs.setInt(PrefKeys.colorIndex, _colorIndex);
-    await prefs.setInt(PrefKeys.customColor, _customColor.toARGB32());
-    await prefs.setBool(PrefKeys.use24hr, _use24hr);
-    await prefs.setBool(PrefKeys.showSeconds, _showSeconds);
-    await prefs.setBool(PrefKeys.showSecondsLocal, _showSecondsLocal);
-    await prefs.setBool(PrefKeys.showMoreInfo, _showMoreInfo);
-    await prefs.setBool(PrefKeys.showSunTimes, _showSunTimes);
-    await prefs.setBool(PrefKeys.showMoonPhase, _showMoonPhase);
-    await prefs.setBool(PrefKeys.showTimeDiff, _showTimeDiff);
-    await prefs.setBool(PrefKeys.showCalendarWeek, _showCalendarWeek);
-    await prefs.setBool(PrefKeys.showUtcOffset, _showUtcOffset);
-    await prefs.setBool(PrefKeys.showIanaZone, _showIanaZone);
-    await prefs.setBool(PrefKeys.showDayOfYear, _showDayOfYear);
-    await prefs.setBool(PrefKeys.showCoordinates, _showCoordinates);
-    await prefs.setBool(PrefKeys.useFahrenheit, _useFahrenheit);
-    await prefs.setBool(PrefKeys.homeOverview, _homeOverview);
-    await prefs.setString(PrefKeys.wttrServer, _wttrServer);
-    await prefs.setDouble(PrefKeys.widgetOpacity, _widgetOpacity);
-    await prefs.setString(PrefKeys.widgetLayout, _widgetLayout);
+    return await prefs.setString(
+            PrefKeys.themeMode, _themeModeNames[_themeMode]!) &&
+        await prefs.setBool(PrefKeys.useCustomColor, _useCustomColor) &&
+        await prefs.setInt(PrefKeys.colorIndex, _colorIndex) &&
+        await prefs.setInt(PrefKeys.customColor, _customColor.toARGB32()) &&
+        await prefs.setBool(PrefKeys.use24hr, _use24hr) &&
+        await prefs.setBool(PrefKeys.showSeconds, _showSeconds) &&
+        await prefs.setBool(PrefKeys.showSecondsLocal, _showSecondsLocal) &&
+        await prefs.setBool(PrefKeys.showMoreInfo, _showMoreInfo) &&
+        await prefs.setBool(PrefKeys.showSunTimes, _showSunTimes) &&
+        await prefs.setBool(PrefKeys.showMoonPhase, _showMoonPhase) &&
+        await prefs.setBool(PrefKeys.showTimeDiff, _showTimeDiff) &&
+        await prefs.setBool(PrefKeys.showCalendarWeek, _showCalendarWeek) &&
+        await prefs.setBool(PrefKeys.showUtcOffset, _showUtcOffset) &&
+        await prefs.setBool(PrefKeys.showIanaZone, _showIanaZone) &&
+        await prefs.setBool(PrefKeys.showDayOfYear, _showDayOfYear) &&
+        await prefs.setBool(PrefKeys.showCoordinates, _showCoordinates) &&
+        await prefs.setBool(PrefKeys.useFahrenheit, _useFahrenheit) &&
+        await prefs.setBool(PrefKeys.homeOverview, _homeOverview) &&
+        await prefs.setString(PrefKeys.wttrServer, _wttrServer) &&
+        await prefs.setDouble(PrefKeys.widgetOpacity, _widgetOpacity) &&
+        await prefs.setString(PrefKeys.widgetLayout, _widgetLayout);
   }
 
   Future<void> _setBool(String key, bool value, VoidCallback apply) async {
