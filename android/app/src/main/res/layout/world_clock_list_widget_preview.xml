@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown in the widget picker on Android 12+: the list with sample cities. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:ignore="HardcodedText">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:src="@drawable/widget_background"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:alpha="0.8" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/red_hat_display"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="New York"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:alpha="0.9"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="EEE"
+                android:format24Hour="EEE"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="12sp"
+                android:timeZone="America/New_York" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:timeZone="America/New_York" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/red_hat_display"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Berlin"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:alpha="0.9"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="EEE"
+                android:format24Hour="EEE"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="12sp"
+                android:timeZone="Europe/Berlin" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:timeZone="Europe/Berlin" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/red_hat_display"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Tokyo"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:alpha="0.9"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="EEE"
+                android:format24Hour="EEE"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="12sp"
+                android:timeZone="Asia/Tokyo" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/red_hat_display"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:timeZone="Asia/Tokyo" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

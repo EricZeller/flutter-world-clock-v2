@@ -17,6 +17,9 @@ class HomeWidgetRecorder {
   /// Every method called on the channel, in order.
   final methods = <String>[];
 
+  /// The kinds of widgets that were redrawn, in order.
+  final updated = <String>[];
+
   /// Every `saveWidgetData` call in order, as (key, value).
   final writes = <(String, Object?)>[];
 
@@ -52,6 +55,8 @@ class HomeWidgetRecorder {
         case 'saveWidgetData':
           final arguments = call.arguments as Map;
           recorder.writes.add((arguments['id'] as String, arguments['data']));
+        case 'updateWidget':
+          recorder.updated.add((call.arguments as Map)['android'] as String);
         case 'getInstalledWidgets':
           final ids = recorder.installedWidgetIds;
           if (ids == null) {

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Time and weather of your city</string>
+    <string name="widget_list_name">Favorites</string>
+    <string name="widget_list_description">Time in up to five of your favorites</string>
 </resources>

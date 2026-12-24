@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
+import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/pages/location/anchored_scroll_controller.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
@@ -14,7 +17,17 @@ import 'package:world_clock_v2/widgets/floating_tab_bar.dart';
 /// Uses a floating pill bottom bar on compact screens (`< 600 dp`) and a
 /// Material 3 [NavigationRail] on medium and expanded screens (`>= 600 dp`).
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({
+    super.key,
+    this.tappedCity,
+    this.tappedCities = const Stream.empty(),
+  });
+
+  /// The city to start with, of the home screen widget that was tapped.
+  final City? tappedCity;
+
+  /// The cities of the home screen widgets tapped while the app is open.
+  final Stream<City> tappedCities;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -33,6 +46,10 @@ class _AppShellState extends State<AppShell> {
   final ValueNotifier<int> _reloadCounter = ValueNotifier<int>(0);
   int _settingsRevision = 0;
 
+  /// The city the home page is to show next.
+  late final _tappedCity = ValueNotifier<City?>(widget.tappedCity);
+  late final StreamSubscription<City> _taps;
+
   /// Counts the restored backups. The pages start anew with each, so none
   /// keeps cities that are gone.
   int _restores = 0;
@@ -49,12 +66,15 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     // The home screen widgets show the favorites as well.
     _lifecycle = AppLifecycleListener(onInactive: _reloadEditedFavorites);
+    _taps = widget.tappedCities.listen(_openTappedCity);
     _reportInterruptedExport();
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _taps.cancel();
+    _tappedCity.dispose();
     _reloadCounter.dispose();
     _citiesScrollController.dispose();
     _settingsScrollController.dispose();
@@ -65,6 +85,19 @@ class _AppShellState extends State<AppShell> {
     if (!await BackupService.takeInterruptedExport() || !mounted) return;
     final l10n = AppLocalizations.of(context)!;
     showInfoDialog(context, l10n.backupExport, l10n.backupExportInterrupted);
+  }
+
+  void _openTappedCity(City city) {
+    if (!mounted) return;
+    // A city or name that is being entered in Cities is not thrown away.
+    if (_selectedTab == 1 && ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    _selectTab(0);
+    // Settings keeps its tab while the server is not saved.
+    if (_selectedTab != 0) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _tappedCity.value = city;
   }
 
   void _selectTab(int index) {
@@ -134,6 +167,7 @@ class _AppShellState extends State<AppShell> {
             embedded: true,
             reloadSignal: _reloadCounter,
             settingsRevision: _settingsRevision,
+            tappedCity: _tappedCity,
           ),
         ),
         _tab(

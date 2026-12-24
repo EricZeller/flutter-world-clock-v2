@@ -11,11 +11,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.util.TypedValue
 import androidx.core.content.res.ResourcesCompat
 import android.view.View
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import kotlin.math.roundToInt
 import org.json.JSONArray
@@ -49,9 +51,9 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                 val timeZone = cityValue("timeZone", "Europe/Berlin")
 
                 // Settings
-                val widgetOpacity = getFloatPreference(data, "widgetOpacity", 0.8f)
+                val widgetOpacity = data.widgetOpacity()
                 val widgetLayout = data.getString("widgetLayout", "detailed")
-                val use24Hour = getBooleanPreference(data, "use24hr", true)
+                val use24Hour = data.use24Hour()
 
                 // Colors
                 val bgColorStr = data.getString("bgColor", "#042c4d")
@@ -133,15 +135,15 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                     if (use24Hour) 25f else 19f
                 )
 
-                // Click to open app
-                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                val pendingIntent = PendingIntent.getActivity(
-                    context, 
-                    0, 
-                    intent, 
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                // A tap opens the city in the app, see HomeWidgetService.
+                setOnClickPendingIntent(
+                    android.R.id.background,
+                    HomeWidgetLaunchIntent.getActivity(
+                        context,
+                        MainActivity::class.java,
+                        Uri.parse("worldclock://widget/$appWidgetId")
+                    )
                 )
-                setOnClickPendingIntent(android.R.id.background, pendingIntent)
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
@@ -285,33 +287,6 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             cities.opt(oldId.toString())?.let { result.put(newId.toString(), it) }
         }
         prefs.edit().putString(FLUTTER_WIDGET_CITIES, result.toString()).apply()
-    }
-
-    private fun getFloatPreference(
-        data: android.content.SharedPreferences,
-        key: String,
-        defaultValue: Float
-    ): Float {
-        return when (val value = data.all[key]) {
-            is Float -> value
-            is Double -> value.toFloat()
-            is Long -> value.toFloat()
-            is Int -> value.toFloat()
-            is String -> value.toFloatOrNull() ?: defaultValue
-            else -> defaultValue
-        }.coerceIn(0.1f, 1f)
-    }
-
-    private fun getBooleanPreference(
-        data: android.content.SharedPreferences,
-        key: String,
-        defaultValue: Boolean
-    ): Boolean {
-        return when (val value = data.all[key]) {
-            is Boolean -> value
-            is String -> value.toBooleanStrictOrNull() ?: defaultValue
-            else -> defaultValue
-        }
     }
 
     /**

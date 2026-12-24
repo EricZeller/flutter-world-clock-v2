@@ -7,6 +7,7 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/city_page.dart';
 import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_menu.dart';
+import 'package:world_clock_v2/pages/home/widget_city_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
@@ -20,6 +21,7 @@ class HomePage extends StatefulWidget {
     this.embedded = false,
     this.reloadSignal,
     this.settingsRevision = 0,
+    this.tappedCity,
   });
 
   /// Whether this page is hosted inside [AppShell], where Cities and Settings
@@ -32,6 +34,10 @@ class HomePage extends StatefulWidget {
 
   /// Incremented when the Settings tab was left.
   final int settingsRevision;
+
+  /// The city of a home screen widget that was tapped. This page shows it and
+  /// sets the value back to `null`.
+  final ValueNotifier<City?>? tappedCity;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -52,6 +58,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _loadFavorites();
     widget.reloadSignal?.addListener(_loadFavorites);
+    widget.tappedCity?.addListener(_onCityTapped);
     // A widget may have got its own city while the app was in the
     // background, e.g. one whose weather is not cached yet; the city pages
     // only sync once their own weather is due again.
@@ -82,6 +89,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     widget.reloadSignal?.removeListener(_loadFavorites);
+    widget.tappedCity?.removeListener(_onCityTapped);
     _lifecycle.dispose();
     super.dispose();
   }
@@ -91,8 +99,15 @@ class _HomePageState extends State<HomePage> {
     final favorites = await repository.loadFavorites();
     final savedIndex = await repository.loadCurrentIndex();
     if (!mounted) return;
+    final tapped = widget.tappedCity?.value;
+    widget.tappedCity?.value = null;
+    final isFavorite = favorites.contains(tapped);
     // Stay on the shown city if it is still a favorite.
-    final shown = _favorites == null ? null : _favorites![_index];
+    final shown = isFavorite
+        ? tapped
+        : _favorites == null
+            ? null
+            : _favorites![_index];
     final shownIndex = shown == null ? -1 : favorites.indexOf(shown);
     final index = (shownIndex >= 0 ? shownIndex : savedIndex)
         .clamp(0, favorites.length - 1);
@@ -103,6 +118,23 @@ class _HomePageState extends State<HomePage> {
     });
     if (index != savedIndex) repository.saveCurrentIndex(index);
     _syncHomeWidget();
+    if (isFavorite) {
+      context.read<SettingsProvider>().setHomeOverview(false);
+    } else if (tapped != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (context) => WidgetCityPage(
+            city: tapped,
+            onWeatherUpdated: _syncHomeWidget,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onCityTapped() {
+    if (widget.tappedCity!.value != null) _loadFavorites();
   }
 
   void _syncHomeWidget() {

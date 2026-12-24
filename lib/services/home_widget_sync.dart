@@ -74,16 +74,20 @@ class HomeWidgetSync {
         ...?installed?.where((id) => !widgetCities.containsKey(id)),
       ];
 
-      final defaultCity = (await cities.loadFavorites()).first;
+      final favorites = await cities.loadFavorites();
       // In parallel, so a slow network delays the widgets only once.
       final entries = await Future.wait([
-        _entry(null, defaultCity, l10n, names, lang, settings, download),
+        _entry(null, favorites.first, l10n, names, lang, settings, download),
         for (final MapEntry(:key, :value) in widgetCities.entries)
           _entry(key, value, l10n, names, lang, settings, download),
       ]);
       await HomeWidgetService.update(
         cities: entries,
         removedWidgetIds: cleared,
+        favorites: [
+          for (final city in favorites)
+            (name: names.name(city), timeZone: city.timeZone),
+        ],
         colorScheme: colorScheme,
         settings: settings,
       );

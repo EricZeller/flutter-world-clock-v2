@@ -79,18 +79,6 @@ String listedUtcOffset(String timeZone, {DateTime? now}) {
   return formatOffset(utcOffsetOf(timeZone, now: july));
 }
 
-/// Converts a wttr.in time like `07:11 AM` to the user's clock format.
-/// Returns `null` for values such as `No sunrise` (polar day/night).
-String? formatWttrTime(String raw, {required bool use24hr}) {
-  final DateTime time;
-  try {
-    time = DateFormat('hh:mm a', 'en_US').parseStrict(raw.trim());
-  } on FormatException {
-    return null;
-  }
-  return (use24hr ? DateFormat('HH:mm') : DateFormat('hh:mm a')).format(time);
-}
-
 /// Time of a past update; includes the date unless it was on the same day.
 String formatUpdateTime(
   DateTime time, {
@@ -146,6 +134,52 @@ int calendarDaysBetween(DateTime from, DateTime to) {
         change: after - before,
       );
     }
+  }
+  return null;
+}
+
+/// When the time difference between [timeZone] and the device changes next
+/// within [within] from [now] and what it is from then on, or `null` if it
+/// stays the same. It changes when only one of the two changes its clocks:
+/// New York is five hours behind Berlin instead of six for two or three weeks
+/// each March.
+///
+/// Changes that last less than half a day are left out, such as the hour
+/// between the clocks of New York and Chicago changing.
+({DateTime at, Duration difference})? nextDifferenceChange(
+  String timeZone, {
+  required Duration Function(DateTime instant) deviceOffset,
+  DateTime? now,
+  Duration within = const Duration(days: 14),
+}) {
+  Duration difference(DateTime instant) =>
+      utcOffsetOf(timeZone, now: instant) - deviceOffset(instant);
+
+  final start = (now ?? DateTime.now()).toUtc();
+  final before = difference(start);
+  bool isChanged(DateTime instant) => difference(instant) != before;
+
+  for (var day = 1; day <= within.inDays; day++) {
+    var after = start.add(Duration(days: day));
+    if (!isChanged(after) ||
+        !isChanged(after.add(const Duration(hours: 12)))) {
+      continue;
+    }
+    // The device only tells its offset, not when it changes, so the minute
+    // is searched for within the day.
+    var until = after.subtract(const Duration(days: 1));
+    while (after.difference(until) > const Duration(minutes: 1)) {
+      final middle = until.add(after.difference(until) ~/ 2);
+      if (isChanged(middle)) {
+        after = middle;
+      } else {
+        until = middle;
+      }
+    }
+    return (
+      at: after,
+      difference: difference(start.add(Duration(days: day))),
+    );
   }
   return null;
 }

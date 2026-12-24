@@ -99,20 +99,6 @@ void main() {
     });
   });
 
-  group('formatWttrTime', () {
-    test('converts wttr.in times to the clock format', () {
-      expect(formatWttrTime('07:11 AM', use24hr: true), '07:11');
-      expect(formatWttrTime('06:39 PM', use24hr: true), '18:39');
-      expect(formatWttrTime('12:05 AM', use24hr: true), '00:05');
-      expect(formatWttrTime('06:39 PM', use24hr: false), '06:39 PM');
-    });
-
-    test('returns null when there is no sunrise or sunset', () {
-      expect(formatWttrTime('No sunrise', use24hr: true), isNull);
-      expect(formatWttrTime('No sunset', use24hr: false), isNull);
-    });
-  });
-
   group('formatUpdateTime', () {
     final now = DateTime(2026, 10, 3, 18, 0);
 
@@ -171,6 +157,64 @@ void main() {
       expect(
           calendarDaysBetween(DateTime(2026, 10, 24), DateTime(2026, 10, 25)),
           1);
+    });
+  });
+
+  group('nextDifferenceChange', () {
+    const minute = Duration(minutes: 1);
+    final inBerlin = offsetsOf('Europe/Berlin');
+
+    test('finds the weeks New York is only five hours behind Berlin', () {
+      final spring = nextDifferenceChange('America/New_York',
+          deviceOffset: inBerlin, now: DateTime.utc(2027, 3, 10, 12))!;
+      expect(spring.difference, const Duration(hours: -5));
+      expect(spring.at.difference(DateTime.utc(2027, 3, 14, 7)).abs(),
+          lessThanOrEqualTo(minute),
+          reason: 'when the clocks change in New York');
+
+      final back = nextDifferenceChange('America/New_York',
+          deviceOffset: inBerlin, now: DateTime.utc(2027, 3, 16, 12))!;
+      expect(back.difference, const Duration(hours: -6));
+      expect(back.at.difference(DateTime.utc(2027, 3, 28, 1)).abs(),
+          lessThanOrEqualTo(minute),
+          reason: 'when they change in Berlin');
+    });
+
+    test('finds a change of the clocks of the device alone', () {
+      final next = nextDifferenceChange('Asia/Tokyo',
+          deviceOffset: inBerlin, now: DateTime.utc(2026, 10, 23, 12))!;
+
+      expect(next.difference, const Duration(hours: 8));
+      expect(next.at.difference(DateTime.utc(2026, 10, 25, 1)).abs(),
+          lessThanOrEqualTo(minute));
+    });
+
+    test('is null while both change at once or neither does', () {
+      for (final (zone, now) in [
+        ('Europe/Athens', DateTime.utc(2027, 3, 20)),
+        ('Europe/London', DateTime.utc(2026, 10, 20)),
+        ('Europe/Berlin', DateTime.utc(2026, 10, 20)),
+        ('Asia/Tokyo', DateTime.utc(2026, 10, 1)),
+        ('Asia/Tokyo', DateTime.utc(2026, 12, 24)),
+      ]) {
+        expect(nextDifferenceChange(zone, deviceOffset: inBerlin, now: now),
+            isNull,
+            reason: '$zone $now');
+      }
+    });
+
+    test('ignores the hour between two zones changing one after the other',
+        () {
+      // New York changes at 07:00 UTC, Chicago at 08:00.
+      for (var hours = 0; hours < 15 * 24; hours++) {
+        final now = DateTime.utc(2027, 3, 1).add(Duration(hours: hours));
+        if (now == DateTime.utc(2027, 3, 14, 7)) continue;
+        expect(
+            nextDifferenceChange('America/New_York',
+                deviceOffset: offsetsOf('America/Chicago'), now: now),
+            isNull,
+            reason: '$now');
+      }
     });
   });
 

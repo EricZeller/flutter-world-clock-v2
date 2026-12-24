@@ -10,6 +10,7 @@ import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
@@ -17,6 +18,9 @@ import '../helpers/test_app.dart';
 import '../helpers/time_zones.dart';
 
 void main() {
+  /// Sunrise and sunset of today in Berlin, whatever day the tests run on.
+  final sunTimes24hr = find.textContaining(RegExp(r'^\d\d:\d\d – \d\d:\d\d$'));
+
   setUpAll(initializeAppTimeZones);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -61,9 +65,28 @@ void main() {
       (tester) async {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
-    expect(find.text('07:11 – 18:39'), findsOneWidget);
+    expect(sunTimes24hr, findsOneWidget);
     expect(find.text('Last quarter · 53%'), findsOneWidget);
     expect(find.text('🌗'), findsOneWidget);
+  });
+
+  testWidgets('shows sunrise and sunset without a connection', (tester) async {
+    final bundled = await tester.runAsync(CityRepository().loadBundledCities);
+    final repository = FakeCityRepository(bundled!);
+    final custom = City.fromJson({...tokyo.toJson(), 'isCustom': true});
+    await repository.saveFavorites([City.berlin, custom]);
+
+    await pumpPage(tester, const HomePage(),
+        settings: await loadSettings(),
+        cities: repository,
+        weather: FakeWttr(offline: true).service);
+    expect(sunTimes24hr, findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Tokyo'), findsOneWidget);
+    expect(find.byType(SunTimesChip), findsNothing,
+        reason: 'where a custom city is, only its weather tells');
   });
 
   testWidgets('shows the moon phase in the app language', (tester) async {
@@ -79,7 +102,7 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(body: wttrBerlinWithoutUvAndMoon).service);
 
-    expect(find.text('07:11 – 18:39'), findsOneWidget);
+    expect(sunTimes24hr, findsOneWidget);
     expect(find.textContaining('Last quarter'), findsNothing);
     expect(find.text('🌗'), findsNothing);
   });
@@ -91,7 +114,7 @@ void main() {
 
     expect(find.textContaining('Germany'), findsNothing);
     expect(find.text('Time difference'), findsNothing);
-    expect(find.textContaining('07:11'), findsNothing);
+    expect(find.byType(SunTimesChip), findsNothing);
     expect(find.textContaining('Last quarter'), findsNothing);
   });
 
@@ -103,7 +126,8 @@ void main() {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
     expect(find.text('☁️ Cloudy +68°F'), findsOneWidget);
-    expect(find.text('07:11 AM – 06:39 PM'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d\d:\d\d AM – \d\d:\d\d PM$')),
+        findsOneWidget);
   });
 
   testWidgets('requests translated weather for the app language',
