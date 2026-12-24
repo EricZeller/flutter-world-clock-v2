@@ -5,6 +5,7 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/time_zones.dart';
@@ -58,6 +59,8 @@ void main() {
       ],
       'nearest_area': [
         {
+          'latitude': '51.5',
+          'longitude': '10.5',
           'areaName': [
             {'value': 'Steinrode'}
           ],
@@ -77,6 +80,8 @@ void main() {
 
       expect(find.text('Weather for Steinrode'),
           isCustom ? findsOneWidget : findsNothing);
+      expect(find.byType(SunTimesChip), findsOneWidget,
+          reason: 'of the place that was found');
     }
   });
 

@@ -861,6 +861,22 @@ void main() {
     expect(find.byType(CityPage), findsOneWidget);
   });
 
+  testWidgets('a favorite saved after the tab was changed is shown',
+      (tester) async {
+    final repository = _SlowRepository([City.berlin, tokyo]);
+    await pumpShell(tester, logicalSize: phone, cities: repository);
+    await openTab(tester, 'Cities');
+    repository.saving = Completer();
+    await tester.tap(find.text('Tokyo'));
+    await tester.pump();
+    await openTab(tester, 'Clocks');
+    expect(find.bySemanticsLabel('City 1 of 2'), findsNothing);
+
+    repository.saving!.complete();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('City 1 of 2'), findsOneWidget);
+  });
+
   testWidgets('the keyboard takes its space only once beside the rail',
       (tester) async {
     for (final (size, keyboard) in [
@@ -1119,4 +1135,17 @@ class _SlowZonesRepository extends FakeCityRepository {
 
   @override
   Future<Map<String, List<CountryZone>>> loadCountryZones() => zones.future;
+}
+
+/// Stores the favorites only once [saving] is completed.
+class _SlowRepository extends FakeCityRepository {
+  _SlowRepository(super.cities);
+
+  Completer<void>? saving;
+
+  @override
+  Future<bool> saveFavorites(List<City> favorites) async {
+    await saving?.future;
+    return super.saveFavorites(favorites);
+  }
 }

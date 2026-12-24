@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/local_time_section.dart';
+import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
 
@@ -34,6 +35,11 @@ void main() {
       locale: locale,
     );
   }
+
+  test('compares with the time zone of the device', () {
+    expect(const LocalTimeSection(city: tokyo).deviceOffset,
+        deviceTimeZoneOffset);
+  });
 
   testWidgets('announces a daylight saving time change', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
@@ -119,10 +125,12 @@ void main() {
 
   testWidgets('is hidden without the extra info', (tester) async {
     SharedPreferences.setMockInitialValues({'spMoreInfo': false});
-    await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
+    for (final city in [City.berlin, tokyo]) {
+      await pumpSection(tester, city, DateTime.utc(2026, 10, 23, 12));
 
-    expect(find.byIcon(Icons.more_time_rounded), findsNothing);
-    expect(find.byType(FactList), findsNothing);
+      expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+      expect(find.byType(FactList), findsNothing);
+    }
   });
 
   testWidgets('lists the info chosen in the settings in a fixed order',

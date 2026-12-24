@@ -242,7 +242,10 @@ void main() {
 
   group('favorites', () {
     test('start with Berlin on a fresh install', () async {
-      expect(await repository.loadFavorites(), [City.berlin]);
+      final favorites = await repository.loadFavorites();
+      expect(favorites, [City.berlin]);
+      expect(favorites.single.latitude, closeTo(52.5, 0.1),
+          reason: 'for the sun times without a connection');
     });
 
     test('take over the single city of older versions', () async {

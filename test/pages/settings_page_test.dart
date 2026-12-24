@@ -239,6 +239,9 @@ void main() {
     expect(settings.useFahrenheit, isTrue);
     expect(settings.wttrServer, 'https://restored.example.org');
     expect(find.text('Backup restored'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'https://restored.example.org'),
+        findsOneWidget,
+        reason: 'else the old server would count as unsaved');
   });
 
   testWidgets('tells when a backup could not be restored', (tester) async {

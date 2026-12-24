@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
@@ -88,6 +90,78 @@ void main() {
     expect(find.text('Tokyo'), findsOneWidget);
     expect(find.byType(SunTimesChip), findsNothing,
         reason: 'where a custom city is, only its weather tells');
+  });
+
+  testWidgets('sun times and moon phase can be switched off',
+      (tester) async {
+    for (final (key, sun, moon) in [
+      ('showSunTimes', false, true),
+      ('showMoonPhase', true, false),
+    ]) {
+      SharedPreferences.setMockInitialValues({key: false});
+      await pumpPage(tester, HomePage(key: UniqueKey()),
+          settings: await loadSettings());
+
+      expect(find.byType(SunTimesChip), sun ? findsOneWidget : findsNothing);
+      expect(find.text('Last quarter · 53%'),
+          moon ? findsOneWidget : findsNothing);
+    }
+  });
+
+  testWidgets('shows the moon of the day in the city', (tester) async {
+    // The answer begins with yesterday, as after midnight in the city.
+    final json = jsonDecode(wttrBerlinFixture) as Map<String, dynamic>;
+    final now = DateTime.now();
+    await WeatherService(
+      client: MockClient((_) async {
+        final yesterday = wallClockIn('Europe/Berlin', now: now)
+            .subtract(const Duration(days: 1));
+        for (final (index, day) in (json['weather'] as List).indexed) {
+          day['date'] = yesterday
+              .add(Duration(days: index))
+              .toIso8601String()
+              .substring(0, 10);
+        }
+        return http.Response.bytes(utf8.encode(jsonEncode(json)), 200);
+      }),
+    ).refresh(server: 'https://wttr.in', zone: 'Berlin');
+
+    await pumpPage(tester, const HomePage(),
+        settings: await loadSettings(), weather: FakeWttr().service);
+    expect(find.text('Waning crescent · 42%'), findsOneWidget);
+
+    await tester.tap(find.text('☁️ Cloudy +20°C'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(ForecastSheet),
+            matching: find.textContaining('Waning crescent')),
+        findsOneWidget);
+    expect(find.text('2-day forecast'), findsOneWidget);
+  });
+
+  testWidgets('shows the name the user gave a city', (tester) async {
+    await FakeCityRepository()
+        .saveFavorites([City.berlin.withLabel('Oma'), tokyo]);
+    final settings = await loadSettings();
+    await pumpPage(tester, const HomePage(), settings: settings);
+    expect(find.text('Oma'), findsOneWidget);
+    expect(find.textContaining('Berlin'), findsOneWidget,
+        reason: 'only in the line below');
+
+    await tester.tap(find.text('☁️ Cloudy +20°C'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(ForecastSheet), matching: find.text('Oma')),
+        findsOneWidget);
+    Navigator.pop(tester.element(find.byType(ForecastSheet)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Show all cities'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oma'), findsOneWidget);
+    expect(find.text('Berlin'), findsNothing);
   });
 
   testWidgets('shows the moon phase in the app language', (tester) async {
