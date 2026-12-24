@@ -37,7 +37,8 @@ void main() {
         (tester) async {
       expect(await appLocaleFor(tester, const Locale('it', 'IT')),
           const Locale('en'));
-      expect(find.text('Clocks'), findsOneWidget);
+      expect(find.text('Clocks'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.text('Cities'), findsOneWidget);
     });
 

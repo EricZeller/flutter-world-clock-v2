@@ -1,7 +1,7 @@
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/weather.dart';
 
-/// UV index with its WHO risk level, e.g. `UV 6 · high`.
+/// UV index with its WHO risk level, e.g. `6 · high`.
 String uvIndexText(AppLocalizations l10n, int uvIndex) {
   final risk = switch (UvRisk.of(uvIndex)) {
     UvRisk.low => l10n.uvRiskLow,

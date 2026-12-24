@@ -387,7 +387,9 @@ class _CustomCityDialogState extends State<CustomCityDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Icon(Icons.add_location_alt_rounded),
+          Icon(widget.editing == null
+              ? Icons.add_location_alt_outlined
+              : Icons.edit_location_alt_outlined),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
@@ -510,7 +512,10 @@ class _CustomCityDialogState extends State<CustomCityDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
-        FilledButton(onPressed: _canSave ? _save : null, child: Text(l10n.add)),
+        FilledButton(
+          onPressed: _canSave ? _save : null,
+          child: Text(widget.editing == null ? l10n.add : l10n.save),
+        ),
       ],
     );
   }

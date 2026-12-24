@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/pages/settings/color_picker_tile.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
@@ -25,7 +26,7 @@ void main() {
     final settings = await loadSettings();
     await pumpPage(tester, const SettingsPage(), settings: settings);
 
-    await tester.tap(switchFor('Use 24hr format'));
+    await tester.tap(switchFor('24-hour clock'));
     await tester.tap(switchFor('Use °F'));
     await tester.pumpAndSettle();
 
@@ -70,13 +71,17 @@ void main() {
       (tester) async {
     final settings = await loadSettings();
     await pumpPage(tester, const SettingsPage(), settings: settings);
-    expect(find.text('Select color'), findsNothing);
+    expect(find.byType(ColorPickerTile), findsNothing);
 
-    await tester.tap(switchFor('Custom Material color'));
+    await tester.tap(switchFor('Custom color'));
     await tester.pumpAndSettle();
 
     expect(settings.useCustomColor, isTrue);
-    expect(find.text('Select color'), findsOneWidget);
+    expect(find.byType(ColorPickerTile), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Color 2 of 19'));
+    await tester.pumpAndSettle();
+    expect(settings.colorIndex, 1);
   });
 
   testWidgets('rejects an invalid wttr.in server', (tester) async {
@@ -221,7 +226,7 @@ void main() {
 
     expect(find.text('Restore backup?'), findsOneWidget);
     expect(
-      find.textContaining('Favorites: 1\nCustom cities: 0'),
+      find.textContaining('Your cities: 1\nCustom cities: 0'),
       findsOneWidget,
     );
     expect(
@@ -239,8 +244,9 @@ void main() {
     expect(settings.useFahrenheit, isTrue);
     expect(settings.wttrServer, 'https://restored.example.org');
     expect(find.text('Backup restored'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'https://restored.example.org'),
-        findsOneWidget,
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'https://restored.example.org',
         reason: 'else the old server would count as unsaved');
   });
 
@@ -322,9 +328,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.showUtcOffset, isTrue);
 
-    await tester.ensureVisible(switchFor('Display more info on homescreen'));
+    await tester.ensureVisible(switchFor('Show more information'));
     await tester.pumpAndSettle();
-    await tester.tap(switchFor('Display more info on homescreen'));
+    await tester.tap(switchFor('Show more information'));
     await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsNothing);
   });

@@ -35,12 +35,13 @@ class WttrServerTile extends StatelessWidget {
       borderSide: BorderSide(color: colorScheme.error),
     );
     return ListTile(
-      leading: Icon(Icons.link, semanticLabel: l10n.setWttrServer),
+      leading: const Icon(Icons.link),
       title: TextField(
         controller: controller,
         keyboardType: TextInputType.url,
         decoration: InputDecoration(
           suffixIcon: IconButton(
+            tooltip: l10n.resetServer,
             onPressed: () {
               HapticFeedback.mediumImpact();
               onReset();
@@ -60,16 +61,13 @@ class WttrServerTile extends StatelessWidget {
           onSave();
         },
       ),
-      trailing: CircleAvatar(
-        backgroundColor: colorScheme.primary,
-        child: IconButton(
-          color: colorScheme.onPrimary,
-          icon: Icon(Icons.save_outlined, semanticLabel: l10n.urlSaved),
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            onSave();
-          },
-        ),
+      trailing: IconButton.filled(
+        tooltip: l10n.saveServer,
+        icon: const Icon(Icons.save_outlined),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          onSave();
+        },
       ),
     );
   }

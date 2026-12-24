@@ -10,10 +10,12 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.core.content.res.ResourcesCompat
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -103,6 +105,13 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                 setString(R.id.widget_time, "setTimeZone", timeZone)
                 setString(R.id.widget_time_compact, "setTimeZone", timeZone)
                 setString(R.id.widget_date, "setTimeZone", timeZone)
+
+                // The date in the order of the phone's language, `Thu, Dec 24`.
+                val dateFormat = DateFormat.getBestDateTimePattern(
+                    Locale.getDefault(), "EEEdMMM"
+                )
+                setCharSequence(R.id.widget_date, "setFormat12Hour", dateFormat)
+                setCharSequence(R.id.widget_date, "setFormat24Hour", dateFormat)
 
                 // TextClock otherwise follows the device's 12/24-hour setting.
                 // Set both formats so the app's setting is authoritative.

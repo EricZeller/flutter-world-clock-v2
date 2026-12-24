@@ -8,6 +8,7 @@ import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 import 'package:world_clock_v2/widgets/second_ticker.dart';
 
 class WidgetSettingsPage extends StatefulWidget {
@@ -36,10 +37,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage> {
     final settings = Provider.of<SettingsProvider>(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.widgetSettings),
-        centerTitle: true,
-      ),
+      appBar: PageAppBar(title: l10n.widgetSettings),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,60 +87,63 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage> {
               ),
             ),
 
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Transparency Slider
-                  Text(
-                    l10n.widgetTransparency,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Slider(
-                    value: settings.widgetOpacity,
-                    min: SettingsProvider.minWidgetOpacity,
-                    max: 1.0,
-                    onChanged: settings.setWidgetOpacity,
-                    // Redrawing the home screen widget is expensive, so it
-                    // is only updated once the slider is released.
-                    onChangeEnd: (value) => HomeWidgetService.updateAppearance(
-                      opacity: value,
-                      layout: settings.widgetLayout,
+            Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 680),
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Transparency Slider
+                    Text(
+                      l10n.widgetTransparency,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
-                  const SizedBox(height: 24),
+                    Slider(
+                      value: settings.widgetOpacity,
+                      min: SettingsProvider.minWidgetOpacity,
+                      max: 1.0,
+                      onChanged: settings.setWidgetOpacity,
+                      // Redrawing the home screen widget is expensive, so it
+                      // is only updated once the slider is released.
+                      onChangeEnd: (value) => HomeWidgetService.updateAppearance(
+                        opacity: value,
+                        layout: settings.widgetLayout,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
 
-                  // Layout Selection
-                  Text(
-                    l10n.widgetLayout,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(
-                        value: 'detailed',
-                        label: Text(l10n.layoutDetailed),
-                        icon: const Icon(Icons.view_quilt),
-                      ),
-                      ButtonSegment(
-                        value: 'compact',
-                        label: Text(l10n.layoutCompact),
-                        icon: const Icon(Icons.view_stream),
-                      ),
-                    ],
-                    selected: {settings.widgetLayout},
-                    onSelectionChanged: (newSelection) {
-                      final layout = newSelection.first;
-                      settings.setWidgetLayout(layout);
-                      HomeWidgetService.updateAppearance(
-                        opacity: settings.widgetOpacity,
-                        layout: layout,
-                      );
-                    },
-                  ),
-                ],
+                    // Layout Selection
+                    Text(
+                      l10n.widgetLayout,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<String>(
+                      segments: [
+                        ButtonSegment(
+                          value: 'detailed',
+                          label: Text(l10n.layoutDetailed),
+                          icon: const Icon(Icons.view_quilt),
+                        ),
+                        ButtonSegment(
+                          value: 'compact',
+                          label: Text(l10n.layoutCompact),
+                          icon: const Icon(Icons.view_stream),
+                        ),
+                      ],
+                      selected: {settings.widgetLayout},
+                      onSelectionChanged: (newSelection) {
+                        final layout = newSelection.first;
+                        settings.setWidgetLayout(layout);
+                        HomeWidgetService.updateAppearance(
+                          opacity: settings.widgetOpacity,
+                          layout: layout,
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -173,7 +174,7 @@ class _WidgetMockup extends StatelessWidget {
     // widget. The date follows the app language.
     final now = wallClockIn(city.timeZone);
     final timeStr = clockFormat(use24hr: use24hr, showSeconds: false).format(now);
-    final dateStr = DateFormat('EEE, d. MMM', locale).format(now);
+    final dateStr = DateFormat.MMMEd(locale).format(now);
     // The widget draws the city name in the primary color.
     final cityStyle = TextStyle(fontFamily: 'Pacifico', color: colorScheme.primary);
 

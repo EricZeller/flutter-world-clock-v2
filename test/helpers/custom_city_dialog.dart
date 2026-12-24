@@ -5,6 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 Finder dropdownMenu(String label) =>
     find.widgetWithText(DropdownMenu<String>, label);
 
+/// Adds the city, or saves the edited one.
+Finder get saveButton => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(FilledButton),
+    );
+
 Finder get countryField => find.descendant(
       of: dropdownMenu('Country'),
       matching: find.byType(TextField),

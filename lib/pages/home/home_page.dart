@@ -13,6 +13,7 @@ import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 
 /// The favorite cities, one page each; swipe to switch between them. The
 /// overview lists all of them instead.
@@ -211,7 +212,8 @@ class _HomePageState extends State<HomePage> {
     final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
-      appBar: AppBar(
+      appBar: PageAppBar(
+        title: l10n.navClocks,
         automaticallyImplyLeading: false,
         leading: isExpanded
             ? null
@@ -231,10 +233,6 @@ class _HomePageState extends State<HomePage> {
             onChangeCity: widget.embedded ? null : _manageCities,
           ),
         ],
-        backgroundColor: colorScheme.primaryContainer,
-        foregroundColor: colorScheme.onPrimaryContainer,
-        title: Text(l10n.appTitle),
-        centerTitle: true,
       ),
       body: SafeArea(
         bottom: !(widget.embedded && isCompact),
@@ -244,7 +242,7 @@ class _HomePageState extends State<HomePage> {
                 ? Row(
                     children: [
                       SizedBox(
-                        width: 340,
+                        width: 400,
                         child: FavoritesOverview(
                           cities: favorites,
                           selectedIndex: _index,

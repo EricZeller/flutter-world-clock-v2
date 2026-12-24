@@ -45,7 +45,7 @@ class WorldClockApp extends StatelessWidget {
 
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'World clock',
+        title: 'World Clock v2',
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.themeData(scheme(Brightness.light, lightDynamic)),
