@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -170,4 +171,169 @@ void main() {
       ),
     );
   });
+
+  group('restore', () {
+    AppBackup backup({
+      List<City> favorites = const [City.berlin],
+      int currentCityIndex = 0,
+      BackupSettings settings = const BackupSettings(),
+    }) =>
+        AppBackup(
+          appVersion: '1.14.0',
+          exportedAt: DateTime.utc(2026, 12, 14),
+          favorites: favorites,
+          currentCityIndex: currentCityIndex,
+          customCities: const [],
+          settings: settings,
+        );
+
+    test('the restored settings survive a restart', () async {
+      const restored = BackupSettings(
+        themeMode: ThemeMode.dark,
+        useCustomColor: true,
+        colorIndex: 2,
+        use24hr: false,
+        showSeconds: false,
+        showSecondsLocal: true,
+        showMoreInfo: false,
+        showSunTimes: false,
+        showMoonPhase: false,
+        showTimeDiff: false,
+        showCalendarWeek: false,
+        showUtcOffset: true,
+        showIanaZone: true,
+        showDayOfYear: true,
+        showCoordinates: true,
+        useFahrenheit: true,
+        homeOverview: true,
+        wttrServer: 'https://weather.example.org',
+        widgetOpacity: 0.65,
+        widgetLayout: 'compact',
+      );
+      await BackupService().restoreBackup(
+        backup: backup(settings: restored),
+        cities: CityRepository(),
+        settings: SettingsProvider(),
+      );
+
+      final afterRestart = SettingsProvider();
+      await afterRestart.load();
+      expect(
+        BackupSettings.fromProvider(afterRestart).toJson(),
+        restored.toJson(),
+      );
+    });
+
+    test('a widget lets go of a custom city the backup does not have',
+        () async {
+      final repository = CityRepository();
+      await repository.saveCustomCities([customCity]);
+      await repository.saveWidgetCity(7, customCity);
+      await repository.saveWidgetCity(8, City.berlin);
+      await BackupService().restoreBackup(
+        backup: backup(),
+        cities: repository,
+        settings: SettingsProvider(),
+      );
+      expect((await repository.loadWidgetCities()).keys, [8]);
+    });
+
+    test('opens the city that was shown when cities before it become one',
+        () async {
+      // Berlin twice: once as bundled, once as an older version stored it.
+      final repository = _MergingRepository();
+      const newYork = City(
+        name: 'New York',
+        country: 'United States',
+        timeZone: 'America/New_York',
+        flag: 'us.webp',
+        utc: '-04:00',
+        weatherZone: 'New York',
+      );
+      const paris = City(
+        name: 'Paris',
+        country: 'France',
+        timeZone: 'Europe/Paris',
+        flag: 'fr.webp',
+        utc: '+02:00',
+        weatherZone: 'Paris',
+      );
+      await BackupService().restoreBackup(
+        backup: backup(
+          favorites: const [
+            City.berlin,
+            _MergingRepository.oldBerlin,
+            newYork,
+            paris,
+          ],
+          currentCityIndex: 2,
+        ),
+        cities: repository,
+        settings: SettingsProvider(),
+      );
+      expect(await repository.loadFavorites(), [City.berlin, newYork, paris]);
+      expect(await repository.loadCurrentIndex(), 1);
+    });
+  });
+
+  group('an export that never finished', () {
+    final backup = AppBackup(
+      appVersion: '1.14.0',
+      exportedAt: DateTime.utc(2026, 12, 14),
+      favorites: const [City.berlin],
+      currentCityIndex: 0,
+      customCities: const [],
+      settings: const BackupSettings(),
+    );
+
+    test('is reported once', () async {
+      // The app is ended while the dialog is open: the call never returns.
+      BackupService(
+        saveFile: ({required fileName, required bytes, dialogTitle}) =>
+            Completer<bool>().future,
+      ).exportBackup(backup);
+      await pumpEventQueue();
+
+      expect(await BackupService.takeInterruptedExport(), isTrue);
+      expect(await BackupService.takeInterruptedExport(), isFalse);
+    });
+
+    test('is not reported after a finished, canceled or failed one', () async {
+      Future<bool> export(Future<bool> Function() save) => BackupService(
+            saveFile: ({required fileName, required bytes, dialogTitle}) =>
+                save(),
+          ).exportBackup(backup);
+
+      expect(await export(() async => true), isTrue);
+      expect(await BackupService.takeInterruptedExport(), isFalse);
+      expect(await export(() async => false), isFalse);
+      expect(await BackupService.takeInterruptedExport(), isFalse);
+      await expectLater(
+        export(() async => throw const FormatException()),
+        throwsFormatException,
+      );
+      expect(await BackupService.takeInterruptedExport(), isFalse);
+    });
+  });
+}
+
+/// Resolves [oldBerlin] to the bundled Berlin.
+class _MergingRepository extends CityRepository {
+  static const oldBerlin = City(
+    name: 'Berlin (old)',
+    country: 'Germany',
+    timeZone: 'Europe/Berlin',
+    flag: 'de.webp',
+    utc: '+01:00',
+    weatherZone: 'Berlin',
+  );
+
+  @override
+  Future<List<City>> loadBundledCities() async => const [City.berlin];
+
+  @override
+  Future<List<City>> resolveCities(Iterable<City> cities) =>
+      super.resolveCities(
+        cities.map((city) => city == oldBerlin ? City.berlin : city),
+      );
 }

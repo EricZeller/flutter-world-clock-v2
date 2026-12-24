@@ -157,9 +157,13 @@ void main() {
           Uint8List.fromList(utf8.encode(backup.toJsonString())),
     );
     final settings = await loadSettings();
+    var restores = 0;
     await pumpPage(
       tester,
-      SettingsPage(backupService: backupService),
+      SettingsPage(
+        backupService: backupService,
+        onRestored: () => restores++,
+      ),
       settings: settings,
     );
 
@@ -169,13 +173,61 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Restore backup?'), findsOneWidget);
+    expect(
+      find.textContaining('Favorites: 1\nCustom cities: 0'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'The wttr.in server changes to https://restored.example.org.',
+      ),
+      findsOneWidget,
+    );
+    expect(restores, 0);
     await tester.tap(find.text('Restore'));
     await tester.pumpAndSettle();
 
+    expect(restores, 1);
     expect(settings.themeMode, ThemeMode.dark);
     expect(settings.useFahrenheit, isTrue);
     expect(settings.wttrServer, 'https://restored.example.org');
     expect(find.text('Backup restored'), findsOneWidget);
+  });
+
+  testWidgets('tells when a backup could not be restored', (tester) async {
+    final backup = AppBackup(
+      appVersion: '1.14.0',
+      exportedAt: DateTime.utc(2026, 12, 14),
+      favorites: const [City.berlin],
+      currentCityIndex: 0,
+      customCities: const [],
+      settings: const BackupSettings(),
+    );
+    var restores = 0;
+    await pumpPage(
+      tester,
+      SettingsPage(
+        backupService: BackupService(
+          readFile: ({dialogTitle}) async =>
+              Uint8List.fromList(utf8.encode(backup.toJsonString())),
+        ),
+        onRestored: () => restores++,
+      ),
+      settings: await loadSettings(),
+      cities: _FullDiskRepository(),
+    );
+
+    await tester.ensureVisible(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('server changes'), findsNothing);
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not restore the backup.'), findsOneWidget);
+    expect(find.text('Backup restored'), findsNothing);
+    expect(restores, 0);
   });
 
   testWidgets('shows an error dialog for an unsupported backup schema version',
@@ -239,4 +291,10 @@ void main() {
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
   });
+}
+
+class _FullDiskRepository extends FakeCityRepository {
+  @override
+  Future<void> saveFavorites(List<City> favorites) async =>
+      throw Exception('No space left on device');
 }

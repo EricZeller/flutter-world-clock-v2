@@ -17,16 +17,20 @@ class SettingsPage extends StatefulWidget {
     super.key,
     this.backupService,
     this.embedded = false,
+    this.onRestored,
   });
 
   final BackupService? backupService;
   final bool embedded;
 
+  /// Called after a backup replaced the cities and settings.
+  final VoidCallback? onRestored;
+
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  State<SettingsPage> createState() => SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _urlController;
   late final BackupService _backupService;
   bool _isValidUrl = true;
@@ -76,13 +80,17 @@ class _SettingsPageState extends State<SettingsPage> {
     showInfoDialog(context, l10n.urlRestored, l10n.apiUpdateNotice);
   }
 
-  void _close(AppLocalizations l10n) {
+  /// Whether the page may be left; asks to save a changed server first.
+  bool confirmLeave() {
+    if (!_hasUnsavedServer) return true;
+    final l10n = AppLocalizations.of(context)!;
+    showInfoDialog(context, l10n.unsavedChanges, l10n.saveChangesPrompt);
+    return false;
+  }
+
+  void _close() {
     HapticFeedback.lightImpact();
-    if (_hasUnsavedServer) {
-      showInfoDialog(context, l10n.unsavedChanges, l10n.saveChangesPrompt);
-    } else {
-      Navigator.pop(context);
-    }
+    if (confirmLeave()) Navigator.pop(context);
   }
 
   Future<void> _exportBackup(AppLocalizations l10n) async {
@@ -135,12 +143,15 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.backupImportConfirmTitle),
-        content: Text(
+        content: Text([
           l10n.backupImportConfirmBody(
             backup!.favorites.length,
             backup.customCities.length,
           ),
-        ),
+          // It gets the names of all cities, so it never changes unnoticed.
+          if (backup.settings.wttrServer != settings.wttrServer)
+            l10n.backupImportServer(backup.settings.wttrServer),
+        ].join('\n\n')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -156,11 +167,19 @@ class _SettingsPageState extends State<SettingsPage> {
 
     if (confirmed != true || !mounted) return;
 
-    await _backupService.restoreBackup(
-      backup: backup,
-      cities: cities,
-      settings: settings,
-    );
+    try {
+      await _backupService.restoreBackup(
+        backup: backup,
+        cities: cities,
+        settings: settings,
+      );
+    } catch (e) {
+      debugPrint('Could not restore the backup: $e');
+      if (!mounted) return;
+      showInfoDialog(context, l10n.backupImport, l10n.backupRestoreFailed);
+      return;
+    }
+    widget.onRestored?.call();
     if (!mounted) return;
     setState(() {
       _urlController.text = backup!.settings.wttrServer;
@@ -207,7 +226,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     color: colorScheme.onPrimaryContainer,
                     semanticLabel: l10n.ok,
                   ),
-                  onPressed: () => _close(l10n),
+                  onPressed: _close,
                 ),
         ),
         body: SingleChildScrollView(
@@ -419,7 +438,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 116),
+                SizedBox(
+                  height: widget.embedded
+                      ? MediaQuery.paddingOf(context).bottom + 12
+                      : 116,
+                ),
               ],
             ),
           ),
@@ -431,7 +454,7 @@ class _SettingsPageState extends State<SettingsPage> {
             : FloatingActionButton(
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
-                onPressed: () => _close(l10n),
+                onPressed: _close,
                 child: Icon(Icons.check, semanticLabel: l10n.ok),
               ),
       );
@@ -441,7 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return PopScope(
       canPop: !_isUnsaved(settings),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close(l10n);
+        if (!didPop) _close();
       },
       child: scaffold,
     );

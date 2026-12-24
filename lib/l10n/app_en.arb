@@ -228,7 +228,7 @@
   "backupExported": "Backup exported",
   "backupExportFailed": "Could not export the backup.",
   "backupImportConfirmTitle": "Restore backup?",
-  "backupImportConfirmBody": "This replaces your current favorites ({favorites}), custom cities ({custom}) and settings.",
+  "backupImportConfirmBody": "This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}",
   "@backupImportConfirmBody": {
     "placeholders": {
       "favorites": {
@@ -236,6 +236,14 @@
       },
       "custom": {
         "type": "int"
+      }
+    }
+  },
+  "backupImportServer": "The wttr.in server changes to {server}.",
+  "@backupImportServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
       }
     }
   },
@@ -251,6 +259,8 @@
     }
   },
   "backupImportFailed": "Could not read the backup file.",
+  "backupRestoreFailed": "Could not restore the backup.",
+  "backupExportInterrupted": "The app was closed during the last export, so the saved file may be empty. Please export the backup again.",
   "chipSunTimes": "Sunrise & sunset",
   "chipMoonPhase": "Moon phase",
   "chipTimeDiff": "Time difference",

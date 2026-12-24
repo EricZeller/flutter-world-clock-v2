@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +23,6 @@ class LocationPage extends StatefulWidget {
     this.deviceOffset = deviceTimeZoneOffset,
     this.embedded = false,
     this.onFavoritesChanged,
-    this.reloadSignal,
   });
 
   /// The UTC offset of the device's time zone at an instant, by which its
@@ -36,10 +34,6 @@ class LocationPage extends StatefulWidget {
 
   /// Called after favorites or custom cities are persisted.
   final VoidCallback? onFavoritesChanged;
-
-  /// Notifies this page to reload cities and favorites (e.g. after a backup
-  /// restore on the Settings tab).
-  final ValueListenable<int>? reloadSignal;
 
   @override
   State<LocationPage> createState() => _LocationPageState();
@@ -56,24 +50,20 @@ class _LocationPageState extends State<LocationPage> {
   bool _showMap = false;
   final _scrollController = AnchoredScrollController();
 
+  // The field is built anew when the layout changes and must keep its text.
+  final _searchController = TextEditingController();
+
   // Read once, so saving after an await never needs this page's context.
   late final CityRepository _repository;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _repository = context.read<CityRepository>();
-    widget.reloadSignal?.addListener(_loadCities);
     _loadCities();
-  }
-
-  @override
-  void didUpdateWidget(LocationPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.reloadSignal != widget.reloadSignal) {
-      oldWidget.reloadSignal?.removeListener(_loadCities);
-      widget.reloadSignal?.addListener(_loadCities);
-    }
+    // The tab stays open while the device travels to another time zone.
+    _lifecycle = AppLifecycleListener(onResume: _suggestDeviceCity);
   }
 
   /// The name and time of the city last tapped on the map, with its button.
@@ -84,29 +74,44 @@ class _LocationPageState extends State<LocationPage> {
 
   @override
   void dispose() {
-    widget.reloadSignal?.removeListener(_loadCities);
     // A SnackBar with an action stays until dismissed, also on the page
     // this one returns to, where its button would act on a disposed state.
     _mapSnackBar?.close();
+    _lifecycle.dispose();
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _loadCities() async {
     final cities = await _repository.loadAllCities();
     final favorites = await _repository.loadFavorites();
+    if (!mounted) return;
+    setState(() {
+      _cities = cities;
+      _favorites = favorites;
+    });
+    await _suggestDeviceCity();
+  }
+
+  Future<void> _suggestDeviceCity() async {
     final bundled = await _repository.loadBundledCities();
     if (!mounted) return;
     final locale = WidgetsBinding.instance.platformDispatcher.locale;
     setState(() {
-      _cities = cities;
-      _favorites = favorites;
       _deviceCity = deviceCity(
         bundled,
         countryCode: locale.countryCode,
         deviceOffset: widget.deviceOffset,
       );
     });
+  }
+
+  /// Takes back the message of a city tapped on the map, whose button would
+  /// add a city as it was before it was edited or deleted.
+  void _dismissMapTap() {
+    _mapSnackBar?.close();
+    _mapTapped = null;
   }
 
   void _showMessage(String text) {
@@ -215,6 +220,7 @@ class _LocationPageState extends State<LocationPage> {
     if (city == null || !mounted) return;
 
     setState(() {
+      _dismissMapTap();
       final position = _cities.indexWhere((item) => identical(item, editing));
       if (position >= 0) {
         _cities[position] = city;
@@ -242,6 +248,7 @@ class _LocationPageState extends State<LocationPage> {
 
   Future<void> _deleteCustomCity(City city) async {
     setState(() {
+      _dismissMapTap();
       _cities.removeWhere((item) => identical(item, city));
       final favorites = _favorites.where((item) => item != city).toList();
       _favorites = favorites.isEmpty ? [City.berlin] : favorites;
@@ -305,6 +312,7 @@ class _LocationPageState extends State<LocationPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
           child: TextField(
+            controller: _searchController,
             onChanged: (query) => setState(() => _query = query),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
@@ -410,9 +418,6 @@ class _LocationPageState extends State<LocationPage> {
         l10n: l10n,
         colorScheme: colorScheme,
         isExpanded: isExpanded,
-        hasFloatingBar: widget.embedded &&
-            MediaQuery.sizeOf(context).width < 600 &&
-            MediaQuery.viewInsetsOf(context).bottom == 0,
       ),
     );
   }
@@ -421,7 +426,6 @@ class _LocationPageState extends State<LocationPage> {
     required AppLocalizations l10n,
     required ColorScheme colorScheme,
     required bool isExpanded,
-    required bool hasFloatingBar,
   }) {
     if (widget.embedded && isExpanded) {
       return FloatingActionButton(
@@ -437,7 +441,7 @@ class _LocationPageState extends State<LocationPage> {
       );
     }
 
-    final buttons = Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         FloatingActionButton.small(
@@ -459,10 +463,9 @@ class _LocationPageState extends State<LocationPage> {
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
             onPressed: () {
-              _mapSnackBar?.close();
               setState(() {
+                _dismissMapTap();
                 _showMap = !_showMap;
-                _mapTapped = null;
               });
             },
             child: Icon(_showMap ? Icons.list_rounded : Icons.map_rounded),
@@ -479,12 +482,6 @@ class _LocationPageState extends State<LocationPage> {
           ),
         ],
       ],
-    );
-
-    if (!hasFloatingBar) return buttons;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 84),
-      child: buttons,
     );
   }
 }

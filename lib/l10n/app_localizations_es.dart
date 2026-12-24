@@ -435,7 +435,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String backupImportConfirmBody(int favorites, int custom) {
-    return 'Esto reemplazará tus favoritos ($favorites), ciudades personalizadas ($custom) y ajustes actuales.';
+    return 'Esto reemplazará tus ciudades y ajustes actuales por los de la copia de seguridad.\n\nFavoritos: $favorites\nCiudades personalizadas: $custom';
+  }
+
+  @override
+  String backupImportServer(String server) {
+    return 'El servidor wttr.in cambia a $server.';
   }
 
   @override
@@ -456,6 +461,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get backupImportFailed =>
       'No se pudo leer el archivo de copia de seguridad.';
+
+  @override
+  String get backupRestoreFailed =>
+      'No se pudo restaurar la copia de seguridad.';
+
+  @override
+  String get backupExportInterrupted =>
+      'La aplicación se cerró durante la última exportación, por lo que el archivo guardado puede estar vacío. Exporta la copia de seguridad de nuevo.';
 
   @override
   String get chipSunTimes => 'Amanecer y atardecer';

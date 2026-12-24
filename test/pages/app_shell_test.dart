@@ -12,6 +12,7 @@ import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
+import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
@@ -19,6 +20,7 @@ import 'package:world_clock_v2/widgets/floating_tab_bar.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 
 import '../helpers/fake_wttr.dart';
+import '../helpers/home_widget_recorder.dart';
 import '../helpers/test_app.dart';
 import '../helpers/time_zones.dart';
 
@@ -244,10 +246,10 @@ void main() {
         return mode.enabled;
       }
 
-      // Tab 0 (Clocks) active.
+      // Tab 0 (Clocks) active; the others are built when they are opened.
       expect(tickerEnabledFor(HomePage), isTrue);
-      expect(tickerEnabledFor(LocationPage), isFalse);
-      expect(tickerEnabledFor(SettingsPage), isFalse);
+      expect(find.byType(LocationPage, skipOffstage: false), findsNothing);
+      expect(find.byType(SettingsPage, skipOffstage: false), findsNothing);
 
       // Switch to Cities (tab 1).
       await tester.tap(
@@ -260,7 +262,7 @@ void main() {
 
       expect(tickerEnabledFor(HomePage), isFalse);
       expect(tickerEnabledFor(LocationPage), isTrue);
-      expect(tickerEnabledFor(SettingsPage), isFalse);
+      expect(find.byType(SettingsPage, skipOffstage: false), findsNothing);
 
       // Switch to Settings (tab 2).
       await tester.tap(
@@ -320,7 +322,7 @@ void main() {
       );
       expect(outerScaffold.resizeToAvoidBottomInset, isFalse);
 
-      // FABs should no longer carry the 84 dp floating-bar bottom padding,
+      // FABs no longer keep clear of the floating bar,
       // though the inner LocationPage Scaffold still lifts them above the 300 px inset.
       final fabBottomWithKeyboard =
           tester.getBottomLeft(find.byTooltip('Add custom city')).dy;
@@ -475,6 +477,314 @@ void main() {
       final mapRect = tester.getRect(find.byType(WorldMap));
       expect(listRect.right, lessThanOrEqualTo(mapRect.left + 2),
           reason: 'city list is to the left of the world map');
+    });
+  });
+
+  void storeFavorites(List<City> favorites, {int index = 0}) =>
+      SharedPreferences.setMockInitialValues({
+        CityRepository.favoritesKey:
+            jsonEncode([for (final city in favorites) city.toJson()]),
+        CityRepository.currentIndexKey: index,
+      });
+
+  Future<void> resize(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    await tester.pumpAndSettle();
+  }
+
+  // The bar or the rail, whichever the layout shows.
+  Future<void> openTab(WidgetTester tester, String label) async {
+    final rail = find.byType(NavigationRail);
+    await tester.tap(
+      find.descendant(
+        of: rail.evaluate().isEmpty ? find.byType(FloatingTabBar) : rail,
+        matching: find.text(label),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder shownCity(String name) =>
+      find.descendant(of: find.byType(CityPage), matching: find.text(name));
+
+  const phone = Size(480, 840);
+  const tablet = Size(1024, 768);
+
+  group('the shown city', () {
+    testWidgets('stays when the layout changes', (tester) async {
+      storeFavorites([City.berlin, tokyo, _newYork]);
+      await pumpShell(tester, logicalSize: phone);
+
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(shownCity('Tokyo'), findsOneWidget);
+
+      await resize(tester, tablet);
+      expect(shownCity('Tokyo'), findsOneWidget);
+      await resize(tester, phone);
+      expect(shownCity('Tokyo'), findsOneWidget);
+
+      await resize(tester, tablet);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FavoritesOverview),
+          matching: find.text('New York'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(shownCity('New York'), findsOneWidget);
+
+      await resize(tester, phone);
+      expect(shownCity('New York'), findsOneWidget);
+      expect(find.bySemanticsLabel('City 3 of 3'), findsOneWidget);
+    });
+
+    testWidgets('stays when a city before it is removed', (tester) async {
+      storeFavorites([City.berlin, tokyo, _newYork], index: 1);
+      await pumpShell(tester, logicalSize: tablet);
+      expect(shownCity('Tokyo'), findsOneWidget);
+
+      await openTab(tester, 'Cities');
+      await tester.tap(find.byTooltip('Remove').first);
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Clocks');
+      expect(shownCity('Tokyo'), findsOneWidget);
+      await resize(tester, phone);
+
+      expect(shownCity('Tokyo'), findsOneWidget);
+      expect(find.bySemanticsLabel('City 1 of 2'), findsOneWidget);
+    });
+
+    testWidgets('is the one of a restored backup', (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      storeFavorites([City.berlin, tokyo]);
+      final repository = FakeCityRepository([City.berlin, tokyo, _newYork]);
+      await pumpShell(tester, logicalSize: phone, cities: repository);
+
+      // The search belongs to the old list of cities.
+      await openTab(tester, 'Cities');
+      await tester.enterText(find.byType(TextField), 'New');
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Settings');
+
+      await repository.saveFavorites([_newYork, City.berlin, tokyo]);
+      await repository.saveCurrentIndex(2);
+      tester.widget<SettingsPage>(find.byType(SettingsPage)).onRestored!();
+      await tester.pumpAndSettle();
+      expect(widget.current['city'], 'New York',
+          reason: 'without leaving the settings first');
+
+      await openTab(tester, 'Cities');
+      expect(find.text('New'), findsNothing);
+      expect(find.byTooltip('Remove'), findsNWidgets(3));
+      await openTab(tester, 'Clocks');
+      expect(shownCity('Tokyo'), findsOneWidget);
+      expect(find.bySemanticsLabel('City 3 of 3'), findsOneWidget);
+    });
+  });
+
+  testWidgets('leaving the app from the Cities tab updates the widgets',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    storeFavorites([City.berlin, tokyo]);
+    await pumpShell(tester, logicalSize: phone);
+    expect(widget.current['city'], 'Berlin');
+
+    await openTab(tester, 'Cities');
+    await tester.tap(find.byTooltip('Remove').first);
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pumpAndSettle();
+    expect(widget.current['city'], 'Tokyo');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // The sync after returning to the app.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a city deleted beside the map does not come back',
+      (tester) async {
+    const cabin = City(
+      name: 'Cabin',
+      country: 'Germany',
+      timeZone: 'Europe/Berlin',
+      flag: 'de.webp',
+      utc: '+02:00',
+      weatherZone: 'Cabin',
+      isCustom: true,
+    );
+    SharedPreferences.setMockInitialValues({
+      CityRepository.customCitiesKey: jsonEncode([cabin.toJson()]),
+    });
+    await pumpShell(tester, logicalSize: tablet);
+    await openTab(tester, 'Cities');
+    tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(cabin);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SnackBar, 'Add'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  group('weather requests', () {
+    testWidgets('editing the favorites costs none', (tester) async {
+      storeFavorites([City.berlin]);
+      final wttr = FakeWttr();
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      expect(wttr.requests, hasLength(1));
+
+      await openTab(tester, 'Cities');
+      await tester.tap(find.text('Tokyo').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New York').last);
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Clocks');
+
+      expect(find.bySemanticsLabel('City 1 of 3'), findsOneWidget);
+      expect(wttr.requests, hasLength(1));
+    });
+
+    testWidgets('resizing the window or the keyboard costs none',
+        (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      storeFavorites([City.berlin, tokyo]);
+      final wttr = FakeWttr(statusCode: 503);
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      final requests = wttr.requests.length;
+      final updates = widget.writes.length;
+
+      for (var width = 490.0; width < 590; width += 20) {
+        await resize(tester, Size(width, 840));
+      }
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(wttr.requests, hasLength(requests));
+      expect(widget.writes, hasLength(updates));
+    });
+  });
+
+  testWidgets('an unsaved server keeps the Settings tab open', (tester) async {
+    await pumpShell(tester, logicalSize: phone);
+    await openTab(tester, 'Settings');
+    final field = find.byType(TextField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'https://wttr.example.org');
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Clocks');
+    expect(find.text('Unsaved changes'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved changes'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.save_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Clocks');
+    expect(find.byType(CityPage), findsOneWidget);
+  });
+
+  testWidgets('the search keeps its text when the layout changes',
+      (tester) async {
+    await pumpShell(tester, logicalSize: phone);
+    await openTab(tester, 'Cities');
+    await tester.enterText(find.byType(TextField), 'Tok');
+    await tester.pumpAndSettle();
+
+    await resize(tester, tablet);
+    expect(find.widgetWithText(TextField, 'Tok'), findsOneWidget);
+    expect(find.text('New York'), findsNothing);
+  });
+
+  testWidgets('tells once that the last export was interrupted',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      BackupService.exportPendingKey: true,
+    });
+    await pumpShell(tester, logicalSize: phone);
+    expect(find.textContaining('closed during the last export'),
+        findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpShell(tester, logicalSize: phone);
+    expect(find.textContaining('closed during the last export'), findsNothing);
+  });
+
+  group('nothing covers anything', () {
+    for (final (scale, inset) in [(1.0, 0.0), (1.0, 48.0), (2.0, 24.0)]) {
+      testWidgets('text x$scale, system bar of $inset dp', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.padding = FakeViewPadding(bottom: inset);
+        tester.view.viewPadding = FakeViewPadding(bottom: inset);
+        storeFavorites([City.berlin, tokyo]);
+        await pumpShell(tester, logicalSize: phone);
+
+        final bar = tester.getRect(
+          find.descendant(
+            of: find.byType(FloatingTabBar),
+            matching: find.byType(Material),
+          ).first,
+        );
+        final dots = tester.getRect(find.bySemanticsLabel('City 1 of 2'));
+        expect(tester.getRect(find.byType(CityPage)).bottom,
+            lessThanOrEqualTo(dots.top));
+        expect(dots.bottom, lessThan(bar.top));
+
+        await openTab(tester, 'Cities');
+        expect(tester.getRect(find.byTooltip('Show map')).bottom,
+            lessThan(bar.top));
+
+        // The message of an added city moves the buttons up.
+        await tester.tap(find.text('New York').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Show map'));
+        await tester.pumpAndSettle();
+        final map = tester.widget<WorldMap>(find.byType(WorldMap));
+        map.onCityTap(tokyo);
+        await tester.pumpAndSettle();
+        final message = tester.getRect(find.textContaining('Tokyo ·'));
+        expect(message.bottom, lessThan(bar.top));
+        expect(tester.getRect(find.byTooltip('Show list')).bottom,
+            lessThan(message.top));
+
+        await openTab(tester, 'Clocks');
+        expect(find.textContaining('Tokyo ·'), findsNothing,
+            reason: 'its button belongs to the map');
+      });
+    }
+
+    testWidgets('the rail fits above the keyboard of a landscape phone',
+        (tester) async {
+      await pumpShell(tester, logicalSize: const Size(800, 360));
+      await openTab(tester, 'Cities');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a cutout moves the pages beside the rail only once',
+        (tester) async {
+      tester.view.padding = const FakeViewPadding(left: 40);
+      tester.view.viewPadding = const FakeViewPadding(left: 40);
+      await pumpShell(tester, logicalSize: tablet);
+      final rail = tester.getRect(find.byType(NavigationRail));
+      expect(
+        tester.getRect(find.byType(FavoritesOverview)).left,
+        closeTo(rail.right, 2),
+      );
     });
   });
 }

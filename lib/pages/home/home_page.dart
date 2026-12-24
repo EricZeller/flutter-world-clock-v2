@@ -19,15 +19,19 @@ class HomePage extends StatefulWidget {
     super.key,
     this.embedded = false,
     this.reloadSignal,
+    this.settingsRevision = 0,
   });
 
   /// Whether this page is hosted inside [AppShell], where Cities and Settings
   /// live in the persistent navigation chrome.
   final bool embedded;
 
-  /// Notifies this page to reload favorites and refresh weather (e.g. after
-  /// editing cities or changing settings in another tab).
+  /// Notifies this page to reload the favorites after they were edited in
+  /// another tab.
   final ValueListenable<int>? reloadSignal;
+
+  /// Incremented when the Settings tab was left.
+  final int settingsRevision;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -37,7 +41,9 @@ class _HomePageState extends State<HomePage> {
   // Until the favorites are known, nothing is pushed to the home widget.
   List<City>? _favorites;
   int _index = 0;
-  PageController? _controller;
+
+  /// Incremented to show the pages anew at [_index].
+  int _pagerRevision = 0;
   int _refreshGeneration = 0;
   late final AppLifecycleListener _lifecycle;
 
@@ -45,7 +51,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadFavorites();
-    widget.reloadSignal?.addListener(_onReloadSignal);
+    widget.reloadSignal?.addListener(_loadFavorites);
     // A widget may have got its own city while the app was in the
     // background, e.g. one whose weather is not cached yet; the city pages
     // only sync once their own weather is due again.
@@ -56,8 +62,12 @@ class _HomePageState extends State<HomePage> {
   void didUpdateWidget(HomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reloadSignal != widget.reloadSignal) {
-      oldWidget.reloadSignal?.removeListener(_onReloadSignal);
-      widget.reloadSignal?.addListener(_onReloadSignal);
+      oldWidget.reloadSignal?.removeListener(_loadFavorites);
+      widget.reloadSignal?.addListener(_loadFavorites);
+    }
+    // The server may have changed.
+    if (oldWidget.settingsRevision != widget.settingsRevision) {
+      _refreshGeneration++;
     }
   }
 
@@ -70,15 +80,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    widget.reloadSignal?.removeListener(_onReloadSignal);
+    widget.reloadSignal?.removeListener(_loadFavorites);
     _lifecycle.dispose();
-    _controller?.dispose();
     super.dispose();
-  }
-
-  Future<void> _onReloadSignal() async {
-    await _loadFavorites();
-    if (mounted) setState(() => _refreshGeneration++);
   }
 
   Future<void> _loadFavorites() async {
@@ -91,17 +95,11 @@ class _HomePageState extends State<HomePage> {
     final shownIndex = shown == null ? -1 : favorites.indexOf(shown);
     final index = (shownIndex >= 0 ? shownIndex : savedIndex)
         .clamp(0, favorites.length - 1);
-    final controller = _controller;
     setState(() {
+      if (index != _index) _pagerRevision++;
       _favorites = favorites;
       _index = index;
-      _controller = controller ?? PageController(initialPage: index);
     });
-    if (controller != null && controller.hasClients) {
-      controller.jumpToPage(index);
-    }
-    // The jump happens before the pages are rebuilt and does not always
-    // report a page change, e.g. to a page the old list did not have.
     if (index != savedIndex) repository.saveCurrentIndex(index);
     _syncHomeWidget();
   }
@@ -119,26 +117,18 @@ class _HomePageState extends State<HomePage> {
     context.read<CityRepository>().saveCurrentIndex(index);
   }
 
-  /// Leaves the overview for the page of the city at [index].
-  void _showCity(int index) {
+  /// Shows the city at [index], which was not reached by swiping.
+  void _jumpTo(int index) {
     HapticFeedback.lightImpact();
-    _controller?.jumpToPage(index);
-    // The hidden pages do not always report the change.
-    if (index != _index) _onPageChanged(index);
-    context.read<SettingsProvider>().setHomeOverview(false);
+    if (index == _index) return;
+    _pagerRevision++;
+    _onPageChanged(index);
   }
 
-  /// Selects a city in the tablet split-view without changing `homeOverview`.
-  void _selectCityInSplitView(int index) {
-    HapticFeedback.lightImpact();
-    final controller = _controller;
-    if (controller != null && controller.hasClients) {
-      controller.jumpToPage(index);
-    } else {
-      controller?.dispose();
-      _controller = PageController(initialPage: index);
-    }
-    if (index != _index) _onPageChanged(index);
+  /// Leaves the overview for the page of the city at [index].
+  void _showCity(int index) {
+    _jumpTo(index);
+    context.read<SettingsProvider>().setHomeOverview(false);
   }
 
   Future<void> _openSettings() async {
@@ -157,23 +147,30 @@ class _HomePageState extends State<HomePage> {
 
   // A Selector rather than context.select: this state syncs the home
   // screen widget whenever one of its dependencies changes, and the view
-  // is none of the widget's business.
+  // is none of the widget's business. Neither is the size of the window or
+  // the keyboard, so they are read with the builder's context.
   @override
   Widget build(BuildContext context) => Selector<SettingsProvider, bool>(
     selector: (context, settings) => settings.homeOverview,
-    builder: (_, overview, _) => _page(overview),
+    builder: (context, overview, _) => _page(
+      overview,
+      width: MediaQuery.sizeOf(context).width,
+      bottomPadding: MediaQuery.paddingOf(context).bottom,
+    ),
   );
 
-  Widget _page(bool overview) {
+  Widget _page(
+    bool overview, {
+    required double width,
+    required double bottomPadding,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final width = MediaQuery.sizeOf(context).width;
     final isExpanded = width >= 840;
     final isCompact = width < 600;
-    final bottomInset =
-        widget.embedded && isCompact ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final bottomInset = widget.embedded && isCompact ? bottomPadding : 0.0;
     final favorites = _favorites;
-    final controller = _controller;
+    final showDots = !overview && (favorites?.length ?? 0) > 1;
     final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
@@ -204,7 +201,7 @@ class _HomePageState extends State<HomePage> {
       ),
       body: SafeArea(
         bottom: !(widget.embedded && isCompact),
-        child: favorites == null || controller == null
+        child: favorites == null
             ? const SizedBox.shrink()
             : isExpanded
                 ? Row(
@@ -214,7 +211,7 @@ class _HomePageState extends State<HomePage> {
                         child: FavoritesOverview(
                           cities: favorites,
                           selectedIndex: _index,
-                          onSelected: _selectCityInSplitView,
+                          onSelected: _jumpTo,
                           padding: EdgeInsets.only(
                             top: 8,
                             bottom: widget.embedded ? 24 : 96,
@@ -246,54 +243,64 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   )
-                : Stack(
+                : Column(
                     children: [
-                      // Kept while the overview is shown, so the pages keep
-                      // the city they were on and its weather stays current,
-                      // also for the home screen widget.
-                      Offstage(
-                        offstage: overview,
-                        // Their clocks stand still meanwhile, and the keyboard
-                        // does not reach their buttons.
-                        child: TickerMode(
-                          enabled: !overview,
-                          child: ExcludeFocus(
-                            excluding: overview,
-                            child: PageView.builder(
-                              controller: controller,
-                              itemCount: favorites.length,
-                              onPageChanged: _onPageChanged,
-                              itemBuilder: (context, index) => CityPage(
-                                key: ValueKey(favorites[index]),
-                                city: favorites[index],
-                                isActive: index == _index,
-                                refreshGeneration: _refreshGeneration,
-                                onWeatherUpdated: _syncHomeWidget,
-                                onManageCities: _manageCities,
-                                showManageButton: !widget.embedded,
-                                bottomPadding: widget.embedded && isCompact
-                                    ? bottomInset + 56
-                                    : 80,
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            // Kept while the overview is shown, so the pages
+                            // keep the city they were on and its weather stays
+                            // current, also for the home screen widget.
+                            Offstage(
+                              offstage: overview,
+                              // Their clocks stand still meanwhile, and the
+                              // keyboard does not reach their buttons.
+                              child: TickerMode(
+                                enabled: !overview,
+                                child: ExcludeFocus(
+                                  excluding: overview,
+                                  child: _CityPager(
+                                    key: ValueKey(_pagerRevision),
+                                    initialIndex: _index,
+                                    count: favorites.length,
+                                    onPageChanged: _onPageChanged,
+                                    itemBuilder: (context, index) => CityPage(
+                                      key: ValueKey(favorites[index]),
+                                      city: favorites[index],
+                                      isActive: index == _index,
+                                      refreshGeneration: _refreshGeneration,
+                                      onWeatherUpdated: _syncHomeWidget,
+                                      onManageCities: _manageCities,
+                                      showManageButton: !widget.embedded,
+                                      bottomPadding: !widget.embedded
+                                          ? 80
+                                          : showDots
+                                              ? 16
+                                              : bottomInset + 24,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            if (overview)
+                              FavoritesOverview(
+                                cities: favorites,
+                                onSelected: _showCity,
+                                padding: widget.embedded && isCompact
+                                    ? EdgeInsets.only(
+                                        top: 8, bottom: bottomInset + 32)
+                                    : null,
+                              ),
+                          ],
                         ),
                       ),
-                      if (overview)
-                        FavoritesOverview(
-                          cities: favorites,
-                          onSelected: _showCity,
-                          padding: widget.embedded && isCompact
-                              ? EdgeInsets.only(top: 8, bottom: bottomInset + 32)
-                              : null,
-                        )
-                      else if (favorites.length > 1)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: widget.embedded && isCompact
-                              ? bottomInset + 16
-                              : 28,
+                      // Below the pages, whose text would show through.
+                      if (showDots)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: 12,
+                            bottom: widget.embedded ? bottomInset + 16 : 28,
+                          ),
                           child:
                               _PageDots(count: favorites.length, index: _index),
                         ),
@@ -313,6 +320,44 @@ class _HomePageState extends State<HomePage> {
             ),
     );
   }
+}
+
+/// The city pages, starting at [initialIndex] whenever they are built anew,
+/// such as after the layout with the list beside the city.
+class _CityPager extends StatefulWidget {
+  const _CityPager({
+    super.key,
+    required this.initialIndex,
+    required this.count,
+    required this.onPageChanged,
+    required this.itemBuilder,
+  });
+
+  final int initialIndex;
+  final int count;
+  final ValueChanged<int> onPageChanged;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<_CityPager> createState() => _CityPagerState();
+}
+
+class _CityPagerState extends State<_CityPager> {
+  late final _controller = PageController(initialPage: widget.initialIndex);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PageView.builder(
+    controller: _controller,
+    itemCount: widget.count,
+    onPageChanged: widget.onPageChanged,
+    itemBuilder: widget.itemBuilder,
+  );
 }
 
 class _PageDots extends StatelessWidget {

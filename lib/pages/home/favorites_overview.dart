@@ -84,7 +84,7 @@ class FavoritesOverview extends StatelessWidget {
           final daylight = daylightIcon(city, now);
           final isSelected = selectedIndex == index;
           final color = isSelected
-              ? colorScheme.onSecondaryContainer
+              ? colorScheme.onPrimary
               : colorScheme.onPrimaryContainer;
           return Center(
             child: ConstrainedBox(
@@ -99,7 +99,7 @@ class FavoritesOverview extends StatelessWidget {
                                 horizontal: 8, vertical: 2),
                             child: Material(
                               color: isSelected
-                                  ? colorScheme.secondaryContainer
+                                  ? colorScheme.primary
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                               clipBehavior: Clip.antiAlias,

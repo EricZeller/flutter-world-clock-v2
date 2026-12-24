@@ -237,22 +237,68 @@ void main() {
     );
   });
 
-  test('rejects unknown time zones', () {
+  // The app keeps such cities as well and shows them in UTC, so one of them
+  // must not make the export of everything else unreadable.
+  test('keeps a city in an unknown time zone', () {
+    final decoded = AppBackup.fromJson({
+      'format': AppBackup.formatId,
+      'schemaVersion': 1,
+      'data': {
+        'favorites': [
+          City.berlin.toJson(),
+          {...City.berlin.toJson(), 'timeZone': 'Europe/Kyiv'},
+        ],
+      },
+    });
     expect(
-      () => AppBackup.fromJson({
-        'format': AppBackup.formatId,
-        'schemaVersion': 1,
-        'data': {
-          'favorites': [
-            {...City.berlin.toJson(), 'timeZone': 'Invalid/Zone'},
-          ],
-        },
-      }),
-      throwsA(
-        isA<BackupException>()
-            .having((e) => e.error, 'error', BackupError.invalidFormat),
-      ),
+      decoded.favorites.map((city) => city.timeZone),
+      ['Europe/Berlin', 'Europe/Kyiv'],
     );
+  });
+
+  test('reads its own export of a custom city without a country or flag', () {
+    // As the dialog of version 1.10 and older could save it.
+    const city = City(
+      name: 'Home',
+      country: '',
+      timeZone: 'Europe/Berlin',
+      flag: '',
+      utc: '+02:00',
+      weatherZone: 'Home',
+      isCustom: true,
+    );
+    final backup = AppBackup(
+      appVersion: '1.14.0',
+      exportedAt: DateTime.utc(2026, 12, 14),
+      favorites: const [city],
+      currentCityIndex: 0,
+      customCities: const [city],
+      settings: const BackupSettings(),
+    );
+    final decoded = AppBackup.fromJsonString(backup.toJsonString());
+    expect(decoded.favorites, [city]);
+    expect(decoded.customCities, [city]);
+  });
+
+  test('rejects a city without a name, time zone or weather place', () {
+    for (final field in ['name', 'timeZone', 'utc', 'weatherZone']) {
+      expect(
+        () => AppBackup.fromJson({
+          'format': AppBackup.formatId,
+          'schemaVersion': 1,
+          'data': {
+            'favorites': [
+              {...City.berlin.toJson(), field: ''},
+            ],
+          },
+        }),
+        throwsA(
+          isA<BackupException>()
+              .having((e) => e.error, 'error', BackupError.invalidFormat),
+        ),
+        reason: field,
+      );
+    }
   });
 
   test('rejects flag paths with path traversal or separators', () {

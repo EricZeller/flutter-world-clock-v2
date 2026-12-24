@@ -4,6 +4,8 @@ import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
+import 'package:world_clock_v2/pages/settings/settings_widgets.dart';
+import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/widgets/floating_tab_bar.dart';
 
 /// Top-level adaptive navigation shell hosting Clocks, Cities, and Settings.
@@ -21,33 +23,80 @@ class _AppShellState extends State<AppShell> {
   static const _railBreakpoint = 600.0;
 
   int _selectedTab = 0;
+
+  /// The tabs opened so far; the others are not built yet.
+  final Set<int> _openedTabs = {0};
+
+  /// Whether the home page does not know the latest favorites yet.
+  bool _favoritesEdited = false;
   final ValueNotifier<int> _reloadCounter = ValueNotifier<int>(0);
-  final ValueNotifier<int> _citiesReloadCounter = ValueNotifier<int>(0);
+  int _settingsRevision = 0;
+
+  /// Counts the restored backups. The pages start anew with each, so none
+  /// keeps cities that are gone.
+  int _restores = 0;
+
   final GlobalKey _stackKey = GlobalKey();
+  final _settingsKey = GlobalKey<SettingsPageState>();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // The home screen widgets show the favorites as well.
+    _lifecycle = AppLifecycleListener(onInactive: _reloadEditedFavorites);
+    _reportInterruptedExport();
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _reloadCounter.dispose();
-    _citiesReloadCounter.dispose();
     super.dispose();
   }
 
-  void _notifyReload() {
-    if (mounted) _reloadCounter.value++;
-  }
-
-  void _notifyCitiesReload() {
-    if (mounted) _citiesReloadCounter.value++;
+  Future<void> _reportInterruptedExport() async {
+    if (!await BackupService.takeInterruptedExport() || !mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    showInfoDialog(context, l10n.backupExport, l10n.backupExportInterrupted);
   }
 
   void _selectTab(int index) {
     if (index == _selectedTab) return;
     final leavingSettings = _selectedTab == 2;
-    setState(() => _selectedTab = index);
-    if (leavingSettings) {
-      _notifyReload();
-      _notifyCitiesReload();
-    }
+    if (leavingSettings && !_settingsKey.currentState!.confirmLeave()) return;
+    setState(() {
+      _selectedTab = index;
+      _openedTabs.add(index);
+      if (leavingSettings) _settingsRevision++;
+    });
+    if (index == 0) _reloadEditedFavorites();
+  }
+
+  /// The home page reloads the favorites when it is shown or the app is
+  /// left, not with every edit: each reload syncs the home screen widgets,
+  /// which may ask the weather server.
+  void _reloadEditedFavorites() {
+    if (!_favoritesEdited) return;
+    _favoritesEdited = false;
+    _reloadCounter.value++;
+  }
+
+  void _onFavoritesChanged() {
+    if (!mounted) return;
+    _favoritesEdited = true;
+    // Saving took longer than changing the tab.
+    if (_selectedTab == 0) _reloadEditedFavorites();
+  }
+
+  /// One page of the stack. Each has its own messenger, so a message shows
+  /// up above the buttons of its page and stays there.
+  Widget _tab(int index, Widget page) {
+    if (!_openedTabs.contains(index)) return const SizedBox.shrink();
+    return TickerMode(
+      enabled: _selectedTab == index,
+      child: ScaffoldMessenger(child: page),
+    );
   }
 
   @override
@@ -60,24 +109,32 @@ class _AppShellState extends State<AppShell> {
       key: _stackKey,
       index: _selectedTab,
       children: [
-        TickerMode(
-          enabled: _selectedTab == 0,
-          child: HomePage(
+        _tab(
+          0,
+          HomePage(
+            key: ValueKey(_restores),
             embedded: true,
             reloadSignal: _reloadCounter,
+            settingsRevision: _settingsRevision,
           ),
         ),
-        TickerMode(
-          enabled: _selectedTab == 1,
-          child: LocationPage(
+        _tab(
+          1,
+          LocationPage(
+            key: ValueKey(_restores),
             embedded: true,
-            onFavoritesChanged: _notifyReload,
-            reloadSignal: _citiesReloadCounter,
+            onFavoritesChanged: _onFavoritesChanged,
           ),
         ),
-        TickerMode(
-          enabled: _selectedTab == 2,
-          child: const SettingsPage(embedded: true),
+        _tab(
+          2,
+          SettingsPage(
+            key: _settingsKey,
+            embedded: true,
+            onRestored: () {
+              if (mounted) setState(() => _restores++);
+            },
+          ),
         ),
       ],
     );
@@ -88,6 +145,7 @@ class _AppShellState extends State<AppShell> {
         body: Row(
           children: [
             NavigationRail(
+              scrollable: true,
               selectedIndex: _selectedTab,
               onDestinationSelected: (index) {
                 HapticFeedback.selectionClick();
@@ -135,7 +193,14 @@ class _AppShellState extends State<AppShell> {
               thickness: 1,
               color: colorScheme.outlineVariant.withValues(alpha: 0.3),
             ),
-            Expanded(child: pages),
+            Expanded(
+              // The rail already keeps clear of a cutout on its side.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                child: pages,
+              ),
+            ),
           ],
         ),
       );
@@ -144,7 +209,19 @@ class _AppShellState extends State<AppShell> {
       scaffold = Scaffold(
         extendBody: true,
         resizeToAvoidBottomInset: false,
-        body: pages,
+        // The bar counts as part of the screen's edge, so the buttons and
+        // messages of the pages stay above it whatever its height.
+        body: Builder(builder: (context) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              viewPadding: media.viewPadding.copyWith(
+                bottom: media.padding.bottom,
+              ),
+            ),
+            child: pages,
+          );
+        }),
         bottomNavigationBar: keyboardOpen
             ? null
             : FloatingTabBar(

@@ -881,8 +881,14 @@ abstract class AppLocalizations {
   /// No description provided for @backupImportConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This replaces your current favorites ({favorites}), custom cities ({custom}) and settings.'**
+  /// **'This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}'**
   String backupImportConfirmBody(int favorites, int custom);
+
+  /// No description provided for @backupImportServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The wttr.in server changes to {server}.'**
+  String backupImportServer(String server);
 
   /// No description provided for @backupRestoreAction.
   ///
@@ -913,6 +919,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read the backup file.'**
   String get backupImportFailed;
+
+  /// No description provided for @backupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the backup.'**
+  String get backupRestoreFailed;
+
+  /// No description provided for @backupExportInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The app was closed during the last export, so the saved file may be empty. Please export the backup again.'**
+  String get backupExportInterrupted;
 
   /// No description provided for @chipSunTimes.
   ///

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/pages/about.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
@@ -19,6 +20,9 @@ typedef BackupFileReader = Future<Uint8List?> Function({String? dialogTitle});
 /// Creates, exports, imports and restores [AppBackup] files.
 class BackupService {
   static const maxBackupBytes = 5 * 1024 * 1024;
+
+  /// Stored while the save dialog is open.
+  static const exportPendingKey = 'backupExportPending';
 
   BackupService({
     BackupFileSaver? saveFile,
@@ -65,13 +69,29 @@ class BackupService {
   Future<bool> exportBackup(
     AppBackup backup, {
     String? dialogTitle,
-  }) {
+  }) async {
     final bytes = Uint8List.fromList(utf8.encode(backup.toJsonString()));
-    return _saveFile(
-      fileName: backup.suggestedFileName,
-      bytes: bytes,
-      dialogTitle: dialogTitle,
-    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(exportPendingKey, true);
+    try {
+      return await _saveFile(
+        fileName: backup.suggestedFileName,
+        bytes: bytes,
+        dialogTitle: dialogTitle,
+      );
+    } finally {
+      await prefs.remove(exportPendingKey);
+    }
+  }
+
+  /// Whether the app was ended while the save dialog of an export was open,
+  /// as Android does when it needs the memory. The dialog has created the
+  /// file by then, but nothing is written to it. Reported only once.
+  static Future<bool> takeInterruptedExport() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(exportPendingKey) != true) return false;
+    await prefs.remove(exportPendingKey);
+    return true;
   }
 
   /// Opens the native file picker, reads the selected `.json` file and parses
@@ -104,13 +124,22 @@ class BackupService {
     required SettingsProvider settings,
   }) async {
     final resolvedFavorites = await cities.resolveCities(backup.favorites);
-    final index = backup.currentCityIndex.clamp(
-      0,
-      resolvedFavorites.length - 1,
-    );
+    // Two cities of the backup can become the same bundled one, which moves
+    // those behind them.
+    final [current] = await cities.resolveCities([
+      backup.favorites[backup.currentCityIndex],
+    ]);
+    final index = resolvedFavorites.indexOf(current);
 
-    await cities.saveCustomCities(backup.customCities);
+    final previousCustomCities = await cities.loadCustomCities();
     await cities.saveFavorites(resolvedFavorites);
+    await cities.saveCustomCities(backup.customCities);
+    // Widgets let go of a custom city that is gone, as when it is deleted.
+    for (final city in previousCustomCities) {
+      if (!backup.customCities.contains(city)) {
+        await cities.replaceWidgetCity(city, null);
+      }
+    }
     await cities.saveCurrentIndex(index);
     await settings.applyBackup(backup.settings);
 

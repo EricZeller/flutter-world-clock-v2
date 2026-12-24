@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
@@ -403,17 +402,19 @@ class AppBackup {
   }
 
   static City _parseCity(Map<String, dynamic> json) {
-    const requiredStringFields = [
-      'name',
-      'country',
-      'timeZone',
-      'flag',
-      'utc',
-      'weatherZone',
-    ];
-    for (final field in requiredStringFields) {
+    // Custom cities could be saved without a country or flag up to 1.10.
+    const requiredStringFields = {
+      'name': true,
+      'country': false,
+      'timeZone': true,
+      'flag': false,
+      'utc': true,
+      'weatherZone': true,
+    };
+    for (final MapEntry(key: field, value: mustHaveText)
+        in requiredStringFields.entries) {
       final value = json[field];
-      if (value is! String || value.isEmpty) {
+      if (value is! String || (mustHaveText && value.isEmpty)) {
         throw BackupException(
           BackupError.invalidFormat,
           details: 'City is missing required string field "$field".',
@@ -426,17 +427,6 @@ class AppBackup {
         BackupError.invalidFormat,
         details: 'Invalid flag path.',
       );
-    }
-    final timeZone = json['timeZone'] as String;
-    if (tz.timeZoneDatabase.locations.isNotEmpty) {
-      try {
-        tz.getLocation(timeZone);
-      } on tz.LocationNotFoundException {
-        throw BackupException(
-          BackupError.invalidFormat,
-          details: 'Unknown time zone "$timeZone".',
-        );
-      }
     }
     final City city;
     try {
