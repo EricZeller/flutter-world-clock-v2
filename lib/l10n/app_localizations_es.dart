@@ -29,9 +29,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get timeDifferenceTooltip => 'Diferencia con la hora local';
-
-  @override
   String get loading => 'Cargando...';
 
   @override
@@ -483,16 +480,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chipCoordinates => 'Coordenadas';
-
-  @override
-  String calendarWeekShort(int week) {
-    return 'Sem $week';
-  }
-
-  @override
-  String dayOfYearShort(int day) {
-    return 'Día $day';
-  }
 
   @override
   String get navClocks => 'Relojes';

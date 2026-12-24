@@ -4,6 +4,7 @@ import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
 import 'package:world_clock_v2/widgets/second_ticker.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
@@ -36,6 +37,33 @@ class LocalTimeSection extends StatelessWidget {
     };
   }
 
+  /// The extra info chosen in the settings, in the order they list it.
+  List<(String, String)> _facts(
+      AppLocalizations l10n, SettingsProvider settings, DateTime now) {
+    final cityDate = wallClockIn(city.timeZone, now: now);
+    final position = cityPosition(city);
+    return [
+      if (settings.showTimeDiff)
+        (
+          l10n.chipTimeDiff,
+          formatOffset(differenceToLocal(city.timeZone, now: now)),
+        ),
+      if (settings.showCalendarWeek)
+        (l10n.chipCalendarWeek, '${isoWeekNumber(cityDate)}'),
+      if (settings.showDayOfYear)
+        (l10n.chipDayOfYear, '${dayOfYear(cityDate)}'),
+      if (settings.showUtcOffset)
+        (l10n.chipUtcOffset, liveUtcOffset(city.timeZone, now: now)),
+      if (settings.showIanaZone) (l10n.chipIanaZone, city.timeZone),
+      // A custom city only knows the main location of its time zone.
+      if (settings.showCoordinates && !city.isCustom)
+        (
+          l10n.chipCoordinates,
+          formatCoordinates(position.latitude, position.longitude),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -46,118 +74,43 @@ class LocalTimeSection extends StatelessWidget {
         use24hr: settings.use24hr,
         showSeconds: settings.showSecondsLocal,
       ).format(now);
-      final offsetChange = _offsetChangeText(l10n, now);
-
-      final extraChips = <Widget>[];
-      if (settings.showMoreInfo) {
-        final cityDate = wallClockIn(city.timeZone, now: now);
-        if (settings.showCalendarWeek) {
-          extraChips.add(
-            Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message: l10n.chipCalendarWeek,
-              child: InfoChip(
-                icon: Icons.calendar_today_outlined,
-                label: l10n.calendarWeekShort(isoWeekNumber(cityDate)),
-              ),
-            ),
-          );
-        }
-        if (settings.showDayOfYear) {
-          extraChips.add(
-            Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message: l10n.chipDayOfYear,
-              child: InfoChip(
-                icon: Icons.today_outlined,
-                label: l10n.dayOfYearShort(dayOfYear(cityDate)),
-              ),
-            ),
-          );
-        }
-        if (settings.showUtcOffset) {
-          extraChips.add(
-            Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message: l10n.chipUtcOffset,
-              child: InfoChip(
-                icon: Icons.public_outlined,
-                label: liveUtcOffset(city.timeZone, now: now),
-              ),
-            ),
-          );
-        }
-        if (settings.showIanaZone) {
-          extraChips.add(
-            Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message: l10n.chipIanaZone,
-              child: InfoChip(
-                icon: Icons.language_outlined,
-                label: city.timeZone,
-              ),
-            ),
-          );
-        }
-        if (settings.showCoordinates) {
-          final pos = cityPosition(city);
-          extraChips.add(
-            Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message: l10n.chipCoordinates,
-              child: InfoChip(
-                icon: Icons.location_on_outlined,
-                label: formatCoordinates(pos.latitude, pos.longitude),
-              ),
-            ),
-          );
-        }
-      }
-
+      final offsetChange =
+          settings.showMoreInfo ? _offsetChangeText(l10n, now) : null;
+      final facts = settings.showMoreInfo
+          ? _facts(l10n, settings, now)
+          : const <(String, String)>[];
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             l10n.localTime(localTime),
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 30.0,
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
-          if (settings.showMoreInfo) ...[
-            if (settings.showTimeDiff) ...[
-              const SizedBox(height: 6),
-              Tooltip(
-                triggerMode: TooltipTriggerMode.tap,
-                message: l10n.timeDifferenceTooltip,
-                child: InfoChip(
-                  icon: Icons.schedule_rounded,
-                  label: formatOffset(
-                      differenceToLocal(city.timeZone, now: now)),
-                ),
+          if (offsetChange != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: InfoChip(
+                icon: Icons.more_time_rounded,
+                tooltip: l10n.offsetChangeTooltip,
+                label: offsetChange,
               ),
-            ],
-            if (extraChips.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: extraChips,
-                ),
-              ),
-            if (offsetChange != null) ...[
-              const SizedBox(height: 6),
-              Tooltip(
-                triggerMode: TooltipTriggerMode.tap,
-                message: l10n.offsetChangeTooltip,
-                child: InfoChip(
-                  icon: Icons.more_time_rounded,
-                  label: offsetChange,
-                ),
-              ),
-            ],
+            ),
+          if (facts.isNotEmpty) ...[
+            Divider(
+              height: 48,
+              thickness: 2,
+              indent: 30,
+              endIndent: 30,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 30),
+              child: FactList(facts: facts),
+            ),
           ],
         ],
       );

@@ -206,17 +206,17 @@ void main() {
     expect(find.textContaining('schema v99'), findsOneWidget);
   });
 
-  testWidgets('toggles configurable info chips and hides them when master off',
+  testWidgets('toggles the extra info and hides the choice when master off',
       (tester) async {
     final settings = await loadSettings();
     await pumpPage(tester, const SettingsPage(), settings: settings);
 
-    expect(find.widgetWithText(FilterChip, 'Calendar week'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'UTC offset'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'Calendar week'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'UTC offset'), findsOneWidget);
 
-    await tester.ensureVisible(find.widgetWithText(FilterChip, 'UTC offset'));
+    await tester.ensureVisible(find.widgetWithText(CheckboxListTile, 'UTC offset'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'UTC offset'));
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'UTC offset'));
     await tester.pumpAndSettle();
     expect(settings.showUtcOffset, isTrue);
 
@@ -224,7 +224,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(switchFor('Display more info on homescreen'));
     await tester.pumpAndSettle();
-    expect(find.byType(FilterChip), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
   });
 
   testWidgets('embedded mode hides back button and floating action button',

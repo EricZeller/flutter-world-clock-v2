@@ -9,6 +9,7 @@ import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_labels.dart';
 import 'package:world_clock_v2/utils/weather_status.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
+import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 /// Weather summary on the home screen. Tapping it opens the forecast.
 class WeatherSection extends StatelessWidget {
@@ -44,8 +45,8 @@ class WeatherSection extends StatelessWidget {
         : formatWttrTime(report!.today!.sunset, use24hr: settings.use24hr);
     final moonPhase = report?.today?.moonPhase;
 
-    final showSunrise = settings.showSunTimes && sunrise != null;
-    final showSunset = settings.showSunTimes && sunset != null;
+    final showSunTimes =
+        settings.showSunTimes && (sunrise != null || sunset != null);
     final showMoon = settings.showMoonPhase && moonPhase != null;
 
     return Column(
@@ -106,7 +107,7 @@ class WeatherSection extends StatelessWidget {
               ),
             ],
           ),
-        if (settings.showMoreInfo && (showSunrise || showSunset || showMoon))
+        if (settings.showMoreInfo && (showSunTimes || showMoon))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Wrap(
@@ -114,29 +115,13 @@ class WeatherSection extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (showSunrise)
-                  Tooltip(
-                    triggerMode: TooltipTriggerMode.tap,
-                    message: l10n.sunrise,
-                    child: InfoChip(
-                        icon: Icons.wb_twilight_rounded, label: sunrise),
-                  ),
-                if (showSunset)
-                  Tooltip(
-                    triggerMode: TooltipTriggerMode.tap,
-                    message: l10n.sunset,
-                    child: InfoChip(
-                        icon: Icons.nights_stay_rounded, label: sunset),
-                  ),
+                if (showSunTimes) SunTimesChip(sunrise: sunrise, sunset: sunset),
                 if (showMoon)
-                  Tooltip(
-                    triggerMode: TooltipTriggerMode.tap,
-                    message: l10n.moonPhase,
-                    child: InfoChip(
-                      symbol: moonPhase.symbol,
-                      label: moonPhaseText(l10n, moonPhase,
-                          illumination: report?.today?.moonIllumination),
-                    ),
+                  InfoChip(
+                    symbol: moonPhase.symbol,
+                    tooltip: l10n.moonPhase,
+                    label: moonPhaseText(l10n, moonPhase,
+                        illumination: report?.today?.moonIllumination),
                   ),
               ],
             ),

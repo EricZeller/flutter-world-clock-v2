@@ -324,69 +324,63 @@ class _SettingsPageState extends State<SettingsPage> {
                         value: settings.showMoreInfo,
                         onChanged: settings.setShowMoreInfo,
                       ),
+                      // In the order the home screen shows them.
                       if (settings.showMoreInfo)
-                        SizedBox(
-                          width: double.infinity,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final chip in [
-                                  (
-                                    label: l10n.chipSunTimes,
-                                    selected: settings.showSunTimes,
-                                    onChanged: settings.setShowSunTimes,
-                                  ),
-                                  (
-                                    label: l10n.chipMoonPhase,
-                                    selected: settings.showMoonPhase,
-                                    onChanged: settings.setShowMoonPhase,
-                                  ),
-                                  (
-                                    label: l10n.chipTimeDiff,
-                                    selected: settings.showTimeDiff,
-                                    onChanged: settings.setShowTimeDiff,
-                                  ),
-                                  (
-                                    label: l10n.chipCalendarWeek,
-                                    selected: settings.showCalendarWeek,
-                                    onChanged: settings.setShowCalendarWeek,
-                                  ),
-                                  (
-                                    label: l10n.chipDayOfYear,
-                                    selected: settings.showDayOfYear,
-                                    onChanged: settings.setShowDayOfYear,
-                                  ),
-                                  (
-                                    label: l10n.chipUtcOffset,
-                                    selected: settings.showUtcOffset,
-                                    onChanged: settings.setShowUtcOffset,
-                                  ),
-                                  (
-                                    label: l10n.chipIanaZone,
-                                    selected: settings.showIanaZone,
-                                    onChanged: settings.setShowIanaZone,
-                                  ),
-                                  (
-                                    label: l10n.chipCoordinates,
-                                    selected: settings.showCoordinates,
-                                    onChanged: settings.setShowCoordinates,
-                                  ),
-                                ])
-                                  FilterChip(
-                                    label: Text(chip.label),
-                                    selected: chip.selected,
-                                    onSelected: (value) {
-                                      HapticFeedback.lightImpact();
-                                      chip.onChanged(value);
-                                    },
-                                  ),
-                              ],
-                            ),
+                        for (final info in [
+                          (
+                            label: l10n.chipSunTimes,
+                            selected: settings.showSunTimes,
+                            onChanged: settings.setShowSunTimes,
                           ),
-                        ),
+                          (
+                            label: l10n.chipMoonPhase,
+                            selected: settings.showMoonPhase,
+                            onChanged: settings.setShowMoonPhase,
+                          ),
+                          (
+                            label: l10n.chipTimeDiff,
+                            selected: settings.showTimeDiff,
+                            onChanged: settings.setShowTimeDiff,
+                          ),
+                          (
+                            label: l10n.chipCalendarWeek,
+                            selected: settings.showCalendarWeek,
+                            onChanged: settings.setShowCalendarWeek,
+                          ),
+                          (
+                            label: l10n.chipDayOfYear,
+                            selected: settings.showDayOfYear,
+                            onChanged: settings.setShowDayOfYear,
+                          ),
+                          (
+                            label: l10n.chipUtcOffset,
+                            selected: settings.showUtcOffset,
+                            onChanged: settings.setShowUtcOffset,
+                          ),
+                          (
+                            label: l10n.chipIanaZone,
+                            selected: settings.showIanaZone,
+                            onChanged: settings.setShowIanaZone,
+                          ),
+                          (
+                            label: l10n.chipCoordinates,
+                            selected: settings.showCoordinates,
+                            onChanged: settings.setShowCoordinates,
+                          ),
+                        ])
+                          CheckboxListTile(
+                            visualDensity: VisualDensity.compact,
+                            // Below the title of the switch above.
+                            contentPadding:
+                                const EdgeInsetsDirectional.only(
+                                    start: 56, end: 17),
+                            title: Text(info.label),
+                            value: info.selected,
+                            onChanged: (value) {
+                              HapticFeedback.lightImpact();
+                              info.onChanged(value!);
+                            },
+                          ),
                     ],
                   ),
                 ),

@@ -59,8 +59,7 @@ void main() {
       (tester) async {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
-    expect(find.text('07:11'), findsOneWidget);
-    expect(find.text('18:39'), findsOneWidget);
+    expect(find.text('07:11 – 18:39'), findsOneWidget);
     expect(find.text('Last quarter · 53%'), findsOneWidget);
     expect(find.text('🌗'), findsOneWidget);
   });
@@ -78,7 +77,7 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(body: wttrBerlinWithoutUvAndMoon).service);
 
-    expect(find.text('07:11'), findsOneWidget);
+    expect(find.text('07:11 – 18:39'), findsOneWidget);
     expect(find.textContaining('Last quarter'), findsNothing);
     expect(find.text('🌗'), findsNothing);
   });
@@ -89,8 +88,8 @@ void main() {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
     expect(find.text('Germany, UTC+02:00'), findsNothing);
-    expect(find.byIcon(Icons.schedule_rounded), findsNothing);
-    expect(find.text('07:11'), findsNothing);
+    expect(find.text('Time difference'), findsNothing);
+    expect(find.textContaining('07:11'), findsNothing);
     expect(find.textContaining('Last quarter'), findsNothing);
   });
 
@@ -102,7 +101,7 @@ void main() {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
     expect(find.text('☁️ Cloudy +68°F'), findsOneWidget);
-    expect(find.text('06:39 PM'), findsOneWidget);
+    expect(find.text('07:11 AM – 06:39 PM'), findsOneWidget);
   });
 
   testWidgets('requests translated weather for the app language',

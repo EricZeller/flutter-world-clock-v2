@@ -6,7 +6,6 @@
   "sourceCode": "Código fuente",
   "reportBug": "Reportar un error",
   "localTime": "Hora local: {time}",
-  "timeDifferenceTooltip": "Diferencia con la hora local",
   "loading": "Cargando...",
   "weatherLoading": "🛰️ Cargando...",
   "connectionError": "🛜 Error de conexión",
@@ -151,8 +150,6 @@
   "chipUtcOffset": "Desfase UTC",
   "chipIanaZone": "Zona horaria IANA",
   "chipCoordinates": "Coordenadas",
-  "calendarWeekShort": "Sem {week}",
-  "dayOfYearShort": "Día {day}",
   "navClocks": "Relojes",
   "navCities": "Ciudades",
   "navSettings": "Ajustes"

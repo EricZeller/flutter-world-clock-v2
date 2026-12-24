@@ -140,12 +140,6 @@ abstract class AppLocalizations {
   /// **'Local time: {time}'**
   String localTime(String time);
 
-  /// No description provided for @timeDifferenceTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Difference to local time'**
-  String get timeDifferenceTooltip;
-
   /// No description provided for @loading.
   ///
   /// In en, this message translates to:
@@ -967,18 +961,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Coordinates'**
   String get chipCoordinates;
-
-  /// No description provided for @calendarWeekShort.
-  ///
-  /// In en, this message translates to:
-  /// **'CW {week}'**
-  String calendarWeekShort(int week);
-
-  /// No description provided for @dayOfYearShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Day {day}'**
-  String dayOfYearShort(int day);
 
   /// No description provided for @navClocks.
   ///

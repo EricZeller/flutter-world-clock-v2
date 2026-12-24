@@ -6,7 +6,6 @@
   "sourceCode": "Code source",
   "reportBug": "Signaler un bug",
   "localTime": "Heure locale : {time}",
-  "timeDifferenceTooltip": "Décalage par rapport à l’heure locale",
   "@localTime": {
     "placeholders": {
       "time": {
@@ -165,8 +164,6 @@
   "chipUtcOffset": "Décalage UTC",
   "chipIanaZone": "Fuseau horaire IANA",
   "chipCoordinates": "Coordonnées",
-  "calendarWeekShort": "S{week}",
-  "dayOfYearShort": "Jour {day}",
   "navClocks": "Horloges",
   "navCities": "Villes",
   "navSettings": "Paramètres"

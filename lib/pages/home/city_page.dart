@@ -213,13 +213,7 @@ class _CityPageState extends State<CityPage> {
                 isLoading: _weatherLoading,
                 onTap: _showForecast,
               ),
-              Divider(
-                height: 64.0,
-                thickness: 2,
-                indent: 30,
-                endIndent: 30,
-                color: colorScheme.primary,
-              ),
+              const SizedBox(height: 24),
               LocalTimeSection(city: widget.city),
               if (widget.showManageButton) ...[
                 const SizedBox(height: 20),
