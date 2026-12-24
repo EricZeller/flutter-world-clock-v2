@@ -19,6 +19,7 @@ class CityPage extends StatefulWidget {
     super.key,
     required this.city,
     required this.isActive,
+    required this.isShown,
     required this.refreshGeneration,
     required this.onWeatherUpdated,
     required this.onManageCities,
@@ -30,6 +31,10 @@ class CityPage extends StatefulWidget {
 
   /// Only the page on screen refreshes its weather in the background.
   final bool isActive;
+
+  /// Whether the tab with this page is shown. The weather of a hidden one
+  /// waits until then.
+  final bool isShown;
 
   /// Incremented by the home page to request a refresh, e.g. after the
   /// wttr.in server was changed in the settings.
@@ -63,12 +68,12 @@ class _CityPageState extends State<CityPage> {
     // The clocks tick on their own; this only checks whether the weather is
     // due for a refresh.
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (widget.isActive && _isDue) _refreshWeather();
+      if (widget.isActive && widget.isShown && _isDue) _refreshWeather();
     });
     _lifecycle = AppLifecycleListener(onResume: () {
       // After a failure the weather is due as soon as the server may be asked.
       if (_weatherFailure != null) _lastWeatherAttempt = null;
-      if (widget.isActive && _isDue) _refreshWeather();
+      if (widget.isActive && widget.isShown && _isDue) _refreshWeather();
     });
   }
 
@@ -88,10 +93,19 @@ class _CityPageState extends State<CityPage> {
     if (_shownRequest != _request) {
       // Other place, or the server changed in the settings.
       _loadWeather();
-    } else if (widget.isActive &&
-        (oldWidget.refreshGeneration != widget.refreshGeneration ||
-            (!oldWidget.isActive && _isDue))) {
+    } else if (!widget.isActive || !widget.isShown) {
+      return;
+    } else if (oldWidget.refreshGeneration != widget.refreshGeneration ||
+        (!oldWidget.isActive && _isDue)) {
       _refreshWeather();
+    } else if (!oldWidget.isShown) {
+      if (_weatherFailure == WeatherFailure.network) {
+        _refreshWeather();
+      } else if (_isDue) {
+        // From the cache if a sync of the home screen widgets got it while
+        // the tab was hidden.
+        _loadWeather();
+      }
     }
   }
 
@@ -131,7 +145,9 @@ class _CityPageState extends State<CityPage> {
     final request = _request;
     // A changed server or language is asked at once; a page built anew, as
     // in another layout, waits like the one before.
-    if (_shownRequest != null) weather.forgetServerFailures();
+    if (_shownRequest != null && _shownRequest != request) {
+      weather.forgetServerFailures();
+    }
     _shownRequest = request;
     final cached = await weather.loadCached(
           server: _server,
@@ -147,7 +163,7 @@ class _CityPageState extends State<CityPage> {
       _lastWeatherAttempt = cached?.fetchedAt;
       _weatherLoading = _isDue;
     });
-    if (_isDue) await _refreshWeather();
+    if (widget.isShown && _isDue) await _refreshWeather();
   }
 
   /// Fetches the weather unless the same request is already running.

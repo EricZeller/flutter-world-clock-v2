@@ -686,6 +686,106 @@ void main() {
       expect(widget.writes, hasLength(updates));
     });
 
+    /// Stores a report of [city] that is due after [remaining].
+    Future<void> cacheReport(City city, Duration remaining) {
+      final fetchedAt = DateTime.now()
+          .subtract(WeatherService.refreshInterval)
+          .add(remaining);
+      return FakeWttr(clock: () => fetchedAt).service.refresh(
+          server: SettingsProvider.defaultWttrServer, zone: city.weatherZone);
+    }
+
+    // The age of a report counts by the real clock, which pump does not
+    // advance.
+    Future<void> waitUntilDue(WidgetTester tester) async {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5100)));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('$name: due weather waits until Clocks is shown again',
+          (tester) async {
+        await cacheReport(City.berlin, const Duration(seconds: 5));
+        final wttr = FakeWttr();
+        await pumpShell(tester, logicalSize: size, weather: wttr.service);
+        await openTab(tester, 'Cities');
+        await waitUntilDue(tester);
+        expect(wttr.requests, isEmpty);
+
+        await openTab(tester, 'Clocks');
+        expect(wttr.requests, hasLength(1));
+      });
+    }
+
+    testWidgets('due weather waits as well if the hidden page is built anew',
+        (tester) async {
+      await cacheReport(City.berlin, const Duration(seconds: 5));
+      final wttr = FakeWttr();
+      await pumpShell(tester,
+          logicalSize: const Size(700, 840), weather: wttr.service);
+      await openTab(tester, 'Cities');
+      await waitUntilDue(tester);
+      await resize(tester, tablet);
+      expect(wttr.requests, isEmpty);
+
+      await openTab(tester, 'Clocks');
+      expect(wttr.requests, hasLength(1));
+    });
+
+    testWidgets('returning to the app keeps the widgets current in any tab',
+        (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      storeFavorites([City.berlin, tokyo], index: 1);
+      await cacheReport(City.berlin, const Duration(seconds: 5));
+      await cacheReport(tokyo, const Duration(seconds: 5));
+      final wttr = FakeWttr();
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      await openTab(tester, 'Cities');
+      await waitUntilDue(tester);
+      expect(wttr.requests, isEmpty);
+
+      final updates = widget.writes.length;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+      expect(widget.writes.length, greaterThan(updates));
+      expect(wttr.requests.map((uri) => uri.path), ['/Berlin']);
+
+      await openTab(tester, 'Clocks');
+      expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
+    });
+
+    testWidgets('a report the widgets got meanwhile is not downloaded again',
+        (tester) async {
+      HomeWidgetRecorder.install();
+      await cacheReport(City.berlin, const Duration(seconds: 5));
+      final wttr = FakeWttr();
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      await openTab(tester, 'Cities');
+      await waitUntilDue(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+      expect(wttr.requests, hasLength(1));
+
+      await openTab(tester, 'Clocks');
+      expect(wttr.requests, hasLength(1));
+    });
+
+    testWidgets('a lost connection is retried when Clocks is shown again',
+        (tester) async {
+      final wttr = FakeWttr(offline: true);
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      expect(find.text('🛜 Connection error'), findsOneWidget);
+
+      await openTab(tester, 'Settings');
+      wttr.offline = false;
+      await openTab(tester, 'Clocks');
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
+
     testWidgets('another layout does not ask a server that just failed',
         (tester) async {
       var now = DateTime.now();

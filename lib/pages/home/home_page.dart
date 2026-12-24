@@ -147,13 +147,15 @@ class _HomePageState extends State<HomePage> {
 
   // A Selector rather than context.select: this state syncs the home
   // screen widget whenever one of its dependencies changes, and the view
-  // is none of the widget's business. Neither is the size of the window or
-  // the keyboard, so they are read with the builder's context.
+  // is none of the widget's business. Neither is the size of the window, the
+  // keyboard or the shown tab, so they are read with the builder's context.
   @override
   Widget build(BuildContext context) => Selector<SettingsProvider, bool>(
     selector: (context, settings) => settings.homeOverview,
     builder: (context, overview, _) => _page(
       overview,
+      // The shell turns the tickers of a hidden tab off.
+      isShown: TickerMode.valuesOf(context).enabled,
       width: MediaQuery.sizeOf(context).width,
       bottomPadding: MediaQuery.paddingOf(context).bottom,
     ),
@@ -161,6 +163,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _page(
     bool overview, {
+    required bool isShown,
     required double width,
     required double bottomPadding,
   }) {
@@ -232,6 +235,7 @@ class _HomePageState extends State<HomePage> {
                               key: ValueKey(favorites[_index]),
                               city: favorites[_index],
                               isActive: true,
+                              isShown: isShown,
                               refreshGeneration: _refreshGeneration,
                               onWeatherUpdated: _syncHomeWidget,
                               onManageCities: _manageCities,
@@ -268,6 +272,7 @@ class _HomePageState extends State<HomePage> {
                                       key: ValueKey(favorites[index]),
                                       city: favorites[index],
                                       isActive: index == _index,
+                                      isShown: isShown,
                                       refreshGeneration: _refreshGeneration,
                                       onWeatherUpdated: _syncHomeWidget,
                                       onManageCities: _manageCities,
