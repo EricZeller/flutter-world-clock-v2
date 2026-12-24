@@ -171,35 +171,6 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
     });
 
-    testWidgets('returning from Settings refreshes Clocks weather',
-        (tester) async {
-      final wttr = FakeWttr();
-      await pumpShell(
-        tester,
-        logicalSize: const Size(480, 840),
-        weather: wttr.service,
-      );
-      expect(wttr.requests, hasLength(1));
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FloatingTabBar),
-          matching: find.text('Settings'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FloatingTabBar),
-          matching: find.text('Clocks'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(wttr.requests, hasLength(2));
-    });
-
     testWidgets('adding a favorite on Cities tab updates Clocks tab',
         (tester) async {
       final repository = FakeCityRepository([City.berlin, tokyo]);
@@ -772,6 +743,42 @@ void main() {
 
       await openTab(tester, 'Clocks');
       expect(wttr.requests, hasLength(1));
+    });
+
+    testWidgets('leaving Settings costs none and updates the widgets',
+        (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      final wttr = FakeWttr();
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+      expect(wttr.requests, hasLength(1));
+      expect(widget.current['weather_temp'], '20°');
+
+      await openTab(tester, 'Settings');
+      await tester.tap(find.text('Use °F'));
+      await openTab(tester, 'Clocks');
+      expect(find.text('☁️ Cloudy +68°F'), findsOneWidget);
+      expect(widget.current['weather_temp'], '68°');
+      expect(wttr.requests, hasLength(1));
+    });
+
+    testWidgets('a server changed in Settings is asked once', (tester) async {
+      final wttr = FakeWttr();
+      await pumpShell(tester, logicalSize: phone, weather: wttr.service);
+
+      await openTab(tester, 'Settings');
+      final field = find.byType(TextField);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'https://wttr.example.org');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.save_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Clocks');
+
+      expect(wttr.requests.map((uri) => uri.host),
+          ['wttr.in', 'wttr.example.org']);
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
     });
 
     testWidgets('a lost connection is retried when Clocks is shown again',

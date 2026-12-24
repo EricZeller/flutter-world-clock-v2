@@ -65,9 +65,10 @@ class _HomePageState extends State<HomePage> {
       oldWidget.reloadSignal?.removeListener(_loadFavorites);
       widget.reloadSignal?.addListener(_loadFavorites);
     }
-    // The server may have changed.
+    // The home screen widgets show the temperature in the chosen unit. The
+    // city page notices a changed server itself.
     if (oldWidget.settingsRevision != widget.settingsRevision) {
-      _refreshGeneration++;
+      _syncHomeWidget();
     }
   }
 
