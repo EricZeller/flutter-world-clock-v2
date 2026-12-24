@@ -99,20 +99,6 @@ void main() {
     });
   });
 
-  group('formatWttrTime', () {
-    test('converts wttr.in times to the clock format', () {
-      expect(formatWttrTime('07:11 AM', use24hr: true), '07:11');
-      expect(formatWttrTime('06:39 PM', use24hr: true), '18:39');
-      expect(formatWttrTime('12:05 AM', use24hr: true), '00:05');
-      expect(formatWttrTime('06:39 PM', use24hr: false), '06:39 PM');
-    });
-
-    test('returns null when there is no sunrise or sunset', () {
-      expect(formatWttrTime('No sunrise', use24hr: true), isNull);
-      expect(formatWttrTime('No sunset', use24hr: false), isNull);
-    });
-  });
-
   group('formatUpdateTime', () {
     final now = DateTime(2026, 10, 3, 18, 0);
 

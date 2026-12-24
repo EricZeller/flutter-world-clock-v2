@@ -86,6 +86,8 @@
   "lastUpdated": "Zuletzt aktualisiert {time}",
   "sunrise": "Sonnenaufgang",
   "sunset": "Sonnenuntergang",
+  "polarDay": "Polartag",
+  "polarNight": "Polarnacht",
   "forecast": "{count, plural, =1{1-Tages-Vorhersage} other{{count}-Tage-Vorhersage}}",
   "nextHours": "Nächste Stunden",
   "today": "Heute",

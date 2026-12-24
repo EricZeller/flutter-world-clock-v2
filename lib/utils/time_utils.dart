@@ -79,18 +79,6 @@ String listedUtcOffset(String timeZone, {DateTime? now}) {
   return formatOffset(utcOffsetOf(timeZone, now: july));
 }
 
-/// Converts a wttr.in time like `07:11 AM` to the user's clock format.
-/// Returns `null` for values such as `No sunrise` (polar day/night).
-String? formatWttrTime(String raw, {required bool use24hr}) {
-  final DateTime time;
-  try {
-    time = DateFormat('hh:mm a', 'en_US').parseStrict(raw.trim());
-  } on FormatException {
-    return null;
-  }
-  return (use24hr ? DateFormat('HH:mm') : DateFormat('hh:mm a')).format(time);
-}
-
 /// Time of a past update; includes the date unless it was on the same day.
 String formatUpdateTime(
   DateTime time, {

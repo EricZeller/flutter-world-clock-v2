@@ -265,6 +265,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sunset => 'Coucher du soleil';
 
   @override
+  String get polarDay => 'Jour polaire';
+
+  @override
+  String get polarNight => 'Nuit polaire';
+
+  @override
   String forecast(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -578,6 +578,18 @@ abstract class AppLocalizations {
   /// **'Sunset'**
   String get sunset;
 
+  /// No description provided for @polarDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Polar day'**
+  String get polarDay;
+
+  /// No description provided for @polarNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Polar night'**
+  String get polarNight;
+
   /// No description provided for @forecast.
   ///
   /// In en, this message translates to:

@@ -135,7 +135,7 @@ class CityRepository {
         // Fall back to the migration below.
       }
     }
-    return [await loadSelectedCity() ?? City.berlin];
+    return [await loadSelectedCity() ?? (await _resolver())(City.berlin)];
   }
 
   /// Returns `false` if the platform could not store them.

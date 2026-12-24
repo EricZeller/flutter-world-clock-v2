@@ -107,6 +107,8 @@
   },
   "sunrise": "Sunrise",
   "sunset": "Sunset",
+  "polarDay": "Polar day",
+  "polarNight": "Polar night",
   "forecast": "{count, plural, =1{1-day forecast} other{{count}-day forecast}}",
   "@forecast": {
     "placeholders": {
