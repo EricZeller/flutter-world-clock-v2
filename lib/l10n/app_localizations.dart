@@ -506,6 +506,12 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
+  /// No description provided for @linkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open {url}'**
+  String linkFailed(String url);
+
   /// No description provided for @editCustomCity.
   ///
   /// In en, this message translates to:

@@ -67,6 +67,7 @@
   "customCityOfflineHint": "Die Uhrzeit funktioniert offline. Das Wetter ist möglicherweise nicht verfügbar, wenn wttr.in diese Stadt nicht kennt.",
   "add": "Hinzufügen",
   "cancel": "Abbrechen",
+  "linkFailed": "{url} konnte nicht geöffnet werden",
   "editCustomCity": "Eigene Stadt bearbeiten",
   "edit": "Bearbeiten",
   "ownName": "Eigener Name",

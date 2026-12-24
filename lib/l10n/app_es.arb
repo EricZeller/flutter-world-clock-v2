@@ -67,6 +67,7 @@
   "customCityOfflineHint": "La hora funciona sin conexión. Es posible que el clima no esté disponible si wttr.in no reconoce esta ciudad.",
   "add": "Añadir",
   "cancel": "Cancelar",
+  "linkFailed": "No se pudo abrir {url}",
   "editCustomCity": "Editar ciudad personalizada",
   "edit": "Editar",
   "ownName": "Nombre propio",

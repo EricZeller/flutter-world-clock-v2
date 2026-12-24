@@ -67,6 +67,7 @@
   "customCityOfflineHint": "O horário funciona offline. O clima pode não estar disponível se o wttr.in não reconhecer esta cidade.",
   "add": "Adicionar",
   "cancel": "Cancelar",
+  "linkFailed": "Não foi possível abrir {url}",
   "editCustomCity": "Editar cidade personalizada",
   "edit": "Editar",
   "ownName": "Nome personalizado",

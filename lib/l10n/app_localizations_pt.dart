@@ -226,6 +226,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get cancel => 'Cancelar';
 
   @override
+  String linkFailed(String url) {
+    return 'Não foi possível abrir $url';
+  }
+
+  @override
   String get editCustomCity => 'Editar cidade personalizada';
 
   @override

@@ -225,6 +225,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
+  String linkFailed(String url) {
+    return 'Could not open $url';
+  }
+
+  @override
   String get editCustomCity => 'Edit custom city';
 
   @override

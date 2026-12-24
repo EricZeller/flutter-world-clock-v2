@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -310,6 +310,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CheckboxListTile), findsNothing);
   });
+
+  testWidgets('each checkbox changes its own setting', (tester) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, const SettingsPage(), settings: settings);
+    List<bool> values() => [
+          settings.showSunTimes,
+          settings.showMoonPhase,
+          settings.showTimeDiff,
+          settings.showCalendarWeek,
+          settings.showDayOfYear,
+          settings.showUtcOffset,
+          settings.showIanaZone,
+          settings.showCoordinates,
+        ];
+
+    for (final (index, label) in [
+      'Sunrise & sunset',
+      'Moon phase',
+      'Time difference',
+      'Calendar week',
+      'Day of year',
+      'UTC offset',
+      'IANA time zone',
+      'Coordinates',
+    ].indexed) {
+      final expected = values();
+      expected[index] = !expected[index];
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(values(), expected, reason: label);
+    }
+  });
+
+  testWidgets('the settings of the Android widgets are on Android only',
+      (tester) async {
+    await pumpPage(tester, const SettingsPage(),
+        settings: await loadSettings());
+
+    expect(find.byIcon(Icons.widgets_outlined),
+        defaultTargetPlatform == TargetPlatform.android
+            ? findsOneWidget
+            : findsNothing);
+  }, variant: TargetPlatformVariant.all());
 
   testWidgets('embedded mode hides back button and floating action button',
       (tester) async {

@@ -81,6 +81,7 @@
   "customCityOfflineHint": "L’heure fonctionne hors ligne. La météo peut être indisponible si wttr.in ne connaît pas cette ville.",
   "add": "Ajouter",
   "cancel": "Annuler",
+  "linkFailed": "Impossible d'ouvrir {url}",
   "editCustomCity": "Modifier la ville personnalisée",
   "edit": "Modifier",
   "ownName": "Nom personnalisé",

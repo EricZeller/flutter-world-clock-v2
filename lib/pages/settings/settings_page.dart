@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -296,18 +297,21 @@ class SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 12.0),
-                SettingsCard(
-                  child: ListTile(
-                    leading: const Icon(Icons.widgets_outlined),
-                    title: Text(l10n.widgetSettings),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.pushNamed(context, '/widget_settings');
-                    },
+                // Only those of Android read the settings.
+                if (defaultTargetPlatform == TargetPlatform.android) ...[
+                  SettingsCard(
+                    child: ListTile(
+                      leading: const Icon(Icons.widgets_outlined),
+                      title: Text(l10n.widgetSettings),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.pushNamed(context, '/widget_settings');
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12.0),
+                  const SizedBox(height: 12.0),
+                ],
                 SettingsCard(
                   child: Column(
                     children: [

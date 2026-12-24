@@ -227,6 +227,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cancel => 'Abbrechen';
 
   @override
+  String linkFailed(String url) {
+    return '$url konnte nicht geöffnet werden';
+  }
+
+  @override
   String get editCustomCity => 'Eigene Stadt bearbeiten';
 
   @override
