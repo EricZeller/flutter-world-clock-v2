@@ -266,6 +266,35 @@ void main() {
     });
   });
 
+  testWidgets('the sun stands still while tickers are off', (tester) async {
+    // The same widget every time, so only the mode can rebuild it.
+    final map = WorldMap(
+      cities: cities,
+      selectedCities: const [City.berlin],
+      onCityTap: (_) {},
+    );
+    Future<void> pumpTicker({required bool enabled}) => tester.pumpWidget(
+          MaterialApp(home: TickerMode(enabled: enabled, child: map)),
+        );
+    CustomPainter? painter() => tester.widget<CustomPaint>(_land).painter;
+
+    await pumpTicker(enabled: true);
+    var last = painter();
+    await tester.pump(const Duration(minutes: 1));
+    expect(painter(), isNot(same(last)));
+
+    await pumpTicker(enabled: false);
+    last = painter();
+    await tester.pump(const Duration(minutes: 3));
+    expect(painter(), same(last));
+
+    await pumpTicker(enabled: true);
+    expect(painter(), isNot(same(last)), reason: 'the current sun at once');
+    last = painter();
+    await tester.pump(const Duration(minutes: 1));
+    expect(painter(), isNot(same(last)));
+  });
+
   testWidgets('wide screens never crash while centering', (tester) async {
     // At this width the map rounds to a hair narrower than the screen.
     tester.view.physicalSize = const Size(3120, 900);
