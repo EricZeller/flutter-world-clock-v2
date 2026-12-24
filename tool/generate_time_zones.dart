@@ -1,5 +1,4 @@
-// Generates the time zone data of the app from package:timezone and the
-// tz database's zone.tab:
+// Generates the time zone data of the app from a release of the tz database:
 //
 // - assets/data/country_zones.json: the time zones of every country of
 //   assets/data/cities.json, keyed by the ISO code of the country's flag
@@ -18,44 +17,46 @@
 //   cities.json and of country_zones.json, limited to transitions from 2000
 //   on. The full database of package:timezone adds about 450 KB to the app.
 //
-// tool/data/zone.tab is a copy of zone.tab from the tzdata release that
-// package:timezone was built from (see [zoneTabVersion]). Run this after
-// changing cities.json or upgrading package:timezone:
+// The rules are compiled from the release itself rather than taken from
+// package:timezone, which can be weeks behind it. Run this after changing
+// cities.json, with the directory of the unpacked release [tzdataVersion]:
 //
-//   dart run tool/generate_time_zones.dart
+//   mkdir tzdata
+//   curl https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz |
+//     tar -xz -C tzdata
+//   dart run tool/generate_time_zones.dart tzdata
 //
-// After upgrading package:timezone, first replace tool/data/zone.tab with
-// the one of the matching release (the version is in the header of
-// package:timezone's lib/data/latest_all.dart), e.g. for 2026e:
+// For a newer release (https://data.iana.org/time-zones/tzdb/NEWS), first
+// update [tzdataVersion] and copy its zone.tab to tool/data/zone.tab. If a
+// country changed its offset, also update [utcYear] and the utc of its
+// cities in cities.json.
 //
-//   curl -O https://data.iana.org/time-zones/releases/tzdata2026e.tar.gz
-//   tar -xzf tzdata2026e.tar.gz zone.tab && mv zone.tab tool/data/zone.tab
-//
-// and update [zoneTabVersion].
+// Needs zic, which macOS and Linux bring along.
 //
 // ignore_for_file: implementation_imports, avoid_print
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
-import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/src/tools.dart';
 import 'package:timezone/src/tzdb.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/tzdata.dart' as tzfile;
 
-/// The tzdata release of tool/data/zone.tab.
-const zoneTabVersion = '2026e';
+/// The tzdata release of the rules and of tool/data/zone.tab.
+const tzdataVersion = '2026f';
+
+/// The year whose 1 July gives the utc of the cities in cities.json. Fixed,
+/// so that a rule for a coming year does not outdate them on New Year.
+const utcYear = 2027;
 
 const citiesPath = 'assets/data/cities.json';
 const zoneTabPath = 'tool/data/zone.tab';
 const timeZonesPath = 'assets/data/timezones.tzf';
 const countryZonesPath = 'assets/data/country_zones.json';
 
-Future<void> main() async {
-  await checkTimeZoneVersion();
-  tz.initializeTimeZones();
-  final database = tz.timeZoneDatabase;
+void main(List<String> args) {
+  final database = compileTimeZones(Directory(args.single));
 
   final cities = jsonDecode(File(citiesPath).readAsStringSync()) as List;
   final cityZones = {for (final city in cities) city['timeZone'] as String};
@@ -140,23 +141,57 @@ Future<void> main() async {
   );
 }
 
-/// Fails unless package:timezone was built from the tzdata release of
-/// tool/data/zone.tab.
-Future<void> checkTimeZoneVersion() async {
-  final uri = await Isolate.resolvePackageUri(
-    Uri.parse('package:timezone/data/latest_all.dart'),
-  );
-  final header = File.fromUri(uri!).readAsLinesSync().take(5).join('\n');
-  final version = RegExp(
-    r'Timezone data version: (\S+)',
-  ).firstMatch(header)?.group(1);
-  if (version != zoneTabVersion) {
+/// The source files of a tzdata release with its zones and their aliases.
+const tzdataFiles = [
+  'africa',
+  'antarctica',
+  'asia',
+  'australasia',
+  'europe',
+  'northamerica',
+  'southamerica',
+  'etcetera',
+  'backward',
+];
+
+/// Compiles the unpacked tzdata release in [tzdata] with the system's zic.
+/// Fails unless it is release [tzdataVersion]. The fat format has all
+/// transitions up to 2037 as a list, the only form package:timezone reads.
+tz.LocationDatabase compileTimeZones(Directory tzdata) {
+  final version = File('${tzdata.path}/version').readAsStringSync().trim();
+  if (version != tzdataVersion) {
     stderr.writeln(
-      'package:timezone uses tzdata $version, but '
-      '$zoneTabPath is from $zoneTabVersion. Replace it with the zone.tab '
-      'of tzdata $version and update zoneTabVersion.',
+      '${tzdata.path} is tzdata $version, but $zoneTabPath is from '
+      '$tzdataVersion. Replace it with the zone.tab of tzdata $version and '
+      'update tzdataVersion.',
     );
     exit(1);
+  }
+  final zoneinfo = Directory.systemTemp.createTempSync('zoneinfo');
+  try {
+    final zic = Process.runSync('zic', [
+      '-b',
+      'fat',
+      '-d',
+      zoneinfo.path,
+      for (final file in tzdataFiles) '${tzdata.path}/$file',
+    ]);
+    if (zic.exitCode != 0) {
+      stderr.write(zic.stderr);
+      exit(1);
+    }
+    final database = tz.LocationDatabase();
+    for (final file in zoneinfo.listSync(recursive: true).whereType<File>()) {
+      final name = file.path.substring(zoneinfo.path.length + 1);
+      database.add(
+        tzfileLocationToNativeLocation(
+          tzfile.Location.fromBytes(name, file.readAsBytesSync()),
+        ),
+      );
+    }
+    return database;
+  } finally {
+    zoneinfo.deleteSync(recursive: true);
   }
 }
 

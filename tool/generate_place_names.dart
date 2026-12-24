@@ -76,44 +76,99 @@ const languageKeys = {
   'pt': {'cg': 'CG'},
 };
 
+/// The ids CLDR lists the time zones of bundled cities under, where it kept
+/// an older one.
+const cldrZones = {
+  'Asia/Ho_Chi_Minh': 'Asia/Saigon',
+  'Asia/Kathmandu': 'Asia/Katmandu',
+  'Asia/Kolkata': 'Asia/Calcutta',
+  'Asia/Yangon': 'Asia/Rangoon',
+};
+
 /// Names of bundled cities that are no exemplar city of a CLDR time zone,
-/// by language and the city's name in cities.json; the first one is shown.
+/// by language and the city's name in cities.json, with the code of its flag
+/// (Barcelona|es) if another country has a city of that name; the first one
+/// is shown.
 /// A city's own name keeps it from a misleading GeoNames name: Myrte, the
 /// plant, for Mersin in French.
 const extraCityNames = {
   'de': {
     'Beijing': ['Peking'],
+    'Benghazi': ['Bengasi'],
+    'Kota Bharu': ['Kota Bharu'],
+    'Meerut': ['Meerut'],
     'Munich': ['München'],
     'New Delhi': ['Neu-Delhi'],
+    'Sulaymaniyah': ['Sulaimaniyya'],
+    'Gqeberha': ['Gqeberha'],
+    'Mérida': ['Mérida'],
+    'Novokuznetsk': ['Nowokusnezk'],
+    'Prayagraj': ['Prayagraj'],
   },
   'es': {
     'Abu Dhabi': ['Abu Dabi'],
+    'Abuja': ['Abuya'],
     'Beijing': ['Pekín'],
     'Bern': ['Berna'],
+    'Gold Coast': ['Gold Coast'],
+    'Karbala': ['Kerbala'],
+    'Lilongwe': ['Lilongüe'],
     'Munich': ['Múnich'],
     'New Delhi': ['Nueva Delhi'],
+    'Nuremberg': ['Núremberg'],
+    'Rotterdam': ['Róterdam'],
+    'Saint-Pierre': ['San Pedro'],
     'Valletta': ['La Valeta'],
     'Funafuti': ['Funafuti'],
     'Puebla': ['Puebla'],
     'Tuxtla': ['Tuxtla Gutiérrez'],
+    'Yangon': ['Rangún'],
+    'Yaoundé': ['Yaundé'],
+    'Bremen': ['Bremen'],
+    'Kharkiv': ['Járkov'],
+    'Port Louis': ['Port Louis'],
+    'Prayagraj': ['Prayagraj'],
+    'Pristina': ['Pristina'],
+    'Sanaa': ['Saná'],
+    'Toulouse': ['Toulouse'],
+    'West Island': ['West Island'],
   },
   'fr': {
     'Abu Dhabi': ['Abou Dabi'],
-    'Barcelona': ['Barcelone'],
+    'Barcelona|es': ['Barcelone'],
     'Beijing': ['Pékin'],
     'Bern': ['Berne'],
+    'Karbala': ['Kerbala'],
+    'Kota Bharu': ['Kota Bharu'],
     'Valletta': ['La Valette'],
     'Mersin': ['Mersin'],
     'Tripoli': ['Tripoli'],
+    'Almaty': ['Almaty'],
+    'Manaus': ['Manaus'],
+    'Panama City': ['Panama'],
   },
   'pt': {
+    'Antalya': ['Antália'],
     'Beijing': ['Pequim'],
     'Bern': ['Berna'],
     'Munich': ['Munique'],
     'New Delhi': ['Nova Délhi'],
     'Benin City': ['Benin City'],
     'Macau': ['Macau'],
+    'Rosario': ['Rosário'],
     "St. George's": ["Saint George's"],
+    'Barranquilla': ['Barranquilla'],
+    'Ciudad Guayana': ['Ciudad Guayana'],
+    'Genoa': ['Gênova'],
+    'Hiroshima': ['Hiroshima'],
+    'Leipzig': ['Leipzig'],
+    'Medellín': ['Medellín'],
+    'Nuremberg': ['Nuremberg', 'Nurembergue'],
+    'Ottawa': ['Ottawa'],
+    'Prayagraj': ['Prayagraj'],
+    'Rotterdam': ['Roterdã'],
+    'Stuttgart': ['Stuttgart'],
+    'Tórshavn': ['Tórshavn'],
   },
 };
 
@@ -141,7 +196,9 @@ Future<void> generate(HttpClient client) async {
     }
   }
   final codes = english.keys.toList()..sort();
-  final names = {for (final city in cities) city['name'] as String};
+  final names = {
+    for (final city in cities) ...[city['name'] as String, cityKey(city)],
+  };
   for (final name in [
     for (final byCity in extraCityNames.values) ...byCity.keys,
   ]) {
@@ -199,7 +256,8 @@ Future<void> generate(HttpClient client) async {
     for (final city in cities) {
       final name = city['name'] as String;
       final key = cityKey(city);
-      final zone = city['timeZone'] as String;
+      final timeZone = city['timeZone'] as String;
+      final zone = cldrZones[timeZone] ?? timeZone;
       final exemplar = englishZones[zone] ?? zoneCity(zone);
       if (foldForSearch(exemplar) != foldForSearch(name)) continue;
       final local = zones[zone];
@@ -211,7 +269,8 @@ Future<void> generate(HttpClient client) async {
     for (final city in cities) {
       final name = city['name'] as String;
       final key = cityKey(city);
-      final extra = extraCityNames[language]?[name];
+      final extra =
+          extraCityNames[language]?[key] ?? extraCityNames[language]?[name];
       if (extra != null) {
         exonyms.putIfAbsent(key, () => {}).addAll(extra);
         shown[key] = extra.first;
@@ -219,12 +278,13 @@ Future<void> generate(HttpClient client) async {
       final names = geoNames['${city['id']}']?[language];
       if (names is List) {
         exonyms.putIfAbsent(key, () => {}).addAll(names.cast<String>());
-        // A name told apart by its region, Suzhou (Anhui), keeps it.
-        final preferred = name.contains(' (')
-            ? const <String>[]
-            : names.cast<String>().where((shown) => isShownName(name, shown));
-        if (preferred.isNotEmpty) {
-          shown.putIfAbsent(key, () => preferred.first);
+        // Only the preferred name, never one of the others: where it is the
+        // English name (Bern in German), the others are historic names,
+        // nicknames or misspellings (Bundesstadt). A name told apart by its
+        // region, Suzhou (Anhui), keeps it.
+        final preferred = names.first as String;
+        if (!name.contains(' (') && isShownName(name, preferred)) {
+          shown.putIfAbsent(key, () => preferred);
         }
       }
     }
