@@ -187,8 +187,11 @@ void main() {
     expect(await cityOf('worldclock://widget/7'), tokyo,
         reason: 'a widget without its own city shows the first favorite');
     expect(await cityOf(''), tokyo);
-    expect(await cityOf('worldclock://favorite/1'), City.berlin);
-    expect(await cityOf('worldclock://favorite/9'), tokyo,
+    Future<City> cityOfRow(City city) => cityOf(
+        '${Uri(scheme: 'worldclock', host: 'city', queryParameters: {'id': city.id})}');
+    expect(await cityOfRow(City.berlin), City.berlin);
+    expect(await cityOfRow(newYork), newYork,
         reason: 'the list is older than the favorites');
+    expect(await cityOf('worldclock://city?id='), tokyo);
   });
 }

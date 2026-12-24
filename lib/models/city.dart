@@ -34,6 +34,9 @@ class City {
     this.label,
   });
 
+  /// Tells the city apart from all others, by what [==] compares.
+  String get id => [name, country, timeZone, isCustom].join('|');
+
   /// City shown when nothing has been selected yet.
   static const berlin = City(
     name: 'Berlin',
