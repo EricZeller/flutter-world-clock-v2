@@ -158,6 +158,24 @@ void main() {
     expect(find.text('https://wttr.example.org'), findsOneWidget);
   });
 
+  testWidgets('closes a menu and the last question about the server',
+      (tester) async {
+    await startApp(tester);
+    await openTab(tester, 'Cities');
+    await tester.tap(find.byTooltip('Sort the list'));
+    await tester.pumpAndSettle();
+    await tapWidget(tester, tokyo);
+    expect(shownCity(tester), tokyo);
+
+    await openTab(tester, 'Settings');
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'https://wttr.example.org');
+    for (var i = 0; i < 3; i++) {
+      await tapWidget(tester, City.berlin);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    }
+  });
+
   test('finds the city of the widget', () async {
     final cities = FakeCityRepository([City.berlin, tokyo, newYork]);
     await cities.saveFavorites([tokyo, City.berlin]);

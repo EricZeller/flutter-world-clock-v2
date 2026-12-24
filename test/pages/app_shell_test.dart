@@ -13,6 +13,7 @@ import 'package:world_clock_v2/pages/app_shell.dart';
 import 'package:world_clock_v2/pages/home/city_page.dart';
 import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
+import 'package:world_clock_v2/pages/location/city_tile.dart';
 import 'package:world_clock_v2/pages/location/custom_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
@@ -762,6 +763,22 @@ void main() {
       expect(wttr.requests, hasLength(1));
     });
 
+    testWidgets('leaving the app from Settings updates the widgets',
+        (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      await pumpShell(tester, logicalSize: phone);
+      await openTab(tester, 'Settings');
+      await tester.tap(find.text('Use °F'));
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(widget.weather().$2, '68°');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a server changed in Settings is asked once', (tester) async {
       final wttr = FakeWttr();
       await pumpShell(tester, logicalSize: phone, weather: wttr.service);
@@ -842,6 +859,68 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'Clocks');
     expect(find.byType(CityPage), findsOneWidget);
+  });
+
+  testWidgets('the keyboard takes its space only once beside the rail',
+      (tester) async {
+    for (final (size, keyboard) in [
+      (const Size(1280, 800), 380.0),
+      (const Size(800, 1280), 380.0),
+      (const Size(480, 840), 300.0),
+    ]) {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, 'Cities');
+      final list = find.byKey(const PageStorageKey('cities'));
+      final height = tester.getSize(list).height;
+
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(list).height, height - keyboard, reason: '$size');
+      tester.view.resetViewInsets();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the Tab key goes through the rail, then through the page',
+      (tester) async {
+    await pumpShell(tester, logicalSize: const Size(1280, 800));
+
+    final inRail = <bool>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      inRail.add(FocusManager.instance.primaryFocus!.context!
+              .findAncestorWidgetOfExactType<NavigationRail>() !=
+          null);
+    }
+    final changes = [
+      for (var i = 1; i < inRail.length; i++)
+        if (inRail[i] != inRail[i - 1]) i,
+    ];
+    expect(inRail, contains(true));
+    expect(inRail, contains(false));
+    expect(changes.length, lessThanOrEqualTo(2), reason: '$inRail');
+  });
+
+  testWidgets('the city list keeps its place when the map comes beside it',
+      (tester) async {
+    final cities = await tester.runAsync(CityRepository().loadBundledCities);
+    await pumpShell(tester,
+        logicalSize: tablet, cities: FakeCityRepository(cities!));
+    await openTab(tester, 'Cities');
+    final list = find.byKey(const PageStorageKey('cities'));
+    await tester.fling(list, const Offset(0, -600), 3000);
+    await tester.pumpAndSettle();
+    double position() => Scrollable.of(
+            tester.element(find.byType(CityTile).hitTestable().first))
+        .position
+        .pixels;
+    final before = position();
+    expect(before, greaterThan(500));
+
+    await resize(tester, const Size(1280, 800));
+    expect(position(), before);
   });
 
   testWidgets('the search keeps its text when the layout changes',
