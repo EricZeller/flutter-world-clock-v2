@@ -48,6 +48,15 @@ class AppTheme {
       fontFamily: fontFamily,
       colorScheme: colorScheme,
       useMaterial3: true,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colorScheme.primaryContainer,
+        foregroundColor: colorScheme.onPrimaryContainer,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        // The button stays beside a short message.
+        actionOverflowThreshold: 0.5,
+      ),
     );
   }
 }

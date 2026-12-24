@@ -125,7 +125,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceCode.
   ///
   /// In en, this message translates to:
-  /// **'Source Code'**
+  /// **'Source code'**
   String get sourceCode;
 
   /// No description provided for @reportBug.
@@ -161,13 +161,13 @@ abstract class AppLocalizations {
   /// No description provided for @searchCity.
   ///
   /// In en, this message translates to:
-  /// **'Search for city'**
+  /// **'Search city or country'**
   String get searchCity;
 
   /// No description provided for @aboutThisApp.
   ///
   /// In en, this message translates to:
-  /// **'About this app'**
+  /// **'About'**
   String get aboutThisApp;
 
   /// No description provided for @license.
@@ -197,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @customMaterialColor.
   ///
   /// In en, this message translates to:
-  /// **'Custom Material color'**
+  /// **'Custom color'**
   String get customMaterialColor;
 
   /// No description provided for @selectColor.
@@ -206,29 +206,29 @@ abstract class AppLocalizations {
   /// **'Select color'**
   String get selectColor;
 
-  /// No description provided for @showSeconds.
+  /// No description provided for @colorPosition.
   ///
   /// In en, this message translates to:
-  /// **'Show seconds'**
-  String get showSeconds;
-
-  /// No description provided for @worldClock.
-  ///
-  /// In en, this message translates to:
-  /// **'World clock'**
-  String get worldClock;
-
-  /// No description provided for @local.
-  ///
-  /// In en, this message translates to:
-  /// **'Local'**
-  String get local;
+  /// **'Color {index} of {count}'**
+  String colorPosition(int index, int count);
 
   /// No description provided for @use24hrFormat.
   ///
   /// In en, this message translates to:
-  /// **'Use 24hr format'**
+  /// **'24-hour clock'**
   String get use24hrFormat;
+
+  /// No description provided for @showSecondsCities.
+  ///
+  /// In en, this message translates to:
+  /// **'Seconds of the cities'**
+  String get showSecondsCities;
+
+  /// No description provided for @showSecondsLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Seconds of the local time'**
+  String get showSecondsLocal;
 
   /// No description provided for @useFahrenheit.
   ///
@@ -239,13 +239,13 @@ abstract class AppLocalizations {
   /// No description provided for @displayMoreInfo.
   ///
   /// In en, this message translates to:
-  /// **'Display more info on homescreen'**
+  /// **'Show more information'**
   String get displayMoreInfo;
 
   /// No description provided for @widgetSettings.
   ///
   /// In en, this message translates to:
-  /// **'Widget Settings'**
+  /// **'Widget settings'**
   String get widgetSettings;
 
   /// No description provided for @widgetPreview.
@@ -275,14 +275,26 @@ abstract class AppLocalizations {
   /// No description provided for @widgetTransparency.
   ///
   /// In en, this message translates to:
-  /// **'Widget transparency'**
+  /// **'Background opacity'**
   String get widgetTransparency;
 
   /// No description provided for @setWttrServer.
   ///
   /// In en, this message translates to:
-  /// **'Set own wttr.in server'**
+  /// **'Custom wttr.in server'**
   String get setWttrServer;
+
+  /// No description provided for @saveServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Save server'**
+  String get saveServer;
+
+  /// No description provided for @resetServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to wttr.in'**
+  String get resetServer;
 
   /// No description provided for @invalidUrl.
   ///
@@ -317,19 +329,13 @@ abstract class AppLocalizations {
   /// No description provided for @saveChangesPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Please save the changes you have made to the wttr.in server'**
+  /// **'Save the new wttr.in server or reset it before you leave the settings.'**
   String get saveChangesPrompt;
-
-  /// No description provided for @apiUpdateNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'API will update in a maximum of 30 seconds.'**
-  String get apiUpdateNotice;
 
   /// No description provided for @serverSuccessNotice.
   ///
   /// In en, this message translates to:
-  /// **'wttr.in server setted. \nPlease check the home screen to ensure that the new server is working properly. \nAPI will update in a maximum of 30 seconds.'**
+  /// **'The weather now comes from this server. Open Clocks to check that it works.'**
   String get serverSuccessNotice;
 
   /// No description provided for @ok.
@@ -341,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutDescription.
   ///
   /// In en, this message translates to:
-  /// **'World Clock is a Flutter app that displays the current time and weather for various cities. The app uses the Material You theme to provide a modern and customizable user experience.\nCheck out the numerous settings for an even more personalized experience.'**
+  /// **'World Clock shows the time and weather of your cities. Its colors follow your device or the color you choose.'**
   String get aboutDescription;
 
   /// No description provided for @licenseDescription.
@@ -353,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @contactDescription.
   ///
   /// In en, this message translates to:
-  /// **'If you have any questions or suggestions, feel free to contact me over GitHub or open an Issue over the repository of this app.'**
+  /// **'If you have questions or suggestions, contact me on GitHub or open an issue in the app\'s repository.'**
   String get contactDescription;
 
   /// No description provided for @dataSources.
@@ -413,31 +419,31 @@ abstract class AppLocalizations {
   /// No description provided for @sortByCity.
   ///
   /// In en, this message translates to:
-  /// **'Sort by city'**
+  /// **'City'**
   String get sortByCity;
 
   /// No description provided for @sortByCountry.
   ///
   /// In en, this message translates to:
-  /// **'Sort by country'**
+  /// **'Country'**
   String get sortByCountry;
 
   /// No description provided for @sortByUtc.
   ///
   /// In en, this message translates to:
-  /// **'Sort by UTC timezone'**
+  /// **'UTC offset'**
   String get sortByUtc;
 
   /// No description provided for @sortByContinent.
   ///
   /// In en, this message translates to:
-  /// **'Sort by continent/region'**
+  /// **'Continent'**
   String get sortByContinent;
 
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search city or country ({count} found)'**
+  /// **'{count, plural, =1{{count} result} other{{count} results}}'**
   String searchHint(int count);
 
   /// No description provided for @addCustomCity.
@@ -518,10 +524,16 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get edit;
 
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
   /// No description provided for @ownName.
   ///
   /// In en, this message translates to:
-  /// **'Your own name'**
+  /// **'Custom name'**
   String get ownName;
 
   /// No description provided for @ownNameHelp.
@@ -557,7 +569,7 @@ abstract class AppLocalizations {
   /// No description provided for @sortList.
   ///
   /// In en, this message translates to:
-  /// **'Sort the list'**
+  /// **'Sort by'**
   String get sortList;
 
   /// No description provided for @showList.
@@ -571,6 +583,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show map'**
   String get showMap;
+
+  /// No description provided for @worldMap.
+  ///
+  /// In en, this message translates to:
+  /// **'World map. The list has the same cities.'**
+  String get worldMap;
 
   /// No description provided for @lastUpdated.
   ///
@@ -647,8 +665,8 @@ abstract class AppLocalizations {
   /// No description provided for @feelsLike.
   ///
   /// In en, this message translates to:
-  /// **'Feels like {temperature}'**
-  String feelsLike(String temperature);
+  /// **'Feels like'**
+  String get feelsLike;
 
   /// No description provided for @humidity.
   ///
@@ -689,7 +707,7 @@ abstract class AppLocalizations {
   /// No description provided for @uvIndexValue.
   ///
   /// In en, this message translates to:
-  /// **'UV {index} · {risk}'**
+  /// **'{index} · {risk}'**
   String uvIndexValue(String index, String risk);
 
   /// No description provided for @uvRiskLow.
@@ -845,20 +863,20 @@ abstract class AppLocalizations {
   /// No description provided for @offsetChangeToday.
   ///
   /// In en, this message translates to:
-  /// **'Clocks change today: {change}'**
-  String offsetChangeToday(String change);
+  /// **'{direction, select, forward{Clocks go forward {amount} today} other{Clocks go back {amount} today}}'**
+  String offsetChangeToday(String direction, String amount);
 
   /// No description provided for @offsetChangeTomorrow.
   ///
   /// In en, this message translates to:
-  /// **'Clocks change tomorrow: {change}'**
-  String offsetChangeTomorrow(String change);
+  /// **'{direction, select, forward{Clocks go forward {amount} tomorrow} other{Clocks go back {amount} tomorrow}}'**
+  String offsetChangeTomorrow(String direction, String amount);
 
   /// No description provided for @offsetChangeInDays.
   ///
   /// In en, this message translates to:
-  /// **'Clocks change in {days} days: {change}'**
-  String offsetChangeInDays(int days, String change);
+  /// **'{direction, select, forward{Clocks go forward {amount} in {days} days} other{Clocks go back {amount} in {days} days}}'**
+  String offsetChangeInDays(int days, String direction, String amount);
 
   /// No description provided for @offsetChangeTooltip.
   ///
@@ -941,7 +959,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupImportConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}'**
+  /// **'This replaces your current cities and settings with those of the backup.\n\nYour cities: {favorites}\nCustom cities: {custom}'**
   String backupImportConfirmBody(int favorites, int custom);
 
   /// No description provided for @backupImportServer.

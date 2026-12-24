@@ -147,7 +147,7 @@ Future<DialogResult> openDialog(
 void main() {
   bool canSave(WidgetTester tester) =>
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Add'))
+          .widget<FilledButton>(saveButton)
           .onPressed !=
       null;
 
@@ -484,7 +484,7 @@ void main() {
     await enterName(tester);
     await pickCountry(tester, 'fra', 'France');
     expect(fieldText(tester, timeZoneField), 'Europe/Paris');
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(result.closed, isTrue);
@@ -511,7 +511,7 @@ void main() {
 
       expect(fieldText(tester, countryField), 'Japan');
       expect(fieldText(tester, timeZoneField), 'Asia/Tokyo');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Japan');
@@ -526,7 +526,7 @@ void main() {
 
       expect(fieldText(tester, countryField), 'Japan');
       expect(canSave(tester), isTrue);
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Japan');
@@ -541,7 +541,7 @@ void main() {
       );
 
       expect(fieldText(tester, countryField), 'Japan');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Japan');
@@ -561,7 +561,7 @@ void main() {
       );
 
       expect(fieldText(tester, countryField), 'Germany');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Germany');
@@ -583,7 +583,7 @@ void main() {
 
       expect(fieldText(tester, countryField), 'United States');
       expect(fieldText(tester, timeZoneField), 'America/New York');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'United States');
@@ -617,7 +617,7 @@ void main() {
       await tester.tap(find.text('Asia/Tokyo').last);
       await tester.pumpAndSettle();
       expect(find.text('Not a time zone of this country'), findsNothing);
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Japan');
@@ -641,7 +641,7 @@ void main() {
       await pickCountry(tester, 'jap', 'Japan');
       expect(find.text('Pick a country from the list'), findsNothing);
       expect(fieldText(tester, timeZoneField), 'Asia/Tokyo');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.country, 'Japan');
@@ -817,7 +817,7 @@ void main() {
       expect(fieldText(tester, timeZoneField), 'Europe/Berlin');
       expect(find.text('Not a time zone of this country'), findsNothing);
       expect(canSave(tester), isTrue);
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.name, 'Büsingen');
@@ -902,7 +902,7 @@ void main() {
       await enterName(tester);
       await pickCountry(tester, 'canada', 'Canada');
       await pickTimeZone(tester, 'vancouver', 'America/Vancouver');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       final city = result.city!;
@@ -924,7 +924,7 @@ void main() {
       await enterName(tester);
       await pickCountry(tester, 'australia', 'Australia');
       await pickTimeZone(tester, 'perth', 'Australia/Perth');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.utc, '+08:00');
@@ -938,7 +938,7 @@ void main() {
       await enterName(tester);
       await pickCountry(tester, 'canada', 'Canada');
       await pickTimeZone(tester, 'toronto', 'America/Toronto');
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(result.city!.timeZone, 'America/Toronto');
@@ -973,7 +973,7 @@ void main() {
 
       await pickTimeZone(tester, 'vancouver', 'America/Vancouver');
       expect(find.text('Not a time zone of this country'), findsNothing);
-      await tester.tap(find.text('Add'));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       final city = result.city!;

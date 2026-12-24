@@ -74,27 +74,29 @@ class WeatherSection extends StatelessWidget {
                     },
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (report == null && failure != null) ...[
-                        Icon(Icons.cloud_off_rounded, size: 20, color: color),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(text, style: TextStyle(fontSize: 20.0, color: color)),
-                      if (report != null) ...[
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.expand_more_rounded,
-                          color: colorScheme.primary,
-                          semanticLabel: l10n.showForecast,
-                        ),
-                      ],
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (report == null && failure != null) ...[
+                      Icon(Icons.cloud_off_rounded, size: 20, color: color),
+                      const SizedBox(width: 8),
                     ],
-                  ),
+                    Flexible(
+                      child: Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 20.0, color: color),
+                      ),
+                    ),
+                    if (report != null) ...[
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        color: colorScheme.primary,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -106,17 +108,23 @@ class WeatherSection extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off_rounded,
-                  size: 14, color: color.withValues(alpha: 0.7)),
+              Icon(
+                failure != null
+                    ? Icons.cloud_off_rounded
+                    : Icons.update_rounded,
+                size: 14,
+                color: color,
+              ),
               const SizedBox(width: 4),
-              Text(
-                l10n.lastUpdated(formatUpdateTime(
-                  report.fetchedAt,
-                  use24hr: settings.use24hr,
-                  locale: l10n.localeName,
-                )),
-                style: TextStyle(
-                    fontSize: 13, color: color.withValues(alpha: 0.7)),
+              Flexible(
+                child: Text(
+                  l10n.lastUpdated(formatUpdateTime(
+                    report.fetchedAt,
+                    use24hr: settings.use24hr,
+                    locale: l10n.localeName,
+                  )),
+                  style: TextStyle(fontSize: 13, color: color),
+                ),
               ),
             ],
           ),

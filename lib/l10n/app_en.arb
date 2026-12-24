@@ -3,7 +3,7 @@
   "appTitle": "World Clock v2",
   "settings": "Settings",
   "about": "About",
-  "sourceCode": "Source Code",
+  "sourceCode": "Source code",
   "reportBug": "Report a bug",
   "localTime": "Local time: {time}",
   "@localTime": {
@@ -16,8 +16,8 @@
   "weatherLoading": "Loading...",
   "connectionError": "Connection error",
   "apiError": "Weather unavailable",
-  "searchCity": "Search for city",
-  "aboutThisApp": "About this app",
+  "searchCity": "Search city or country",
+  "aboutThisApp": "About",
   "license": "License",
   "contact": "Contact",
   "currentVersion": "Current version: v{version}",
@@ -29,33 +29,44 @@
     }
   },
   "defaultTheme": "Default theme",
-  "customMaterialColor": "Custom Material color",
+  "customMaterialColor": "Custom color",
   "selectColor": "Select color",
-  "showSeconds": "Show seconds",
-  "worldClock": "World clock",
-  "local": "Local",
-  "use24hrFormat": "Use 24hr format",
+  "colorPosition": "Color {index} of {count}",
+  "@colorPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "use24hrFormat": "24-hour clock",
+  "showSecondsCities": "Seconds of the cities",
+  "showSecondsLocal": "Seconds of the local time",
   "useFahrenheit": "Use °F",
-  "displayMoreInfo": "Display more info on homescreen",
-  "widgetSettings": "Widget Settings",
+  "displayMoreInfo": "Show more information",
+  "widgetSettings": "Widget settings",
   "widgetPreview": "Preview",
   "widgetLayout": "Layout",
   "layoutDetailed": "Detailed",
   "layoutCompact": "Compact",
-  "widgetTransparency": "Widget transparency",
-  "setWttrServer": "Set own wttr.in server",
+  "widgetTransparency": "Background opacity",
+  "setWttrServer": "Custom wttr.in server",
+  "saveServer": "Save server",
+  "resetServer": "Reset to wttr.in",
   "invalidUrl": "Invalid URL",
   "urlSaved": "URL saved",
   "urlRestored": "URL restored and saved",
   "noChanges": "No changes to save",
   "unsavedChanges": "Unsaved changes",
-  "saveChangesPrompt": "Please save the changes you have made to the wttr.in server",
-  "apiUpdateNotice": "API will update in a maximum of 30 seconds.",
-  "serverSuccessNotice": "wttr.in server setted. \nPlease check the home screen to ensure that the new server is working properly. \nAPI will update in a maximum of 30 seconds.",
+  "saveChangesPrompt": "Save the new wttr.in server or reset it before you leave the settings.",
+  "serverSuccessNotice": "The weather now comes from this server. Open Clocks to check that it works.",
   "ok": "OK",
-  "aboutDescription": "World Clock is a Flutter app that displays the current time and weather for various cities. The app uses the Material You theme to provide a modern and customizable user experience.\nCheck out the numerous settings for an even more personalized experience.",
+  "aboutDescription": "World Clock shows the time and weather of your cities. Its colors follow your device or the color you choose.",
   "licenseDescription": "This app is licensed under the GNU GPL 3.0. For more details, see the LICENSE file in the repository.",
-  "contactDescription": "If you have any questions or suggestions, feel free to contact me over GitHub or open an Issue over the repository of this app.",
+  "contactDescription": "If you have questions or suggestions, contact me on GitHub or open an issue in the app's repository.",
   "dataSources": "Data sources",
   "dataSourcesDescription": "Tap a source to open its website.",
   "geoNamesCredit": "Cities with their coordinates, populations and names in other languages. CC BY 4.0",
@@ -65,11 +76,11 @@
   "weatherCredit": "Weather, from the server chosen in the settings",
   "fontsCredit": "Fonts Red Hat Display and Pacifico. SIL Open Font License",
   "openWebsite": "Open website",
-  "sortByCity": "Sort by city",
-  "sortByCountry": "Sort by country",
-  "sortByUtc": "Sort by UTC timezone",
-  "sortByContinent": "Sort by continent/region",
-  "searchHint": "Search city or country ({count} found)",
+  "sortByCity": "City",
+  "sortByCountry": "Country",
+  "sortByUtc": "UTC offset",
+  "sortByContinent": "Continent",
+  "searchHint": "{count, plural, =1{{count} result} other{{count} results}}",
   "addCustomCity": "Add custom city",
   "cityName": "City name",
   "country": "Country",
@@ -90,7 +101,8 @@
   },
   "editCustomCity": "Edit custom city",
   "edit": "Edit",
-  "ownName": "Your own name",
+  "save": "Save",
+  "ownName": "Custom name",
   "ownNameHelp": "Leave empty to show {city}.",
   "@ownNameHelp": {
     "placeholders": {
@@ -110,9 +122,10 @@
   "themeSystem": "System",
   "themeDark": "Dark",
   "themeLight": "Light",
-  "sortList": "Sort the list",
+  "sortList": "Sort by",
   "showList": "Show list",
   "showMap": "Show map",
+  "worldMap": "World map. The list has the same cities.",
   "lastUpdated": "Last updated {time}",
   "@lastUpdated": {
     "placeholders": {
@@ -139,14 +152,7 @@
   "yesterday": "Yesterday",
   "showOverview": "Show all cities",
   "showSingleCity": "Show one city",
-  "feelsLike": "Feels like {temperature}",
-  "@feelsLike": {
-    "placeholders": {
-      "temperature": {
-        "type": "String"
-      }
-    }
-  },
+  "feelsLike": "Feels like",
   "humidity": "Humidity",
   "wind": "Wind",
   "chanceOfRain": "Chance of rain",
@@ -160,7 +166,7 @@
   },
   "chanceOfSnow": "Chance of snow",
   "uvIndex": "UV index",
-  "uvIndexValue": "UV {index} · {risk}",
+  "uvIndexValue": "{index} · {risk}",
   "@uvIndexValue": {
     "placeholders": {
       "index": {
@@ -226,29 +232,38 @@
     }
   },
   "widgetCity": "City for this widget",
-  "offsetChangeToday": "Clocks change today: {change}",
+  "offsetChangeToday": "{direction, select, forward{Clocks go forward {amount} today} other{Clocks go back {amount} today}}",
   "@offsetChangeToday": {
     "placeholders": {
-      "change": {
+      "direction": {
+        "type": "String"
+      },
+      "amount": {
         "type": "String"
       }
     }
   },
-  "offsetChangeTomorrow": "Clocks change tomorrow: {change}",
+  "offsetChangeTomorrow": "{direction, select, forward{Clocks go forward {amount} tomorrow} other{Clocks go back {amount} tomorrow}}",
   "@offsetChangeTomorrow": {
     "placeholders": {
-      "change": {
+      "direction": {
+        "type": "String"
+      },
+      "amount": {
         "type": "String"
       }
     }
   },
-  "offsetChangeInDays": "Clocks change in {days} days: {change}",
+  "offsetChangeInDays": "{direction, select, forward{Clocks go forward {amount} in {days} days} other{Clocks go back {amount} in {days} days}}",
   "@offsetChangeInDays": {
     "placeholders": {
       "days": {
         "type": "int"
       },
-      "change": {
+      "direction": {
+        "type": "String"
+      },
+      "amount": {
         "type": "String"
       }
     }
@@ -290,7 +305,7 @@
   "backupExported": "Backup exported",
   "backupExportFailed": "Could not export the backup.",
   "backupImportConfirmTitle": "Restore backup?",
-  "backupImportConfirmBody": "This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}",
+  "backupImportConfirmBody": "This replaces your current cities and settings with those of the backup.\n\nYour cities: {favorites}\nCustom cities: {custom}",
   "@backupImportConfirmBody": {
     "placeholders": {
       "favorites": {

@@ -235,13 +235,13 @@ class _AppShellState extends State<AppShell> {
                         ),
                 destinations: [
                   NavigationRailDestination(
-                    icon: const Icon(Icons.schedule_outlined),
-                    selectedIcon: const Icon(Icons.schedule),
+                    icon: const Icon(Icons.watch_later_outlined),
+                    selectedIcon: const Icon(Icons.watch_later),
                     label: Text(l10n.navClocks),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.public_outlined),
-                    selectedIcon: const Icon(Icons.public),
+                    icon: const Icon(Icons.place_outlined),
+                    selectedIcon: const Icon(Icons.place),
                     label: Text(l10n.navCities),
                   ),
                   NavigationRailDestination(
@@ -299,13 +299,13 @@ class _AppShellState extends State<AppShell> {
                 onSelected: _selectTab,
                 items: [
                   FloatingTabItem(
-                    icon: Icons.schedule_outlined,
-                    selectedIcon: Icons.schedule,
+                    icon: Icons.watch_later_outlined,
+                    selectedIcon: Icons.watch_later,
                     label: l10n.navClocks,
                   ),
                   FloatingTabItem(
-                    icon: Icons.public_outlined,
-                    selectedIcon: Icons.public,
+                    icon: Icons.place_outlined,
+                    selectedIcon: Icons.place,
                     label: l10n.navCities,
                   ),
                   FloatingTabItem(

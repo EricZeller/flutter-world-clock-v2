@@ -15,7 +15,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings => 'Einstellungen';
 
   @override
-  String get about => 'Über';
+  String get about => 'Über die App';
 
   @override
   String get sourceCode => 'Quellcode';
@@ -38,10 +38,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get apiError => 'Wetter nicht verfügbar';
 
   @override
-  String get searchCity => 'Stadt suchen';
+  String get searchCity => 'Stadt oder Land suchen';
 
   @override
-  String get aboutThisApp => 'Über diese App';
+  String get aboutThisApp => 'Über die App';
 
   @override
   String get license => 'Lizenz';
@@ -58,28 +58,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get defaultTheme => 'Standard-Design';
 
   @override
-  String get customMaterialColor => 'Eigene Material Farbe';
+  String get customMaterialColor => 'Eigene Farbe';
 
   @override
   String get selectColor => 'Farbe wählen';
 
   @override
-  String get showSeconds => 'Sekunden anzeigen';
+  String colorPosition(int index, int count) {
+    return 'Farbe $index von $count';
+  }
 
   @override
-  String get worldClock => 'Weltuhr';
+  String get use24hrFormat => '24-Stunden-Format';
 
   @override
-  String get local => 'Lokal';
+  String get showSecondsCities => 'Sekunden der Städte';
 
   @override
-  String get use24hrFormat => '24h-Format nutzen';
+  String get showSecondsLocal => 'Sekunden der lokalen Zeit';
 
   @override
   String get useFahrenheit => '°F nutzen';
 
   @override
-  String get displayMoreInfo => 'Mehr Infos auf Startbildschirm';
+  String get displayMoreInfo => 'Mehr Informationen anzeigen';
 
   @override
   String get widgetSettings => 'Widget-Einstellungen';
@@ -97,10 +99,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get layoutCompact => 'Kompakt';
 
   @override
-  String get widgetTransparency => 'Widget Transparenz';
+  String get widgetTransparency => 'Deckkraft des Hintergrunds';
 
   @override
-  String get setWttrServer => 'Eigener wttr.in Server';
+  String get setWttrServer => 'Eigener wttr.in-Server';
+
+  @override
+  String get saveServer => 'Server speichern';
+
+  @override
+  String get resetServer => 'Auf wttr.in zurücksetzen';
 
   @override
   String get invalidUrl => 'Ungültige URL';
@@ -119,21 +127,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get saveChangesPrompt =>
-      'Bitte speichere die Änderungen am wttr.in Server';
-
-  @override
-  String get apiUpdateNotice => 'API wird in maximal 30 Sekunden aktualisiert.';
+      'Speichere den neuen wttr.in-Server oder setze ihn zurück, bevor du die Einstellungen verlässt.';
 
   @override
   String get serverSuccessNotice =>
-      'wttr.in Server gesetzt. \nBitte prüfe den Startbildschirm um sicherzugehen, dass der Server korrekt arbeitet. \nAPI wird in maximal 30 Sekunden aktualisiert.';
+      'Das Wetter kommt jetzt von diesem Server. Unter Uhren siehst du, ob es klappt.';
 
   @override
   String get ok => 'OK';
 
   @override
   String get aboutDescription =>
-      'Weltuhr ist eine Flutter-App, die die aktuelle Zeit und das Wetter für verschiedene Städte anzeigt. Die App nutzt das Material You Theme, um eine moderne und anpassbare Benutzererfahrung zu bieten.\nSchau dir die zahlreichen Einstellungen für eine noch persönlichere Erfahrung an.';
+      'World Clock zeigt Uhrzeit und Wetter deiner Städte. Die Farben richten sich nach deinem Gerät oder nach der Farbe, die du wählst.';
 
   @override
   String get licenseDescription =>
@@ -141,7 +146,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactDescription =>
-      'Wenn du Fragen oder Vorschläge hast, kontaktiere mich gerne über GitHub oder öffne ein Issue im Repository dieser App.';
+      'Wenn du Fragen oder Vorschläge hast, schreib mir auf GitHub oder öffne ein Issue im Repository der App.';
 
   @override
   String get dataSources => 'Datenquellen';
@@ -176,20 +181,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String get openWebsite => 'Website öffnen';
 
   @override
-  String get sortByCity => 'Nach Stadt sortieren';
+  String get sortByCity => 'Stadt';
 
   @override
-  String get sortByCountry => 'Nach Land sortieren';
+  String get sortByCountry => 'Land';
 
   @override
-  String get sortByUtc => 'Nach UTC-Zeitzone sortieren';
+  String get sortByUtc => 'UTC-Versatz';
 
   @override
-  String get sortByContinent => 'Nach Kontinent/Region sortieren';
+  String get sortByContinent => 'Kontinent';
 
   @override
   String searchHint(int count) {
-    return 'Stadt oder Land suchen ($count gefunden)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Treffer',
+      one: '$count Treffer',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -235,6 +246,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get edit => 'Bearbeiten';
 
   @override
+  String get save => 'Speichern';
+
+  @override
   String get ownName => 'Eigener Name';
 
   @override
@@ -255,13 +269,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get themeLight => 'Hell';
 
   @override
-  String get sortList => 'Liste sortieren';
+  String get sortList => 'Sortieren nach';
 
   @override
   String get showList => 'Liste anzeigen';
 
   @override
   String get showMap => 'Karte anzeigen';
+
+  @override
+  String get worldMap => 'Weltkarte. Die Liste hat dieselben Städte.';
 
   @override
   String lastUpdated(String time) {
@@ -310,9 +327,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get showSingleCity => 'Einzelne Stadt anzeigen';
 
   @override
-  String feelsLike(String temperature) {
-    return 'Gefühlt $temperature';
-  }
+  String get feelsLike => 'Gefühlt';
 
   @override
   String get humidity => 'Luftfeuchtigkeit';
@@ -336,7 +351,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String uvIndexValue(String index, String risk) {
-    return 'UV $index · $risk';
+    return '$index · $risk';
   }
 
   @override
@@ -421,18 +436,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get widgetCity => 'Stadt für dieses Widget';
 
   @override
-  String offsetChangeToday(String change) {
-    return 'Zeitumstellung heute: $change';
+  String offsetChangeToday(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Heute wird die Uhr $amount vorgestellt',
+      'other': 'Heute wird die Uhr $amount zurückgestellt',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeTomorrow(String change) {
-    return 'Zeitumstellung morgen: $change';
+  String offsetChangeTomorrow(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Morgen wird die Uhr $amount vorgestellt',
+      'other': 'Morgen wird die Uhr $amount zurückgestellt',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeInDays(int days, String change) {
-    return 'Zeitumstellung in $days Tagen: $change';
+  String offsetChangeInDays(int days, String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'In $days Tagen wird die Uhr $amount vorgestellt',
+      'other': 'In $days Tagen wird die Uhr $amount zurückgestellt',
+    });
+    return '$_temp0';
   }
 
   @override
@@ -485,12 +512,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String backupImportConfirmBody(int favorites, int custom) {
-    return 'Dies ersetzt deine aktuellen Städte und Einstellungen durch die aus dem Backup.\n\nFavoriten: $favorites\nEigene Städte: $custom';
+    return 'Dies ersetzt deine aktuellen Städte und Einstellungen durch die aus dem Backup.\n\nDeine Städte: $favorites\nEigene Städte: $custom';
   }
 
   @override
   String backupImportServer(String server) {
-    return 'Der wttr.in Server ändert sich zu $server.';
+    return 'Der wttr.in-Server ändert sich zu $server.';
   }
 
   @override

@@ -2,5 +2,5 @@
 <resources>
     <string name="widget_description">Heure et météo de votre ville</string>
     <string name="widget_list_name">Favoris</string>
-    <string name="widget_list_description">Heure de cinq de vos favoris au maximum</string>
+    <string name="widget_list_description">L\'heure de vos favoris, cinq au maximum</string>
 </resources>

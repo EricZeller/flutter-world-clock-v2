@@ -51,7 +51,7 @@ void main() {
     await pumpOverview(tester, DateTime.utc(2026, 10, 3, 12));
 
     expect(
-      find.descendant(of: row('Berlin'), matching: find.text('14:00:00')),
+      find.descendant(of: row('Berlin'), matching: find.text('14:00')),
       findsOneWidget,
     );
     expect(
@@ -59,7 +59,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: row('Tokyo'), matching: find.text('21:00:00')),
+      find.descendant(of: row('Tokyo'), matching: find.text('21:00')),
       findsOneWidget,
     );
     expect(
@@ -112,7 +112,7 @@ void main() {
     await pumpOverview(tester, pagoPago, cities: [kiritimati]);
 
     expect(find.text('Wednesday · +25:00'), findsOneWidget);
-    expect(find.text('00:30:00'), findsOneWidget);
+    expect(find.text('00:30'), findsOneWidget);
   });
 
   testWidgets('shows day and night', (tester) async {
@@ -173,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('06:00:00 AM'), findsOneWidget);
+    expect(find.text('06:00 AM'), findsOneWidget);
     expect(tester.getSize(find.text('Acapulco de Juárez')).width,
         greaterThan(60));
   });

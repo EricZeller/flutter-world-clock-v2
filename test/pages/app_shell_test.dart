@@ -107,7 +107,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LocationPage), findsOneWidget);
-      expect(find.text('Manage cities'), findsOneWidget);
+      expect(find.text('Cities'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.byType(WorldMap), findsNothing,
           reason: 'compact layout toggles between list and map');
       expect(find.byIcon(Icons.check), findsNothing,
@@ -168,7 +169,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(FloatingTabBar), findsOneWidget);
-      expect(find.text('Clocks'), findsOneWidget);
+      expect(find.text('Clocks'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.text('Cities'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
@@ -445,7 +447,7 @@ void main() {
       expect(find.byType(LocationPage), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(WorldMap), findsOneWidget);
-      expect(find.byIcon(Icons.map_rounded), findsNothing,
+      expect(find.byIcon(Icons.map_outlined), findsNothing,
           reason: 'map toggle FAB is hidden when map is always visible');
       expect(find.byTooltip('Add custom city'), findsOneWidget);
 

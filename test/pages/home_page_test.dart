@@ -298,7 +298,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ForecastSheet), findsOneWidget);
-    expect(find.text('Feels like +20°C'), findsOneWidget);
+    expect(find.text('Feels like'), findsOneWidget);
+    expect(find.text('+20°C'), findsNWidgets(2));
     expect(find.text('60%'), findsOneWidget);
     expect(find.text('5 km/h'), findsOneWidget);
     expect(find.text('3-day forecast'), findsOneWidget);
@@ -314,16 +315,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final sheet = find.byType(ForecastSheet);
-    expect(find.descendant(of: sheet, matching: find.text('UV 0 · low')),
+    expect(find.descendant(of: sheet, matching: find.text('0 · low')),
         findsOneWidget);
     expect(
         find.descendant(
-            of: sheet, matching: find.text('Last quarter · 53%')),
+            of: sheet, matching: find.text('🌗 Last quarter · 53%')),
         findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.text('UV 2')),
-        findsNWidgets(2));
-    expect(find.descendant(of: sheet, matching: find.text('UV 1')),
-        findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.textContaining('UV 2')),
+        findsNothing,
+        reason: 'the days only say it from 3 on');
   });
 
   testWidgets('the forecast hides the UV index and moon phase without data',

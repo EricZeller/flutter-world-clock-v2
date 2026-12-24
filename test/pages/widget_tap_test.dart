@@ -168,7 +168,7 @@ void main() {
       (tester) async {
     await startApp(tester);
     await openTab(tester, 'Cities');
-    await tester.tap(find.byTooltip('Sort the list'));
+    await tester.tap(find.byTooltip('Sort by'));
     await tester.pumpAndSettle();
     await tapWidget(tester, tokyo);
     expect(shownCity(tester), tokyo);

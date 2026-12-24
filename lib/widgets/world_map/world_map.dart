@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
@@ -178,48 +179,53 @@ class _WorldMapState extends State<WorldMap> {
           }
         }
 
-        return InteractiveViewer(
-          transformationController: _controller,
-          constrained: false,
-          minScale: 1.0,
-          maxScale: maxMapScale,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) {
-              final city = nearestCity(details.localPosition, mapSize);
-              if (city != null) widget.onCityTap(city);
-            },
-            child: SizedBox.fromSize(
-              size: mapSize,
-              child: Stack(
-                children: [
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: mapSize,
-                      painter: LandPainter(
-                        sun: _sun,
-                        color: colorScheme.primary,
-                        scale: _scale,
-                        strip: _strip,
-                        stripColor: colorScheme.tertiary,
+        return Semantics(
+          label: AppLocalizations.of(context)?.worldMap,
+          child: InteractiveViewer(
+            transformationController: _controller,
+            constrained: false,
+            minScale: 1.0,
+            maxScale: maxMapScale,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // Not a button of the size of the world, see the label below.
+              excludeFromSemantics: true,
+              onTapUp: (details) {
+                final city = nearestCity(details.localPosition, mapSize);
+                if (city != null) widget.onCityTap(city);
+              },
+              child: SizedBox.fromSize(
+                size: mapSize,
+                child: Stack(
+                  children: [
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: mapSize,
+                        painter: LandPainter(
+                          sun: _sun,
+                          color: colorScheme.primary,
+                          scale: _scale,
+                          strip: _strip,
+                          stripColor: colorScheme.tertiary,
+                        ),
                       ),
                     ),
-                  ),
-                  CustomPaint(
-                    size: mapSize,
-                    painter: MarkerPainter(
-                      cities: widget.cities,
-                      selectedCities: widget.selectedCities.toSet(),
-                      highlighted: widget.highlighted,
-                      nameOf: PlaceNames.of(context).name,
-                      language: Localizations.localeOf(context).languageCode,
-                      scale: _scale,
-                      markerColor: colorScheme.secondary,
-                      labelBackground: colorScheme.inverseSurface,
-                      labelColor: colorScheme.onInverseSurface,
+                    CustomPaint(
+                      size: mapSize,
+                      painter: MarkerPainter(
+                        cities: widget.cities,
+                        selectedCities: widget.selectedCities.toSet(),
+                        highlighted: widget.highlighted,
+                        nameOf: PlaceNames.of(context).name,
+                        language: Localizations.localeOf(context).languageCode,
+                        scale: _scale,
+                        markerColor: colorScheme.secondary,
+                        labelBackground: colorScheme.inverseSurface,
+                        labelColor: colorScheme.onInverseSurface,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -10,18 +10,18 @@ void main() {
 
   test('the UV index names its risk level', () {
     expect([for (final index in [0, 3, 6, 8, 11]) uvIndexText(en, index)], [
-      'UV 0 · low',
-      'UV 3 · moderate',
-      'UV 6 · high',
-      'UV 8 · very high',
-      'UV 11 · extreme',
+      '0 · low',
+      '3 · moderate',
+      '6 · high',
+      '8 · very high',
+      '11 · extreme',
     ]);
     expect([for (final index in [2, 5, 7, 10, 14]) uvIndexText(de, index)], [
-      'UV 2 · niedrig',
-      'UV 5 · mäßig',
-      'UV 7 · hoch',
-      'UV 10 · sehr hoch',
-      'UV 14 · extrem',
+      '2 · niedrig',
+      '5 · mäßig',
+      '7 · hoch',
+      '10 · sehr hoch',
+      '14 · extrem',
     ]);
   });
 

@@ -49,6 +49,7 @@ class _RenameCityDialogState extends State<_RenameCityDialog> {
           hintText: cityName,
           helperText: l10n.ownNameHelp(cityName),
           helperMaxLines: 3,
+          counterText: '',
         ),
         onSubmitted: (_) => _submit(),
       ),
