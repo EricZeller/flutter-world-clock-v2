@@ -1,0 +1,3 @@
+• Nomes de cidades corrigidos, por exemplo Belo Horizonte e Florianópolis; Calcutá, Rangum e Katmandu agora aparecem em português
+• Cuba: os relógios do app para Havana e Santiago de Cuba estavam uma hora atrasados desde novembro
+• Marrocos: a lista de cidades agora mostra UTC+0, que vale lá o ano todo desde setembro

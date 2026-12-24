@@ -1,0 +1,3 @@
+• Städtenamen korrigiert, zum Beispiel Łódź und Bern; Kalkutta, Rangun und andere erscheinen jetzt auf Deutsch
+• Kuba: Die Uhren der App für Havanna und Santiago de Cuba gingen seit November eine Stunde nach
+• Marokko: Die Städteliste zeigt jetzt UTC+0, das dort seit September das ganze Jahr gilt
