@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/local_time_section.dart';
+import 'package:world_clock_v2/widgets/fact_list.dart';
+import 'package:world_clock_v2/widgets/info_chip.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/time_zones.dart';
@@ -47,5 +49,67 @@ void main() {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
 
     expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+    expect(find.byType(FactList), findsNothing);
+  });
+
+  testWidgets('lists the info chosen in the settings in a fixed order',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'showTimeDiff': false,
+      'showCalendarWeek': true,
+      'showDayOfYear': true,
+      'showUtcOffset': true,
+      'showIanaZone': true,
+      'showCoordinates': true,
+    });
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 12, 14, 12));
+
+    expect(find.byType(InfoChip), findsNothing);
+    expect(tester.widget<FactList>(find.byType(FactList)).facts, [
+      ('Calendar week', '51'),
+      ('Day of year', '348'),
+      ('UTC offset', 'UTC+01:00'),
+      ('IANA time zone', 'Europe/Berlin'),
+      ('Coordinates', '52.52° N, 13.40° E'),
+    ]);
+  });
+
+  testWidgets('shows the time difference and the week by default',
+      (tester) async {
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 12, 14, 12));
+
+    expect(find.text('Time difference'), findsOneWidget);
+    expect(find.text('Calendar week'), findsOneWidget);
+    expect(find.text('51'), findsOneWidget);
+    expect(find.text('Day of year'), findsNothing);
+  });
+
+  testWidgets('leaves out the list when nothing is chosen for it',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'showTimeDiff': false, 'showCalendarWeek': false});
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 12, 14, 12));
+
+    expect(find.byType(FactList), findsNothing);
+    expect(find.byType(Divider), findsNothing);
+  });
+
+  testWidgets('shows no coordinates for a custom city', (tester) async {
+    SharedPreferences.setMockInitialValues({'showCoordinates': true});
+    const gauting = City(
+      name: 'Gauting',
+      country: 'Germany',
+      timeZone: 'Europe/Berlin',
+      flag: 'de.webp',
+      utc: '+02:00',
+      weatherZone: 'Gauting, Germany',
+      latitude: 52.5,
+      longitude: 13.37,
+      isCustom: true,
+    );
+    await pumpSection(tester, gauting, DateTime.utc(2026, 12, 14, 12));
+
+    expect(find.text('Calendar week'), findsOneWidget);
+    expect(find.text('Coordinates'), findsNothing);
   });
 }

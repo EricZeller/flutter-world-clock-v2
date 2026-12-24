@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/pages/about.dart';
-import 'package:world_clock_v2/pages/home/home_page.dart';
+import 'package:world_clock_v2/pages/app_shell.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/pages/widget_city_picker.dart';
@@ -44,7 +44,7 @@ class WorldClockApp extends StatelessWidget {
             ? null
             : WidgetCityPickerPage(widgetId: configureWidgetId!),
         routes: {
-          '/home': (context) => const HomePage(),
+          '/home': (context) => const AppShell(),
           '/about': (context) => const AboutPage(),
           '/settings': (context) => const SettingsPage(),
           '/widget_settings': (context) => const WidgetSettingsPage(),

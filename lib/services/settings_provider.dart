@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 
 /// SharedPreferences keys. They must stay stable so existing installs keep
@@ -10,6 +11,14 @@ class PrefKeys {
   static const showSeconds = 'showSeconds';
   static const showSecondsLocal = 'showSecondsLocal';
   static const showMoreInfo = 'spMoreInfo';
+  static const showSunTimes = 'showSunTimes';
+  static const showMoonPhase = 'showMoonPhase';
+  static const showTimeDiff = 'showTimeDiff';
+  static const showCalendarWeek = 'showCalendarWeek';
+  static const showUtcOffset = 'showUtcOffset';
+  static const showIanaZone = 'showIanaZone';
+  static const showDayOfYear = 'showDayOfYear';
+  static const showCoordinates = 'showCoordinates';
   static const useFahrenheit = 'useFahrenheit';
   static const useCustomColor = 'useCustomColor';
   static const customColor = 'customColor';
@@ -36,6 +45,14 @@ class SettingsProvider extends ChangeNotifier {
   bool _showSeconds = true;
   bool _showSecondsLocal = false;
   bool _showMoreInfo = true;
+  bool _showSunTimes = true;
+  bool _showMoonPhase = true;
+  bool _showTimeDiff = true;
+  bool _showCalendarWeek = true;
+  bool _showUtcOffset = false;
+  bool _showIanaZone = false;
+  bool _showDayOfYear = false;
+  bool _showCoordinates = false;
   bool _useFahrenheit = false;
   bool _useCustomColor = false;
   Color _customColor = Colors.indigo;
@@ -50,6 +67,14 @@ class SettingsProvider extends ChangeNotifier {
   bool get showSeconds => _showSeconds;
   bool get showSecondsLocal => _showSecondsLocal;
   bool get showMoreInfo => _showMoreInfo;
+  bool get showSunTimes => _showSunTimes;
+  bool get showMoonPhase => _showMoonPhase;
+  bool get showTimeDiff => _showTimeDiff;
+  bool get showCalendarWeek => _showCalendarWeek;
+  bool get showUtcOffset => _showUtcOffset;
+  bool get showIanaZone => _showIanaZone;
+  bool get showDayOfYear => _showDayOfYear;
+  bool get showCoordinates => _showCoordinates;
   bool get useFahrenheit => _useFahrenheit;
   bool get useCustomColor => _useCustomColor;
   Color get customColor => _customColor;
@@ -74,6 +99,14 @@ class SettingsProvider extends ChangeNotifier {
     _showSeconds = prefs.getBool(PrefKeys.showSeconds) ?? true;
     _showSecondsLocal = prefs.getBool(PrefKeys.showSecondsLocal) ?? false;
     _showMoreInfo = prefs.getBool(PrefKeys.showMoreInfo) ?? true;
+    _showSunTimes = prefs.getBool(PrefKeys.showSunTimes) ?? true;
+    _showMoonPhase = prefs.getBool(PrefKeys.showMoonPhase) ?? true;
+    _showTimeDiff = prefs.getBool(PrefKeys.showTimeDiff) ?? true;
+    _showCalendarWeek = prefs.getBool(PrefKeys.showCalendarWeek) ?? true;
+    _showUtcOffset = prefs.getBool(PrefKeys.showUtcOffset) ?? false;
+    _showIanaZone = prefs.getBool(PrefKeys.showIanaZone) ?? false;
+    _showDayOfYear = prefs.getBool(PrefKeys.showDayOfYear) ?? false;
+    _showCoordinates = prefs.getBool(PrefKeys.showCoordinates) ?? false;
     _useFahrenheit = prefs.getBool(PrefKeys.useFahrenheit) ?? false;
     _useCustomColor = prefs.getBool(PrefKeys.useCustomColor) ?? false;
     _customColor =
@@ -107,6 +140,30 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setShowMoreInfo(bool value) =>
       _setBool(PrefKeys.showMoreInfo, value, () => _showMoreInfo = value);
+
+  Future<void> setShowSunTimes(bool value) =>
+      _setBool(PrefKeys.showSunTimes, value, () => _showSunTimes = value);
+
+  Future<void> setShowMoonPhase(bool value) =>
+      _setBool(PrefKeys.showMoonPhase, value, () => _showMoonPhase = value);
+
+  Future<void> setShowTimeDiff(bool value) =>
+      _setBool(PrefKeys.showTimeDiff, value, () => _showTimeDiff = value);
+
+  Future<void> setShowCalendarWeek(bool value) => _setBool(
+      PrefKeys.showCalendarWeek, value, () => _showCalendarWeek = value);
+
+  Future<void> setShowUtcOffset(bool value) =>
+      _setBool(PrefKeys.showUtcOffset, value, () => _showUtcOffset = value);
+
+  Future<void> setShowIanaZone(bool value) =>
+      _setBool(PrefKeys.showIanaZone, value, () => _showIanaZone = value);
+
+  Future<void> setShowDayOfYear(bool value) =>
+      _setBool(PrefKeys.showDayOfYear, value, () => _showDayOfYear = value);
+
+  Future<void> setShowCoordinates(bool value) =>
+      _setBool(PrefKeys.showCoordinates, value, () => _showCoordinates = value);
 
   Future<void> setUseFahrenheit(bool value) =>
       _setBool(PrefKeys.useFahrenheit, value, () => _useFahrenheit = value);
@@ -147,6 +204,58 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setHomeOverview(bool value) =>
       _setBool(PrefKeys.homeOverview, value, () => _homeOverview = value);
+
+  /// Applies all settings from a restored [BackupSettings] snapshot and
+  /// persists them in one batch. Returns `false` if the platform could not
+  /// store one of them.
+  Future<bool> applyBackup(BackupSettings backup) async {
+    _themeMode = backup.themeMode;
+    _useCustomColor = backup.useCustomColor;
+    _colorIndex = backup.colorIndex;
+    _customColor = materialColors[backup.colorIndex];
+    _use24hr = backup.use24hr;
+    _showSeconds = backup.showSeconds;
+    _showSecondsLocal = backup.showSecondsLocal;
+    _showMoreInfo = backup.showMoreInfo;
+    _showSunTimes = backup.showSunTimes;
+    _showMoonPhase = backup.showMoonPhase;
+    _showTimeDiff = backup.showTimeDiff;
+    _showCalendarWeek = backup.showCalendarWeek;
+    _showUtcOffset = backup.showUtcOffset;
+    _showIanaZone = backup.showIanaZone;
+    _showDayOfYear = backup.showDayOfYear;
+    _showCoordinates = backup.showCoordinates;
+    _useFahrenheit = backup.useFahrenheit;
+    _homeOverview = backup.homeOverview;
+    _wttrServer = backup.wttrServer;
+    _widgetOpacity = backup.widgetOpacity;
+    _widgetLayout = backup.widgetLayout;
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    return await prefs.setString(
+            PrefKeys.themeMode, _themeModeNames[_themeMode]!) &&
+        await prefs.setBool(PrefKeys.useCustomColor, _useCustomColor) &&
+        await prefs.setInt(PrefKeys.colorIndex, _colorIndex) &&
+        await prefs.setInt(PrefKeys.customColor, _customColor.toARGB32()) &&
+        await prefs.setBool(PrefKeys.use24hr, _use24hr) &&
+        await prefs.setBool(PrefKeys.showSeconds, _showSeconds) &&
+        await prefs.setBool(PrefKeys.showSecondsLocal, _showSecondsLocal) &&
+        await prefs.setBool(PrefKeys.showMoreInfo, _showMoreInfo) &&
+        await prefs.setBool(PrefKeys.showSunTimes, _showSunTimes) &&
+        await prefs.setBool(PrefKeys.showMoonPhase, _showMoonPhase) &&
+        await prefs.setBool(PrefKeys.showTimeDiff, _showTimeDiff) &&
+        await prefs.setBool(PrefKeys.showCalendarWeek, _showCalendarWeek) &&
+        await prefs.setBool(PrefKeys.showUtcOffset, _showUtcOffset) &&
+        await prefs.setBool(PrefKeys.showIanaZone, _showIanaZone) &&
+        await prefs.setBool(PrefKeys.showDayOfYear, _showDayOfYear) &&
+        await prefs.setBool(PrefKeys.showCoordinates, _showCoordinates) &&
+        await prefs.setBool(PrefKeys.useFahrenheit, _useFahrenheit) &&
+        await prefs.setBool(PrefKeys.homeOverview, _homeOverview) &&
+        await prefs.setString(PrefKeys.wttrServer, _wttrServer) &&
+        await prefs.setDouble(PrefKeys.widgetOpacity, _widgetOpacity) &&
+        await prefs.setString(PrefKeys.widgetLayout, _widgetLayout);
+  }
 
   Future<void> _setBool(String key, bool value, VoidCallback apply) async {
     apply();

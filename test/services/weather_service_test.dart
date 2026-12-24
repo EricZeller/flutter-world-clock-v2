@@ -231,6 +231,63 @@ void main() {
     });
   });
 
+  group('after an error of the server', () {
+    test('current() waits before it asks again', () async {
+      var now = DateTime(2026, 10, 3, 12);
+      final wttr = FakeWttr(clock: () => now, statusCode: 429);
+      Future<WeatherResult> current({String? lang}) =>
+          wttr.service.current(server: server, zone: 'Berlin', lang: lang);
+      await current();
+      expect(wttr.requests, hasLength(1));
+
+      wttr.statusCode = 200;
+      now = now.add(const Duration(seconds: 119));
+      expect((await current()).failure, WeatherFailure.server);
+      expect(wttr.requests, hasLength(1));
+      expect((await current(lang: 'de')).isFresh, isTrue,
+          reason: 'German is another request');
+      now = now.add(const Duration(seconds: 1));
+      expect((await current()).isFresh, isTrue);
+      expect(wttr.requests, hasLength(3));
+    });
+
+    test('refresh() asks at once, and its success ends the wait', () async {
+      var now = DateTime(2026, 10, 3, 12);
+      final wttr = FakeWttr(clock: () => now, statusCode: 503);
+      await wttr.service.refresh(server: server, zone: 'Berlin');
+      await wttr.service.refresh(server: server, zone: 'Berlin');
+      expect(wttr.requests, hasLength(2));
+
+      wttr.statusCode = 200;
+      await wttr.service.refresh(server: server, zone: 'Berlin');
+      final result = await wttr.service.current(server: server, zone: 'Berlin');
+      expect(result.isFresh, isTrue);
+      expect(wttr.requests, hasLength(3));
+    });
+
+    test('current() still has the last report meanwhile', () async {
+      var now = DateTime(2026, 10, 3, 12);
+      final wttr = FakeWttr(clock: () => now);
+      await wttr.service.refresh(server: server, zone: 'Berlin', lang: 'de');
+      now = now.add(const Duration(hours: 1));
+      wttr.statusCode = 503;
+      await wttr.service.current(server: server, zone: 'Berlin');
+
+      final result = await wttr.service.current(server: server, zone: 'Berlin');
+      expect(result.failure, WeatherFailure.server);
+      expect(result.report!.current.description, 'Wolkig');
+      expect(wttr.requests, hasLength(2));
+    });
+
+    test('a failed connection is retried without waiting', () async {
+      final wttr = FakeWttr(offline: true);
+      await wttr.service.current(server: server, zone: 'Berlin');
+      wttr.offline = false;
+      final result = await wttr.service.current(server: server, zone: 'Berlin');
+      expect(result.isFresh, isTrue);
+    });
+  });
+
   group('cache per request', () {
     test('keeps reports of other languages and servers apart', () async {
       final wttr = FakeWttr();

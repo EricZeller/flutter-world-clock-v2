@@ -6,7 +6,6 @@
   "sourceCode": "Code source",
   "reportBug": "Signaler un bug",
   "localTime": "Heure locale : {time}",
-  "timeDifferenceTooltip": "Décalage par rapport à l’heure locale",
   "@localTime": {
     "placeholders": {
       "time": {
@@ -143,5 +142,32 @@
   "offsetChangeTomorrow": "Changement d'heure demain : {change}",
   "offsetChangeInDays": "Changement d'heure dans {days} jours : {change}",
   "offsetChangeTooltip": "Changement d'heure dans cette ville",
-  "deviceTimeZone": "Votre fuseau horaire"
+  "deviceTimeZone": "Votre fuseau horaire",
+  "backupExport": "Exporter la sauvegarde",
+  "backupExportSubtitle": "Enregistrer les villes et paramètres en fichier JSON",
+  "backupImport": "Importer la sauvegarde",
+  "backupImportSubtitle": "Restaurer les villes et paramètres depuis un fichier JSON",
+  "backupExported": "Sauvegarde exportée",
+  "backupExportFailed": "Impossible d'exporter la sauvegarde.",
+  "backupImportConfirmTitle": "Restaurer la sauvegarde ?",
+  "backupImportConfirmBody": "Cela remplace vos villes et paramètres actuels par ceux de la sauvegarde.\n\nFavoris : {favorites}\nVilles personnalisées : {custom}",
+  "backupImportServer": "Le serveur wttr.in devient {server}.",
+  "backupRestoreAction": "Restaurer",
+  "backupRestored": "Sauvegarde restaurée",
+  "backupInvalidFile": "Le fichier sélectionné n'est pas une sauvegarde World Clock valide.",
+  "backupUnsupportedVersion": "Cette sauvegarde a été créée par une version plus récente de l'application (schéma v{version}). Veuillez d'abord mettre à jour l'application.",
+  "backupImportFailed": "Impossible de lire le fichier de sauvegarde.",
+  "backupRestoreFailed": "Impossible de restaurer la sauvegarde.",
+  "backupExportInterrupted": "L'application a été fermée pendant la dernière exportation, le fichier enregistré est donc peut-être vide. Veuillez exporter à nouveau la sauvegarde.",
+  "chipSunTimes": "Lever et coucher du soleil",
+  "chipMoonPhase": "Phase de la lune",
+  "chipTimeDiff": "Décalage horaire",
+  "chipCalendarWeek": "Semaine",
+  "chipDayOfYear": "Jour de l'année",
+  "chipUtcOffset": "Décalage UTC",
+  "chipIanaZone": "Fuseau horaire IANA",
+  "chipCoordinates": "Coordonnées",
+  "navClocks": "Horloges",
+  "navCities": "Villes",
+  "navSettings": "Paramètres"
 }

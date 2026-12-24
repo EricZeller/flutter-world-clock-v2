@@ -8,6 +8,7 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
+import 'package:world_clock_v2/services/weather_service.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
@@ -59,8 +60,7 @@ void main() {
       (tester) async {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
-    expect(find.text('07:11'), findsOneWidget);
-    expect(find.text('18:39'), findsOneWidget);
+    expect(find.text('07:11 – 18:39'), findsOneWidget);
     expect(find.text('Last quarter · 53%'), findsOneWidget);
     expect(find.text('🌗'), findsOneWidget);
   });
@@ -78,7 +78,7 @@ void main() {
         settings: await loadSettings(),
         weather: FakeWttr(body: wttrBerlinWithoutUvAndMoon).service);
 
-    expect(find.text('07:11'), findsOneWidget);
+    expect(find.text('07:11 – 18:39'), findsOneWidget);
     expect(find.textContaining('Last quarter'), findsNothing);
     expect(find.text('🌗'), findsNothing);
   });
@@ -89,8 +89,8 @@ void main() {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
     expect(find.text('Germany, UTC+02:00'), findsNothing);
-    expect(find.byIcon(Icons.schedule_rounded), findsNothing);
-    expect(find.text('07:11'), findsNothing);
+    expect(find.text('Time difference'), findsNothing);
+    expect(find.textContaining('07:11'), findsNothing);
     expect(find.textContaining('Last quarter'), findsNothing);
   });
 
@@ -102,7 +102,7 @@ void main() {
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
     expect(find.text('☁️ Cloudy +68°F'), findsOneWidget);
-    expect(find.text('06:39 PM'), findsOneWidget);
+    expect(find.text('07:11 AM – 06:39 PM'), findsOneWidget);
   });
 
   testWidgets('requests translated weather for the app language',
@@ -494,6 +494,97 @@ void main() {
       expect(wttr.requests, hasLength(2));
       expect(find.text('☁️ Wolkig +20°C'), findsOneWidget);
       expect(find.text('☁️ Cloudy +20°C'), findsNothing);
+    });
+
+    testWidgets('pulling down asks a server again that just failed',
+        (tester) async {
+      final wttr = FakeWttr(statusCode: 503);
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+      expect(wttr.requests, hasLength(1));
+
+      wttr.statusCode = 200;
+      await tester.fling(
+          find.byType(SingleChildScrollView), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(wttr.requests, hasLength(2));
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
+
+    testWidgets('changing to a server that just failed asks it at once',
+        (tester) async {
+      final wttr = FakeWttr(statusCode: 503);
+      final settings = await loadSettings();
+      await pumpPage(tester, const HomePage(),
+          settings: settings, weather: wttr.service);
+      Future<void> changeServer(String server) async {
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        await settings.setWttrServer(server);
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pumpAndSettle();
+      }
+
+      await changeServer('https://example.org');
+      expect(wttr.requests.last.host, 'example.org');
+      wttr.statusCode = 200;
+      await changeServer('https://wttr.in');
+      expect(wttr.requests.last.host, 'wttr.in');
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+    });
+
+    Future<void> returnToApp(WidgetTester tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('returning to the app during a retry does not start another',
+        (tester) async {
+      final wttr = FakeWttr(offline: true);
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+      wttr
+        ..offline = false
+        ..hold = Completer();
+      await returnToApp(tester);
+      await returnToApp(tester);
+      final requests = wttr.requests.length;
+      wttr.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 15));
+      expect(wttr.requests, hasLength(requests));
+    });
+
+    testWidgets('returning to the app retries at once, but not a failing server',
+        (tester) async {
+      var now = DateTime.now();
+      final wttr = FakeWttr(clock: () => now, offline: true);
+      await pumpPage(tester, const HomePage(),
+          settings: await loadSettings(), weather: wttr.service);
+
+      expect(find.text('🛜 Connection error'), findsOneWidget);
+      wttr
+        ..offline = false
+        ..statusCode = 503;
+      await returnToApp(tester);
+      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+
+      wttr.statusCode = 200;
+      final requests = wttr.requests.length;
+      await returnToApp(tester);
+      expect(wttr.requests, hasLength(requests));
+      expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+
+      // The retry is made up for when the server may be asked again.
+      now = now.add(WeatherService.retryInterval);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(wttr.requests, hasLength(requests + 1));
+      expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
     });
   });
 
