@@ -161,4 +161,18 @@ void main() {
     expect(cityNames['fr']!['Barcelona|es'], 'Barcelone');
     expect(cityNames['fr']!['Barcelona|ve'], isNull);
   });
+
+  test('correct outdated and foreign names of the sources', () {
+    expect(cityNames['de']!['Gqeberha|za'], isNull,
+        reason: 'renamed from Port Elizabeth in 2021');
+    expect(cityNames['fr']!['Almaty|kz'], isNull, reason: 'Alma Ata');
+    expect(cityNames['es']!['Pristina|xk'], isNull, reason: 'Priština');
+    expect(cityNames['pt']!['Genoa|it'], 'Gênova',
+        reason: 'Brazilian, not Génova as in Portugal');
+    expect(cityNames['pt']!['Rotterdam|nl'], 'Roterdã');
+    for (final city in ['Gqeberha|za', 'Prayagraj|in']) {
+      expect(cityExonyms['de']![city], isNotEmpty,
+          reason: 'the search still finds the old name');
+    }
+  });
 }
