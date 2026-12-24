@@ -174,13 +174,18 @@ class BackupService {
       allowedExtensions: ['json'],
     );
     if (file == null) return null;
-    final length = await file.length();
-    if (length != null && length > maxBackupBytes) {
-      throw const BackupException(
-        BackupError.invalidFormat,
-        details: 'Backup file is too large.',
-      );
+    try {
+      final length = await file.length();
+      if (length != null && length > maxBackupBytes) {
+        throw const BackupException(
+          BackupError.invalidFormat,
+          details: 'Backup file is too large.',
+        );
+      }
+      return await file.readAsBytes();
+    } finally {
+      // Android hands over a copy, which would stay in the app's cache.
+      await FilePicker.clearTemporaryFiles();
     }
-    return file.readAsBytes();
   }
 }

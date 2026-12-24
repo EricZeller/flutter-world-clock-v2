@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -136,6 +137,37 @@ void main() {
 
     expect(savedBytes, isNotNull);
     expect(find.text('Backup exported'), findsOneWidget);
+  });
+
+  testWidgets('a second tap while the save dialog is open does nothing',
+      (tester) async {
+    final dialog = Completer<bool>();
+    var calls = 0;
+    await pumpPage(
+      tester,
+      SettingsPage(
+        backupService: BackupService(
+          appVersionLoader: () async => '1.14.0',
+          saveFile: ({required fileName, required bytes, dialogTitle}) {
+            // As the plugin answers while its dialog is open.
+            if (++calls > 1) throw StateError('already active');
+            return dialog.future;
+          },
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+    await tester.ensureVisible(find.text('Export backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export backup'));
+    await tester.tap(find.text('Export backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not export the backup.'), findsNothing);
+
+    dialog.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Backup exported'), findsOneWidget);
+    expect(calls, 1);
   });
 
   testWidgets('imports a backup after confirmation and updates settings',

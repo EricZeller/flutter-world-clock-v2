@@ -34,6 +34,7 @@ class SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _urlController;
   late final BackupService _backupService;
   bool _isValidUrl = true;
+  bool _transferring = false;
 
   @override
   void initState() {
@@ -91,6 +92,18 @@ class SettingsPageState extends State<SettingsPage> {
   void _close() {
     HapticFeedback.lightImpact();
     if (confirmLeave()) Navigator.pop(context);
+  }
+
+  /// Runs an export or import unless one is running. The system opens only
+  /// one file dialog, so a second tap would fail and report that.
+  Future<void> _transfer(Future<void> Function() action) async {
+    if (_transferring) return;
+    _transferring = true;
+    try {
+      await action();
+    } finally {
+      _transferring = false;
+    }
   }
 
   Future<void> _exportBackup(AppLocalizations l10n) async {
@@ -427,13 +440,13 @@ class SettingsPageState extends State<SettingsPage> {
                         leading: const Icon(Icons.upload_file_outlined),
                         title: Text(l10n.backupExport),
                         subtitle: Text(l10n.backupExportSubtitle),
-                        onTap: () => _exportBackup(l10n),
+                        onTap: () => _transfer(() => _exportBackup(l10n)),
                       ),
                       ListTile(
                         leading: const Icon(Icons.download_outlined),
                         title: Text(l10n.backupImport),
                         subtitle: Text(l10n.backupImportSubtitle),
-                        onTap: () => _importBackup(l10n),
+                        onTap: () => _transfer(() => _importBackup(l10n)),
                       ),
                     ],
                   ),
