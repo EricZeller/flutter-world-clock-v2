@@ -6,8 +6,8 @@ import 'package:world_clock_v2/utils/time_utils.dart';
 enum CitySort { city, country, utc, continent }
 
 /// Sorts cities with custom cities always listed first. Names are compared
-/// ignoring case and diacritics, cities and countries as [names] shows them,
-/// UTC offsets as they are at [now].
+/// ignoring case and diacritics, cities and countries by their names in the
+/// language of [names], UTC offsets as they are at [now].
 List<City> sortCities(
   Iterable<City> cities,
   CitySort sort, [
@@ -18,15 +18,23 @@ List<City> sortCities(
   final offsets = <String, Duration>{};
   Duration offset(City city) =>
       offsets[city.timeZone] ??= utcOffsetOf(city.timeZone, now: instant);
+  int byName(City a, City b) =>
+      compareNames(names.cityName(a), names.cityName(b));
   int compare(City a, City b) => switch (sort) {
-        CitySort.city => compareNames(names.name(a), names.name(b)),
+        CitySort.city => byName(a, b),
         CitySort.country => switch (
               compareNames(names.country(a), names.country(b))) {
-            0 => compareNames(names.name(a), names.name(b)),
+            0 => byName(a, b),
             final result => result,
           },
-        CitySort.utc => offset(a).compareTo(offset(b)),
-        CitySort.continent => a.timeZone.compareTo(b.timeZone),
+        CitySort.utc => switch (offset(a).compareTo(offset(b))) {
+            0 => byName(a, b),
+            final result => result,
+          },
+        CitySort.continent => switch (a.timeZone.compareTo(b.timeZone)) {
+            0 => byName(a, b),
+            final result => result,
+          },
       };
 
   return cities.toList()

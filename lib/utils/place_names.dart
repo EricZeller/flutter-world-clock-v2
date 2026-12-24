@@ -64,11 +64,13 @@ class PlaceNames {
       ? const []
       : cityExonyms[languageCode]?[key(city)] ?? const [];
 
-  /// Everything [city] is found by: its names, its country in English and
-  /// in the language, its time zone and current offset. See [matchesSearch].
+  /// Everything [city] is found by: its names, the one the user gave it, its
+  /// country in English and in the language, its time zone and current offset.
+  /// See [matchesSearch].
   String searchText(City city, {DateTime? now}) => searchTextOf([
     city.name,
     ...otherNames(city),
+    ?city.label,
     city.country,
     country(city),
     city.timeZone,
