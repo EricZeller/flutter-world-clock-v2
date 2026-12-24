@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 
 typedef WidgetCity = ({
@@ -120,6 +122,35 @@ class HomeWidgetService {
     } catch (e) {
       debugPrint('Error finishing widget configuration: $e');
     }
+  }
+
+  /// The city of the widget whose tap started the app, if one did.
+  static Future<City?> launchCity(CityRepository cities) async {
+    try {
+      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      return uri == null ? null : await cityOfTap(uri, cities);
+    } catch (_) {
+      return null; // Not on Android.
+    }
+  }
+
+  /// The cities of the widgets that are tapped while the app is running.
+  static Stream<City> tappedCities(CityRepository cities) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const Stream.empty();
+    }
+    return HomeWidget.widgetClicked
+        .where((uri) => uri != null)
+        .asyncMap((uri) => cityOfTap(uri!, cities));
+  }
+
+  /// The city shown by the widget that opens [uri], `worldclock://widget/42`
+  /// with its ID: its own or, like the widget, the first favorite.
+  @visibleForTesting
+  static Future<City> cityOfTap(Uri uri, CityRepository cities) async {
+    final id = int.tryParse(uri.pathSegments.lastOrNull ?? '');
+    return (await cities.loadWidgetCities())[id] ??
+        (await cities.loadFavorites()).first;
   }
 
   /// IDs of the widgets on the home screen, or `null` if unknown.

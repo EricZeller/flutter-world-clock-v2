@@ -17,18 +17,24 @@ Future<void> main() async {
   final settings = SettingsProvider();
   await settings.load();
   final configureWidgetId = await HomeWidgetService.configureRequest();
+  final cities = CityRepository();
+  final tappedCity = await HomeWidgetService.launchCity(cities);
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: settings),
-        Provider(create: (_) => CityRepository()),
+        Provider.value(value: cities),
         Provider(
           create: (_) => WeatherService(),
           dispose: (_, service) => service.dispose(),
         ),
       ],
-      child: WorldClockApp(configureWidgetId: configureWidgetId),
+      child: WorldClockApp(
+        configureWidgetId: configureWidgetId,
+        tappedCity: tappedCity,
+        tappedCities: HomeWidgetService.tappedCities(cities),
+      ),
     ),
   );
 }
