@@ -300,6 +300,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chanceOfRain => 'Probabilidad de lluvia';
 
   @override
+  String get chanceOfSnow => 'Probabilidad de nieve';
+
+  @override
   String get uvIndex => 'Índice UV';
 
   @override

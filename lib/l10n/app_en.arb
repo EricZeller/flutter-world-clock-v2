@@ -125,6 +125,7 @@
   "humidity": "Humidity",
   "wind": "Wind",
   "chanceOfRain": "Chance of rain",
+  "chanceOfSnow": "Chance of snow",
   "uvIndex": "UV index",
   "uvIndexValue": "UV {index} · {risk}",
   "@uvIndexValue": {

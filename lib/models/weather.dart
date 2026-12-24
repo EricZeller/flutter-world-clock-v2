@@ -223,8 +223,11 @@ class DailyForecast {
         orElse: () => hours.first);
   }
 
-  int get chanceOfRain => hours.fold(
-      0, (highest, hour) => hour.chanceOfRain > highest ? hour.chanceOfRain : highest);
+  int get chanceOfRain => _highest((hour) => hour.chanceOfRain);
+  int get chanceOfSnow => _highest((hour) => hour.chanceOfSnow);
+
+  int _highest(int Function(HourlyForecast hour) chance) => hours.fold(
+      0, (highest, hour) => chance(hour) > highest ? chance(hour) : highest);
 
   factory DailyForecast.fromWttr(Map<String, dynamic> json, String? lang,
       {LatLng? location}) {
@@ -366,6 +369,7 @@ class HourlyForecast {
     required this.tempC,
     required this.tempF,
     required this.chanceOfRain,
+    this.chanceOfSnow = 0,
   });
 
   /// Hour of the day (0-23) in the city's local time.
@@ -375,6 +379,7 @@ class HourlyForecast {
   final int tempC;
   final int tempF;
   final int chanceOfRain;
+  final int chanceOfSnow;
 
   /// Set by the day from its sunrise and sunset.
   bool isNight = false;
@@ -391,6 +396,7 @@ class HourlyForecast {
         tempC: _int(json['tempC']),
         tempF: _int(json['tempF']),
         chanceOfRain: _int(json['chanceofrain']),
+        chanceOfSnow: _int(json['chanceofsnow']),
       );
 
   factory HourlyForecast.fromJson(Map<String, dynamic> json) => HourlyForecast(
@@ -400,6 +406,8 @@ class HourlyForecast {
         tempC: json['tempC'],
         tempF: json['tempF'],
         chanceOfRain: json['chanceOfRain'],
+        // Missing in the cache of older versions.
+        chanceOfSnow: json['chanceOfSnow'] ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -409,6 +417,7 @@ class HourlyForecast {
         'tempC': tempC,
         'tempF': tempF,
         'chanceOfRain': chanceOfRain,
+        'chanceOfSnow': chanceOfSnow,
       };
 }
 

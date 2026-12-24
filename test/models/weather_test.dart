@@ -230,6 +230,47 @@ void main() {
     expect(restored.summary(fahrenheit: false), '☁️ Wolkig +20°C');
   });
 
+  group('the chance of snow', () {
+    WeatherReport snowy() => WeatherReport.fromWttr({
+          'current_condition': [
+            {'weatherCode': '326'}
+          ],
+          'weather': [
+            {
+              'date': '2026-12-26',
+              'hourly': [
+                {'time': '0', 'chanceofrain': '0', 'chanceofsnow': '58'},
+                {'time': '300', 'chanceofrain': '7', 'chanceofsnow': '31'},
+              ],
+            }
+          ],
+        }, fetchedAt: fetchedAt);
+
+    test('is the highest of the day', () {
+      final day = snowy().days.first;
+
+      expect(day.hours.map((hour) => hour.chanceOfSnow), [58, 31]);
+      expect(day.chanceOfSnow, 58);
+      expect(day.chanceOfRain, 7);
+    });
+
+    test('survives the cache', () {
+      final restored =
+          WeatherReport.fromJson(jsonDecode(jsonEncode(snowy().toJson())));
+
+      expect(restored.days.first.chanceOfSnow, 58);
+    });
+
+    test('is none in the cache of older versions, which still loads', () {
+      final json = snowy().toJson();
+      for (final hour in (json['days'] as List).first['hours'] as List) {
+        (hour as Map).remove('chanceOfSnow');
+      }
+
+      expect(WeatherReport.fromJson(json).days.first.chanceOfSnow, 0);
+    });
+  });
+
   group('upcomingHours', () {
     test('starts with the running slot and continues into the next day', () {
       final slots = parse().upcomingHours(DateTime.utc(2026, 10, 3, 17, 19));

@@ -97,6 +97,7 @@
   "humidity": "Luftfeuchtigkeit",
   "wind": "Wind",
   "chanceOfRain": "Regenwahrscheinlichkeit",
+  "chanceOfSnow": "Schneewahrscheinlichkeit",
   "uvIndex": "UV-Index",
   "uvIndexValue": "UV {index} · {risk}",
   "uvRiskLow": "niedrig",

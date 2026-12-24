@@ -644,6 +644,12 @@ abstract class AppLocalizations {
   /// **'Chance of rain'**
   String get chanceOfRain;
 
+  /// No description provided for @chanceOfSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Chance of snow'**
+  String get chanceOfSnow;
+
   /// No description provided for @uvIndex.
   ///
   /// In en, this message translates to:

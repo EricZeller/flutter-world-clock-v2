@@ -298,6 +298,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chanceOfRain => 'Chance of rain';
 
   @override
+  String get chanceOfSnow => 'Chance of snow';
+
+  @override
   String get uvIndex => 'UV index';
 
   @override

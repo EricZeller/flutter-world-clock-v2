@@ -227,7 +227,10 @@ class _HourTile extends StatelessWidget {
                 style: textTheme.titleMedium?.copyWith(
                     color: colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.w600)),
-            _RainChance(percent: forecast.chanceOfRain),
+            _RainOrSnowChance(
+              rain: forecast.chanceOfRain,
+              snow: forecast.chanceOfSnow,
+            ),
           ],
         ),
       ),
@@ -277,7 +280,10 @@ class _DayTile extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _RainChance(percent: day.chanceOfRain),
+              _RainOrSnowChance(
+                rain: day.chanceOfRain,
+                snow: day.chanceOfSnow,
+              ),
               if (day.uvIndex case final uvIndex?) ...[
                 const SizedBox(width: 8),
                 _UvIndex(value: uvIndex),
@@ -316,21 +322,27 @@ class _UvIndex extends StatelessWidget {
   }
 }
 
-class _RainChance extends StatelessWidget {
-  const _RainChance({required this.percent});
+/// The chance of rain in percent, or that of snow if it is more likely.
+class _RainOrSnowChance extends StatelessWidget {
+  const _RainOrSnowChance({required this.rain, required this.snow});
 
-  final int percent;
+  final int rain;
+  final int snow;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final color = Theme.of(context).colorScheme.primary;
+    final isSnow = snow > rain;
+    final percent = isSnow ? snow : rain;
     return Semantics(
-      label: '${AppLocalizations.of(context)!.chanceOfRain} $percent%',
+      label: '${isSnow ? l10n.chanceOfSnow : l10n.chanceOfRain} $percent%',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.umbrella_rounded, size: 12, color: color),
+          Icon(isSnow ? Icons.ac_unit_rounded : Icons.umbrella_rounded,
+              size: 12, color: color),
           const SizedBox(width: 2),
           Text('$percent%',
               style: TextStyle(
