@@ -43,11 +43,13 @@
 // system's temporary directory by default, and reuses what is there. Run
 // this, then the two other generators:
 //
-//   dart run tool/generate_cities.dart [cache directory]
-//   dart run tool/generate_time_zones.dart
+//   dart run tool/generate_cities.dart <tzdata directory> [cache directory]
+//   dart run tool/generate_time_zones.dart <tzdata directory>
 //   dart run tool/generate_place_names.dart
 //
-// Needs unzip and cwebp (brew install webp).
+// See generate_time_zones.dart for the tzdata directory.
+//
+// Needs zic, unzip and cwebp (brew install webp).
 //
 // ignore_for_file: avoid_print
 
@@ -55,16 +57,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/utils/search.dart';
 
 import 'generate_time_zones.dart'
     show
         ZoneTabEntry,
-        checkTimeZoneVersion,
+        compileTimeZones,
         readZoneTab,
         showSameTime,
+        utcYear,
         zoneTabPath;
 
 const citiesPath = 'assets/data/cities.json';
@@ -158,16 +160,15 @@ const geoNamesBase = 'https://download.geonames.org/export/dump';
 const flagBase = 'https://flagcdn.com/w80';
 
 Future<void> main(List<String> args) async {
-  await checkTimeZoneVersion();
-  tz.initializeTimeZones();
+  final database = compileTimeZones(Directory(args.first));
   final cache = Directory(
-    args.isNotEmpty
-        ? args.first
+    args.length > 1
+        ? args[1]
         : '${Directory.systemTemp.path}/world_clock_geonames',
   )..createSync(recursive: true);
   final client = HttpClient();
   try {
-    await generate(client, cache, tz.timeZoneDatabase);
+    await generate(client, cache, database);
   } finally {
     client.close();
   }
@@ -740,10 +741,10 @@ String countryZone(
   return place.timeZone;
 }
 
-/// The UTC offset of [timeZone] on 1 July of this year, as the app lists
+/// The UTC offset of [timeZone] on 1 July of [utcYear], as the app lists
 /// it: `+02:00`.
 String julyOffset(tz.LocationDatabase database, String timeZone) {
-  final july = DateTime.utc(DateTime.now().year, 7);
+  final july = DateTime.utc(utcYear, 7);
   final offset = tz.TZDateTime.from(
     july,
     database.get(timeZone),

@@ -28,11 +28,14 @@ void main() {
   test('every bundled city lists the offset of 1 July as its utc', () {
     // Custom cities without a bundled city in their zone get the same, see
     // listedUtcOffset.
+    // The year is utcYear of tool/generate_time_zones.dart.
+    String expected(dynamic city) =>
+        listedUtcOffset(city['timeZone'] as String, now: DateTime(2027));
     final wrong = [
       for (final city in cities)
-        if (city['utc'] != listedUtcOffset(city['timeZone'] as String))
+        if (city['utc'] != expected(city))
           '${city['name']} (${city['timeZone']}): ${city['utc']}, expected '
-              '${listedUtcOffset(city['timeZone'] as String)}',
+              '${expected(city)}',
     ];
     expect(wrong, isEmpty);
   });
@@ -222,8 +225,8 @@ void main() {
   });
 
   test('the shipped database has the 2026 rules of western Canada', () {
-    // If this fails, package:timezone is older than tzdata 2026e or the
-    // asset was not regenerated: dart run tool/generate_time_zones.dart
+    // If this fails, the asset is older than tzdata 2026e, see
+    // tool/generate_time_zones.dart.
     Duration offset(String zone, DateTime utc) =>
         tz.TZDateTime.from(utc, tz.getLocation(zone)).timeZoneOffset;
     final december = DateTime.utc(2026, 12);
@@ -233,6 +236,16 @@ void main() {
     expect(offset('America/Winnipeg', december), const Duration(hours: -5));
     expect(offset('America/Inuvik', december), const Duration(hours: -6));
     expect(offset('Europe/Berlin', december), const Duration(hours: 1));
+  });
+
+  test('the shipped database keeps Cuba on summer time until November 2027',
+      () {
+    Duration offset(DateTime utc) =>
+        tz.TZDateTime.from(utc, tz.getLocation('America/Havana'))
+            .timeZoneOffset;
+
+    expect(offset(DateTime.utc(2026, 12)), const Duration(hours: -4));
+    expect(offset(DateTime.utc(2027, 12)), const Duration(hours: -5));
   });
 
   test('unknown zones fall back to UTC instead of throwing', () {
