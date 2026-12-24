@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
+import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
@@ -15,12 +16,14 @@ import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 class WeatherSection extends StatelessWidget {
   const WeatherSection({
     super.key,
+    required this.city,
     required this.report,
     required this.failure,
     required this.isLoading,
     required this.onTap,
   });
 
+  final City city;
   final WeatherReport? report;
   final WeatherFailure? failure;
   final bool isLoading;
@@ -37,13 +40,14 @@ class WeatherSection extends StatelessWidget {
     final text = report?.summary(fahrenheit: settings.useFahrenheit) ??
         weatherStatusText(l10n, failure: failure, isLoading: isLoading);
 
-    final sunrise = report?.today == null
+    final today = report?.dayOf(wallClockIn(city.timeZone));
+    final sunrise = today == null
         ? null
-        : formatWttrTime(report!.today!.sunrise, use24hr: settings.use24hr);
-    final sunset = report?.today == null
+        : formatWttrTime(today.sunrise, use24hr: settings.use24hr);
+    final sunset = today == null
         ? null
-        : formatWttrTime(report!.today!.sunset, use24hr: settings.use24hr);
-    final moonPhase = report?.today?.moonPhase;
+        : formatWttrTime(today.sunset, use24hr: settings.use24hr);
+    final moonPhase = today?.moonPhase;
 
     final showSunTimes =
         settings.showSunTimes && (sunrise != null || sunset != null);
@@ -121,7 +125,7 @@ class WeatherSection extends StatelessWidget {
                     symbol: moonPhase.symbol,
                     tooltip: l10n.moonPhase,
                     label: moonPhaseText(l10n, moonPhase,
-                        illumination: report?.today?.moonIllumination),
+                        illumination: today?.moonIllumination),
                   ),
               ],
             ),

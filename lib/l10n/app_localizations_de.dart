@@ -265,7 +265,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sunset => 'Sonnenuntergang';
 
   @override
-  String get forecast => '3-Tage-Vorhersage';
+  String forecast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count-Tage-Vorhersage',
+      one: '1-Tages-Vorhersage',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get nextHours => 'Nächste Stunden';
@@ -298,6 +306,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chanceOfRain => 'Regenwahrscheinlichkeit';
+
+  @override
+  String get chanceOfSnow => 'Schneewahrscheinlichkeit';
 
   @override
   String get uvIndex => 'UV-Index';

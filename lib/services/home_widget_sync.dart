@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_service.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_status.dart';
 
 /// Pushes the cities and their weather to the home screen widgets: widgets
@@ -106,18 +109,51 @@ class HomeWidgetSync {
             ),
           );
     final report = result.report;
-    final fahrenheit = settings.useFahrenheit;
     return (
       widgetId: widgetId,
       city: city,
       name: names.name(city),
-      // Without a report the widget shows the same status as the app.
-      weather: report?.summary(fahrenheit: fahrenheit) ??
-          weatherStatusText(l10n,
-              failure: result.failure, isLoading: !download),
-      weatherIcon: report?.current.symbol ?? (download ? '🛜' : '🛰️'),
-      temperature:
-          report == null ? '' : '${report.current.temperature(fahrenheit)}°',
+      weather: report != null
+          ? _weatherOf(report, city, settings.useFahrenheit)
+          // Without a report the widget shows the same status as the app.
+          : [
+              (
+                from: DateTime.now(),
+                icon: download ? '🛜' : '🛰️',
+                temperature: '',
+                text: weatherStatusText(l10n,
+                    failure: result.failure, isLoading: !download),
+              ),
+            ],
     );
+  }
+
+  /// The weather of [report] from when it was fetched on, so a widget stays
+  /// current while the app is closed. Like in the app, an hour of the
+  /// forecast counts from 90 minutes before it.
+  static List<WidgetWeather> _weatherOf(
+      WeatherReport report, City city, bool fahrenheit) {
+    final location = findLocation(city.timeZone);
+    final current = report.current;
+    return [
+      (
+        from: report.fetchedAt,
+        icon: current.symbolAt(report.fetchedAt),
+        temperature: '${current.temperature(fahrenheit)}°',
+        text: report.summary(fahrenheit: fahrenheit),
+      ),
+      for (final day in report.days)
+        for (final hour in day.hours)
+          if (tz.TZDateTime(location, day.date.year, day.date.month,
+                  day.date.day, hour.hour)
+              .subtract(const Duration(minutes: 90))
+              case final from when from.isAfter(report.fetchedAt))
+            (
+              from: from,
+              icon: hour.symbol,
+              temperature: '${hour.temperature(fahrenheit)}°',
+              text: hour.summary(fahrenheit: fahrenheit),
+            ),
+    ];
   }
 }

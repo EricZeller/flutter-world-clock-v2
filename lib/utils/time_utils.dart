@@ -49,12 +49,15 @@ String formatTimeInZone(
   return clockFormat(use24hr: use24hr, showSeconds: showSeconds).format(time);
 }
 
+/// The UTC offset of [timeZone] at [now].
+Duration utcOffsetOf(String timeZone, {DateTime? now}) =>
+    tz.TZDateTime.from(now ?? DateTime.now(), findLocation(timeZone))
+        .timeZoneOffset;
+
 /// Offset of [timeZone] relative to the device's local time zone.
 Duration differenceToLocal(String timeZone, {DateTime? now}) {
   final instant = now ?? DateTime.now();
-  final cityOffset =
-      tz.TZDateTime.from(instant, findLocation(timeZone)).timeZoneOffset;
-  return cityOffset - instant.timeZoneOffset;
+  return utcOffsetOf(timeZone, now: instant) - instant.timeZoneOffset;
 }
 
 /// Formats an offset like `+02:00` or `-05:30`.
@@ -70,19 +73,10 @@ String formatOffset(Duration offset) {
 /// The UTC offset of [timeZone] as the bundled cities list it in their
 /// `utc`: the offset on 1 July of the current year, which is summer time on
 /// the northern half of the world, such as `-07:00` for America/Vancouver.
+/// Only stored; the app shows the current one, see [liveUtcOffset].
 String listedUtcOffset(String timeZone, {DateTime? now}) {
   final july = DateTime.utc((now ?? DateTime.now()).year, 7);
-  return formatOffset(
-    tz.TZDateTime.from(july, findLocation(timeZone)).timeZoneOffset,
-  );
-}
-
-/// Parses an offset like `+05:30` into minutes, or `null` if malformed.
-int? parseUtcOffset(String utc) {
-  final match = RegExp(r'([+-])(\d{2}):(\d{2})').firstMatch(utc);
-  if (match == null) return null;
-  final minutes = int.parse(match.group(2)!) * 60 + int.parse(match.group(3)!);
-  return match.group(1) == '-' ? -minutes : minutes;
+  return formatOffset(utcOffsetOf(timeZone, now: july));
 }
 
 /// Converts a wttr.in time like `07:11 AM` to the user's clock format.
@@ -172,13 +166,8 @@ int dayOfYear(DateTime date) {
 }
 
 /// Formats the current live UTC offset of [timeZone], e.g. `UTC+01:00`.
-String liveUtcOffset(String timeZone, {DateTime? now}) {
-  final offset = tz.TZDateTime.from(
-    now ?? DateTime.now(),
-    findLocation(timeZone),
-  ).timeZoneOffset;
-  return 'UTC${formatOffset(offset)}';
-}
+String liveUtcOffset(String timeZone, {DateTime? now}) =>
+    'UTC${formatOffset(utcOffsetOf(timeZone, now: now))}';
 
 /// Formats geographic coordinates with 2 decimal places, e.g. `52.52° N, 13.41° E`.
 String formatCoordinates(double latitude, double longitude) {

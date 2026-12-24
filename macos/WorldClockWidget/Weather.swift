@@ -186,6 +186,10 @@ enum WeatherSymbols {
 
     private static let conditions: [Int: String] = [
         113: "Sunny", 116: "PartlyCloudy", 119: "Cloudy", 122: "VeryCloudy",
+        // Haze, dust, sand, smoke and smog, for which wttr.in has no emoji.
+        125: "Fog", 128: "Fog", 131: "Fog", 134: "Fog", 137: "Fog",
+        140: "Fog", 146: "Fog", 149: "Fog", 152: "Fog", 155: "Fog",
+        158: "Fog", 161: "Fog",
         143: "Fog", 176: "LightShowers", 179: "LightSleetShowers",
         182: "LightSleet", 185: "LightSleet", 200: "ThunderyShowers",
         227: "LightSnow", 230: "HeavySnow", 248: "Fog", 260: "Fog",

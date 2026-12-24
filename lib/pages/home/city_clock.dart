@@ -38,9 +38,11 @@ class CityClock extends StatelessWidget {
           const SizedBox(height: 20.0),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              PlaceNames.of(context).details(city),
-              style: TextStyle(letterSpacing: 2, fontSize: 18, color: color),
+            child: SecondTicker(
+              builder: (context) => Text(
+                PlaceNames.of(context).details(city),
+                style: TextStyle(letterSpacing: 2, fontSize: 18, color: color),
+              ),
             ),
           ),
         ],

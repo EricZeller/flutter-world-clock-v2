@@ -9,6 +9,7 @@ import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
@@ -27,7 +28,7 @@ void main() {
         settings: await loadSettings(), weather: wttr.service);
 
     expect(find.text('Berlin'), findsOneWidget);
-    expect(find.text('Germany, UTC+02:00'), findsOneWidget);
+    expect(find.text('Germany, ${liveUtcOffset('Europe/Berlin')}'), findsOneWidget);
     expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
     expect(wttr.requests.single.path, '/Berlin');
     expect(wttr.requests.single.queryParameters, {'format': 'j1'});
@@ -52,8 +53,8 @@ void main() {
         settings: await loadSettings(), locale: const Locale('de'));
 
     expect(find.text('Berlin'), findsOneWidget);
-    expect(find.text('Deutschland, UTC+02:00'), findsOneWidget);
-    expect(find.text('Germany, UTC+02:00'), findsNothing);
+    expect(find.text('Deutschland, ${liveUtcOffset('Europe/Berlin')}'), findsOneWidget);
+    expect(find.textContaining('Germany'), findsNothing);
   });
 
   testWidgets('shows sunrise and sunset with the extra info',
@@ -88,7 +89,7 @@ void main() {
 
     await pumpPage(tester, const HomePage(), settings: await loadSettings());
 
-    expect(find.text('Germany, UTC+02:00'), findsNothing);
+    expect(find.textContaining('Germany'), findsNothing);
     expect(find.text('Time difference'), findsNothing);
     expect(find.textContaining('07:11'), findsNothing);
     expect(find.textContaining('Last quarter'), findsNothing);
@@ -287,9 +288,7 @@ void main() {
       expect(widget.valuesOf('city'), isNotEmpty);
       expect(widget.valuesOf('city'), everyElement('Tokyo'));
       expect(widget.valuesOf('timeZone'), everyElement('Asia/Tokyo'));
-      expect(widget.current['weather'], '☁️ Cloudy +20°C');
-      expect(widget.current['weather_icon'], '☁️');
-      expect(widget.current['weather_temp'], '20°');
+      expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
     });
 
     testWidgets('does not keep the weather of the previous city',
@@ -299,7 +298,7 @@ void main() {
       await pumpPage(tester, const HomePage(),
           settings: await loadSettings(), weather: wttr.service);
       await flushWidgetUpdates(tester);
-      expect(widget.current['weather'], '☁️ Cloudy +20°C');
+      expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
 
       // Switch to a city without cached weather while offline.
       wttr.offline = true;
@@ -312,9 +311,7 @@ void main() {
 
       expect(find.text('🛜 Connection error'), findsOneWidget);
       expect(widget.current['city'], 'Tokyo');
-      expect(widget.current['weather'], '🛜 Connection error');
-      expect(widget.current['weather_icon'], '🛜');
-      expect(widget.current['weather_temp'], '');
+      expect(widget.weather(), ('🛜', '', '🛜 Connection error'));
     });
 
     // Sends the app to the background and back, one step at a time.
@@ -346,8 +343,7 @@ void main() {
       await flushWidgetUpdates(tester);
 
       expect(widget.current['city_5'], 'Tokyo');
-      expect(widget.current['weather_5'], '☁️ Cloudy +20°C');
-      expect(widget.current['weather_icon_5'], '☁️');
+      expect(widget.weather(5), ('☁️', '20°', '☁️ Cloudy +20°C'));
       expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
     });
 
@@ -366,7 +362,7 @@ void main() {
       await flushWidgetUpdates(tester);
 
       expect(wttr.requests, hasLength(2));
-      expect(widget.current['weather_5'], '☁️ Cloudy +20°C');
+      expect(widget.weather(5), ('☁️', '20°', '☁️ Cloudy +20°C'));
     });
 
     testWidgets('resuming downloads outdated weather again', (tester) async {
@@ -385,7 +381,7 @@ void main() {
       await flushWidgetUpdates(tester);
 
       expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
-      expect(widget.current['weather_5'], '☁️ Cloudy +20°C');
+      expect(widget.weather(5), ('☁️', '20°', '☁️ Cloudy +20°C'));
     });
 
     testWidgets('repeated resumes during a download fetch each city once',
@@ -405,7 +401,7 @@ void main() {
       await flushWidgetUpdates(tester);
 
       expect(wttr.requests.map((uri) => uri.path), ['/Berlin', '/Tokyo']);
-      expect(widget.current['weather_5'], '☁️ Cloudy +20°C');
+      expect(widget.weather(5), ('☁️', '20°', '☁️ Cloudy +20°C'));
     });
   });
 

@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/pages/widget_city_picker.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/home_widget_recorder.dart';
 import '../helpers/test_app.dart';
+import '../helpers/time_zones.dart';
 
 void main() {
+  setUpAll(initializeAppTimeZones);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   bool isMarked(WidgetTester tester, String name) => tester
@@ -39,7 +42,7 @@ void main() {
     await pumpPage(tester, const WidgetCityPickerPage(widgetId: 5),
         settings: await loadSettings(), locale: const Locale('de'));
 
-    expect(find.text('Deutschland, UTC+02:00'), findsNWidgets(2),
+    expect(find.text('Deutschland, ${liveUtcOffset('Europe/Berlin')}'), findsNWidgets(2),
         reason: 'Berlin is a favorite and one of all cities');
 
     await tester.enterText(find.byType(TextField), 'deutschland');
@@ -77,8 +80,7 @@ void main() {
 
     expect(widget.current['city_5'], 'Tokyo',
         reason: 'the widget shows the chosen city right away');
-    expect(widget.current['weather_5'], '🛰️ Loading...');
-    expect(widget.current['weather_icon_5'], '🛰️');
+    expect(widget.weather(5), ('🛰️', '', '🛰️ Loading...'));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(widget.methods, isNot(contains('finishHomeWidgetConfigure')));
 
