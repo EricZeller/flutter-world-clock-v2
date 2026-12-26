@@ -30,17 +30,7 @@
   },
   "defaultTheme": "Default theme",
   "customMaterialColor": "Custom color",
-  "colorPosition": "Color {index} of {count}",
-  "@colorPosition": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "selectColor": "Select color",
   "use24hrFormat": "24-hour clock",
   "showSecondsCities": "Show seconds for cities",
   "showSecondsLocal": "Show seconds for local time",

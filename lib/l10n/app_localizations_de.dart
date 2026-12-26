@@ -61,9 +61,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get customMaterialColor => 'Eigene Farbe';
 
   @override
-  String colorPosition(int index, int count) {
-    return 'Farbe $index von $count';
-  }
+  String get selectColor => 'Farbe wählen';
 
   @override
   String get use24hrFormat => '24-Stunden-Format';

@@ -12,6 +12,7 @@ import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/theme/app_theme.dart';
 
 import '../helpers/fake_wttr.dart';
 import '../helpers/test_app.dart';
@@ -77,15 +78,18 @@ void main() {
       (tester) async {
     final settings = await loadSettings();
     await pumpPage(tester, const SettingsPage(), settings: settings);
-    expect(find.byType(ColorPickerTile), findsNothing);
+    expect(find.text('Select color'), findsNothing);
 
     await tester.tap(switchFor('Custom color'));
     await tester.pumpAndSettle();
 
     expect(settings.useCustomColor, isTrue);
+    expect(find.text('Select color'), findsOneWidget);
     expect(find.byType(ColorPickerTile), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Color 2 of 19'));
+    await tester.tap(find.byType(DropdownButton<Color>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ColorPickerTile.colorName(materialColors[1])).last);
     await tester.pumpAndSettle();
     expect(settings.colorIndex, 1);
   });

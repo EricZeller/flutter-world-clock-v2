@@ -30,7 +30,7 @@
   },
   "defaultTheme": "Thème par défaut",
   "customMaterialColor": "Couleur personnalisée",
-  "colorPosition": "Couleur {index} sur {count}",
+  "selectColor": "Sélectionner la couleur",
   "use24hrFormat": "Format 24 heures",
   "showSecondsCities": "Secondes des villes",
   "showSecondsLocal": "Secondes de l'heure locale",

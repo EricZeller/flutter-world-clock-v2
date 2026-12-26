@@ -200,11 +200,11 @@ abstract class AppLocalizations {
   /// **'Custom color'**
   String get customMaterialColor;
 
-  /// No description provided for @colorPosition.
+  /// No description provided for @selectColor.
   ///
   /// In en, this message translates to:
-  /// **'Color {index} of {count}'**
-  String colorPosition(int index, int count);
+  /// **'Select color'**
+  String get selectColor;
 
   /// No description provided for @use24hrFormat.
   ///

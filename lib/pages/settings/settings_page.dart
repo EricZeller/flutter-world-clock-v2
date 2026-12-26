@@ -284,8 +284,12 @@ class SettingsPageState extends State<SettingsPage> {
                         child: settings.useCustomColor
                             ? ColorPickerTile(
                                 colors: materialColors,
-                                selectedIndex: settings.colorIndex,
-                                onSelected: settings.setColorIndex,
+                                selectedColor:
+                                    materialColors[settings.colorIndex],
+                                onColorSelected: (color) =>
+                                    settings.setColorIndex(
+                                  materialColors.indexWhere((c) => c == color),
+                                ),
                               )
                             : const SizedBox(width: double.infinity),
                       ),

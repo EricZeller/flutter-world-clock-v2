@@ -16,7 +16,7 @@
   "currentVersion": "Versión actual: v{version}",
   "defaultTheme": "Tema predeterminado",
   "customMaterialColor": "Color personalizado",
-  "colorPosition": "Color {index} de {count}",
+  "selectColor": "Seleccionar color",
   "use24hrFormat": "Formato de 24 horas",
   "showSecondsCities": "Segundos de las ciudades",
   "showSecondsLocal": "Segundos de la hora local",
