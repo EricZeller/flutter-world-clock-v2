@@ -114,44 +114,46 @@ class FavoriteTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Material(
       color: Colors.transparent,
-      child: ListTile(
-        onTap: onEdit,
-        leading: cityFlag(city),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                PlaceNames.of(context).name(city),
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      child: Semantics(
+        onTapHint: l10n.edit,
+        child: ListTile(
+          onTap: onEdit,
+          leading: cityFlag(city),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  PlaceNames.of(context).name(city),
+                  style:
+                      const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.edit_outlined,
-              size: 16,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              semanticLabel: l10n.edit,
-            ),
-          ],
-        ),
-        subtitle: Text(PlaceNames.of(context).details(city)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: l10n.removeFromFavorites,
-              icon: const Icon(Icons.remove_circle_outline),
-              onPressed: onRemove,
-            ),
-            ReorderableDragStartListener(
-              index: index,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(Icons.drag_handle, semanticLabel: l10n.reorderCity),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ),
-          ],
+            ],
+          ),
+          subtitle: Text(PlaceNames.of(context).details(city)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: l10n.removeFromFavorites,
+                icon: const Icon(Icons.remove_circle_outline),
+                onPressed: onRemove,
+              ),
+              ReorderableDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.drag_handle),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

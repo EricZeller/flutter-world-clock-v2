@@ -203,7 +203,8 @@ class FavoritesOverview extends StatelessWidget {
                     formatTimeInZone(
                       city.timeZone,
                       use24hr: settings.use24hr,
-                      showSeconds: settings.showSeconds,
+                      // They would leave no room for the names.
+                      showSeconds: false,
                       now: now,
                     ),
                     style: TextStyle(

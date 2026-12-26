@@ -10,11 +10,11 @@ import 'package:world_clock_v2/pages/location/rename_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/sort_menu.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
-import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/city_sorting.dart';
 import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 
 /// Manages the favorite cities shown on the home screen.
@@ -377,11 +377,11 @@ class _LocationPageState extends State<LocationPage> {
             onChanged: (query) => setState(() => _query = query),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              labelText: l10n.searchHint(visibleCities.length),
-              prefixIcon: Icon(
-                Icons.search,
-                semanticLabel: l10n.searchCity,
-              ),
+              labelText: l10n.searchCity,
+              prefixIcon: const Icon(Icons.search),
+              suffixText: showFavorites
+                  ? null
+                  : l10n.searchHint(visibleCities.length),
             ),
           ),
         ),
@@ -429,7 +429,11 @@ class _LocationPageState extends State<LocationPage> {
                   );
                 },
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 240)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + 24,
+                ),
+              ),
             ],
           ),
         ),
@@ -443,27 +447,47 @@ class _LocationPageState extends State<LocationPage> {
       onCityTap: _onMapTap,
     );
 
+    // Where Clocks has the button that changes its view.
+    final mapButton = IconButton(
+      tooltip: _showMap ? l10n.showList : l10n.showMap,
+      icon: Icon(_showMap ? Icons.view_agenda_outlined : Icons.map_outlined),
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        setState(() {
+          _dismissMapTap();
+          _showMap = !_showMap;
+        });
+      },
+    );
+
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
-      appBar: AppBar(
+      appBar: PageAppBar(
+        title: l10n.navCities,
         automaticallyImplyLeading: false,
-        actions: [SortMenu(onSelected: (sort) => setState(() => _sort = sort))],
-        centerTitle: true,
-        title: Text(
-          l10n.manageCities,
-          style: TextStyle(
-            fontFamily: AppTheme.accentFontFamily,
-            fontSize: 24,
-            color: colorScheme.onPrimaryContainer,
-          ),
-        ),
-        backgroundColor: colorScheme.primaryContainer,
         leading: widget.embedded
-            ? null
+            ? (isExpanded ? null : mapButton)
             : IconButton(
                 icon: Icon(Icons.arrow_back_ios_new, semanticLabel: l10n.ok),
                 onPressed: _close,
               ),
+        actions: [
+          if (!widget.embedded && !isExpanded) mapButton,
+          // The map has no order.
+          if (isExpanded || !_showMap)
+            SortMenu(
+              selected: _sort,
+              onSelected: (sort) => setState(() => _sort = sort),
+            ),
+          IconButton(
+            tooltip: l10n.addCustomCity,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _editCustomCity();
+            },
+          ),
+        ],
       ),
       body: isExpanded
           ? Row(
@@ -481,74 +505,14 @@ class _LocationPageState extends State<LocationPage> {
               ],
             )
           : (_showMap ? worldMap : cityListPane),
-      floatingActionButton: _buildFloatingActionButtons(
-        l10n: l10n,
-        colorScheme: colorScheme,
-        isExpanded: isExpanded,
-      ),
-    );
-  }
-
-  Widget _buildFloatingActionButtons({
-    required AppLocalizations l10n,
-    required ColorScheme colorScheme,
-    required bool isExpanded,
-  }) {
-    if (widget.embedded && isExpanded) {
-      return FloatingActionButton(
-        heroTag: 'addCustomCity',
-        tooltip: l10n.addCustomCity,
-        backgroundColor: colorScheme.tertiary,
-        foregroundColor: colorScheme.onTertiary,
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          _editCustomCity();
-        },
-        child: const Icon(Icons.add_location_alt_rounded),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FloatingActionButton.small(
-          heroTag: 'addCustomCity',
-          tooltip: l10n.addCustomCity,
-          backgroundColor: colorScheme.tertiary,
-          foregroundColor: colorScheme.onTertiary,
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            _editCustomCity();
-          },
-          child: const Icon(Icons.add_location_alt_rounded),
-        ),
-        if (!isExpanded) ...[
-          const SizedBox(height: 12),
-          FloatingActionButton.small(
-            heroTag: 'toggleMap',
-            tooltip: _showMap ? l10n.showList : l10n.showMap,
-            backgroundColor: colorScheme.primary,
-            foregroundColor: colorScheme.onPrimary,
-            onPressed: () {
-              setState(() {
-                _dismissMapTap();
-                _showMap = !_showMap;
-              });
-            },
-            child: Icon(_showMap ? Icons.list_rounded : Icons.map_rounded),
-          ),
-        ],
-        if (!widget.embedded) ...[
-          const SizedBox(height: 12),
-          FloatingActionButton(
-            heroTag: 'confirmCity',
-            onPressed: _close,
-            backgroundColor: colorScheme.secondary,
-            foregroundColor: colorScheme.onSecondary,
-            child: Icon(Icons.check, semanticLabel: l10n.ok),
-          ),
-        ],
-      ],
+      floatingActionButton: widget.embedded
+          ? null
+          : FloatingActionButton(
+              onPressed: _close,
+              backgroundColor: colorScheme.secondary,
+              foregroundColor: colorScheme.onSecondary,
+              child: Icon(Icons.check, semanticLabel: l10n.ok),
+            ),
     );
   }
 }

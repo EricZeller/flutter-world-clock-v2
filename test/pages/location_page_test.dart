@@ -80,7 +80,7 @@ void main() {
     final repository = FakeCityRepository();
     await pumpPage(tester, const LocationPage(),
         settings: await loadSettings(), cities: repository);
-    await tester.tap(find.byIcon(Icons.map_rounded));
+    await tester.tap(find.byIcon(Icons.map_outlined));
     await tester.pumpAndSettle();
 
     tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
@@ -107,7 +107,7 @@ void main() {
     final repository = FakeCityRepository();
     await pumpPage(tester, const LocationPage(),
         settings: await loadSettings(), cities: repository);
-    await tester.tap(find.byIcon(Icons.map_rounded));
+    await tester.tap(find.byIcon(Icons.map_outlined));
     await tester.pumpAndSettle();
 
     tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
@@ -280,12 +280,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await pumpPage(tester, const LocationPage(),
         settings: await loadSettings());
-    expect(find.text('Search city or country (2 found)'), findsOneWidget);
+    expect(find.textContaining('result'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'japan');
     await tester.pump();
 
-    expect(find.text('Search city or country (1 found)'), findsOneWidget);
+    expect(find.text('1 result'), findsOneWidget);
     expect(find.text('Berlin'), findsNothing);
     expect(find.text('Tokyo'), findsOneWidget);
   });
@@ -350,13 +350,13 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'deutschland');
       await tester.pump();
-      expect(find.text('Stadt oder Land suchen (2 gefunden)'), findsOneWidget);
+      expect(find.text('2 Treffer'), findsOneWidget);
       expect(find.text('Berlin'), findsOneWidget);
       expect(find.text('München'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'Muenchen');
       await tester.pump();
-      expect(find.text('Stadt oder Land suchen (1 gefunden)'), findsOneWidget);
+      expect(find.text('1 Treffer'), findsOneWidget);
       expect(find.text('München'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'munich');
@@ -366,7 +366,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'germany');
       await tester.pump();
-      expect(find.text('Stadt oder Land suchen (2 gefunden)'), findsOneWidget,
+      expect(find.text('2 Treffer'), findsOneWidget,
           reason: 'the English names are found as well');
 
       await tester.enterText(find.byType(TextField), 'atlantis');
@@ -387,7 +387,7 @@ void main() {
         find.widgetWithText(TextField, 'City name'), 'Zuhause');
     // Japan has a single time zone, which is picked with it.
     await pickCountry(tester, 'jap', 'Japan');
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Zuhause'), findsNWidgets(2),
@@ -446,7 +446,7 @@ void main() {
         find.widgetWithText(TextField, 'City name'), 'Zuhause');
     await pickCountry(tester, 'spain', 'Spain');
     await pickTimeZone(tester, 'canary', 'Atlantic/Canary');
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     final custom = (await repository.loadCustomCities()).single;
@@ -577,12 +577,12 @@ void main() {
     await pumpPage(tester, const LocationPage(),
         settings: await loadSettings(), cities: repository);
 
-    await tester.tap(find.byIcon(Icons.add_location_alt_rounded));
+    await tester.tap(find.byIcon(Icons.add_location_alt_outlined));
     await tester.pumpAndSettle();
     await tester.enterText(
         find.widgetWithText(TextField, 'City name'), 'Zuhause');
     await pickCountry(tester, 'Japan');
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(await repository.loadCustomCities(), hasLength(1));
@@ -615,7 +615,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(favoriteNames(tester), ['Zuhause', 'Berlin']);
@@ -651,7 +651,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(favoriteNames(tester), ['Tokyo', 'Zuhause', 'Berlin']);
@@ -684,7 +684,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(favoriteNames(tester), ['Berlin']);
@@ -828,7 +828,7 @@ void main() {
       await tester.pump();
       expect(suggestion(), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.map_rounded));
+      await tester.tap(find.byIcon(Icons.map_outlined));
       await tester.pumpAndSettle();
       expect(suggestion(), findsNothing);
     });

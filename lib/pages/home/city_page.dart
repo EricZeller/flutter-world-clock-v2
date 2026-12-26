@@ -233,7 +233,7 @@ class _CityPageState extends State<CityPage> {
           width: double.infinity,
           child: Column(
             children: [
-              const SizedBox(height: 40.0),
+              SizedBox(height: isLowWindow(context) ? 0 : 40),
               CityClock(city: widget.city),
               const SizedBox(height: 12.0),
               WeatherSection(

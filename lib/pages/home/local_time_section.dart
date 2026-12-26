@@ -8,6 +8,7 @@ import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
 import 'package:world_clock_v2/widgets/second_ticker.dart';
+import 'package:world_clock_v2/widgets/steady_time.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 
 /// Local device time and the difference to the selected city.
@@ -42,16 +43,18 @@ class LocalTimeSection extends StatelessWidget {
     };
   }
 
-  /// E.g. "Clocks change in 3 days: +01:00", or `null` without a change in
+  /// E.g. "Clocks go forward 1 h in 3 days", or `null` without a change in
   /// the next two weeks.
   String? _offsetChangeText(AppLocalizations l10n, DateTime now) {
     final next = nextOffsetChange(city.timeZone, now: now);
     if (next == null) return null;
-    final change = formatOffset(next.change);
+    final direction = next.change.isNegative ? 'back' : 'forward';
+    final minutes = next.change.inMinutes.abs();
+    final amount = minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
     return switch (_daysUntil(next.at, now)) {
-      0 => l10n.offsetChangeToday(change),
-      1 => l10n.offsetChangeTomorrow(change),
-      final days => l10n.offsetChangeInDays(days, change),
+      0 => l10n.offsetChangeToday(direction, amount),
+      1 => l10n.offsetChangeTomorrow(direction, amount),
+      final days => l10n.offsetChangeInDays(days, direction, amount),
     };
   }
 
@@ -115,12 +118,15 @@ class LocalTimeSection extends StatelessWidget {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            l10n.localTime(localTime),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 30.0,
-              color: Theme.of(context).colorScheme.primary,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SteadyTime(
+              l10n.localTime(localTime),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 30.0,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
           ),
           if (differenceChange ?? offsetChange case final change?)

@@ -44,15 +44,15 @@ void main() {
   testWidgets('announces a daylight saving time change', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
 
-    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
   });
 
   testWidgets('says tomorrow and today', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 24, 12));
-    expect(find.text('Clocks change tomorrow: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h tomorrow'), findsOneWidget);
 
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 24, 23));
-    expect(find.text('Clocks change today: -01:00'), findsOneWidget,
+    expect(find.text('Clocks go back 1 h today'), findsOneWidget,
         reason: 'already the 25th in Berlin');
   });
 
@@ -91,7 +91,7 @@ void main() {
     await pumpSection(tester, athens, DateTime.utc(2026, 10, 23, 22),
         deviceZone: 'Europe/London');
 
-    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
   });
 
   testWidgets('without the time difference only the clocks there count',
@@ -99,7 +99,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'showTimeDiff': false});
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
         deviceZone: 'Asia/Tokyo');
-    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
 
     await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 23, 12));
     expect(find.byIcon(Icons.more_time_rounded), findsNothing);

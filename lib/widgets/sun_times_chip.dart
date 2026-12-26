@@ -16,10 +16,14 @@ class SunTimesChip extends StatelessWidget {
   /// The time zone the times are shown in.
   final String timeZone;
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final use24hr = context.watch<SettingsProvider>().use24hr;
+  /// What the [times] are and themselves, such as `Sunrise & sunset` and
+  /// `07:11 – 18:39`.
+  static (String title, String value) describe(
+    AppLocalizations l10n,
+    SunTimes times, {
+    required String timeZone,
+    required bool use24hr,
+  }) {
     String? format(DateTime? time) => time == null
         ? null
         : formatTimeInZone(
@@ -30,27 +34,36 @@ class SunTimesChip extends StatelessWidget {
             now: time.add(const Duration(seconds: 30)),
           );
 
-    final sunrise = format(times.sunrise);
-    final sunset = format(times.sunset);
-    if (sunrise == null && sunset == null) {
-      return InfoChip(
-        icon: times.isPolarDay
-            ? Icons.wb_sunny_rounded
-            : Icons.nights_stay_rounded,
-        tooltip: l10n.chipSunTimes,
-        label: times.isPolarDay ? l10n.polarDay : l10n.polarNight,
-      );
-    }
+    return switch ((format(times.sunrise), format(times.sunset))) {
+      (null, null) => (
+          l10n.chipSunTimes,
+          times.isPolarDay ? l10n.polarDay : l10n.polarNight,
+        ),
+      (null, final sunset?) => (l10n.sunset, sunset),
+      (final sunrise?, null) => (l10n.sunrise, sunrise),
+      (final sunrise?, final sunset?) => (
+          l10n.chipSunTimes,
+          '$sunrise – $sunset',
+        ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, value) = describe(
+      AppLocalizations.of(context)!,
+      times,
+      timeZone: timeZone,
+      use24hr: context.watch<SettingsProvider>().use24hr,
+    );
     return InfoChip(
-      icon: sunrise == null
-          ? Icons.nights_stay_rounded
-          : Icons.wb_twilight_rounded,
-      tooltip: sunrise == null
-          ? l10n.sunset
-          : sunset == null
-              ? l10n.sunrise
-              : l10n.chipSunTimes,
-      label: [?sunrise, ?sunset].join(' – '),
+      icon: times.sunrise != null
+          ? Icons.wb_twilight_rounded
+          : times.isPolarDay && times.sunset == null
+              ? Icons.wb_sunny_rounded
+              : Icons.nights_stay_rounded,
+      tooltip: title,
+      label: value,
     );
   }
 }

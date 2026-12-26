@@ -5,7 +5,6 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/pages/home/forecast_sheet.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
-import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/time_zones.dart';
@@ -80,7 +79,7 @@ void main() {
 
       expect(find.text('Weather for Steinrode'),
           isCustom ? findsOneWidget : findsNothing);
-      expect(find.byType(SunTimesChip), findsOneWidget,
+      expect(find.text('Sunrise & sunset'), findsOneWidget,
           reason: 'of the place that was found');
     }
   });
@@ -88,7 +87,6 @@ void main() {
   testWidgets('leaves out the days that are over in the city', (tester) async {
     await pumpSheet(tester, [day(-1), day(0), day(1)]);
 
-    expect(find.byType(ListTile), findsNWidgets(2));
     expect(find.text('2-day forecast'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Tomorrow'), findsOneWidget);
@@ -96,10 +94,29 @@ void main() {
     expect(find.text('-11° / 9°'), findsNothing);
   });
 
+  testWidgets('says from a UV index of 3 on that protection is needed',
+      (tester) async {
+    await pumpSheet(tester, [
+      {...day(0), 'uvIndex': '2'},
+      {...day(1), 'uvIndex': '3'},
+    ]);
+
+    expect(find.text('UV 2'), findsNothing);
+    expect(find.text('UV 3'), findsOneWidget);
+  });
+
+  testWidgets('nothing runs over with a large font', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpSheet(tester, [day(0, snow: 100), day(1, rain: 100)]);
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows no days of a forecast that is used up', (tester) async {
     await pumpSheet(tester, [day(-3), day(-2), day(-1)]);
 
-    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(Card), findsNothing);
     expect(find.textContaining('forecast'), findsNothing);
   });
 
@@ -108,19 +125,12 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpSheet(tester, [day(1, rain: 12, snow: 58), day(2, rain: 34)]);
 
-    final tiles = find.byType(ListTile);
-    expect(
-        find.descendant(of: tiles.first, matching: find.text('58%')),
-        findsOneWidget);
-    expect(
-        find.descendant(
-            of: tiles.first, matching: find.byIcon(Icons.ac_unit_rounded)),
-        findsOneWidget);
+    expect(find.byIcon(Icons.ac_unit_rounded), findsNWidgets(2),
+        reason: 'for the hour and the day');
+    expect(find.text('58%'), findsNWidgets(2));
     expect(find.text('12%'), findsNothing);
-    expect(
-        find.descendant(
-            of: tiles.last, matching: find.byIcon(Icons.umbrella_rounded)),
-        findsOneWidget);
+    expect(find.byIcon(Icons.umbrella_rounded), findsNWidgets(2));
+    expect(find.text('34%'), findsNWidgets(2));
     expect(find.bySemanticsLabel(RegExp('Chance of snow 58%')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('Chance of rain 34%')), findsWidgets);
     semantics.dispose();

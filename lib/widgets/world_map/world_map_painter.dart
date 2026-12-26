@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/widgets/world_map/land_mask.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
@@ -243,11 +244,14 @@ class MarkerPainter extends CustomPainter {
         Paint()..color = markerColor.withValues(alpha: 0.25),
       );
     }
-    canvas.drawCircle(
-      point,
-      radius + 1.5 * unit,
-      Paint()..color = labelBackground,
-    );
+    // Only the user's own cities have a ring, so they stand out.
+    if (isSelected || city.isCustom) {
+      canvas.drawCircle(
+        point,
+        radius + 1.5 * unit,
+        Paint()..color = labelBackground,
+      );
+    }
     canvas.drawCircle(
       point,
       radius,
@@ -279,6 +283,7 @@ class MarkerPainter extends CustomPainter {
           text: name,
           style: TextStyle(
             color: labelColor,
+            fontFamily: AppTheme.fontFamily,
             fontSize: isSelected ? 13 : 11,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
           ),
