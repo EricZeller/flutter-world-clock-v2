@@ -200,12 +200,6 @@ abstract class AppLocalizations {
   /// **'Custom color'**
   String get customMaterialColor;
 
-  /// No description provided for @selectColor.
-  ///
-  /// In en, this message translates to:
-  /// **'Select color'**
-  String get selectColor;
-
   /// No description provided for @colorPosition.
   ///
   /// In en, this message translates to:
@@ -221,13 +215,13 @@ abstract class AppLocalizations {
   /// No description provided for @showSecondsCities.
   ///
   /// In en, this message translates to:
-  /// **'Seconds of the cities'**
+  /// **'Show seconds for cities'**
   String get showSecondsCities;
 
   /// No description provided for @showSecondsLocal.
   ///
   /// In en, this message translates to:
-  /// **'Seconds of the local time'**
+  /// **'Show seconds for local time'**
   String get showSecondsLocal;
 
   /// No description provided for @useFahrenheit.
@@ -1069,6 +1063,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clocks'**
   String get navClocks;
+
+  /// No description provided for @navMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get navMap;
+
+  /// No description provided for @resetMapZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset map view'**
+  String get resetMapZoom;
 
   /// No description provided for @navCities.
   ///

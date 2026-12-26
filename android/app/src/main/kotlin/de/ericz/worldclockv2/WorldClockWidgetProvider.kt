@@ -3,9 +3,9 @@ package de.ericz.worldclockv2
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
@@ -22,15 +22,15 @@ import org.json.JSONException
 import org.json.JSONObject
 
 class WorldClockWidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: android.content.SharedPreferences) {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
         // Aggressively search for data
         var data = widgetData
         if (data.all.isEmpty()) {
-            data = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
+            data = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         }
         if (data.all.isEmpty()) {
             // Try with package prefix as well
-            data = context.getSharedPreferences("${context.packageName}.HomeWidgetPreferences", Context.MODE_PRIVATE)
+            data = context.getSharedPreferences("${context.packageName}.$PREFERENCES", Context.MODE_PRIVATE)
         }
 
         val now = System.currentTimeMillis()
@@ -39,8 +39,8 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             // show the app's first city from the plain keys.
             val ownCity = data.contains("city_$appWidgetId")
             fun cityValue(key: String, default: String): String =
-                (if (ownCity) data.getString("${key}_$appWidgetId", null) else null)
-                    ?: data.getString(key, null)
+                (if (ownCity) data.stringOrNull("${key}_$appWidgetId") else null)
+                    ?: data.stringOrNull(key)
                     ?: default
             val views = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
                 val city = cityValue("city", "Berlin").ifBlank { "Berlin" }
@@ -50,13 +50,13 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
 
                 // Settings
                 val widgetOpacity = data.widgetOpacity()
-                val widgetLayout = data.getString("widgetLayout", "detailed")
+                val widgetLayout = data.stringOr("widgetLayout", "detailed")
                 val use24Hour = data.use24Hour()
 
                 // Colors
-                val bgColorStr = data.getString("bgColor", "#042c4d")
-                val primaryColor = data.getString("primaryColor", "#FFFFFF")
-                val secondaryColor = data.getString("secondaryColor", "#0aaea6")
+                val bgColor = data.colorOr("bgColor", DEFAULT_BG_COLOR)
+                val primaryColor = data.colorOr("primaryColor", DEFAULT_PRIMARY_COLOR)
+                val secondaryColor = data.colorOr("secondaryColor", DEFAULT_SECONDARY_COLOR)
 
                 setViewVisibility(
                     R.id.widget_weather_icon,
@@ -79,27 +79,17 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                 }
 
                 // Apply colors and transparency
-                try {
-                    val baseColor = Color.parseColor(bgColorStr)
-                    val alpha = (widgetOpacity.coerceIn(0f, 1f) * 255).roundToInt()
-
-                    setInt(R.id.widget_background_view, "setColorFilter", baseColor)
-                    setInt(R.id.widget_background_view, "setImageAlpha", alpha)
-                    // Both layouts share one bitmap to keep the update small.
-                    val cityBitmap = createPacificoText(context, city, Color.parseColor(secondaryColor))
-                    setImageViewBitmap(R.id.widget_city, cityBitmap)
-                    setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
-                    setTextColor(R.id.widget_time, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_time_compact, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_date, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_weather_icon, Color.parseColor(primaryColor))
-                } catch (e: Exception) {
-                    setInt(R.id.widget_background_view, "setColorFilter", Color.parseColor("#042C4D"))
-                    setInt(R.id.widget_background_view, "setImageAlpha", 204)
-                    val cityBitmap = createPacificoText(context, city, Color.parseColor("#0AAEA6"))
-                    setImageViewBitmap(R.id.widget_city, cityBitmap)
-                    setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
-                }
+                val alpha = (widgetOpacity.coerceIn(0f, 1f) * 255).roundToInt()
+                setInt(R.id.widget_background_view, "setColorFilter", bgColor)
+                setInt(R.id.widget_background_view, "setImageAlpha", alpha)
+                // Both layouts share one bitmap to keep the update small.
+                val cityBitmap = createPacificoText(context, city, secondaryColor)
+                setImageViewBitmap(R.id.widget_city, cityBitmap)
+                setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
+                setTextColor(R.id.widget_time, primaryColor)
+                setTextColor(R.id.widget_time_compact, primaryColor)
+                setTextColor(R.id.widget_date, primaryColor)
+                setTextColor(R.id.widget_weather_icon, primaryColor)
 
                 // TextClock handling
                 setString(R.id.widget_time, "setTimeZone", timeZone)
@@ -144,16 +134,40 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
-        val shown = appWidgetManager
-            .getAppWidgetIds(ComponentName(context, javaClass))
-            .map { "_$it" } + ""
-        shown.flatMap { suffix -> nextChanges(data, suffix, now) }
-            .minOrNull()
-            ?.let { scheduleUpdate(context, appWidgetManager, it) }
+        syncSchedule(context, appWidgetManager, data, now)
+    }
+
+    private fun syncSchedule(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        data: SharedPreferences,
+        now: Long
+    ) {
+        val activeIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+        if (activeIds.isEmpty()) {
+            cancelScheduledUpdate(context)
+            return
+        }
+        val ownIds = activeIds.filter { data.contains("city_$it") }
+        val shown = ownIds.map { "_$it" } +
+            if (ownIds.size < activeIds.size) listOf("") else emptyList()
+        val next = shown.flatMap { suffix -> nextChanges(data, suffix, now) }.minOrNull()
+        if (next != null) {
+            scheduleUpdate(context, appWidgetManager, next)
+        } else {
+            cancelScheduledUpdate(context)
+        }
     }
 
     /** What a widget shows as the weather from a time on. */
-    private class WeatherPart(val from: Long, val short: String, val text: String)
+    private class WeatherPart(
+        val from: Long,
+        val until: Long?,
+        val short: String,
+        val text: String
+    ) {
+        fun endTime(): Long = until ?: (from + LAST_PART_MILLIS)
+    }
 
     /**
      * The weather and forecast that the app's HomeWidgetService stored; none
@@ -164,42 +178,62 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
         List(parts.length()) { index ->
             val part = parts.getJSONObject(index)
             val short = "${part.getString("icon")} ${part.getString("temperature")}".trim()
-            WeatherPart(part.getLong("from"), short, part.getString("text"))
+            val until = if (part.has("until") && !part.isNull("until")) {
+                part.getLong("until")
+            } else {
+                null
+            }
+            WeatherPart(part.getLong("from"), until, short, part.getString("text"))
         }
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
         emptyList()
     }
 
     /**
-     * The part for [time], or `null` once the last one is over. The first one
-     * also counts before its time, in case the clock was set back since.
+     * The part for [time], or `null` once the active/last one is over. The
+     * first one also counts before its time, in case the clock was set back
+     * since.
      */
-    private fun List<WeatherPart>.at(time: Long): WeatherPart? =
-        if (isEmpty() || time >= last().from + LAST_PART_MILLIS) null
-        else lastOrNull { it.from <= time } ?: first()
+    private fun List<WeatherPart>.at(time: Long): WeatherPart? {
+        if (isEmpty() || time >= last().endTime()) return null
+        val part = lastOrNull { it.from <= time } ?: first()
+        return if (part.until != null && time >= part.until) null else part
+    }
 
     /** When the weather or the UTC offset of a city changes next. */
     private fun nextChanges(
-        data: android.content.SharedPreferences,
+        data: SharedPreferences,
         suffix: String,
         now: Long
     ): List<Long> {
-        val parts = weatherParts(data.getString("weather$suffix", null))
-        val weatherChanges = parts.map { it.from } +
-            listOfNotNull(parts.lastOrNull()?.let { it.from + LAST_PART_MILLIS })
+        val parts = weatherParts(data.stringOrNull("weather$suffix"))
+        val weatherChanges = parts.flatMap { part -> listOfNotNull(part.from, part.until) } +
+            listOfNotNull(parts.lastOrNull()?.endTime())
         return listOfNotNull(
             weatherChanges.filter { it > now }.minOrNull(),
-            ZoneOffsets.parse(data.getString("offsets$suffix", null)).nextChange(now)
+            ZoneOffsets.parse(data.stringOrNull("offsets$suffix")).nextChange(now)
         )
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        val editor = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
         for (appWidgetId in appWidgetIds) {
             for (key in CITY_KEYS) editor.remove("${key}_$appWidgetId")
         }
         editor.apply()
+        syncSchedule(
+            context,
+            AppWidgetManager.getInstance(context),
+            prefs,
+            System.currentTimeMillis()
+        )
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelScheduledUpdate(context)
     }
 
     /**
@@ -255,11 +289,11 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
      * ID that `CityRepository` keeps in the app's shared preferences.
      */
     private fun rekeyFlutterWidgetCities(
-        prefs: android.content.SharedPreferences,
+        prefs: SharedPreferences,
         oldIds: List<Int>,
         newIds: List<Int>
     ) {
-        val stored = prefs.getString(FLUTTER_WIDGET_CITIES, null) ?: return
+        val stored = prefs.stringOrNull(FLUTTER_WIDGET_CITIES) ?: return
         val cities = try {
             JSONObject(stored)
         } catch (e: JSONException) {

@@ -22,6 +22,7 @@ class FavoritesOverview extends StatelessWidget {
     this.selectedIndex,
     this.clock = DateTime.now,
     this.padding,
+    this.isPrimary = false,
   });
 
   final List<City> cities;
@@ -29,6 +30,9 @@ class FavoritesOverview extends StatelessWidget {
   final int? selectedIndex;
   final DateTime Function() clock;
   final EdgeInsetsGeometry? padding;
+
+  /// Whether this list attaches to the route's [PrimaryScrollController].
+  final bool isPrimary;
 
   // Wider rows only move the time away from the name.
   static const _maxWidth = 600.0;
@@ -74,8 +78,7 @@ class FavoritesOverview extends StatelessWidget {
     return SecondTicker(builder: (context) {
       final now = clock();
       return ListView.builder(
-        // The kept city page scrolls with the route's primary controller.
-        primary: false,
+        primary: isPrimary,
         // Room for the settings button below the last city.
         padding: padding ?? const EdgeInsets.only(top: 8, bottom: 96),
         itemCount: cities.length,
@@ -196,7 +199,11 @@ class FavoritesOverview extends StatelessWidget {
               child: Row(
                 children: [
                   if (daylight != null) ...[
-                    Icon(daylight, size: 20, color: color),
+                    // Decorative indicator; the local time beside it carries
+                    // the accessible information.
+                    ExcludeSemantics(
+                      child: Icon(daylight, size: 20, color: color),
+                    ),
                     const SizedBox(width: 8),
                   ],
                   Text(

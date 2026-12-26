@@ -833,4 +833,216 @@ void main() {
       expect(suggestion(), findsNothing);
     });
   });
+
+  group('labeled custom cities and city tile polish', () {
+    testWidgets('a labeled custom city can be edited and deleted cleanly',
+        (tester) async {
+      final custom = const City(
+        name: 'Cabin',
+        country: 'Germany',
+        timeZone: 'Europe/Berlin',
+        flag: 'de.webp',
+        utc: '+02:00',
+        weatherZone: 'Cabin, Germany',
+        isCustom: true,
+      );
+      SharedPreferences.setMockInitialValues({
+        CityRepository.customCitiesKey: jsonEncode([custom.toJson()]),
+      });
+      final repository = FakeCityRepository();
+      // Restored favorite carries a custom label, so the tile holds a distinct
+      // instance from _cities.
+      await repository.saveFavorites([City.berlin, custom.withLabel('Retreat')]);
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings(), cities: repository);
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'City name'), 'Chalet');
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(await repository.loadCustomCities(), hasLength(1));
+      expect((await repository.loadCustomCities()).single.name, 'Chalet');
+      expect(favoriteNames(tester), ['Berlin', 'Chalet']);
+
+      // Re-label in storage, reload, and delete via tile menu.
+      final chalet = (await repository.loadCustomCities()).single;
+      await repository.saveFavorites([City.berlin, chalet.withLabel('Alps')]);
+      await pumpPage(tester, LocationPage(key: UniqueKey()),
+          settings: await loadSettings(), cities: repository);
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(await repository.loadCustomCities(), isEmpty);
+      expect(await repository.loadFavorites(), [City.berlin]);
+      expect(find.text('Alps'), findsNothing);
+    });
+
+    testWidgets(
+        'editing a non-favorite custom city into a favorite updates it in place',
+        (tester) async {
+      const fav = City(
+        name: 'Home',
+        country: 'Japan',
+        timeZone: 'Asia/Tokyo',
+        flag: '',
+        utc: '+09:00',
+        weatherZone: 'Home',
+        isCustom: true,
+      );
+      const other = City(
+        name: 'Office',
+        country: 'Japan',
+        timeZone: 'Asia/Tokyo',
+        flag: 'jp.webp',
+        utc: '+09:00',
+        weatherZone: 'Office, Japan',
+        isCustom: true,
+      );
+      SharedPreferences.setMockInitialValues({
+        CityRepository.customCitiesKey:
+            jsonEncode([fav.toJson(), other.toJson()]),
+      });
+      final repository = FakeCityRepository();
+      await repository.saveFavorites([fav.withLabel('My Home'), City.berlin]);
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings(), cities: repository);
+
+      // Edit the non-favorite "Office" so it collides with "Home".
+      await tester.tap(find.byType(PopupMenuButton<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'City name'), 'Home');
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      final favorites = await repository.loadFavorites();
+      expect(favorites, [fav, City.berlin]);
+      expect(favorites.first.flag, 'jp.webp');
+      expect(favorites.first.label, 'My Home',
+          reason: 'existing favorite label is preserved');
+    });
+
+    testWidgets('same-name cities in different countries do not share cache key',
+        (tester) async {
+      const hyderabadIn = City(
+        name: 'Hyderabad',
+        country: 'India',
+        timeZone: 'Asia/Kolkata',
+        flag: 'in.webp',
+        utc: '+05:30',
+        weatherZone: 'Hyderabad',
+      );
+      const hyderabadPk = City(
+        name: 'Hyderabad',
+        country: 'Pakistan',
+        timeZone: 'Asia/Karachi',
+        flag: 'pk.webp',
+        utc: '+05:00',
+        weatherZone: 'Hyderabad',
+      );
+      final repository = FakeCityRepository([hyderabadIn, hyderabadPk]);
+      await repository.saveFavorites([hyderabadIn, hyderabadPk]);
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings(), cities: repository);
+
+      // Rename the first Hyderabad (India) -> 'Work'.
+      await tester.tap(find
+          .descendant(
+            of: find.byType(FavoriteTile),
+            matching: find.text('Hyderabad'),
+          )
+          .first);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          ),
+          'Work');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      // Clear first and rename the second Hyderabad (Pakistan) -> 'Work'.
+      await tester.tap(find
+          .descendant(
+            of: find.byType(FavoriteTile),
+            matching: find.text('Work'),
+          )
+          .first);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          ),
+          '');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find
+          .descendant(
+            of: find.byType(FavoriteTile),
+            matching: find.text('Hyderabad'),
+          )
+          .last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          ),
+          'Work');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final tiles = tester.widgetList<CityTile>(find.byType(CityTile)).toList();
+      final pkTile = tiles.singleWhere((t) => t.city.country == 'Pakistan');
+      final inTile = tiles.singleWhere((t) => t.city.country == 'India');
+      expect(pkTile.city.label, 'Work');
+      expect(inTile.city.label, isNull);
+    });
+
+    testWidgets('drag handle has accessible label and 48dp hit target',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      SharedPreferences.setMockInitialValues({});
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings());
+
+      final listener = find.byType(ReorderableDragStartListener);
+      expect(tester.getSize(listener).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(listener).height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('Drag to reorder'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Drag to reorder')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('cityFlag falls back to star icon for unknown flag asset',
+        (tester) async {
+      const unknownFlag = City(
+        name: 'Nowhere',
+        country: '',
+        timeZone: 'UTC',
+        flag: 'nonexistent_flag.webp',
+        utc: '+00:00',
+        weatherZone: 'Nowhere',
+        isCustom: true,
+      );
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: cityFlag(unknownFlag))));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    });
+  });
 }

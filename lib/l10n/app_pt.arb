@@ -16,7 +16,6 @@
   "currentVersion": "Versão atual: v{version}",
   "defaultTheme": "Tema padrão",
   "customMaterialColor": "Cor personalizada",
-  "selectColor": "Selecionar cor",
   "colorPosition": "Cor {index} de {count}",
   "use24hrFormat": "Formato de 24 horas",
   "showSecondsCities": "Segundos das cidades",
@@ -168,6 +167,8 @@
   "chipIanaZone": "Fuso horário IANA",
   "chipCoordinates": "Coordenadas",
   "navClocks": "Relógios",
+  "navMap": "Mapa",
+  "resetMapZoom": "Redefinir visualização do mapa",
   "navCities": "Cidades",
   "navSettings": "Configurações"
 }

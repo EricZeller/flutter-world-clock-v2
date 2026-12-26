@@ -11,6 +11,7 @@ import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_service.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
+import 'package:world_clock_v2/services/weather_service.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/widgets/page_app_bar.dart';
 
@@ -58,6 +59,14 @@ class SettingsPageState extends State<SettingsPage> {
   bool _isUnsaved(SettingsProvider settings) =>
       settings.wttrServer != _urlController.text.trim();
 
+  void _forgetWeatherServerFailures() {
+    try {
+      context.read<WeatherService>().forgetServerFailures();
+    } on ProviderNotFoundException catch (_) {
+      // Widget tests may mount SettingsPage without WeatherService.
+    }
+  }
+
   void _saveUrl(AppLocalizations l10n) {
     if (!_hasUnsavedServer) {
       showInfoDialog(context, l10n.noChanges, '');
@@ -66,6 +75,7 @@ class SettingsPageState extends State<SettingsPage> {
     final enteredUrl = _urlController.text.trim();
     if (WttrServerTile.isValidUrl(enteredUrl)) {
       context.read<SettingsProvider>().setWttrServer(enteredUrl);
+      _forgetWeatherServerFailures();
       showInfoDialog(context, l10n.urlSaved, l10n.serverSuccessNotice);
     } else {
       setState(() => _isValidUrl = false);
@@ -80,6 +90,7 @@ class SettingsPageState extends State<SettingsPage> {
     context
         .read<SettingsProvider>()
         .setWttrServer(SettingsProvider.defaultWttrServer);
+    _forgetWeatherServerFailures();
     showInfoDialog(context, l10n.urlRestored, l10n.serverSuccessNotice);
   }
 
@@ -196,6 +207,7 @@ class SettingsPageState extends State<SettingsPage> {
       showInfoDialog(context, l10n.backupImport, l10n.backupRestoreFailed);
       return;
     }
+    if (mounted) _forgetWeatherServerFailures();
     widget.onRestored?.call();
     if (!mounted) return;
     setState(() {
@@ -239,22 +251,24 @@ class SettingsPageState extends State<SettingsPage> {
                 SettingsCard(
                   child: Column(
                     children: [
-                      ListTile(
-                        title: Text(l10n.defaultTheme),
-                        leading: const Icon(Icons.light_mode_outlined),
-                        trailing: DropdownButton<ThemeMode>(
-                          value: settings.themeMode,
-                          onChanged: (ThemeMode? value) {
-                            if (value == null) return;
-                            HapticFeedback.lightImpact();
-                            settings.setThemeMode(value);
-                          },
-                          items: ThemeMode.values
-                              .map((mode) => DropdownMenuItem(
-                                    value: mode,
-                                    child: Text(_themeModeLabel(l10n, mode)),
-                                  ))
-                              .toList(),
+                      MergeSemantics(
+                        child: ListTile(
+                          title: Text(l10n.defaultTheme),
+                          leading: const Icon(Icons.light_mode_outlined),
+                          trailing: DropdownButton<ThemeMode>(
+                            value: settings.themeMode,
+                            onChanged: (ThemeMode? value) {
+                              if (value == null) return;
+                              HapticFeedback.lightImpact();
+                              settings.setThemeMode(value);
+                            },
+                            items: ThemeMode.values
+                                .map((mode) => DropdownMenuItem(
+                                      value: mode,
+                                      child: Text(_themeModeLabel(l10n, mode)),
+                                    ))
+                                .toList(),
+                          ),
                         ),
                       ),
                       SwitchSettingTile(

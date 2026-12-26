@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Heure et météo de votre ville</string>
-    <string name="widget_list_name">Favoris</string>
-    <string name="widget_list_description">L\'heure de vos favoris, cinq au maximum</string>
+    <string name="widget_list_name">Vos villes</string>
+    <string name="widget_list_description">L\'heure de vos villes, cinq au maximum</string>
 </resources>

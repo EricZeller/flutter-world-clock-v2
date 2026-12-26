@@ -61,9 +61,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get customMaterialColor => 'Eigene Farbe';
 
   @override
-  String get selectColor => 'Farbe wählen';
-
-  @override
   String colorPosition(int index, int count) {
     return 'Farbe $index von $count';
   }
@@ -171,7 +168,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get weatherCredit =>
-      'Wetter, vom in den Einstellungen gewählten Server';
+      'Wetter vom in den Einstellungen gewählten Server';
 
   @override
   String get fontsCredit =>
@@ -282,7 +279,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String lastUpdated(String time) {
-    return 'Zuletzt aktualisiert $time';
+    return 'Zuletzt aktualisiert: $time';
   }
 
   @override
@@ -438,8 +435,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String offsetChangeToday(String direction, String amount) {
     String _temp0 = intl.Intl.selectLogic(direction, {
-      'forward': 'Heute wird die Uhr $amount vorgestellt',
-      'other': 'Heute wird die Uhr $amount zurückgestellt',
+      'forward': 'Heute wird die Uhr um $amount vorgestellt',
+      'other': 'Heute wird die Uhr um $amount zurückgestellt',
     });
     return '$_temp0';
   }
@@ -447,8 +444,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String offsetChangeTomorrow(String direction, String amount) {
     String _temp0 = intl.Intl.selectLogic(direction, {
-      'forward': 'Morgen wird die Uhr $amount vorgestellt',
-      'other': 'Morgen wird die Uhr $amount zurückgestellt',
+      'forward': 'Morgen wird die Uhr um $amount vorgestellt',
+      'other': 'Morgen wird die Uhr um $amount zurückgestellt',
     });
     return '$_temp0';
   }
@@ -456,8 +453,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String offsetChangeInDays(int days, String direction, String amount) {
     String _temp0 = intl.Intl.selectLogic(direction, {
-      'forward': 'In $days Tagen wird die Uhr $amount vorgestellt',
-      'other': 'In $days Tagen wird die Uhr $amount zurückgestellt',
+      'forward': 'In $days Tagen wird die Uhr um $amount vorgestellt',
+      'other': 'In $days Tagen wird die Uhr um $amount zurückgestellt',
     });
     return '$_temp0';
   }
@@ -577,6 +574,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get navClocks => 'Uhren';
+
+  @override
+  String get navMap => 'Karte';
+
+  @override
+  String get resetMapZoom => 'Kartenansicht zurücksetzen';
 
   @override
   String get navCities => 'Städte';

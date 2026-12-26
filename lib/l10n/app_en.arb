@@ -30,7 +30,6 @@
   },
   "defaultTheme": "Default theme",
   "customMaterialColor": "Custom color",
-  "selectColor": "Select color",
   "colorPosition": "Color {index} of {count}",
   "@colorPosition": {
     "placeholders": {
@@ -43,8 +42,8 @@
     }
   },
   "use24hrFormat": "24-hour clock",
-  "showSecondsCities": "Seconds of the cities",
-  "showSecondsLocal": "Seconds of the local time",
+  "showSecondsCities": "Show seconds for cities",
+  "showSecondsLocal": "Show seconds for local time",
   "useFahrenheit": "Use °F",
   "displayMoreInfo": "Show more information",
   "widgetSettings": "Widget settings",
@@ -348,6 +347,8 @@
   "chipIanaZone": "IANA time zone",
   "chipCoordinates": "Coordinates",
   "navClocks": "Clocks",
+  "navMap": "Map",
+  "resetMapZoom": "Reset map view",
   "navCities": "Cities",
   "navSettings": "Settings"
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +24,7 @@ class LocationPage extends StatefulWidget {
     super.key,
     this.deviceOffset = deviceTimeZoneOffset,
     this.embedded = false,
+    this.reloadSignal,
     this.onFavoritesChanged,
     this.scrollController,
   });
@@ -33,6 +35,9 @@ class LocationPage extends StatefulWidget {
 
   /// Whether this page is hosted inside [AppShell] as a persistent tab.
   final bool embedded;
+
+  /// Incremented when another tab (such as Map) changed favorites.
+  final ValueListenable<int>? reloadSignal;
 
   /// Called after favorites or custom cities are persisted.
   final VoidCallback? onFavoritesChanged;
@@ -68,9 +73,24 @@ class _LocationPageState extends State<LocationPage> {
   void initState() {
     super.initState();
     _repository = context.read<CityRepository>();
+    widget.reloadSignal?.addListener(_onReloadSignal);
     _loadCities();
     // The tab stays open while the device travels to another time zone.
     _lifecycle = AppLifecycleListener(onResume: _suggestDeviceCity);
+  }
+
+  @override
+  void didUpdateWidget(covariant LocationPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloadSignal != widget.reloadSignal) {
+      oldWidget.reloadSignal?.removeListener(_onReloadSignal);
+      widget.reloadSignal?.addListener(_onReloadSignal);
+    }
+  }
+
+  void _onReloadSignal() {
+    _dismissMapTap();
+    _loadCities();
   }
 
   /// The name and time of the city last tapped on the map, with its button.
@@ -83,6 +103,7 @@ class _LocationPageState extends State<LocationPage> {
   void dispose() {
     // A SnackBar with an action stays until dismissed, also on the page
     // this one returns to, where its button would act on a disposed state.
+    widget.reloadSignal?.removeListener(_onReloadSignal);
     _mapSnackBar?.close();
     _lifecycle.dispose();
     if (widget.scrollController == null) _scrollController.dispose();
@@ -254,14 +275,15 @@ class _LocationPageState extends State<LocationPage> {
     setState(() {
       _dismissMapTap();
       // An equal one is replaced: the app could not tell the two apart.
-      final position = _cities.indexWhere((item) => identical(item, editing));
+      final position = editing == null ? -1 : _cities.indexOf(editing);
       _cities = [
         for (final (index, item) in _cities.indexed)
           if (index == position) city else if (item != city) item,
         if (position < 0) city,
       ];
       // A new city is shown right away; an edited one keeps its place and
-      // stays a favorite only if it was one.
+      // stays a favorite only if it was one. If editing a non-favorite
+      // collides with an existing favorite, update that favorite in place.
       final favoriteIndex = editing == null ? -1 : _favorites.indexOf(editing);
       if (favoriteIndex >= 0) {
         _favorites = [
@@ -270,6 +292,11 @@ class _LocationPageState extends State<LocationPage> {
         ];
       } else if (editing == null) {
         _favorites = [..._favorites.where((item) => item != city), city];
+      } else if (_favorites.contains(city)) {
+        _favorites = [
+          for (final item in _favorites)
+            if (item == city) city.withLabel(item.label) else item,
+        ];
       }
     });
     // The favorites first: the home page reloads them as soon as this closes.
@@ -282,7 +309,7 @@ class _LocationPageState extends State<LocationPage> {
   Future<void> _deleteCustomCity(City city) async {
     setState(() {
       _dismissMapTap();
-      _cities = _cities.where((item) => !identical(item, city)).toList();
+      _cities = _cities.where((item) => item != city).toList();
       final favorites = _favorites.where((item) => item != city).toList();
       _favorites = favorites.isEmpty ? [City.berlin] : favorites;
     });
@@ -315,7 +342,7 @@ class _LocationPageState extends State<LocationPage> {
     };
     final inputs = (
       _cities,
-      named.values.map((city) => '${city.name}|${city.label}').join('|'),
+      named.values.map((city) => '${city.id}|${city.label}').join('|'),
       _query,
       _sort,
       names,
@@ -466,7 +493,7 @@ class _LocationPageState extends State<LocationPage> {
         title: l10n.navCities,
         automaticallyImplyLeading: false,
         leading: widget.embedded
-            ? (isExpanded ? null : mapButton)
+            ? null
             : IconButton(
                 icon: Icon(Icons.arrow_back_ios_new, semanticLabel: l10n.ok),
                 onPressed: _close,

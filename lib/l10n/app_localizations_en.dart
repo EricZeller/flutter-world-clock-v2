@@ -61,9 +61,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customMaterialColor => 'Custom color';
 
   @override
-  String get selectColor => 'Select color';
-
-  @override
   String colorPosition(int index, int count) {
     return 'Color $index of $count';
   }
@@ -72,10 +69,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get use24hrFormat => '24-hour clock';
 
   @override
-  String get showSecondsCities => 'Seconds of the cities';
+  String get showSecondsCities => 'Show seconds for cities';
 
   @override
-  String get showSecondsLocal => 'Seconds of the local time';
+  String get showSecondsLocal => 'Show seconds for local time';
 
   @override
   String get useFahrenheit => 'Use °F';
@@ -572,6 +569,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navClocks => 'Clocks';
+
+  @override
+  String get navMap => 'Map';
+
+  @override
+  String get resetMapZoom => 'Reset map view';
 
   @override
   String get navCities => 'Cities';

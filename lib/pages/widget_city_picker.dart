@@ -51,15 +51,36 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
   Future<void>? _loading;
 
   Future<void> _load(PlaceNames names) async {
+    // Load widget cities first so SharedPreferences.reload() refreshes any
+    // writes from the main app before reading custom cities and favorites.
+    final widgetCities = await _repository.loadWidgetCities();
     final cities = await _repository.loadAllCities();
     final favorites = await _repository.loadFavorites();
-    final widgetCities = await _repository.loadWidgetCities();
     if (!mounted) return;
+    final named = {
+      for (final city in favorites)
+        if (city.label != null) city: city,
+    };
+    final all = named.isEmpty
+        ? cities
+        : [for (final city in cities) named[city] ?? city];
     setState(() {
-      _cities = sortCities(cities, CitySort.city, names);
+      _cities = sortCities(all, CitySort.city, names);
       _favorites = favorites;
       _current = widgetCities[widget.widgetId] ?? favorites.first;
     });
+  }
+
+  Object? _filterInputs;
+  List<City> _filtered = const [];
+
+  List<City> _results(PlaceNames names) {
+    final inputs = (_cities, _query, names);
+    if (inputs != _filterInputs) {
+      _filterInputs = inputs;
+      _filtered = filterCities(_cities, _query, names);
+    }
+    return _filtered;
   }
 
   Future<void> _choose(City city) async {
@@ -113,7 +134,10 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
         width: 40,
         child: city.flag.isEmpty
             ? const Icon(Icons.star_rounded)
-            : Image.asset('assets/flags/${city.flag}'),
+            : Image.asset(
+                'assets/flags/${city.flag}',
+                errorBuilder: (_, _, _) => const Icon(Icons.star_rounded),
+              ),
       ),
       title: Text(
         PlaceNames.of(context).name(city),
@@ -135,7 +159,7 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final results = filterCities(_cities, _query, PlaceNames.of(context));
+    final results = _results(PlaceNames.of(context));
     final showFavorites = _query.trim().isEmpty;
 
     return Scaffold(

@@ -240,6 +240,22 @@ void main() {
     expect(await repository.loadCustomCities(), isEmpty);
   });
 
+  test('ignores stored values of the wrong type', () async {
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: 42,
+      CityRepository.customCitiesKey: true,
+      CityRepository.widgetCitiesKey: 3.14,
+      CityRepository.currentIndexKey: '2',
+      CityRepository.selectedCityKey: 99,
+    });
+
+    expect(await repository.loadFavorites(), [City.berlin]);
+    expect(await repository.loadCustomCities(), isEmpty);
+    expect(await repository.loadWidgetCities(), isEmpty);
+    expect(await repository.loadCurrentIndex(), 0);
+    expect(await repository.loadSelectedCity(), isNull);
+  });
+
   group('favorites', () {
     test('start with Berlin on a fresh install', () async {
       final favorites = await repository.loadFavorites();

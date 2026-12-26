@@ -20,6 +20,7 @@ class CityPage extends StatefulWidget {
     super.key,
     required this.city,
     required this.isActive,
+    this.isPrimary = true,
     required this.isShown,
     required this.refreshGeneration,
     required this.onWeatherUpdated,
@@ -32,6 +33,9 @@ class CityPage extends StatefulWidget {
 
   /// Only the page on screen refreshes its weather in the background.
   final bool isActive;
+
+  /// Whether this page attaches to the route's [PrimaryScrollController].
+  final bool isPrimary;
 
   /// Whether the tab with this page is shown. The weather of a hidden one
   /// waits until then.
@@ -51,6 +55,7 @@ class CityPage extends StatefulWidget {
 }
 
 class _CityPageState extends State<CityPage> {
+  final _scrollController = ScrollController();
   late final Timer _timer;
   late final AppLifecycleListener _lifecycle;
   WeatherReport? _weather;
@@ -126,6 +131,7 @@ class _CityPageState extends State<CityPage> {
   void dispose() {
     _timer.cancel();
     _lifecycle.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -228,6 +234,10 @@ class _CityPageState extends State<CityPage> {
     return RefreshIndicator(
       onRefresh: _refreshWeather,
       child: SingleChildScrollView(
+        primary: false,
+        controller: widget.isPrimary
+            ? (PrimaryScrollController.maybeOf(context) ?? _scrollController)
+            : _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         child: SizedBox(
           width: double.infinity,
@@ -262,7 +272,6 @@ class _CityPageState extends State<CityPage> {
                   icon: Icon(
                     Icons.edit_location_alt_outlined,
                     color: colorScheme.primary,
-                    semanticLabel: l10n.manageCities,
                   ),
                 ),
               ],

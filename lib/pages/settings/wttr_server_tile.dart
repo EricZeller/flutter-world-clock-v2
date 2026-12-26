@@ -21,11 +21,54 @@ class WttrServerTile extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback onReset;
 
-  static final _urlPattern =
-      RegExp(r'^(https?:\/\/)([a-zA-Z0-9\-]+\.)+[a-zA-Z0-9\-]+(:\d{1,5})?$');
+  static const maxUrlLength = 2048;
 
-  static bool isValidUrl(String url) =>
-      _urlPattern.hasMatch(url) && !url.endsWith('/');
+  static final _disallowedChars = RegExp(r'[\s\x00-\x1f\x7f@]');
+  static final _hostLabel = RegExp(r'^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$');
+  static final _digitsOnly = RegExp(r'^\d+$');
+
+  static bool isValidUrl(String url) {
+    if (url.isEmpty ||
+        url.length > maxUrlLength ||
+        url.endsWith('/') ||
+        url.endsWith(':') ||
+        _disallowedChars.hasMatch(url)) {
+      return false;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.path.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return false;
+    }
+    if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) {
+      return false;
+    }
+    final host = uri.host;
+    if (host.contains(':')) {
+      try {
+        Uri.parseIPv6Address(host);
+        return true;
+      } on FormatException {
+        return false;
+      }
+    }
+    final labels = host.split('.');
+    if (!labels.every(_hostLabel.hasMatch)) return false;
+    if (labels.every(_digitsOnly.hasMatch)) {
+      try {
+        Uri.parseIPv4Address(host);
+      } on FormatException {
+        return false;
+      }
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {

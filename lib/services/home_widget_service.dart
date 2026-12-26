@@ -20,10 +20,12 @@ typedef WidgetCity = ({
 });
 
 /// What a widget shows as the weather [from] a time until the next one
-/// begins. The last one counts for three hours; after it the widget shows no
-/// weather, rather than an old one, until the app is opened again.
+/// begins, or until [until] (defaulting to three hours after the last part).
+/// After it the widget shows no weather, rather than an old one, until the
+/// app is opened again.
 typedef WidgetWeather = ({
   DateTime from,
+  DateTime? until,
   String icon,
   String temperature,
 
@@ -137,6 +139,8 @@ class HomeWidgetService {
         for (final part in weather)
           {
             'from': part.from.millisecondsSinceEpoch,
+            if (part.until case final until?)
+              'until': until.millisecondsSinceEpoch,
             'icon': part.icon,
             'temperature': part.temperature,
             'text': part.text,
@@ -192,15 +196,20 @@ class HomeWidgetService {
   /// if it was removed from the favorites since.
   @visibleForTesting
   static Future<City> cityOfTap(Uri uri, CityRepository cities) async {
-    final favorites = await cities.loadFavorites();
     if (uri.host == 'city') {
+      final favorites = await cities.loadFavorites();
       final id = uri.queryParameters['id'];
       return [...favorites, ...await cities.loadAllCities()]
           .firstWhere((city) => city.id == id, orElse: () => favorites.first);
     }
     final widgetId = int.tryParse(uri.pathSegments.lastOrNull ?? '');
     final city = (await cities.loadWidgetCities())[widgetId];
-    return city ?? favorites.first;
+    final favorites = await cities.loadFavorites();
+    if (city == null) return favorites.first;
+    return favorites.firstWhere(
+      (f) => f == city,
+      orElse: () => city.withLabel(null),
+    );
   }
 
   /// IDs of the widgets on the home screen, or `null` if unknown.

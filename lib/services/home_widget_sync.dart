@@ -27,6 +27,10 @@ class HomeWidgetSync {
   /// Counts the syncs. One that is not the latest any more stops.
   static int _latest = 0;
 
+  /// How long a transient loading indicator (`🛰️`) stays visible on a widget
+  /// if the app is killed mid-fetch.
+  static const loadingDuration = Duration(minutes: 2);
+
   @visibleForTesting
   static void resetQueue() => _queue = Future.value();
 
@@ -117,8 +121,15 @@ class HomeWidgetSync {
     final shown = [
       (id: null, city: favorites.first),
       for (final MapEntry(key: id, value: city) in widgetCities.entries)
-        // The favorite has the current name of the user's own.
-        (id: id, city: favorites.firstWhere((f) => f == city, orElse: () => city)),
+        // The favorite has the current name of the user's own; a city that is
+        // no longer a favorite drops any stale own-name.
+        (
+          id: id,
+          city: favorites.firstWhere(
+            (f) => f == city,
+            orElse: () => city.withLabel(null),
+          ),
+        ),
     ];
     final now = DateTime.now();
     final outdated = <City>[];
@@ -159,6 +170,8 @@ class HomeWidgetSync {
   }
 
   /// What a widget shows without any weather: the same status as the app.
+  /// A transient loading state expires quickly so it cannot stay stuck if the
+  /// app is killed mid-fetch.
   static List<WidgetWeather> _statusOf(
       WeatherResult result, _Write write, DateTime now) {
     final isLoading = result.failure == null;
@@ -166,6 +179,7 @@ class HomeWidgetSync {
     return [
       (
         from: now,
+        until: isLoading ? now.add(loadingDuration) : null,
         icon: isLoading ? '🛰️' : '📡',
         temperature: '',
         text: weatherStatusText(write.l10n,
@@ -221,12 +235,14 @@ class HomeWidgetSync {
       final part = hour == null
           ? (
               from: from,
+              until: null,
               icon: current.symbol(night: night),
               temperature: '${current.temperature(fahrenheit)}°',
               text: current.summary(fahrenheit: fahrenheit, night: night),
             )
           : (
               from: from,
+              until: null,
               icon: hour.forecast.symbol(night: night),
               temperature: '${hour.forecast.temperature(fahrenheit)}°',
               text: hour.forecast.summary(fahrenheit: fahrenheit, night: night),

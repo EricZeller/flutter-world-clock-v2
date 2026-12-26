@@ -37,7 +37,7 @@ class LocalTimeSection extends StatelessWidget {
     if (next == null) return null;
     final difference = formatOffset(next.difference);
     return switch (_daysUntil(next.at, now)) {
-      0 => l10n.differenceChangeToday(difference),
+      <= 0 => l10n.differenceChangeToday(difference),
       1 => l10n.differenceChangeTomorrow(difference),
       final days => l10n.differenceChangeInDays(days, difference),
     };
@@ -52,7 +52,7 @@ class LocalTimeSection extends StatelessWidget {
     final minutes = next.change.inMinutes.abs();
     final amount = minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
     return switch (_daysUntil(next.at, now)) {
-      0 => l10n.offsetChangeToday(direction, amount),
+      <= 0 => l10n.offsetChangeToday(direction, amount),
       1 => l10n.offsetChangeTomorrow(direction, amount),
       final days => l10n.offsetChangeInDays(days, direction, amount),
     };

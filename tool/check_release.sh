@@ -5,8 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-old=$1
-new=$(sed -n 's/^version: *//p' pubspec.yaml)
+strip_version() {
+  printf '%s' "$1" | tr -d '\r' | sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+old=$(strip_version "$1")
+new=$(strip_version "$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)")
 if [ "$new" = "$old" ]; then
   echo "The version is still $old."
   exit 0
@@ -18,11 +22,18 @@ fail() {
   failed=1
 }
 
-code=${new#*+}
 if ! [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\+[0-9]+$ ]]; then
   fail "The version $new does not look like 1.15.0+42."
-elif [ "$code" -le "${old#*+}" ]; then
-  fail "The version code $code must be higher than ${old#*+}, Play takes each only once."
+  exit 1
+fi
+code=${new#*+}
+old_code=${old#*+}
+if ! [[ $old_code =~ ^[0-9]+$ ]]; then
+  fail "The base version $old does not have a numeric version code."
+  exit 1
+fi
+if [ "$code" -le "$old_code" ]; then
+  fail "The version code $code must be higher than $old_code, Play takes each only once."
 fi
 
 for folder in fastlane/metadata/android/*/; do

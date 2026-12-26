@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1036,6 +1037,75 @@ void main() {
 
       expect(find.text('☁️ Cloudy +20°C'), findsOneWidget);
       expect(wttr.requests.last.queryParameters['lang'], isNull);
+    });
+  });
+
+  group('accessibility and interactions', () {
+    testWidgets('weather omits forecast tap hint while offline without cache',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpPage(
+        tester,
+        const HomePage(),
+        settings: await loadSettings(),
+        weather: FakeWttr(offline: true).service,
+      );
+
+      final node = tester.getSemantics(find.text('Connection error'));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('offline cached weather exposes connection error semantics',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final hourAgo = DateTime.now().subtract(const Duration(hours: 1));
+      await FakeWttr(clock: () => hourAgo)
+          .service
+          .refresh(server: 'https://wttr.in', zone: 'Berlin');
+
+      await pumpPage(
+        tester,
+        const HomePage(),
+        settings: await loadSettings(),
+        weather: FakeWttr(offline: true).service,
+      );
+
+      expect(find.bySemanticsLabel('Connection error'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('page dots have a tall touch target and tappedCity updates',
+        (tester) async {
+      await FakeCityRepository().saveFavorites([City.berlin, tokyo]);
+      final firstNotifier = ValueNotifier<City?>(null);
+      final secondNotifier = ValueNotifier<City?>(null);
+      addTearDown(firstNotifier.dispose);
+      addTearDown(secondNotifier.dispose);
+      final settings = await loadSettings();
+
+      await pumpPage(
+        tester,
+        HomePage(tappedCity: firstNotifier),
+        settings: settings,
+      );
+
+      final dotTarget = find.ancestor(
+        of: find.byType(AnimatedContainer).first,
+        matching: find.byType(GestureDetector),
+      );
+      expect(tester.getSize(dotTarget).height, greaterThanOrEqualTo(40));
+
+      // Swap tappedCity notifier and verify the new one is listened to.
+      await pumpPage(
+        tester,
+        HomePage(tappedCity: secondNotifier),
+        settings: settings,
+      );
+      secondNotifier.value = tokyo;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tokyo'), findsOneWidget);
     });
   });
 }

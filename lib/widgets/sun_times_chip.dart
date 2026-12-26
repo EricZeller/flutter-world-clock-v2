@@ -57,9 +57,9 @@ class SunTimesChip extends StatelessWidget {
       use24hr: context.watch<SettingsProvider>().use24hr,
     );
     return InfoChip(
-      icon: times.sunrise != null
+      icon: times.sunrise != null || times.sunset != null
           ? Icons.wb_twilight_rounded
-          : times.isPolarDay && times.sunset == null
+          : times.isPolarDay
               ? Icons.wb_sunny_rounded
               : Icons.nights_stay_rounded,
       tooltip: title,

@@ -51,64 +51,67 @@ class AboutPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
       appBar: PageAppBar(title: l10n.aboutThisApp),
-      body: SingleChildScrollView(
-        child: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 680),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appTitle, style: heading),
-                FutureBuilder<String>(
-                  future: getAppVersion(),
-                  builder: (context, snapshot) => Text(
-                    snapshot.hasData ? l10n.currentVersion(snapshot.data!) : '',
-                    style: TextStyle(
-                      fontSize: 20,
-                      color: colorScheme.onSurface,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Center(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 680),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.appTitle, style: heading),
+                  FutureBuilder<String>(
+                    future: getAppVersion(),
+                    builder: (context, snapshot) => Text(
+                      snapshot.hasData ? l10n.currentVersion(snapshot.data!) : '',
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text(l10n.aboutDescription, style: body),
-                divider,
-                Text(l10n.license, style: heading),
-                const SizedBox(height: 10),
-                Text(l10n.licenseDescription, style: body),
-                divider,
-                Text(l10n.dataSources, style: heading),
-                const SizedBox(height: 10),
-                Text(l10n.dataSourcesDescription, style: body),
-                const SizedBox(height: 4),
-                for (final source in _dataSources(l10n))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      source.name,
-                      style: body.copyWith(fontWeight: FontWeight.bold),
+                  const SizedBox(height: 20),
+                  Text(l10n.aboutDescription, style: body),
+                  divider,
+                  Text(l10n.license, style: heading),
+                  const SizedBox(height: 10),
+                  Text(l10n.licenseDescription, style: body),
+                  divider,
+                  Text(l10n.dataSources, style: heading),
+                  const SizedBox(height: 10),
+                  Text(l10n.dataSourcesDescription, style: body),
+                  const SizedBox(height: 4),
+                  for (final source in _dataSources(l10n))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        source.name,
+                        style: body.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        source.credit,
+                        style: TextStyle(color: colorScheme.onSurface),
+                      ),
+                      trailing: Icon(
+                        Icons.open_in_new,
+                        semanticLabel: l10n.openWebsite,
+                        color: colorScheme.onSurface,
+                      ),
+                      onTap: () => openLink(
+                        context,
+                        source.url,
+                        mode: LaunchMode.externalApplication,
+                      ),
                     ),
-                    subtitle: Text(
-                      source.credit,
-                      style: TextStyle(color: colorScheme.onSurface),
-                    ),
-                    trailing: Icon(
-                      Icons.open_in_new,
-                      semanticLabel: l10n.openWebsite,
-                      color: colorScheme.onSurface,
-                    ),
-                    onTap: () => openLink(
-                      context,
-                      source.url,
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                divider,
-                Text(l10n.contact, style: heading),
-                const SizedBox(height: 10),
-                Text(l10n.contactDescription, style: body),
-              ],
-          ),
+                  divider,
+                  Text(l10n.contact, style: heading),
+                  const SizedBox(height: 10),
+                  Text(l10n.contactDescription, style: body),
+                ],
+              ),
+            ),
           ),
         ),
       ),

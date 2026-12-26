@@ -8,7 +8,10 @@ Widget cityFlag(City city) => SizedBox(
       width: 40,
       child: city.flag.isEmpty
           ? const Icon(Icons.star_rounded)
-          : Image.asset('assets/flags/${city.flag}'),
+          : Image.asset(
+              'assets/flags/${city.flag}',
+              errorBuilder: (_, _, _) => const Icon(Icons.star_rounded),
+            ),
     );
 
 /// List entry of the city list; the check box adds it to the favorites.
@@ -147,9 +150,16 @@ class FavoriteTile extends StatelessWidget {
               ),
               ReorderableDragStartListener(
                 index: index,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_handle),
+                child: Tooltip(
+                  message: l10n.reorderCity,
+                  excludeFromSemantics: true,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Icon(
+                      Icons.drag_handle,
+                      semanticLabel: l10n.reorderCity,
+                    ),
+                  ),
                 ),
               ),
             ],

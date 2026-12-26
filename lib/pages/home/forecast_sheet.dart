@@ -91,8 +91,12 @@ class ForecastSheet extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text(current.symbol(night: isNight(cityNow)),
-                  style: const TextStyle(fontSize: 48)),
+              ExcludeSemantics(
+                child: Text(
+                  current.symbol(night: isNight(cityNow)),
+                  style: const TextStyle(fontSize: 48),
+                ),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -111,7 +115,9 @@ class ForecastSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          FactList(facts: [
+          FactList(
+            color: colorScheme.onSurface,
+            facts: [
             (
               l10n.feelsLike,
               formatTemperature(current.feelsLike(fahrenheit),
@@ -182,16 +188,19 @@ class ForecastSheet extends StatelessWidget {
                 isOffline ? Icons.cloud_off_rounded : Icons.update_rounded,
                 size: 14,
                 color: colorScheme.onSurfaceVariant,
+                semanticLabel: isOffline ? l10n.connectionError : null,
               ),
               const SizedBox(width: 4),
-              Text(
-                l10n.lastUpdated(formatUpdateTime(
-                  report.fetchedAt,
-                  use24hr: settings.use24hr,
-                  locale: l10n.localeName,
-                )),
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+              Flexible(
+                child: Text(
+                  l10n.lastUpdated(formatUpdateTime(
+                    report.fetchedAt,
+                    use24hr: settings.use24hr,
+                    locale: l10n.localeName,
+                  )),
+                  style: textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),
@@ -221,31 +230,37 @@ class _HourTile extends StatelessWidget {
     final time = (use24hr ? DateFormat('HH:mm') : DateFormat('h a'))
         .format(slot.time);
 
-    return Tooltip(
-      message: forecast.description,
-      child: Container(
-        constraints: BoxConstraints(
-            minWidth: MediaQuery.textScalerOf(context).scale(68)),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          spacing: 2,
-          children: [
-            Text(time, style: textTheme.labelMedium),
-            Text(forecast.symbol(night: isNight),
-                style: const TextStyle(fontSize: 24)),
-            Text('${forecast.temperature(fahrenheit)}°',
-                style: textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w600)),
-            _RainOrSnowChance(
-              rain: forecast.chanceOfRain,
-              snow: forecast.chanceOfSnow,
-            ),
-          ],
+    return MergeSemantics(
+      child: Tooltip(
+        message: forecast.description,
+        child: Container(
+          constraints: BoxConstraints(
+              minWidth: MediaQuery.textScalerOf(context).scale(68)),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            spacing: 2,
+            children: [
+              Text(time, style: textTheme.labelMedium),
+              ExcludeSemantics(
+                child: Text(
+                  forecast.symbol(night: isNight),
+                  style: const TextStyle(fontSize: 24),
+                ),
+              ),
+              Text('${forecast.temperature(fahrenheit)}°',
+                  style: textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w600)),
+              _RainOrSnowChance(
+                rain: forecast.chanceOfRain,
+                snow: forecast.chanceOfSnow,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -275,64 +290,70 @@ class _DayTile extends StatelessWidget {
     };
     final representative = day.representative;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Text(representative?.symbol(night: isNight) ?? '✨',
-              style: const TextStyle(fontSize: 28)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                representative?.symbol(night: isNight) ?? '✨',
+                style: const TextStyle(fontSize: 28),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  if (representative != null)
+                    Text(
+                      representative.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colorScheme.onPrimaryContainer),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  label,
+                  '${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°',
                   style: TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: colorScheme.onPrimaryContainer,
                   ),
                 ),
-                if (representative != null)
-                  Text(
-                    representative.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colorScheme.onPrimaryContainer),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _RainOrSnowChance(
+                      rain: day.chanceOfRain,
+                      snow: day.chanceOfSnow,
+                    ),
+                    // From 3 on the WHO recommends protection.
+                    if (day.uvIndex case final uvIndex? when uvIndex >= 3) ...[
+                      const SizedBox(width: 8),
+                      _UvIndex(value: uvIndex),
+                    ],
+                  ],
+                ),
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onPrimaryContainer,
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _RainOrSnowChance(
-                    rain: day.chanceOfRain,
-                    snow: day.chanceOfSnow,
-                  ),
-                  // From 3 on the WHO recommends protection.
-                  if (day.uvIndex case final uvIndex? when uvIndex >= 3) ...[
-                    const SizedBox(width: 8),
-                    _UvIndex(value: uvIndex),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

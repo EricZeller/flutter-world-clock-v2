@@ -61,9 +61,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get customMaterialColor => 'Cor personalizada';
 
   @override
-  String get selectColor => 'Selecionar cor';
-
-  @override
   String colorPosition(int index, int count) {
     return 'Cor $index de $count';
   }
@@ -573,6 +570,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get navClocks => 'Relógios';
+
+  @override
+  String get navMap => 'Mapa';
+
+  @override
+  String get resetMapZoom => 'Redefinir visualização do mapa';
 
   @override
   String get navCities => 'Cidades';

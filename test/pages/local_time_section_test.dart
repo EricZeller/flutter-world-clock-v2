@@ -193,4 +193,41 @@ void main() {
     expect(find.text('Calendar week'), findsOneWidget);
     expect(find.text('Coordinates'), findsNothing);
   });
+
+  testWidgets('shows today instead of -1 days during post-midnight fall-back',
+      (tester) async {
+    // Device falls back at 01:00 UTC from +00:00 to -01:00, so at 00:30 UTC
+    // the device date is Oct 25 while the instant of the change maps to
+    // Oct 24 23:00 (-1 calendar days).
+    final transition = DateTime.utc(2026, 10, 25, 1);
+    Duration fallingBackOffset(DateTime instant) =>
+        instant.isBefore(transition) ? Duration.zero : const Duration(hours: -1);
+
+    await pumpPage(
+      tester,
+      Scaffold(
+        body: LocalTimeSection(
+          city: tokyo,
+          clock: () => DateTime.utc(2026, 10, 25, 0, 30),
+          deviceOffset: fallingBackOffset,
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+    expect(find.text('Time difference from today: +10:00'), findsOneWidget);
+
+    SharedPreferences.setMockInitialValues({'showTimeDiff': false});
+    await pumpPage(
+      tester,
+      Scaffold(
+        body: LocalTimeSection(
+          city: City.berlin,
+          clock: () => DateTime.utc(2026, 10, 25, 0, 30),
+          deviceOffset: fallingBackOffset,
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+    expect(find.text('Clocks go back 1 h today'), findsOneWidget);
+  });
 }

@@ -135,4 +135,48 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Chance of rain 34%')), findsWidgets);
     semantics.dispose();
   });
+
+  testWidgets(
+      'narrow screen with large font, offline status and surface text color',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final semantics = tester.ensureSemantics();
+    await pumpPage(
+      tester,
+      Scaffold(
+        body: ForecastSheet(
+          city: City.berlin,
+          report: WeatherReport.fromWttr({
+            'current_condition': [
+              {
+                'weatherCode': '326',
+                'temp_C': '-3',
+                'temp_F': '27',
+                'weatherDesc': [
+                  {'value': 'Light snow'}
+                ],
+              }
+            ],
+            'weather': [day(0, snow: 50), day(1, rain: 40)],
+          }, fetchedAt: DateTime.now()),
+          isOffline: true,
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+
+    expect(tester.takeException(), isNull);
+    final context = tester.element(find.byType(ForecastSheet));
+    final feelsLike = tester.widget<Text>(find.text('Feels like'));
+    expect(feelsLike.style?.color, Theme.of(context).colorScheme.onSurface);
+    expect(find.bySemanticsLabel('Connection error'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('❄️')), findsNothing,
+        reason: 'decorative weather emojis are excluded from semantics');
+    semantics.dispose();
+  });
 }

@@ -15,18 +15,46 @@ class SteadyTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final widest =
-        text.replaceFirstMapped(_seconds, (time) => '${time.group(1)}00');
-    return Stack(
+    final match = _seconds.firstMatch(text);
+    if (match == null) {
+      return Text(text, style: style, textAlign: textAlign);
+    }
+    final time = match.group(0)!;
+    final widestTime = '${match.group(1)}00';
+    final steadyToken = Stack(
       children: [
         Visibility.maintain(
           visible: false,
           child: ExcludeSemantics(
-            child: Text(widest, style: style, textAlign: textAlign),
+            child: Text(widestTime, style: style),
           ),
         ),
-        Text(text, style: style),
+        Text(time, style: style),
       ],
+    );
+    if (match.start == 0 && match.end == text.length && textAlign == null) {
+      return steadyToken;
+    }
+    final prefix = text.substring(0, match.start);
+    final suffix = text.substring(match.end);
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            if (prefix.isNotEmpty) TextSpan(text: prefix),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: MediaQuery.withNoTextScaling(child: steadyToken),
+            ),
+            if (suffix.isNotEmpty) TextSpan(text: suffix),
+          ],
+        ),
+        textAlign: textAlign,
+      ),
     );
   }
 }

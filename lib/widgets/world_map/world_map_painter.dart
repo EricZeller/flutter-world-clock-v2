@@ -205,16 +205,19 @@ class MarkerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final projection = MapProjection(size);
-    // Draw the selected cities and the highlighted one last so they are on
-    // top.
-    bool onTop(City city) =>
-        selectedCities.contains(city) || city == highlighted;
+    // Draw regular cities first, then favorites, and the highlighted city last
+    // so co-located favorites never obscure the highlighted city's label.
     final ordered = [
-      ...cities.where((city) => !onTop(city)),
-      ...cities.where(onTop),
+      ...cities.where(
+        (city) => !selectedCities.contains(city) && city != highlighted,
+      ),
+      ...cities.where(
+        (city) => selectedCities.contains(city) && city != highlighted,
+      ),
+      ...cities.where((city) => city == highlighted),
     ];
     for (final city in ordered) {
-      final isSelected = onTop(city);
+      final isSelected = selectedCities.contains(city) || city == highlighted;
       if (!isMarkerVisible(city, isSelected: isSelected, scale: scale)) {
         continue;
       }
@@ -275,7 +278,12 @@ class MarkerPainter extends CustomPainter {
     String name,
     bool isSelected,
   ) {
-    if (_labels.length > 4000) _labels.clear();
+    if (_labels.length > 4000) {
+      for (final painter in _labels.values) {
+        painter.dispose();
+      }
+      _labels.clear();
+    }
     final label = _labels.putIfAbsent(
       '$isSelected|${labelColor.toARGB32()}|$name',
       () => TextPainter(

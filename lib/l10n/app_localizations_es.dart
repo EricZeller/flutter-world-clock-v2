@@ -61,9 +61,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get customMaterialColor => 'Color personalizado';
 
   @override
-  String get selectColor => 'Seleccionar color';
-
-  @override
   String colorPosition(int index, int count) {
     return 'Color $index de $count';
   }
@@ -108,7 +105,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get saveServer => 'Guardar servidor';
 
   @override
-  String get resetServer => 'Restablecer wttr.in';
+  String get resetServer => 'Restablecer a wttr.in';
 
   @override
   String get invalidUrl => 'URL no válida';
@@ -516,7 +513,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String backupImportServer(String server) {
-    return 'El servidor wttr.in cambia a $server.';
+    return 'El servidor wttr.in cambiará a $server.';
   }
 
   @override
@@ -576,6 +573,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get navClocks => 'Relojes';
+
+  @override
+  String get navMap => 'Mapa';
+
+  @override
+  String get resetMapZoom => 'Restablecer vista del mapa';
 
   @override
   String get navCities => 'Ciudades';

@@ -63,7 +63,7 @@ class WeatherSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Semantics(
             button: report != null,
-            onTapHint: l10n.showForecast,
+            onTapHint: report != null ? l10n.showForecast : null,
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: report == null
@@ -114,6 +114,13 @@ class WeatherSection extends StatelessWidget {
                     : Icons.update_rounded,
                 size: 14,
                 color: color,
+                semanticLabel: failure != null
+                    ? weatherStatusText(
+                        l10n,
+                        failure: failure,
+                        isLoading: false,
+                      )
+                    : null,
               ),
               const SizedBox(width: 4),
               Flexible(

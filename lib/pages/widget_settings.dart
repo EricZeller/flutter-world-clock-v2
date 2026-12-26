@@ -38,115 +38,127 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage> {
 
     return Scaffold(
       appBar: PageAppBar(title: l10n.widgetSettings),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Preview Section
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: Theme.of(context).brightness == Brightness.dark
-                      ? [
-                          Colors.blueGrey.shade900,
-                          Colors.blueGrey.shade700,
-                        ]
-                      : [
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                        ],
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Preview Section
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: Theme.of(context).brightness == Brightness.dark
+                        ? [
+                            Colors.blueGrey.shade900,
+                            Colors.blueGrey.shade700,
+                          ]
+                        : [
+                            Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.2),
+                            Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
+                          ],
+                  ),
                 ),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    l10n.widgetPreview,
-                    style: TextStyle(
-                      // White only works on the dark gradient.
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white70
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  // The Actual Widget Mockup
-                  SecondTicker(
-                    builder: (context) => _WidgetMockup(
-                      city: _city,
-                      opacity: settings.widgetOpacity,
-                      layout: settings.widgetLayout,
-                      use24hr: settings.use24hr,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 680),
-                padding: const EdgeInsets.all(16.0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Transparency Slider
                     Text(
-                      l10n.widgetTransparency,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Slider(
-                      value: settings.widgetOpacity,
-                      min: SettingsProvider.minWidgetOpacity,
-                      max: 1.0,
-                      onChanged: settings.setWidgetOpacity,
-                      // Redrawing the home screen widget is expensive, so it
-                      // is only updated once the slider is released.
-                      onChangeEnd: (value) => HomeWidgetService.updateAppearance(
-                        opacity: value,
-                        layout: settings.widgetLayout,
+                      l10n.widgetPreview,
+                      style: TextStyle(
+                        // White only works on the dark gradient.
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 14,
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Layout Selection
-                    Text(
-                      l10n.widgetLayout,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<String>(
-                      segments: [
-                        ButtonSegment(
-                          value: 'detailed',
-                          label: Text(l10n.layoutDetailed),
-                          icon: const Icon(Icons.view_quilt),
-                        ),
-                        ButtonSegment(
-                          value: 'compact',
-                          label: Text(l10n.layoutCompact),
-                          icon: const Icon(Icons.view_stream),
-                        ),
-                      ],
-                      selected: {settings.widgetLayout},
-                      onSelectionChanged: (newSelection) {
-                        final layout = newSelection.first;
-                        settings.setWidgetLayout(layout);
-                        HomeWidgetService.updateAppearance(
-                          opacity: settings.widgetOpacity,
-                          layout: layout,
-                        );
-                      },
+                    const SizedBox(height: 20),
+                    // The Actual Widget Mockup
+                    SecondTicker(
+                      builder: (context) => _WidgetMockup(
+                        city: _city,
+                        opacity: settings.widgetOpacity,
+                        layout: settings.widgetLayout,
+                        use24hr: settings.use24hr,
+                        useFahrenheit: settings.useFahrenheit,
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+
+              Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Transparency Slider
+                      Text(
+                        l10n.widgetTransparency,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Slider(
+                        value: settings.widgetOpacity,
+                        min: SettingsProvider.minWidgetOpacity,
+                        max: 1.0,
+                        onChanged: settings.setWidgetOpacity,
+                        // Redrawing the home screen widget is expensive, so it
+                        // is only updated once the slider is released.
+                        onChangeEnd: (value) =>
+                            HomeWidgetService.updateAppearance(
+                          opacity: value,
+                          layout: settings.widgetLayout,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Layout Selection
+                      Text(
+                        l10n.widgetLayout,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(
+                            value: 'detailed',
+                            label: Text(l10n.layoutDetailed),
+                            icon: const Icon(Icons.view_quilt),
+                          ),
+                          ButtonSegment(
+                            value: 'compact',
+                            label: Text(l10n.layoutCompact),
+                            icon: const Icon(Icons.view_stream),
+                          ),
+                        ],
+                        selected: {settings.widgetLayout},
+                        onSelectionChanged: (newSelection) {
+                          final layout = newSelection.first;
+                          settings.setWidgetLayout(layout);
+                          HomeWidgetService.updateAppearance(
+                            opacity: settings.widgetOpacity,
+                            layout: layout,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -158,12 +170,14 @@ class _WidgetMockup extends StatelessWidget {
   final double opacity;
   final String layout;
   final bool use24hr;
+  final bool useFahrenheit;
 
   const _WidgetMockup({
     required this.city,
     required this.opacity,
     required this.layout,
     required this.use24hr,
+    required this.useFahrenheit,
   });
 
   @override
@@ -203,7 +217,7 @@ class _WidgetMockup extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '☀️ 18°',
+                      useFahrenheit ? '☀️ 64°' : '☀️ 18°',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,

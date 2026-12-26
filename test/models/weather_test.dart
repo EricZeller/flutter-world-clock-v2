@@ -460,4 +460,34 @@ void main() {
     expect(at({'latitude': '52.5'}).place, isNull);
     expect(at(null).place, isNull);
   });
+
+  test('ignores out-of-range or non-finite coordinates from wttr.in', () {
+    WeatherReport at(Object? area) => WeatherReport.fromWttr({
+          'current_condition': [
+            {'temp_C': '7', 'temp_F': '45'}
+          ],
+          'nearest_area': [area],
+        }, fetchedAt: fetchedAt);
+
+    expect(
+      at({'latitude': '90', 'longitude': '-180'}).current.location,
+      (latitude: 90.0, longitude: -180.0),
+    );
+    expect(
+      at({'latitude': '-90', 'longitude': '180'}).current.location,
+      (latitude: -90.0, longitude: 180.0),
+    );
+    for (final bad in [
+      {'latitude': '91', 'longitude': '13.4'},
+      {'latitude': '-90.1', 'longitude': '13.4'},
+      {'latitude': '52.5', 'longitude': '181'},
+      {'latitude': '52.5', 'longitude': '-180.5'},
+      {'latitude': 'NaN', 'longitude': '13.4'},
+      {'latitude': 'Infinity', 'longitude': '13.4'},
+      {'latitude': '52.5', 'longitude': '-Infinity'},
+      'not a map',
+    ]) {
+      expect(at(bad).current.location, isNull, reason: '$bad');
+    }
+  });
 }

@@ -74,6 +74,10 @@ class _HomePageState extends State<HomePage> {
       oldWidget.reloadSignal?.removeListener(_loadFavorites);
       widget.reloadSignal?.addListener(_loadFavorites);
     }
+    if (oldWidget.tappedCity != widget.tappedCity) {
+      oldWidget.tappedCity?.removeListener(_onCityTapped);
+      widget.tappedCity?.addListener(_onCityTapped);
+    }
     // The home screen widgets show the temperature in the chosen unit. The
     // city page notices a changed server itself.
     if (oldWidget.settingsRevision != widget.settingsRevision) {
@@ -267,6 +271,7 @@ class _HomePageState extends State<HomePage> {
                               key: ValueKey(favorites[_index]),
                               city: favorites[_index],
                               isActive: true,
+                              isPrimary: true,
                               isShown: isShown,
                               refreshGeneration: _refreshGeneration,
                               onWeatherUpdated: _syncHomeWidget,
@@ -304,6 +309,7 @@ class _HomePageState extends State<HomePage> {
                                       key: ValueKey(favorites[index]),
                                       city: favorites[index],
                                       isActive: index == _index,
+                                      isPrimary: !overview && index == _index,
                                       isShown: isShown,
                                       refreshGeneration: _refreshGeneration,
                                       onWeatherUpdated: _syncHomeWidget,
@@ -323,6 +329,7 @@ class _HomePageState extends State<HomePage> {
                               FavoritesOverview(
                                 cities: favorites,
                                 onSelected: _showCity,
+                                isPrimary: true,
                                 padding: widget.embedded && isCompact
                                     ? EdgeInsets.only(
                                         top: 8, bottom: bottomInset + 32)
@@ -335,8 +342,7 @@ class _HomePageState extends State<HomePage> {
                       if (showDots)
                         Padding(
                           padding: EdgeInsets.only(
-                            top: 12,
-                            bottom: widget.embedded ? bottomInset + 16 : 28,
+                            bottom: widget.embedded ? bottomInset + 2 : 12,
                           ),
                           child: _PageDots(
                             count: favorites.length,
@@ -431,10 +437,13 @@ class _PageDots extends StatelessWidget {
         builder: (context, constraints) {
           // Too many cities for dots: the position as text instead.
           if (count * _dotExtent + _activeExtra > constraints.maxWidth) {
-            return Text(
-              '${index + 1} / $count',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelLarge?.copyWith(color: color),
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                '${index + 1} / $count',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+              ),
             );
           }
           return Row(
@@ -444,14 +453,20 @@ class _PageDots extends StatelessWidget {
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onSelected(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == index ? 18 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == index ? color : color.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 16,
+                    ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: i == index ? 18 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color:
+                            i == index ? color : color.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
                 ),

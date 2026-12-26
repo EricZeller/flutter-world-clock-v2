@@ -25,7 +25,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String localTime(String time) {
-    return 'Heure locale : $time';
+    return 'Heure locale : $time';
   }
 
   @override
@@ -51,7 +51,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String currentVersion(String version) {
-    return 'Version actuelle : v$version';
+    return 'Version actuelle : v$version';
   }
 
   @override
@@ -59,9 +59,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get customMaterialColor => 'Couleur personnalisée';
-
-  @override
-  String get selectColor => 'Sélectionner la couleur';
 
   @override
   String colorPosition(int index, int count) {
@@ -93,10 +90,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get widgetLayout => 'Disposition';
 
   @override
-  String get layoutDetailed => 'Détaillé';
+  String get layoutDetailed => 'Détaillée';
 
   @override
-  String get layoutCompact => 'Compact';
+  String get layoutCompact => 'Compacte';
 
   @override
   String get widgetTransparency => 'Opacité du fond';
@@ -157,11 +154,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get geoNamesCredit =>
-      'Villes avec leurs coordonnées, populations et noms dans d’autres langues. CC BY 4.0';
+      'Villes avec leurs coordonnées, populations et noms dans d\'autres langues. CC BY 4.0';
 
   @override
   String get cldrCredit =>
-      'Noms des pays et des villes dans d’autres langues. Unicode License v3';
+      'Noms des pays et des villes dans d\'autres langues. Unicode License v3';
 
   @override
   String get timeZonesCredit => 'Fuseaux horaires des pays. Domaine public';
@@ -218,14 +215,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ianaTimeZone => 'Fuseau horaire IANA';
 
   @override
-  String get pickCountryFirst => 'Choisissez d’abord un pays';
+  String get pickCountryFirst => 'Choisissez d\'abord un pays';
 
   @override
   String get timeZoneNotInCountry => 'Pas un fuseau horaire de ce pays';
 
   @override
   String get customCityOfflineHint =>
-      'L’heure fonctionne hors ligne. La météo peut être indisponible si wttr.in ne connaît pas cette ville.';
+      'L\'heure fonctionne hors ligne. La météo peut être indisponible si wttr.in ne connaît pas cette ville.';
 
   @override
   String get add => 'Ajouter';
@@ -466,17 +463,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String differenceChangeToday(String difference) {
-    return 'Décalage horaire dès aujourd\'hui : $difference';
+    return 'Décalage horaire dès aujourd\'hui : $difference';
   }
 
   @override
   String differenceChangeTomorrow(String difference) {
-    return 'Décalage horaire dès demain : $difference';
+    return 'Décalage horaire dès demain : $difference';
   }
 
   @override
   String differenceChangeInDays(int days, String difference) {
-    return 'Décalage horaire dans $days jours : $difference';
+    return 'Décalage horaire dans $days jours : $difference';
   }
 
   @override
@@ -507,11 +504,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backupExportFailed => 'Impossible d\'exporter la sauvegarde.';
 
   @override
-  String get backupImportConfirmTitle => 'Restaurer la sauvegarde ?';
+  String get backupImportConfirmTitle => 'Restaurer la sauvegarde ?';
 
   @override
   String backupImportConfirmBody(int favorites, int custom) {
-    return 'Cela remplace vos villes et paramètres actuels par ceux de la sauvegarde.\n\nVos villes : $favorites\nVilles personnalisées : $custom';
+    return 'Cela remplace vos villes et paramètres actuels par ceux de la sauvegarde.\n\nVos villes : $favorites\nVilles personnalisées : $custom';
   }
 
   @override
@@ -575,6 +572,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get navClocks => 'Horloges';
+
+  @override
+  String get navMap => 'Carte';
+
+  @override
+  String get resetMapZoom => 'Réinitialiser la vue';
 
   @override
   String get navCities => 'Villes';

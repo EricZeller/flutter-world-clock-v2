@@ -94,7 +94,7 @@ class City {
         population: population,
         isCapital: isCapital,
         isCustom: isCustom,
-        label: label,
+        label: _nonBlank(label),
       );
 
   /// A blank name would leave the city without one.
