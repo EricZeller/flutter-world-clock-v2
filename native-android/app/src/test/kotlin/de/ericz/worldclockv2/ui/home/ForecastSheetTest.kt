@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -25,8 +26,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpRect
@@ -324,6 +327,22 @@ class ForecastSheetTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
         assertEquals(true, isDismissed)
+    }
+
+    @Test
+    fun `a keyboard scrolls to the days below the edge`() = uiTest(Screen.Landscape) {
+        showForecast()
+        fun scrolled() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        fun press(key: Key) {
+            onNode(isDialog()).performKeyInput { pressKey(key) }
+            waitForIdle()
+        }
+        assertEquals(0f, scrolled(), 0f)
+        press(Key.PageDown)
+        assertTrue("${scrolled()}", scrolled() > with(density) { 100.dp.toPx() })
+        press(Key.PageUp)
+        assertEquals("but for rounding", 0f, scrolled(), 2f)
     }
 
     @Test

@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -170,7 +171,7 @@ fun AppTextField(
                     semantics()
                 },
             enabled = enabled,
-            readOnly = keyboard.isWindowLeft,
+            readOnly = keyboard.isReadOnly,
             inputTransformation = remember(maxLength) {
                 if (maxLength == null) NoLineBreaks else NoLineBreaks.then(MaxLength(maxLength))
             },
@@ -235,7 +236,7 @@ private val doneAction = KeyboardOptions(imeAction = ImeAction.Done)
 
 /** When a field may open the keyboard. */
 private class KeyboardUse {
-    var isWindowLeft by mutableStateOf(false)
+    var isReadOnly by mutableStateOf(false)
     var opensWithFocus by mutableStateOf(true)
 }
 
@@ -243,6 +244,9 @@ private class KeyboardUse {
  * Whoever returns to the app finds the field still in use, but the keyboard closed until a tap, as in
  * Flutter. Compose opens it again, even if it was closed before. So the field gives it up when the window is
  * left, and does not ask for it again as long as it [isFocused].
+ *
+ * It is read-only just until Compose has noticed: the menu of a right click is a window of its own as well,
+ * and can only cut what can be changed.
  */
 @Composable
 private fun rememberKeyboardUse(isFocused: Boolean): KeyboardUse {
@@ -252,8 +256,11 @@ private fun rememberKeyboardUse(isFocused: Boolean): KeyboardUse {
     LaunchedEffect(window) {
         // The window of a new dialog gets the focus after its field.
         snapshotFlow { window.isWindowFocused }.dropWhile { !it }.collect { isWindowFocused ->
-            use.isWindowLeft = !isWindowFocused
-            if (!isWindowFocused && currentIsFocused) use.opensWithFocus = false
+            if (isWindowFocused || !currentIsFocused) return@collect
+            use.opensWithFocus = false
+            use.isReadOnly = true
+            repeat(2) { withFrameNanos {} }
+            use.isReadOnly = false
         }
     }
     LaunchedEffect(isFocused) { if (!isFocused) use.opensWithFocus = true }
@@ -520,7 +527,7 @@ private fun Counter(length: Int, maxLength: Int, isFocused: Boolean, color: Colo
 
 /**
  * Tells about taps, which the field itself uses up. The second of two quick ones, which selects a
- * word, does not count.
+ * word, does not count, nor does a right click.
  */
 @Composable
 private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
@@ -529,6 +536,7 @@ private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
         var lastTap: Long? = null
         awaitEachGesture {
             awaitFirstDown(pass = PointerEventPass.Initial)
+            if (currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
             val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 waitForUpOrCancellation(PointerEventPass.Initial)
             } ?: return@awaitEachGesture

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import de.ericz.worldclockv2.model.City
@@ -377,6 +378,32 @@ class CustomCityDialogTest {
         menu().assertDoesNotExist()
         assertEquals("China (Hong Kong)", typedText(DialogField.Country))
         assertEquals("Asia/Hong Kong", typedText(DialogField.TimeZone))
+    }
+
+    @Test
+    fun `the up and down keys select text with shift and leave the menu alone with ctrl`() = uiTest {
+        showDialog()
+        find(DialogField.Country, "germ", "Germany")
+        tap(field(DialogField.Country))
+        fun assertSelected(expected: TextRange) {
+            assertEquals("Germany", typedText(DialogField.Country))
+            field(DialogField.TimeZone).assertIsEnabled()
+            field(DialogField.Country).assertIsFocused()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, expected))
+        }
+        val country = field(DialogField.Country).fetchSemanticsNode()
+        val before = country.config[SemanticsProperties.TextSelectionRange]
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
+            for (ctrl in listOf(KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)) {
+                press(key, ctrl)
+                assertSelected(before)
+            }
+        }
+        press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_ALT_ON)
+        assertSelected(TextRange(7))
+        press(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.META_SHIFT_ON)
+        assertSelected(TextRange(7, 0))
+        menu().assertExists()
     }
 
     @Test

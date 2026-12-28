@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** From this width on the list of the cities is beside the shown one. */
 private val splitViewWidth = 840.dp
@@ -161,8 +163,8 @@ fun HomePage(
 
 /**
  * Reads the favorites when they were edited or a widget was tapped, and
- * updates the home screen widgets when something they show has changed.
- * Returns what updates them.
+ * updates the home screen widgets when something they show has changed. Of
+ * two widgets tapped in a row the last one counts. Returns what updates them.
  */
 @Composable
 private fun keepUpToDate(
@@ -179,10 +181,12 @@ private fun keepUpToDate(
     val syncWidgets = remember(state) { { if (state.favorites != null) sync() } }
 
     LaunchedEffect(state) {
-        suspend fun load() {
+        // One after another, so that none misses a newer tap which the other one has taken.
+        val lock = Mutex()
+        suspend fun load() = lock.withLock {
             val tapped = state.load()
             syncWidgets()
-            if (tapped != null) showWidgetCity(tapped)
+            if (tapped != null && taps.value == null) showWidgetCity(tapped)
         }
         launch { snapshotFlow { currentRevision }.collect { load() } }
         // The first time, a tap that started the app is taken along.

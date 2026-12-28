@@ -54,6 +54,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -171,8 +175,15 @@ private fun Arrow(isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) = Icon
     )
 }
 
-/** The up and down keys are for the menu even if it is closed, so that they do not leave the field. */
+/**
+ * The up and down keys are for the menu even if it is closed, so that they do not leave the field. With
+ * shift or alt the field selects text or moves the caret, but it has no command for them with ctrl.
+ */
 private fun SearchableDropdownState.onKey(event: KeyEvent, isInField: Boolean): Boolean {
+    if (event.key == Key.DirectionDown || event.key == Key.DirectionUp) {
+        if (event.isCtrlPressed || event.isMetaPressed) return true
+        if (event.isShiftPressed || event.isAltPressed) return !isInField
+    }
     val action: () -> Unit = when (event.key) {
         Key.DirectionDown -> ({ move(1) })
         Key.DirectionUp -> ({ move(-1) })
@@ -186,10 +197,10 @@ private fun SearchableDropdownState.onKey(event: KeyEvent, isInField: Boolean): 
 }
 
 /**
- * Has the focus after a tap on the arrow, so that the keys work and no keyboard comes up. The tab key
- * passes it by.
+ * Takes the focus where nothing on the screen shows it, so that the keys work and no keyboard comes up:
+ * after a tap on the arrow and for a page that opens. The tab key passes it by.
  */
-private class KeyTarget {
+internal class KeyTarget {
     val requester = FocusRequester()
     var hasFocus = false
     var isRequested = false
@@ -201,7 +212,7 @@ private class KeyTarget {
     }
 }
 
-private fun Modifier.takeKeys(target: KeyTarget): Modifier = this
+internal fun Modifier.takeKeys(target: KeyTarget): Modifier = this
     .focusRequester(target.requester)
     .onFocusChanged { target.hasFocus = it.isFocused }
     .focusProperties { canFocus = target.isRequested || target.hasFocus }

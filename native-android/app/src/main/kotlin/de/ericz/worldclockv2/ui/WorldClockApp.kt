@@ -1,6 +1,8 @@
 package de.ericz.worldclockv2.ui
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -8,8 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import de.ericz.worldclockv2.AppContainer
 import de.ericz.worldclockv2.R
@@ -59,11 +64,11 @@ fun WorldClockApp(
     }
 }
 
-/** What can be shown above the tabs, one at a time. */
-private sealed interface Page {
-    data object About : Page
-    data object WidgetSettings : Page
-    data class WidgetCity(val city: City) : Page
+/** What can be shown above the tabs, one at a time. A screen reader says its [title] when it opens. */
+private sealed class Page(@param:StringRes val title: Int) {
+    data object About : Page(R.string.about_this_app)
+    data object WidgetSettings : Page(R.string.widget_settings)
+    data class WidgetCity(val city: City) : Page(R.string.app_title)
 }
 
 @Composable
@@ -104,10 +109,13 @@ private fun Navigation(taps: MutableStateFlow<Uri?>) {
             },
         ) { shown ->
             val onBack = { page = null }
-            when (shown) {
-                Page.About -> AboutPage(onBack)
-                Page.WidgetSettings -> WidgetSettingsPage(onBack)
-                is Page.WidgetCity -> WidgetCityPage(shown.city, onBack)
+            val title = stringResource(shown.title)
+            Box(Modifier.semantics { paneTitle = title }) {
+                when (shown) {
+                    Page.About -> AboutPage(onBack)
+                    Page.WidgetSettings -> WidgetSettingsPage(onBack)
+                    is Page.WidgetCity -> WidgetCityPage(shown.city, onBack)
+                }
             }
         }
     }
