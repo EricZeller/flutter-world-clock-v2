@@ -129,7 +129,14 @@ fun <T> DropdownButton(
         ) {
             KeepSystemBarIcons()
             ProvideTextScale {
-                DropdownMenu(menu, anchor, items, items.indexOf(selected).coerceAtLeast(0), onSelected, itemContent)
+                DropdownMenu(
+                    state = menu,
+                    button = anchor,
+                    items = items,
+                    selectedIndex = items.indexOf(selected).coerceAtLeast(0),
+                    onSelected = onSelected,
+                    itemContent = itemContent,
+                )
             }
         }
     }
@@ -202,7 +209,9 @@ private fun <T> DropdownMenu(
                             Modifier
                                 .fillMaxWidth()
                                 .height(dropdownItemHeight)
-                                .graphicsLayer { alpha = if (isSelected) 1f else state.itemOpacity(index, items.size) }
+                                .graphicsLayer {
+                                    alpha = if (isSelected) 1f else state.itemOpacity(index, items.size)
+                                }
                                 .background(if (isSelected) ThemeExtras.focusColor else Color.Transparent)
                                 .clickable(
                                     enabled = !state.isClosing,
@@ -223,14 +232,15 @@ private fun <T> DropdownMenu(
 }
 
 /** Wider than the [button], so that the texts of both are in the same place. */
-private fun Modifier.overButton(button: IntRect, place: DropdownMenuPlace): Modifier = layout { measurable, constraints ->
-    val left = button.left - 16.dp.roundToPx()
-    val width = minOf(button.right + 24.dp.roundToPx() - left, constraints.maxWidth)
-    val menu = measurable.measure(Constraints.fixed(width, place.height))
-    layout(constraints.maxWidth, constraints.maxHeight) {
-        menu.place(left.coerceIn(0, constraints.maxWidth - width), place.top)
+private fun Modifier.overButton(button: IntRect, place: DropdownMenuPlace): Modifier =
+    layout { measurable, constraints ->
+        val left = button.left - 16.dp.roundToPx()
+        val width = minOf(button.right + 24.dp.roundToPx() - left, constraints.maxWidth)
+        val menu = measurable.measure(Constraints.fixed(width, place.height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            menu.place(left.coerceIn(0, constraints.maxWidth - width), place.top)
+        }
     }
-}
 
 /** The background of the menu, which begins at the selected item and grows up and down. */
 @Composable
@@ -239,15 +249,16 @@ private fun GrowingSurface(state: DropdownMenuState, selectedIndex: Int) {
     val growing = Modifier.layout { measurable, constraints ->
         val height = constraints.maxHeight
         val item = dropdownItemHeight.roundToPx()
-        val firstTop = (dropdownMenuPadding.roundToPx() + selectedIndex * item).coerceIn(0, maxOf(height - item, 0))
+        val firstTop = (dropdownMenuPadding.roundToPx() + selectedIndex * item)
+            .coerceAtMost(maxOf(height - item, 0))
         val firstBottom = minOf(firstTop + item, height)
         val top = (firstTop * (1 - state.growth)).toInt()
         val bottom = height - ((height - firstBottom) * (1 - state.growth)).toInt()
         val surface = measurable.measure(Constraints.fixed(constraints.maxWidth, bottom - top))
         layout(constraints.maxWidth, height) { surface.place(0, top) }
     }
-    val shadows = dropdownShadows.fold(growing) { modifier, shadow -> modifier.dropShadow(shape, shadow) }
-    Box(shadows.background(MaterialTheme.colorScheme.surface, shape))
+    val raised = dropdownShadows.fold(growing) { modifier, shadow -> modifier.dropShadow(shape, shadow) }
+    Box(raised.background(MaterialTheme.colorScheme.surface, shape))
 }
 
 /** Flutter's `kElevationToShadow[8]`. */
