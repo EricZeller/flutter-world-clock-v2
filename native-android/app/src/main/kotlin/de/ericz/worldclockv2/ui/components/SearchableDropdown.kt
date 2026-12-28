@@ -177,12 +177,12 @@ private fun Arrow(isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) = Icon
 
 /**
  * The up and down keys are for the menu even if it is closed, so that they do not leave the field. With
- * shift or alt the field selects text or moves the caret, but it has no command for them with ctrl.
+ * shift, ctrl or alt the field selects text or moves the caret. It has no command for them with the meta key.
  */
 private fun SearchableDropdownState.onKey(event: KeyEvent, isInField: Boolean): Boolean {
     if (event.key == Key.DirectionDown || event.key == Key.DirectionUp) {
-        if (event.isCtrlPressed || event.isMetaPressed) return true
-        if (event.isShiftPressed || event.isAltPressed) return !isInField
+        if (event.isMetaPressed) return true
+        if (event.isShiftPressed || event.isCtrlPressed || event.isAltPressed) return !isInField
     }
     val action: () -> Unit = when (event.key) {
         Key.DirectionDown -> ({ move(1) })
