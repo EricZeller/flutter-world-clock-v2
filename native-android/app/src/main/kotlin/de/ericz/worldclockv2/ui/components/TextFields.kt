@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -159,7 +161,9 @@ fun AppTextField(
                     semantics()
                 },
             enabled = enabled,
-            inputTransformation = remember(maxLength) { maxLength?.let(::MaxLength) },
+            inputTransformation = remember(maxLength) {
+                if (maxLength == null) NoLineBreaks else NoLineBreaks.then(MaxLength(maxLength))
+            },
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = look.text),
             keyboardOptions = doneAction.merge(keyboardOptions),
             onKeyboardAction = {
@@ -513,6 +517,13 @@ private class CaretMarginNode : Modifier.Node(), BringIntoViewModifierNode {
             val bounds = caret.translate(child.topLeft)
             bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
         }
+}
+
+/** Drops the line breaks of a pasted text. A field with a single line would only hide them. */
+private object NoLineBreaks : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        for (index in length - 1 downTo 0) if (charAt(index) == '\n') delete(index, index + 1)
+    }
 }
 
 /**

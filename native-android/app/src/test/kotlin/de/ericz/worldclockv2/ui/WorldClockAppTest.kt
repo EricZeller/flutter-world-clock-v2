@@ -160,6 +160,53 @@ class WorldClockAppTest {
     }
 
     @Test
+    fun `back closes a page above the tabs and leaves the tabs as they are`() = uiTest {
+        startApp()
+        openTab("Settings")
+        onNode(hasSetTextAction()).performScrollTo().performTextReplacement("https://wttr.example.org")
+        onNodeWithText("Widget Settings").performScrollTo().performClick()
+        onNodeWithText("Preview").assertIsDisplayed()
+
+        runOnUiThread { activity!!.onBackPressedDispatcher.onBackPressed() }
+        waitForIdle()
+        onNodeWithText("Preview").assertDoesNotExist()
+        onNodeWithText("Unsaved changes").assertDoesNotExist()
+        shown("Widget Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a name of the user's own is shown everywhere at once and goes again`() = uiTest {
+        startApp()
+        fun rename(from: String, to: String) {
+            openTab("Cities")
+            onAllNodesWithText(from, substring = true).onFirst().performClick()
+            // Neither the search nor the weather server.
+            onNode(hasSetTextAction() and !hasText("Search city", substring = true) and !hasText("https://wttr.in"))
+                .performTextReplacement(to)
+            onNodeWithText("OK").performClick()
+            waitForIdle()
+        }
+
+        rename("Berlin", "Oma")
+        openTab("Clocks")
+        assertShows("Oma", 1)
+        assertEquals(0, countShown("Berlin"))
+        onNodeWithContentDescription("Show all cities").performClick()
+        shown("Oma").assertIsDisplayed()
+        openTab("Settings")
+        onNodeWithText("Widget Settings").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals("in the preview of the widgets", 1, countShown("Oma"))
+        onNodeWithContentDescription("Back").performClick()
+        waitForIdle()
+
+        rename("Oma", "")
+        openTab("Clocks")
+        shown("Berlin").assertIsDisplayed()
+        assertEquals(0, countShown("Oma"))
+    }
+
+    @Test
     fun `a tap does not throw away what is being entered`() = uiTest {
         val app = startApp()
         openTab("Cities")

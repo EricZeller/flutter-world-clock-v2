@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,6 +73,7 @@ private val maxRowWidth = 600.dp
  *
  * [onScrolledUnder] is told after each move whether the list is scrolled.
  */
+@NonSkippableComposable // See City.label.
 @Composable
 fun FavoritesOverview(
     cities: List<City>,

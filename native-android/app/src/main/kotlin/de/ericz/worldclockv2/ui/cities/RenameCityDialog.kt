@@ -1,7 +1,7 @@
 package de.ericz.worldclockv2.ui.cities
 
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,7 +29,8 @@ private const val MAX_LENGTH = 40
  */
 @Composable
 fun RenameCityDialog(city: City, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    val name = rememberTextFieldState(city.label.orEmpty())
+    // Not saved: after the app was ended it would come back in the dialog of another city.
+    val name = remember { TextFieldState(city.label.orEmpty()) }
     val cityName = LocalPlaceNames.current.cityName(city)
     val save = { onSave(name.text.trim().toString()) }
     AppDialog(

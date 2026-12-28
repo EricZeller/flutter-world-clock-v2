@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
@@ -82,6 +83,24 @@ class PageHostTest {
         compose.runOnUiThread { back.onBackPressed() }
         compose.onNodeWithText("base 0").assertIsDisplayed()
         assertNull(page)
+    }
+
+    @Test
+    fun `the page stays when the back gesture is taken back`() {
+        show()
+        page = "about"
+        compose.onNodeWithText("about").assertIsDisplayed()
+        fun event(progress: Float) = BackEventCompat(0f, 100f, progress, BackEventCompat.EDGE_LEFT)
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(event(0f))
+            back.dispatchOnBackProgressed(event(0.6f))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("base 0").assertIsDisplayed()
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.onNodeWithText("about").assertIsDisplayed()
+        compose.onNodeWithText("base 0").assertIsNotDisplayed()
+        assertEquals("about", page)
     }
 
     @Test

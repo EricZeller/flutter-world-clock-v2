@@ -12,6 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.ericz.worldclockv2.ui.WorldClockApp
+import de.ericz.worldclockv2.ui.theme.keepFocusFromFields
 import de.ericz.worldclockv2.widget.WidgetIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -23,6 +24,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
     /** What the home screen widget opens that was tapped, until the app shows it. */
     private val taps = MutableStateFlow<Uri?>(null)
+
+    /** While Android backs up the app, its process has no [WorldClockApplication]. */
+    private val container by lazy {
+        (application as? WorldClockApplication)?.container ?: AppContainer(applicationContext)
+    }
 
     /**
      * Android recreates this activity with the intent it was started with. A
@@ -40,13 +46,15 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         setTaskDescription(ActivityManager.TaskDescription("World clock"))
 
+        window.keepFocusFromFields()
+
         taps.value = WidgetIntents.tappedUri(intent)
         val configuredWidgetId = WidgetIntents.configuredWidgetId(intent)
         // Leaving without a choice must not add the widget.
         if (configuredWidgetId != null) setResult(RESULT_CANCELED)
         setContent {
             WorldClockApp(
-                container = (application as WorldClockApplication).container,
+                container = container,
                 taps = taps,
                 configuredWidgetId = configuredWidgetId,
                 onWidgetConfigured = {
