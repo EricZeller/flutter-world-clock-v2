@@ -302,7 +302,7 @@ class SettingsPageTest {
     fun `rejects an invalid wttr_in server`() = uiTest {
         val app = showPage()
         // The last one was allowed in the Flutter app.
-        for (server in listOf("not a url", "https://localhost", "https://wttr.in/", "http://example.org")) {
+        for (server in listOf("not a url", "https://wttr..in", "https://wttr.in/", "http://example.org")) {
             serverField.performTextReplacement(server)
             onNodeWithText("Invalid URL").assertExists()
             serverField.performImeAction()
