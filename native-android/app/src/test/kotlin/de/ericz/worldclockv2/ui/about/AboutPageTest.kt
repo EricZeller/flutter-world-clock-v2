@@ -189,8 +189,9 @@ class AboutPageTest {
      */
     @Test
     fun `everything is where it is in the Flutter app`() {
-        val devices =
-            listOf("en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-tablet", "de-tablet-dark")
+        val devices = listOf(
+            "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-land", "en-tablet", "de-tablet-dark",
+        )
         for (name in devices) {
             val reference = SectionsReference(name)
             uiTest(reference.screen, reference.language, reference.isDark, reference.fontScale) {

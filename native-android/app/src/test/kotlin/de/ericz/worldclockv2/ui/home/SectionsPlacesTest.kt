@@ -100,17 +100,24 @@ class SectionsPlacesTest {
 
     /**
      * Compose begins every part of a chip at a whole pixel and Flutter does not. That adds up along a
-     * row of [chips], and each of their rows is a pixel higher.
+     * row of [chips], up to 2 pixels with each, and each of their rows is a pixel higher.
      */
     private fun toleranceFor(chips: List<Element>): (Element) -> Int {
-        val labels = chips.map { it.label }
-        val rows = chips.distinctBy { it.top }.size
-        return { element -> if (element.label in labels) 6 else maxOf(3, rows) }
+        val placeInRow = mutableMapOf<String, Int>()
+        var rows = 0
+        var place = 0
+        chips.forEachIndexed { index, chip ->
+            val isInSameRow = index > 0 && chip.left > chips[index - 1].left
+            if (!isInSameRow) rows++
+            place = if (isInSameRow) place + 1 else 1
+            placeInRow[chip.label] = place
+        }
+        return { element -> placeInRow[element.label]?.let { maxOf(6, 2 * it) } ?: maxOf(3, rows) }
     }
 
     @Test
     fun `the forecast`() = onDevices(
-        "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-tablet", "de-tablet-dark",
+        "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-land", "en-tablet", "de-tablet-dark",
     ) { name, reference, app ->
         setAppContent(app) {
             ForecastSheet(SectionsReference.berlin, SectionsReference.report, reference.isOffline, onDismiss = {})
