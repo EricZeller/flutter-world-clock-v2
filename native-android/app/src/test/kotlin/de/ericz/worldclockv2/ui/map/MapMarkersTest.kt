@@ -54,9 +54,17 @@ class MapMarkersTest {
     }
 
     @Test
-    fun `selected cities and the highlighted one are on top`() {
-        val cities = MapCities(listOf(City.Berlin, tokyo, city("Lagos", "Africa/Lagos")))
+    fun `selected cities are on top of the others and the highlighted one on top of all`() {
+        val lagos = city("Lagos", "Africa/Lagos")
+        val cities = MapCities(listOf(City.Berlin, tokyo, lagos))
+        fun order(vararg selected: City, highlighted: City?) =
+            MapMarkers(cities, selected.toList(), highlighted).order.map(cities.all::get)
+
+        assertEquals(listOf(tokyo, lagos, City.Berlin), order(City.Berlin, highlighted = null))
+        val berlinOnTop = listOf(lagos, tokyo, City.Berlin)
+        assertEquals("no favorite itself", berlinOnTop, order(tokyo, highlighted = City.Berlin))
+        assertEquals("one of the favorites", berlinOnTop, order(City.Berlin, tokyo, highlighted = City.Berlin))
         val markers = MapMarkers(cities, selected = listOf(tokyo), highlighted = City.Berlin)
-        assertEquals(listOf(true, true, false), markers.isOnTop.toList())
+        assertEquals(listOf(true, true, false), markers.isSelected.toList())
     }
 }

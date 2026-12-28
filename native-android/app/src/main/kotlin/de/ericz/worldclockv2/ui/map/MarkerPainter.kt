@@ -32,13 +32,7 @@ data class MarkerColors(val marker: Color, val labelBackground: Color, val label
 class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabels) {
     private val cities = markers.cities
 
-    /** Draws the selected cities and the highlighted one last so they are on top. */
     fun DrawScope.drawMarkers(viewer: MapViewer, colors: MarkerColors) {
-        drawMarkers(viewer, colors, isOnTop = false)
-        drawMarkers(viewer, colors, isOnTop = true)
-    }
-
-    private fun DrawScope.drawMarkers(viewer: MapViewer, colors: MarkerColors, isOnTop: Boolean) {
         val originX = viewer.x
         val originY = viewer.y
         val scale = viewer.scale
@@ -47,8 +41,7 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
         val growth = (scale / drawnScale).toFloat()
         val haloReach = HALO_RADIUS.toPx() * growth
         val labelReach = (LABEL_START + LABEL_PADDING * 2 + MAX_LABEL_WIDTH).toPx() * growth
-        for (index in cities.all.indices) {
-            if (markers.isOnTop[index] != isOnTop) continue
+        for (index in markers.order) {
             val position = cities.positions[index]
             val mapX = projection.x(position.longitude)
             val x = ((originX + scale * mapX) * density).toFloat()
@@ -59,18 +52,20 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
             if (x < -labelReach || x > size.width + reachOnRight) continue
             if (y < -haloReach || y > size.height + haloReach) continue
             val city = cities.all[index]
-            if (!isMarkerVisible(city, isOnTop, drawnScale)) continue
-            val isLabeled = isLabelVisible(city, isOnTop, drawnScale)
+            val isSelected = markers.isSelected[index]
+            if (!isMarkerVisible(city, isSelected, drawnScale)) continue
+            val isLabeled = isLabelVisible(city, isSelected, drawnScale)
             withTransform({
                 translate(x, y)
                 scale(growth, growth, Offset.Zero)
             }) {
-                drawMarker(city, isOnTop, colors)
-                if (isLabeled) drawLabel(labels.of(index, isOnTop), isOnTop, room, colors)
+                drawMarker(city, isSelected, colors)
+                if (isLabeled) drawLabel(labels.of(index, isSelected), isSelected, room, colors)
             }
         }
     }
 
+    /** Only the user's own cities have a ring, so they stand out. */
     private fun DrawScope.drawMarker(city: City, isSelected: Boolean, colors: MarkerColors) {
         val radius = when {
             isSelected -> 6.dp
@@ -84,7 +79,9 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
             else -> 0.75f
         }
         if (isSelected) drawCircle(colors.marker.copy(alpha = 0.25f), HALO_RADIUS.toPx(), Offset.Zero)
-        drawCircle(colors.labelBackground, (radius + 1.5.dp).toPx(), Offset.Zero)
+        if (isSelected || city.isCustom) {
+            drawCircle(colors.labelBackground, (radius + 1.5.dp).toPx(), Offset.Zero)
+        }
         drawCircle(colors.marker.copy(alpha = alpha), radius.toPx(), Offset.Zero)
     }
 

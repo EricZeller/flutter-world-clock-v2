@@ -209,8 +209,13 @@ void main() {
           (5.04, 5.0, -5100.0, -800.0),
           (16.0, 16.0, -17000.0, -2700.0),
         ])
-          for (final name in const [null, 'Dortmund'])
+          // Behind the favorite in the list of the cities and before it.
+          for (final name in const [null, 'Dortmund', 'Prague'])
             _paintedMarkers(scale, drawnScale, x, y, name),
+        _paintedMarkers(1.0, 1.0, -874.5, 0.0, 'Berlin', [
+          'Berlin',
+          'Dortmund',
+        ]),
         // At the right edge, where the name is on the left.
         _paintedMarkers(1.0, 1.0, -1600.0, 0.0, 'Funafuti'),
       ],
@@ -851,9 +856,12 @@ Map<String, Object?> _paintedMarkers(
   double drawnScale,
   double x,
   double y,
-  String? highlighted,
-) {
+  String? highlighted, [
+  List<String> favorites = const ['Berlin'],
+]) {
   final sketch = Sketch();
+  City cityOf(String name) =>
+      bundledCities.firstWhere((city) => city.name == name);
   MarkerPainter(
     cities: [
       ...bundledCities,
@@ -869,10 +877,8 @@ Map<String, Object?> _paintedMarkers(
         isCustom: true,
       ),
     ],
-    selectedCities: {City.berlin},
-    highlighted: highlighted == null
-        ? null
-        : bundledCities.firstWhere((city) => city.name == highlighted),
+    selectedCities: {for (final name in favorites) cityOf(name)},
+    highlighted: highlighted == null ? null : cityOf(highlighted),
     nameOf: (city) => city.name,
     language: 'en',
     scale: drawnScale,
@@ -886,6 +892,7 @@ Map<String, Object?> _paintedMarkers(
     'drawnScale': drawnScale,
     'x': x,
     'y': y,
+    'favorites': favorites,
     'highlighted': highlighted,
     'shapes': [
       for (final (color, center, radius) in sketch.shapes)

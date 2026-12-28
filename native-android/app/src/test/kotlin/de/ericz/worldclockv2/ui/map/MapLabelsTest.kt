@@ -58,10 +58,19 @@ class MapLabelsTest {
     }
 
     /** The label of the only city, which is selected, on a screen of 400 x 800 with the map as in [viewer]. */
-    private fun labelOf(city: City, viewer: MapViewer, layouts: LabelLayouts = layouts()): LabelCanvas {
-        val cities = MapCities(listOf(city))
+    private fun labelOf(city: City, viewer: MapViewer, layouts: LabelLayouts = layouts()): LabelCanvas =
+        labelsOf(listOf(city), highlighted = null, viewer, layouts)
+
+    /** The labels of [favorites] on that screen. */
+    private fun labelsOf(
+        favorites: List<City>,
+        highlighted: City?,
+        viewer: MapViewer,
+        layouts: LabelLayouts = layouts(),
+    ): LabelCanvas {
+        val cities = MapCities(favorites)
         val painter = MarkerPainter(
-            MapMarkers(cities, selected = listOf(city), highlighted = null),
+            MapMarkers(cities, selected = favorites, highlighted),
             MapLabels(cities, City::name, layouts),
         )
         val canvas = LabelCanvas()
@@ -107,15 +116,25 @@ class MapLabelsTest {
         assertEquals(label.size.width + 2 * 10f, bubble.width(), 0.01f)
         assertEquals(label.size.height + 2 * 4f, bubble.height(), 0.01f)
         assertEquals("in the middle beside the marker", y, bubble.centerY(), 0.01f)
-        assertEquals("Berlin", canvas.text)
+        assertEquals(listOf("Berlin"), canvas.texts)
         assertEquals(bubble.left + 2 * 5, canvas.textLeft, 0.01f)
         assertEquals(bubble.top + 2 * 2 + label.firstBaseline, canvas.baseline, 0.01f)
     }
 
-    /** Notes where the bubble of a label and its text are drawn. */
+    @Test
+    fun `the highlighted city is on top of favorites at the same place`() {
+        val alpha = city("Alpha", "Europe/Berlin")
+        val beta = city("Beta", "Europe/Berlin")
+        val favorites = listOf(alpha, beta)
+        val viewer = viewerOn(alpha)
+        assertEquals(listOf("Alpha", "Beta"), labelsOf(favorites, highlighted = null, viewer).texts)
+        assertEquals(listOf("Beta", "Alpha"), labelsOf(favorites, highlighted = alpha, viewer).texts)
+    }
+
+    /** Notes where the bubble of a label and its text are drawn, of several those of the last one. */
     private class LabelCanvas : Canvas() {
         var bubble: RectF? = null
-        var text: String? = null
+        val texts = mutableListOf<String>()
         var textLeft = 0f
         var baseline = 0f
         private val saved = ArrayDeque<Pair<Float, Float>>()
@@ -148,7 +167,7 @@ class MapLabelsTest {
         }
 
         override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
-            this.text = text
+            texts += text
             textLeft = origin.first + x
             baseline = origin.second + y
         }
