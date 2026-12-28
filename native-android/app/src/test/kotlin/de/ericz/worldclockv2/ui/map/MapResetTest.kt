@@ -116,6 +116,16 @@ class MapResetTest {
     }
 
     @Test
+    fun `gets there as well when it is asked for again on the way`() {
+        zoomIn()
+        reset()
+        pass(5)
+        reset()
+        pass(30)
+        assertEquals(listOf(1.0, 200 - viewer.projection.project(cityPosition(City.Berlin)).x, 0.0), view())
+    }
+
+    @Test
     fun `is there at once without animations`() {
         zoomIn()
         val still = object : MotionDurationScale {

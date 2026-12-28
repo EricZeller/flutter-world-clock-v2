@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
@@ -130,10 +131,14 @@ class MapPageTest {
         val stored = favorites(tokyo, City.Berlin)
         showMap(TestApp(this, cities = listOf(City.Berlin, tokyo, newYork), preferences = stored))
         window().performTouchInput {
-            // To the west, slowly enough to stay there.
+            // To the west, slowly enough to stay there, and closer.
             swipe(center, center + Offset(width * 0.45f, 0f), durationMillis = 2000)
+            val (near, far) = Offset(width * 0.1f, 0f) to Offset(width * 0.4f, 0f)
+            pinch(center - near, center - far, center + near, center + far, durationMillis = 2000)
         }
         waitForIdle()
+        tapOnMap(tokyo, center = tokyo)
+        onAllNodesWithText("Tokyo · 19:20").assertCountEquals(0)
         onNodeWithContentDescription("Reset map view").performClick()
         waitForIdle()
         tapOnMap(tokyo, center = tokyo)

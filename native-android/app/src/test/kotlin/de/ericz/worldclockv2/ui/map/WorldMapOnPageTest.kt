@@ -34,9 +34,7 @@ import de.ericz.worldclockv2.ui.cities.rename
 import de.ericz.worldclockv2.ui.cities.showCities
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
-import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,12 +63,12 @@ class WorldMapOnPageTest {
     fun `opens on the first favorite beside the list as well, once it is known`() = uiTest(Screen.Tablet) {
         val stored = favorites(tokyo, City.Berlin)
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo), preferences = stored)
-        val loading = Waiting()
+        val loading = HeldDispatcher(isHeld = true)
         setAppContent(app) { CitiesPage(favoritesRevision = 0, onFavoritesChanged = {}, computation = loading) }
         waitForIdle()
         assertEquals("not loaded yet", listOf("Berlin"), favoriteNames())
 
-        runOnIdle { loading.goOn() }
+        runOnIdle { loading.isHeld = false }
         waitForIdle()
         assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
         tapOnMap(tokyo, center = tokyo, left = besideTheList)
@@ -119,18 +117,5 @@ class WorldMapOnPageTest {
         val measurer = TextMeasurer(fonts, LocaleList.current, density, LayoutDirection.Ltr)
         val expected = LabelLayouts(measurer, density).of(name, isSelected = true)
         assertEquals(name, with(density) { expected.size.width + 10.dp.toPx() }, end - label, 2f)
-    }
-
-    /** Keeps what the page calculates waiting, as it does on a device while the page is laid out. */
-    private class Waiting : CoroutineDispatcher() {
-        private val tasks = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            tasks += block
-        }
-
-        fun goOn() {
-            while (tasks.isNotEmpty()) tasks.removeFirst().run()
-        }
     }
 }

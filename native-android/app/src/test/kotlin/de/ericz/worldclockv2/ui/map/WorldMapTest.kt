@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,8 @@ import de.ericz.worldclockv2.model.City
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -74,10 +77,13 @@ class WorldMapTest {
     private val state = WorldMapState(landMask) { now }
     private val viewer = state.viewer
 
+    private lateinit var scope: CoroutineScope
+
     private val map get() = compose.onNodeWithTag("map")
 
     private fun showMap() {
         compose.setContent {
+            scope = rememberCoroutineScope()
             CompositionLocalProvider(
                 LocalDensity provides Density(pixelRatio),
                 // Android's touch slop, which is 16 pixels in Robolectric.
@@ -544,6 +550,19 @@ class WorldMapTest {
         assertEquals("as big as it was last", MapSize(500.0, 400.0), viewer.viewport)
         change { size = DpSize(400.dp, 400.dp) }
         assertView(scale = 1.0, x = 0.0, y = 0.0)
+    }
+
+    @Test
+    fun `goes back to the first selected city on request`() {
+        showMap()
+        val before = placeOf(City.Berlin)
+        change { viewer.zoomTo(4.0, 0.0, 0.0) }
+        assertEquals(4.0, viewer.scale, 0.0)
+
+        change { scope.launch { state.resetView(cityPosition(City.Berlin)) } }
+        assertEquals(1.0, viewer.scale, 0.0)
+        assertEquals(before.x, placeOf(City.Berlin).x, 0.01f)
+        assertEquals(before.y, placeOf(City.Berlin).y, 0.01f)
     }
 
     private fun TimeStrip.contains(city: City) =
