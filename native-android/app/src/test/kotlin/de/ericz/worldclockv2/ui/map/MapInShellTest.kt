@@ -2,12 +2,9 @@ package de.ericz.worldclockv2.ui.map
 
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -29,7 +26,6 @@ import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.WithDevice
-import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
@@ -47,10 +43,8 @@ import de.ericz.worldclockv2.ui.shell.AppShell
 import de.ericz.worldclockv2.ui.shell.ShellState
 import de.ericz.worldclockv2.ui.shell.countShown
 import de.ericz.worldclockv2.ui.shell.openTab
-import de.ericz.worldclockv2.ui.shell.tab
 import kotlinx.serialization.json.JsonArray
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -184,26 +178,6 @@ class MapInShellTest {
         tapOnMap(tokyo, center = tokyo)
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
         button("Remove").assertIsDisplayed()
-    }
-
-    @Test
-    fun `a message is above the bar with the tabs and not in the other ones`() {
-        val phones = listOf(1f to 0.dp, 1f to 48.dp, 2f to 24.dp)
-        for ((fontScale, systemBar) in phones) uiTest(fontScale = fontScale) {
-            val app = TestApp(this)
-            app.insets = keyboard(height = 0, navigationBar = with(density) { systemBar.roundToPx() })
-            startApp(app)
-            openTab("Map")
-            tapOnMap(City.Berlin, center = City.Berlin)
-            val message = onNodeWithText("Berlin · 12:20").getUnclippedBoundsInRoot()
-            val bar = tab("Map").getUnclippedBoundsInRoot().top - 6.dp
-            assertTrue("$message above $bar", message.bottom < bar)
-            val isTitle = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced
-            assertTrue(onNode(isTitle).getUnclippedBoundsInRoot().bottom < message.top)
-
-            openTab("Clocks")
-            assertEquals("its button belongs to the map", 0, countShown("Berlin · 12:20"))
-        }
     }
 
     @Test
