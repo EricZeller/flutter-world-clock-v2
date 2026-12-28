@@ -17,7 +17,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoundEffect
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -58,6 +60,12 @@ import org.robolectric.annotation.GraphicsMode
 class SettingsSwitchTest {
     private var isOn by mutableStateOf(false)
     private val changes = mutableListOf<Boolean>()
+    private var sounds = 0
+    private val sound = object : SoundEffect {
+        override fun playClickSound() {
+            sounds++
+        }
+    }
     private lateinit var view: View
 
     private fun change(value: Boolean) {
@@ -70,19 +78,24 @@ class SettingsSwitchTest {
         setContent {
             WorldClockTheme(Settings()) {
                 view = LocalView.current
-                SwitchSettingTile(R.drawable.ic_travel_explore, "Use 24hr format", isOn, ::change)
+                CompositionLocalProvider(LocalSoundEffect provides sound) {
+                    SwitchSettingTile(R.drawable.ic_travel_explore, "Use 24hr format", isOn, ::change)
+                }
             }
         }
         val tile = onNodeWithText("Use 24hr format")
         tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOff()
         tile.performClick().assertIsOn()
         assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
+        assertEquals(1, sounds)
 
         // The switch is no element of its own for screen readers, but reacts to a finger.
         onAllNodes(isToggleable()).assertCountEquals(1)
         tile.performTouchInput { click(Offset(right - 50.dp.toPx(), centerY)) }
         tile.assertIsOff()
         assertEquals(listOf(true, false), changes)
+        // As in Flutter, where only the tile makes a sound.
+        assertEquals(1, sounds)
     }
 
     @Test

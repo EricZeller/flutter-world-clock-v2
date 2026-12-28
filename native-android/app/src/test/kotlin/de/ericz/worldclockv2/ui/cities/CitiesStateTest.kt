@@ -1,0 +1,614 @@
+package de.ericz.worldclockv2.ui.cities
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.FlutterPreferences
+import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakePreferences
+import de.ericz.worldclockv2.testing.LogicData
+import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.offsetsOf
+import de.ericz.worldclockv2.testing.tokyo
+import de.ericz.worldclockv2.util.CitySort
+import java.time.Instant
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The rules of test/pages/location_page_test.dart, without the screen. */
+class CitiesStateTest {
+    private val munich = City("Munich", "Germany", "Europe/Berlin", "de.webp", "+02:00", "Munich")
+
+    private fun custom(
+        name: String = "Zuhause",
+        country: String = "Japan",
+        timeZone: String = "Asia/Tokyo",
+        flag: String = "",
+    ) = City(name, country, timeZone, flag, "+09:00", name, isCustom = true)
+
+    /** The keys written to the preferences, in order. */
+    private val writes = mutableListOf<String>()
+    private val stored = FakePreferences()
+    private val preferences = FlutterPreferences(
+        object : SharedPreferences by stored {
+            override fun edit(): SharedPreferences.Editor {
+                val editor = stored.edit()
+                return object : SharedPreferences.Editor by editor {
+                    override fun putString(key: String, value: String?): SharedPreferences.Editor {
+                        writes += key.removePrefix(FlutterPreferences.PREFIX)
+                        editor.putString(key, value)
+                        return this
+                    }
+                }
+            }
+        },
+    )
+
+    private var query by mutableStateOf("")
+    private var now = Instant.parse("2026-12-28T12:00:00Z")
+    private var deviceZone = "Asia/Kolkata"
+    private val messages = mutableListOf<CitiesMessage>()
+    private var takenBack = 0
+    private var haptics = 0
+    private var changes = 0
+
+    private val screen = object : CitiesScreen {
+        override fun show(message: CitiesMessage) {
+            messages += message
+        }
+
+        override fun takeBackTapped() {
+            takenBack++
+        }
+
+        override fun lightImpact() {
+            haptics++
+        }
+
+        override fun onFavoritesChanged() {
+            changes++
+        }
+    }
+
+    private fun repository(bundled: List<City>) =
+        CityRepository(preferences, Dispatchers.Unconfined) { path ->
+            if (path == CityRepository.CITIES_ASSET) JsonArray(bundled.map(City::toJson)).toString() else "{}"
+        }
+
+    /** The page as it is once it has loaded. */
+    private fun open(
+        repository: CityRepository,
+        language: String = "en",
+    ): CitiesState {
+        val state = CitiesState(
+            repository = repository,
+            names = LogicData.placeNames(language),
+            writes = CoroutineScope(Dispatchers.Unconfined),
+            screen = screen,
+            query = { query },
+            use24Hour = { true },
+            clock = { now },
+            deviceOffset = { offsetsOf(deviceZone)(it) },
+            computation = EmptyCoroutineContext,
+        )
+        runBlocking { state.load() }
+        return state
+    }
+
+    private fun open(vararg bundled: City) = open(repository(bundled.toList()))
+
+    private fun CitiesState.listed(): List<String> = visibleCities.map { names.name(it) }
+
+    // The favorites
+
+    @Test
+    fun `shows the stored city as favorite`() {
+        preferences.setString(CityRepository.SELECTED_CITY, tokyo.toJson().toString())
+        val state = open(City.Berlin, tokyo)
+        assertEquals(listOf(tokyo), state.favorites)
+        assertEquals(listOf("Berlin", "Tokyo"), state.listed())
+    }
+
+    @Test
+    fun `checking cities adds and removes favorites`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        val state = open(repository)
+        assertEquals(listOf(City.Berlin), state.favorites)
+
+        assertTrue(state.toggleFavorite(tokyo))
+        assertEquals(listOf(City.Berlin, tokyo), state.favorites)
+        assertEquals(listOf(City.Berlin, tokyo), repository.loadFavorites())
+
+        assertFalse(state.toggleFavorite(City.Berlin))
+        assertEquals(listOf(tokyo), state.favorites)
+        assertEquals(listOf(tokyo), repository.loadFavorites())
+        assertEquals("older versions read the first favorite", tokyo, repository.loadSelectedCity())
+        assertEquals(2, haptics)
+        assertEquals(2, changes)
+    }
+
+    @Test
+    fun `the last city cannot be removed`() {
+        val state = open(City.Berlin, tokyo)
+        assertTrue(state.toggleFavorite(City.Berlin))
+        assertEquals(listOf(City.Berlin), state.favorites)
+        assertEquals(listOf(CitiesMessage.KeepOneCity), messages)
+        assertEquals(0, haptics)
+        assertEquals(emptyList<String>(), writes)
+    }
+
+    @Test
+    fun `favorites can be removed and reordered`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo, newYork))
+        repository.saveFavorites(listOf(City.Berlin, tokyo, newYork))
+        val state = open(repository)
+
+        state.toggleFavorite(tokyo)
+        assertEquals(listOf(City.Berlin, newYork), state.favorites)
+
+        haptics = 0
+        state.moveFavorite(1, 0)
+        assertEquals(listOf(newYork, City.Berlin), state.favorites)
+        assertEquals(listOf(newYork, City.Berlin), repository.loadFavorites())
+        assertEquals("a moved favorite cannot be felt", 0, haptics)
+    }
+
+    @Test
+    fun `a favorite moves to where it is dropped`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo, newYork, munich))
+        val all = listOf(City.Berlin, tokyo, newYork, munich)
+        repository.saveFavorites(all)
+        val state = open(repository)
+        state.moveFavorite(0, 3)
+        assertEquals(listOf(tokyo, newYork, munich, City.Berlin), state.favorites)
+        state.moveFavorite(3, 1)
+        assertEquals(listOf(tokyo, City.Berlin, newYork, munich), state.favorites)
+    }
+
+    // The map
+
+    private val lastTap get() = messages.last() as CitiesMessage.Tapped
+
+    @Test
+    fun `a city tapped on the map is added on request only`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        val state = open(repository)
+        state.toggleMap()
+        assertTrue(state.isMapShown)
+
+        state.onMapTap(tokyo)
+        assertEquals(tokyo, state.tappedCity)
+        assertEquals("21:00", lastTap.time)
+        assertTrue(lastTap.adds)
+        assertEquals("the tap alone adds nothing", listOf(City.Berlin), repository.loadFavorites())
+        assertEquals(0, haptics)
+
+        lastTap.onButton()
+        assertEquals(listOf(City.Berlin, tokyo), repository.loadFavorites())
+        assertNull(state.tappedCity)
+        val added = messages.last() as CitiesMessage.Added
+        assertEquals(tokyo, added.city)
+        assertEquals("21:00", added.time)
+
+        state.onMapTap(tokyo)
+        assertFalse(lastTap.adds)
+        lastTap.onButton()
+        assertEquals(listOf(City.Berlin), repository.loadFavorites())
+        assertEquals(tokyo, (messages.last() as CitiesMessage.Removed).city)
+    }
+
+    @Test
+    fun `the button of a tapped city does nothing if the list did it meanwhile`() {
+        val state = open(City.Berlin, tokyo)
+        state.onMapTap(tokyo)
+        val tap = lastTap
+        state.toggleFavorite(tokyo)
+        tap.onButton()
+        assertEquals(listOf(City.Berlin, tokyo), state.favorites)
+        assertSame(tap, messages.last())
+        assertEquals(1, haptics)
+    }
+
+    @Test
+    fun `the last city cannot be removed on the map either`() {
+        val state = open(City.Berlin, tokyo)
+        state.onMapTap(City.Berlin)
+        lastTap.onButton()
+        assertEquals(listOf(City.Berlin), state.favorites)
+        assertSame(CitiesMessage.KeepOneCity, messages.last())
+    }
+
+    @Test
+    fun `changing between list and map takes back the tapped city`() {
+        val state = open(City.Berlin, tokyo)
+        state.toggleMap()
+        state.onMapTap(tokyo)
+        takenBack = 0
+        state.toggleMap()
+        assertFalse(state.isMapShown)
+        assertEquals(1, takenBack)
+        assertNull(state.tappedCity)
+    }
+
+    // The list
+
+    @Test
+    fun `search filters the list`() {
+        val state = open(City.Berlin, tokyo)
+        assertEquals(2, state.visibleCities.size)
+        query = "japan"
+        assertEquals(listOf("Tokyo"), state.listed())
+        query = " "
+        assertEquals("a blank search finds everything", listOf("Berlin", "Tokyo"), state.listed())
+    }
+
+    @Test
+    fun `only the cities found are listed while searching`() {
+        val state = open(City.Berlin, tokyo)
+        assertEquals(
+            listOf(
+                "favorites", "favorite Berlin|Germany|Europe/Berlin|false",
+                "cities",
+                "city 1 Berlin|Germany|Europe/Berlin|false",
+                "city 1 Tokyo|Japan|Asia/Tokyo|false",
+                "end",
+            ),
+            state.rows.map { it.key },
+        )
+        query = "ber"
+        assertEquals(listOf("city 1 Berlin|Germany|Europe/Berlin|false", "end"), state.rows.map { it.key })
+        query = " "
+        assertEquals(6, state.rows.size)
+    }
+
+    @Test
+    fun `search finds German names`() {
+        preferences.setString(
+            CityRepository.CUSTOM_CITIES,
+            JsonArray(listOf(custom(country = "Atlantis").toJson())).toString(),
+        )
+        val state = open(repository(listOf(City.Berlin, tokyo, munich)), "de")
+        val names = listOf("Zuhause", "Berlin", "München", "Tokio")
+        assertEquals("the custom city as entered", names, state.listed())
+
+        fun found(text: String): List<String> {
+            query = text
+            return state.listed()
+        }
+        assertEquals(listOf("Berlin", "München"), found("deutschland"))
+        assertEquals(listOf("München"), found("Muenchen"))
+        assertEquals(listOf("München"), found("munich"))
+        assertEquals("the English names are found as well", listOf("Berlin", "München"), found("germany"))
+        assertEquals(listOf("Zuhause"), found("atlantis"))
+    }
+
+    @Test
+    fun `sorts all cities but not the favorites`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo, newYork, munich))
+        repository.saveFavorites(listOf(tokyo, City.Berlin))
+        repository.saveCustomCities(listOf(custom("Zuhause")))
+        val state = open(repository)
+        assertEquals(listOf("Zuhause", "Berlin", "Munich", "New York", "Tokyo"), state.listed())
+        state.sortBy(CitySort.Utc)
+        assertEquals(listOf("Zuhause", "New York", "Berlin", "Munich", "Tokyo"), state.listed())
+        state.sortBy(CitySort.Country)
+        assertEquals(listOf("Zuhause", "Berlin", "Munich", "Tokyo", "New York"), state.listed())
+        state.sortBy(CitySort.Continent)
+        assertEquals(listOf("Zuhause", "New York", "Tokyo", "Berlin", "Munich"), state.listed())
+        assertEquals(listOf(tokyo, City.Berlin), state.favorites)
+    }
+
+    @Test
+    fun `the offsets follow daylight saving time`() = runBlocking {
+        val lagos = City("Lagos", "Nigeria", "Africa/Lagos", "ng.webp", "+01:00", "Lagos")
+        now = Instant.parse("2026-03-29T00:30:00Z")
+        val state = open(City.Berlin, lagos)
+        state.sortBy(CitySort.Utc)
+        query = "utc+01:00"
+        assertEquals("both are in winter", listOf("Berlin", "Lagos"), state.listed())
+
+        now = Instant.parse("2026-03-29T01:30:00Z")
+        state.updateOffsets()
+        assertEquals(now, state.now)
+        assertEquals(listOf("Lagos"), state.listed())
+        query = ""
+        assertEquals("Berlin is further east by the clock", listOf("Lagos", "Berlin"), state.listed())
+    }
+
+    @Test
+    fun `another language names and sorts the cities anew`() = runBlocking {
+        val vienna = City("Vienna", "Austria", "Europe/Vienna", "at.webp", "+02:00", "Vienna")
+        val warsaw = City("Warsaw", "Poland", "Europe/Warsaw", "pl.webp", "+02:00", "Warsaw")
+        val state = open(vienna, warsaw)
+        state.sortBy(CitySort.Country)
+        assertEquals(listOf("Vienna", "Warsaw"), state.listed())
+        query = "warschau"
+        assertEquals(emptyList<String>(), state.listed())
+        state.translate(LogicData.placeNames("de"))
+        assertEquals(listOf("Warschau"), state.listed())
+    }
+
+    @Test
+    fun `two equal custom cities have rows of their own`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        val first = custom()
+        repository.saveCustomCities(listOf(first))
+        val state = open(repository)
+        state.saveCustomCity(editing = null, custom())
+        assertEquals(listOf("Zuhause", "Zuhause", "Berlin"), state.listed())
+        assertEquals("keys are unique", state.rows.size, state.rows.map { it.key }.toSet().size)
+
+        // Deleting one takes the favorite they share with it, although the other is still there.
+        state.deleteCustomCity(state.cities.last())
+        assertEquals(listOf("Zuhause", "Berlin"), state.listed())
+        assertEquals(listOf(City.Berlin), state.favorites)
+    }
+
+    // The names of the user
+
+    @Test
+    fun `a name of the user's own is shown for the favorite and its widget`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveFavorites(listOf(City.Berlin, tokyo))
+        repository.saveWidgetCity(7, tokyo)
+        val state = open(repository)
+        writes.clear()
+
+        state.rename(state.favorites[1], "Mama")
+
+        assertEquals(listOf(null, "Mama"), state.favorites.map { it.label })
+        val row = state.rows.filterIsInstance<CityRow.Favorite>().last()
+        assertEquals("Mama", state.names.name(row.city))
+        assertEquals("the list has the name of the city", listOf("Berlin", "Tokyo"), state.listed())
+        assertTrue(tokyo in state.favorites)
+        assertEquals(listOf(null, "Mama"), repository.loadFavorites().map { it.label })
+        assertEquals("Mama", repository.loadWidgetCities()[7]!!.label)
+        assertEquals(1, changes)
+        assertEquals(
+            listOf(CityRepository.FAVORITES, CityRepository.SELECTED_CITY, CityRepository.WIDGET_CITIES),
+            writes,
+        )
+    }
+
+    @Test
+    fun `a name of the user's own is gone when it is empty or the one of the city`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        for ((language, name) in listOf("en" to "", "en" to "Tokyo", "de" to "Tokio")) {
+            repository.saveFavorites(listOf(tokyo.withLabel("Mama")))
+            val state = open(repository, language)
+            state.rename(state.favorites.single(), name)
+            assertNull(name, state.favorites.single().label)
+            assertNull(name, repository.loadFavorites().single().label)
+        }
+    }
+
+    @Test
+    fun `a favorite opens the dialog that fits it`() = runBlocking {
+        val home = custom("Home")
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(home))
+        repository.saveFavorites(listOf(City.Berlin, home, custom("Gone")))
+        val state = open(repository)
+
+        state.editFavorite(state.favorites[0]) { true }
+        assertEquals(City.Berlin, (state.dialog as CitiesDialog.Rename).city)
+        state.closeDialog()
+        assertNull(state.dialog)
+
+        state.editFavorite(state.favorites[1]) { true }
+        val editing = (state.dialog as CitiesDialog.CustomCity).editing
+        assertSame("the city of the list", state.cities.last(), editing)
+
+        state.editFavorite(state.favorites[2]) { true }
+        assertEquals("not in the list anymore", "Gone", (state.dialog as CitiesDialog.Rename).city.name)
+    }
+
+    @Test
+    fun `the dialog of a custom city does not open in another tab`() = runBlocking {
+        val state = open(City.Berlin)
+        state.editCustomCity(editing = null) { false }
+        assertNull(state.dialog)
+        state.editCustomCity(editing = null) { true }
+        assertNull((state.dialog as CitiesDialog.CustomCity).editing)
+    }
+
+    // The custom cities
+
+    @Test
+    fun `adds a custom city to the favorites`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        val state = open(repository)
+        writes.clear()
+        state.saveCustomCity(editing = null, custom())
+
+        assertEquals(listOf("Zuhause", "Berlin", "Tokyo"), state.listed())
+        assertEquals(listOf(City.Berlin, custom()), state.favorites)
+        assertEquals(listOf(custom()), repository.loadCustomCities())
+        assertEquals(listOf(City.Berlin, custom()), repository.loadFavorites())
+        assertEquals(
+            "the favorites first",
+            listOf(CityRepository.FAVORITES, CityRepository.SELECTED_CITY, CityRepository.CUSTOM_CITIES),
+            writes,
+        )
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun `editing a favorite custom city keeps its place`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveCustomCities(listOf(custom()))
+        repository.saveFavorites(listOf(custom(), City.Berlin))
+        repository.saveWidgetCity(7, custom())
+        val state = open(repository)
+        writes.clear()
+
+        // Only the flag changes, so the city stays equal to the old one.
+        state.saveCustomCity(state.cities.last(), custom(flag = "jp.webp"))
+
+        assertEquals(listOf("Zuhause", "Berlin"), state.favorites.map { it.name })
+        assertEquals("jp.webp", state.favorites.first().flag)
+        assertEquals("the list shows it", "jp.webp", state.visibleCities.first().flag)
+        assertEquals("jp.webp", (state.rows[1] as CityRow.Favorite).city.flag)
+        assertEquals("jp.webp", repository.loadFavorites().first().flag)
+        assertEquals("the widget shows the edited city", "jp.webp", repository.loadWidgetCities()[7]!!.flag)
+        assertEquals(
+            listOf(
+                CityRepository.FAVORITES, CityRepository.SELECTED_CITY,
+                CityRepository.CUSTOM_CITIES, CityRepository.WIDGET_CITIES,
+            ),
+            writes,
+        )
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun `a favorite custom city whose country is renamed stays in place`() = runBlocking {
+        val before = custom(country = "Deutschland", timeZone = "Europe/Berlin", flag = "de.webp")
+        val after = custom(country = "Germany", timeZone = "Europe/Berlin", flag = "de.webp")
+        assertNotEquals(before, after)
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveCustomCities(listOf(before))
+        repository.saveFavorites(listOf(tokyo, before, City.Berlin))
+        repository.saveWidgetCity(7, before)
+        val state = open(repository)
+
+        state.saveCustomCity(state.cities.last(), after)
+
+        assertEquals(listOf(tokyo, after, City.Berlin), state.favorites)
+        assertEquals(listOf(tokyo, after, City.Berlin), repository.loadFavorites())
+        assertEquals(listOf(after), repository.loadCustomCities())
+        assertEquals("the widget shows the edited city", after, repository.loadWidgetCities()[7])
+    }
+
+    @Test
+    fun `editing a custom city does not make it a favorite`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveCustomCities(listOf(custom()))
+        val state = open(repository)
+        state.saveCustomCity(state.cities.last(), custom("Home"))
+        assertEquals(listOf(City.Berlin), state.favorites)
+        assertEquals(listOf("Home", "Berlin", "Tokyo"), state.listed())
+    }
+
+    @Test
+    fun `an edited custom city takes the place of an equal favorite`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(custom("One"), custom("Two")))
+        repository.saveFavorites(listOf(custom("Two"), City.Berlin, custom("One")))
+        val state = open(repository)
+        state.saveCustomCity(state.cities.first { it.name == "One" }, custom("Two"))
+        assertEquals("not twice", listOf(City.Berlin, custom("Two")), state.favorites)
+    }
+
+    @Test
+    fun `deleting the selected custom city falls back to Berlin`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveCustomCities(listOf(custom()))
+        repository.saveFavorites(listOf(custom()))
+        repository.saveWidgetCity(7, custom())
+        repository.saveWidgetCity(9, tokyo)
+        val state = open(repository)
+
+        state.deleteCustomCity(state.cities.last())
+
+        assertEquals(listOf("Berlin", "Tokyo"), state.listed())
+        assertEquals(listOf(City.Berlin), state.favorites)
+        assertEquals(emptyList<City>(), repository.loadCustomCities())
+        assertEquals(listOf(City.Berlin), repository.loadFavorites())
+        val widgetCities = repository.loadWidgetCities()
+        assertEquals("widget 7 falls back to the first favorite", mapOf(9 to tokyo), widgetCities)
+    }
+
+    @Test
+    fun `an edited or deleted city takes back the one tapped on the map`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(custom()))
+        val state = open(repository)
+        for (change in listOf<() -> Unit>(
+            { state.saveCustomCity(state.cities.last(), custom("Home")) },
+            { state.deleteCustomCity(state.cities.last()) },
+        )) {
+            state.onMapTap(state.cities.last())
+            takenBack = 0
+            change()
+            assertEquals(1, takenBack)
+            assertNull(state.tappedCity)
+        }
+    }
+
+    // The city of the device's time zone
+
+    private fun openIn(zone: String, favorites: List<City>, country: String? = "DE"): CitiesState {
+        deviceZone = zone
+        val repository = repository(listOf(City.Berlin, tokyo, newYork))
+        runBlocking { repository.saveFavorites(favorites) }
+        return open(repository).also { runBlocking { it.suggestDeviceCity(country) } }
+    }
+
+    @Test
+    fun `the city of the device is suggested and added on request`() {
+        val state = openIn("Europe/Berlin", listOf(tokyo))
+        assertEquals(City.Berlin, state.suggestion)
+        assertTrue("above the favorites", state.rows.first() is CityRow.Suggestion)
+        state.toggleFavorite(state.suggestion!!)
+        assertNull(state.suggestion)
+        assertEquals(CityRow.FavoritesHeading, state.rows.first())
+        assertEquals(listOf(tokyo, City.Berlin), state.favorites)
+    }
+
+    @Test
+    fun `the city suggested is not guessed in another country than the device's`() {
+        assertEquals(newYork, openIn("America/New_York", listOf(City.Berlin), "US").suggestion)
+        assertNull(openIn("Europe/Berlin", listOf(tokyo), "US").suggestion)
+        assertNull(openIn("Europe/Berlin", listOf(tokyo), "").suggestion)
+        assertNull(openIn("Europe/Berlin", listOf(tokyo), null).suggestion)
+    }
+
+    @Test
+    fun `the city suggested changes when the app is opened again after a journey`() = runBlocking {
+        val state = openIn("Europe/Berlin", listOf(City.Berlin))
+        assertNull("it is a favorite", state.suggestion)
+        deviceZone = "Asia/Tokyo"
+        state.suggestDeviceCity("JP")
+        assertEquals(tokyo, state.suggestion)
+        state.suggestDeviceCity("DE")
+        assertNull("no city matches", state.suggestion)
+    }
+
+    @Test
+    fun `the city suggested is gone while it is checked`() {
+        val state = openIn("Europe/Berlin", listOf(tokyo))
+        state.toggleFavorite(City.Berlin)
+        assertNull(state.suggestion)
+        state.toggleFavorite(City.Berlin)
+        assertEquals(City.Berlin, state.suggestion)
+        query = "ber"
+        assertFalse(state.rows.any { it is CityRow.Suggestion })
+    }
+
+    // The real cities
+
+    @Test
+    fun `lists all bundled cities under keys of their own`() {
+        val state = open(repository(LogicData.cities))
+        assertEquals(852, state.visibleCities.size)
+        assertEquals(state.rows.size, state.rows.map { it.key }.toSet().size)
+        query = "york"
+        assertEquals(
+            listOf("Atlanta", "Baltimore", "Boston", "Charlotte", "Columbus"),
+            state.listed().take(5),
+        )
+    }
+}

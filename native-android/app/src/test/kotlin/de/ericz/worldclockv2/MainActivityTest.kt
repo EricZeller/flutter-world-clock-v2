@@ -1,0 +1,119 @@
+package de.ericz.worldclockv2
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.view.WindowManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.FlutterPreferences
+import de.ericz.worldclockv2.data.PrefKeys
+import de.ericz.worldclockv2.testing.favorites
+import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.tokyo
+import de.ericz.worldclockv2.widget.WidgetIntents
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+
+/** The activity with the real services of the app, as the launcher and the home screen widgets start it. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [28, 35])
+class MainActivityTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val stored = context.getSharedPreferences(FlutterPreferences.FILE, Context.MODE_PRIVATE)
+
+    @Before
+    fun storeFavorites() {
+        val edit = stored.edit()
+        for ((key, value) in favorites(tokyo, newYork, index = 1)) {
+            val name = FlutterPreferences.PREFIX + key
+            if (value is Long) edit.putLong(name, value) else edit.putString(name, value as String)
+        }
+        // A server without https is never asked, so the test needs no network.
+        edit.putString(FlutterPreferences.PREFIX + PrefKeys.WTTR_SERVER, "http://wttr.in").commit()
+    }
+
+    private fun start(intent: Intent, test: (ActivityController<MainActivity>) -> Unit) {
+        intent.setClass(context, MainActivity::class.java)
+        Robolectric.buildActivity(MainActivity::class.java, intent).use { test(it.setup()) }
+    }
+
+    private fun tapOnFavorite(index: Int) =
+        Intent(WidgetIntents.LAUNCH_ACTION, WidgetIntents.favoriteUri(index))
+
+    /** The services work in the background, which the clock of the test does not wait for. */
+    private fun waitFor(what: SemanticsMatcher) {
+        repeat(500) {
+            compose.waitForIdle()
+            if (compose.onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) return
+            Thread.sleep(10)
+        }
+        fail("Not shown: ${what.description}")
+    }
+
+    private fun assertPosition(position: Int) = waitFor(hasContentDescription("City $position of 2"))
+
+    @Test
+    fun `paints the system bars itself, or Android would make both black`() =
+        start(Intent(Intent.ACTION_MAIN)) {
+            val drawsBars = WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+            assertEquals(drawsBars, it.get().window.attributes.flags and drawsBars)
+        }
+
+    @Test
+    fun `opens the city shown last`() = start(Intent(Intent.ACTION_MAIN)) { assertPosition(2) }
+
+    @Test
+    fun `a tapped widget opens its city only once`() = start(tapOnFavorite(0)) {
+        assertPosition(1)
+        stored.edit().putLong(FlutterPreferences.PREFIX + CityRepository.CURRENT_INDEX, 1).commit()
+        it.recreate()
+        assertPosition(2)
+    }
+
+    @Test
+    fun `an app opened from the recent ones does not repeat the tap`() =
+        start(tapOnFavorite(0).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)) { assertPosition(2) }
+
+    @Test
+    fun `a widget tapped while the app runs opens its city`() = start(Intent(Intent.ACTION_MAIN)) {
+        assertPosition(2)
+        it.newIntent(tapOnFavorite(0))
+        assertPosition(1)
+    }
+
+    @Test
+    fun `chooses the city of a widget, which is not added without a choice`() {
+        val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
+        start(configure) {
+            waitFor(hasText("City for this widget"))
+            compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(0)
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(it.get()).resultCode)
+        }
+    }
+
+    @Test
+    fun `without the ID of a widget the configuration opens the app`() =
+        start(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)) { assertPosition(2) }
+}

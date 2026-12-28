@@ -3,11 +3,14 @@ package de.ericz.worldclockv2.ui.components
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoundEffect
+import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -46,20 +49,28 @@ import org.robolectric.annotation.GraphicsMode
 class DropdownButtonTest {
     private var selected by mutableStateOf("System")
     private val chosen = mutableListOf<String>()
+    private var sounds = 0
+    private val sound = object : SoundEffect {
+        override fun playClickSound() {
+            sounds++
+        }
+    }
 
     private fun AndroidComposeUiTest<ComponentActivity>.showTile(app: TestApp = TestApp(this)): TestApp {
         setAppContent(app) {
-            ListTile(
-                modifier = Modifier.padding(top = 300.dp),
-                title = { Text("Default theme") },
-                trailing = {
-                    DropdownButton(
-                        selected = selected,
-                        items = listOf("System", "Light", "Dark"),
-                        onSelected = { chosen += it; selected = it },
-                    ) { Text(it) }
-                },
-            )
+            CompositionLocalProvider(LocalSoundEffect provides sound) {
+                ListTile(
+                    modifier = Modifier.padding(top = 300.dp),
+                    title = { Text("Default theme") },
+                    trailing = {
+                        DropdownButton(
+                            selected = selected,
+                            items = listOf("System", "Light", "Dark"),
+                            onSelected = { chosen += it; selected = it },
+                        ) { Text(it) }
+                    },
+                )
+            }
         }
         return app
     }
@@ -79,9 +90,11 @@ class DropdownButtonTest {
         onNodeWithText("Light").assertDoesNotExist()
         button("System").performClick()
         item("Light").assertExists()
+        assertEquals("it opens without a sound", 0, sounds)
 
         item("Dark").performClick()
         assertClosed()
+        assertEquals(1, sounds)
         assertEquals(listOf("Dark"), chosen)
         onNodeWithText("Default theme").assertTextEquals("Default theme", "Dark")
     }

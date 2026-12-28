@@ -24,6 +24,12 @@ from fontTools.ttLib import TTFont
 FROM_FLUTTER = {"arrow_back", "arrow_drop_down", "arrow_drop_up", "check"}
 # Drawn by these widgets of Flutter, if the app uses them.
 BY_WIDGET = {"CheckedPopupMenuItem": "done"}
+# Only on pages that the app cannot open since it has tabs, by the file that shows them.
+UNREACHABLE = {
+    "city_page.dart": {"edit_location_alt_outlined"},
+    "home_menu.dart": {"edit_location_alt"},
+    "location_page.dart": {"arrow_back_ios_new", "map_outlined"},
+}
 SIZE = 24
 
 root = Path(__file__).resolve().parents[2]
@@ -34,7 +40,7 @@ if not (flutter / "packages").is_dir():
 names = set(FROM_FLUTTER)
 for file in (root / "lib").rglob("*.dart"):
     source = file.read_text()
-    names |= set(re.findall(r"\bIcons\.(\w+)", source))
+    names |= set(re.findall(r"\bIcons\.(\w+)", source)) - UNREACHABLE.get(file.name, set())
     names |= {icon for widget, icon in BY_WIDGET.items() if f"{widget}(" in source}
 
 code_points = {

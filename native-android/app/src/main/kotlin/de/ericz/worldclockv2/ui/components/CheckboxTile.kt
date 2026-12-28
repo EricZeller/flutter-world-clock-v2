@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -54,14 +54,15 @@ fun CheckboxTile(
     isCompact: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 24.dp),
 ) {
-    val view = LocalView.current
-    val checkbox = @Composable { Checkbox(value, onChange, Modifier.clearAndSetSemantics {}) }
+    val checkbox = @Composable {
+        // Only the tile makes a sound in Flutter.
+        SoundEffectOnInteraction(enabled = false) {
+            Checkbox(value, onChange, Modifier.clearAndSetSemantics {})
+        }
+    }
     ListTile(
         title = title,
-        modifier = modifier.toggleable(value, role = Role.Checkbox) {
-            view.playClickSound()
-            onChange(it)
-        },
+        modifier = modifier.toggleable(value, role = Role.Checkbox, onValueChange = onChange),
         subtitle = subtitle,
         leading = if (isCheckboxFirst) checkbox else secondary,
         trailing = if (isCheckboxFirst) secondary else checkbox,
@@ -97,7 +98,7 @@ private fun Checkbox(value: Boolean, onChange: (Boolean) -> Unit, modifier: Modi
                 drawCheckbox(
                     progress = (if (value) EaseIn else EaseOut).transform(progress.value),
                     fill = colors.primary,
-                    mark = colors.onPrimary,
+                    mark = if (value) colors.onPrimary else Color.Transparent,
                     border = if (isPressed) colors.onSurface else colors.onSurfaceVariant,
                 )
             },

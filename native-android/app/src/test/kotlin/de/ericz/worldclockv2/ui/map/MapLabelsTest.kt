@@ -1,11 +1,21 @@
 package de.ericz.worldclockv2.ui.map
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
@@ -37,6 +47,83 @@ class MapLabelsTest {
         val plain = layouts().of("New York", isSelected = false)
         assertEquals(46.9f, plain.size.width / 2f, 0.6f)
         assertEquals(13f, plain.size.height / 2f, 0.6f)
+    }
+
+    @Test
+    fun `labels are 11 pixels and medium, those of selected cities 13 and bold`() {
+        val plain = layouts().of("Berlin", isSelected = false).layoutInput.style
+        assertEquals(11.sp to FontWeight.Medium, plain.fontSize to plain.fontWeight)
+        val selected = layouts().of("Berlin", isSelected = true).layoutInput.style
+        assertEquals(13.sp to FontWeight.Bold, selected.fontSize to selected.fontWeight)
+    }
+
+    @Test
+    fun `a label is 8 pixels beside its marker with 5 and 2 pixels around the text`() {
+        val cities = MapCities(listOf(City.Berlin))
+        val layouts = layouts()
+        val painter = MarkerPainter(
+            MapMarkers(cities, selected = listOf(City.Berlin), highlighted = null),
+            MapLabels(cities, City::name, layouts),
+        )
+        val viewer = MapViewer().apply { resize(MapSize(400.0, 800.0), cityPosition(City.Berlin)) }
+        val canvas = LabelCanvas()
+        CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(800f, 1600f)) {
+            with(painter) { drawMarkers(viewer, MarkerColors(Color.Blue, Color.Black, Color.White)) }
+        }
+        val marker = viewer.projection.project(cityPosition(City.Berlin))
+        val x = 2 * (viewer.x + marker.x).toFloat()
+        val y = 2 * (viewer.y + marker.y).toFloat()
+        val label = layouts.of("Berlin", isSelected = true)
+        val bubble = canvas.bubble!!
+        assertEquals(x + 2 * 8, bubble.left, 0.01f)
+        assertEquals(label.size.width + 2 * 10f, bubble.width(), 0.01f)
+        assertEquals(label.size.height + 2 * 4f, bubble.height(), 0.01f)
+        assertEquals("in the middle beside the marker", y, bubble.centerY(), 0.01f)
+        assertEquals("Berlin", canvas.text)
+        assertEquals(bubble.left + 2 * 5, canvas.textLeft, 0.01f)
+        assertEquals(bubble.top + 2 * 2 + label.firstBaseline, canvas.baseline, 0.01f)
+    }
+
+    /** Notes where the bubble of a label and its text are drawn. */
+    private class LabelCanvas : Canvas() {
+        var bubble: RectF? = null
+        var text: String? = null
+        var textLeft = 0f
+        var baseline = 0f
+        private val saved = ArrayDeque<Pair<Float, Float>>()
+        private var origin = 0f to 0f
+
+        /** Everything is in sight, or the text would be left out. */
+        override fun getClipBounds(bounds: Rect): Boolean {
+            bounds.set(-9999, -9999, 9999, 9999)
+            return true
+        }
+
+        override fun save(): Int = saved.size.also { saved += origin }
+
+        override fun restore() {
+            origin = saved.removeLast()
+        }
+
+        override fun translate(dx: Float, dy: Float) {
+            origin = origin.first + dx to origin.second + dy
+        }
+
+        override fun scale(sx: Float, sy: Float) = assertEquals("not zoomed", 1f to 1f, sx to sy)
+
+        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) = Unit
+
+        override fun drawRoundRect(
+            left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint,
+        ) {
+            bubble = RectF(left, top, right, bottom).apply { offset(origin.first, origin.second) }
+        }
+
+        override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+            this.text = text
+            textLeft = origin.first + x
+            baseline = origin.second + y
+        }
     }
 
     @Test

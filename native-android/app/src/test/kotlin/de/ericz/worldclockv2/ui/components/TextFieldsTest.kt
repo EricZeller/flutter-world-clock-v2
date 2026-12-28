@@ -63,14 +63,16 @@ class TextFieldsTest {
     private val teal = Settings(useCustomColor = true, colorIndex = 8, customColor = seedColors[8])
     private val state = TextFieldState()
 
-    private fun AndroidComposeUiTest<ComponentActivity>.showField(width: Dp, field: @Composable (Modifier) -> Unit) =
-        setContent {
-            WorldClockTheme(teal) {
-                Box(Modifier.background(MaterialTheme.colorScheme.surface).padding(top = 20.dp)) {
-                    field(Modifier.width(width).testTag("field"))
-                }
+    private fun AndroidComposeUiTest<ComponentActivity>.showField(
+        width: Dp,
+        field: @Composable (Modifier) -> Unit,
+    ) = setContent {
+        WorldClockTheme(teal) {
+            Box(Modifier.background(MaterialTheme.colorScheme.surface).padding(top = 20.dp)) {
+                field(Modifier.width(width).testTag("field"))
             }
         }
+    }
 
     private fun AndroidComposeUiTest<ComponentActivity>.input() = onNode(hasSetTextAction())
 
@@ -108,7 +110,7 @@ class TextFieldsTest {
         }
         assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
         assertAt(part("Search city"), left = 52.dp, top = 20.dp, bottom = 36.dp)
-        assertAt(onNodeWithContentDescription("Search for city"), left = 0.dp, top = 4.dp, right = 48.dp, bottom = 52.dp)
+        assertAt(onNodeWithContentDescription("Search for city"), 0.dp, 4.dp, 48.dp, 52.dp)
         screenshot("dialogs/field_search")
 
         input().performClick()
@@ -137,7 +139,8 @@ class TextFieldsTest {
         input().performClick()
         assertAt(input(), 0.dp, 0.dp, 232.dp, 92.dp)
         assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 92.dp)
-        assertAt(onNodeWithContentDescription("36 characters remaining"), left = 187.dp, top = 60.dp, right = 216.dp)
+        val counter = onNodeWithContentDescription("36 characters remaining")
+        assertAt(counter, left = 187.dp, top = 60.dp, right = 216.dp)
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "Honolulu"))
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.MaxTextLength, 40))
         screenshot("dialogs/field_name")
@@ -285,7 +288,8 @@ class TextFieldsTest {
         setContent {
             WorldClockTheme(teal) {
                 Box(Modifier.width(IntrinsicSize.Max).testTag("around")) {
-                    AppTextField(state, label = "A label that does not count", hint = "Petropavlovsk-Kamchatsky")
+                    val hint = "Petropavlovsk-Kamchatsky"
+                    AppTextField(state, label = "A label that does not count", hint = hint)
                 }
             }
         }
