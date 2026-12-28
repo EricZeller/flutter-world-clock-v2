@@ -175,6 +175,30 @@ class WidgetSettingsPageTest {
     }
 
     @Test
+    fun `the slider comes to a resting finger, but not to one that scrolls the page`() = uiTest {
+        val app = showPage()
+        slider.performTouchInput { down(Offset(width * 0.25f, centerY)) }
+        mainClock.advanceTimeBy(50)
+        assertEquals(0.8, app.opacity, 0.0)
+        mainClock.advanceTimeBy(100)
+        val resting = app.opacity
+        assertTrue("$resting", resting in 0.25..0.35)
+        assertEquals(0, app.widgets.updates)
+        slider.performTouchInput { up() }
+        waitForIdle()
+        assertEquals("the same place", resting, app.opacity, 0.001)
+        assertEquals(1, app.widgets.updates)
+
+        slider.performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        waitForIdle()
+        assertEquals(resting, app.opacity, 0.001)
+    }
+
+    @Test
     fun `the slider goes from 10 to 100 percent and takes over what screen readers set`() = uiTest {
         val app = showPage(mapOf(PrefKeys.WIDGET_LAYOUT to "compact"))
         slider.performTouchInput { down(center); moveTo(centerLeft); up() }

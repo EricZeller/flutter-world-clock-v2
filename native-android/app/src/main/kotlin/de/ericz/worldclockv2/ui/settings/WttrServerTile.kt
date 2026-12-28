@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,12 @@ private fun SaveButton(onClick: () -> Unit) {
             .size(40.dp)
             .clip(CircleShape)
             .background(colors.primary)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = null,
+                indication = ripple(color = colors.onPrimary),
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
