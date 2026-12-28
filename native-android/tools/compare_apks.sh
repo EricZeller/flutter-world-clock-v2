@@ -404,7 +404,11 @@ fi
 vcs_file=META-INF/version-control-info.textproto
 if unzip -p "$new_apk" "$vcs_file" >"$tmp/vcs" 2>/dev/null; then
   revision=$(sed -n 's/.*revision: *"\([^"]*\)".*/\1/p' "$tmp/vcs")
-  report warn "VCS info" "$vcs_file names ${revision:-no commit}: IzzyOnDroid recommends to keep the file, but it must name the tagged commit"
+  if grep -q NO_SUPPORTED_VCS_FOUND "$tmp/vcs"; then
+    report info "VCS info" "$vcs_file names no commit, as always here: the Gradle project is in a subfolder"
+  else
+    report warn "VCS info" "$vcs_file names ${revision:-no commit}: IzzyOnDroid recommends to keep the file, but it must name the tagged commit"
+  fi
 else
   report ok "VCS info" "no $vcs_file"
 fi
