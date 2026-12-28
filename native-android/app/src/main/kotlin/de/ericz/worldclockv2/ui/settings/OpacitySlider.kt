@@ -39,12 +39,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.ui.components.flutterShadow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-private const val MIN_OPACITY = 0.1
+private const val MIN_OPACITY = Settings.MIN_WIDGET_OPACITY
 private const val MAX_OPACITY = 1.0
 
 /** A finger that has not begun to scroll the page by then is meant for the slider. */

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
@@ -62,14 +61,12 @@ internal object CreateJsonFile : FileContract<String>() {
         .putExtra(Intent.EXTRA_TITLE, input)
 }
 
-/** Which JSON file to open. */
-internal object OpenJsonFile : FileContract<Unit>() {
-    override fun createIntent(context: Context, input: Unit): Intent {
-        // Older versions of Android do not know the type of JSON files, so asking for it would hide all.
-        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension("json") ?: "*/*"
-        return Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(type))
-    }
+/**
+ * Which file to open. Not only JSON files: a backup may have lost its ending, or come from an app that does
+ * not name its type. What is no backup is rejected by its content.
+ */
+internal object OpenFile : FileContract<Unit>() {
+    override fun createIntent(context: Context, input: Unit): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("*/*")
 }

@@ -1,11 +1,9 @@
 package de.ericz.worldclockv2.ui.settings
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
@@ -42,7 +40,6 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.shell.LocalModals
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import java.time.Instant
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -202,6 +199,8 @@ class BackupTilesTest {
         onNodeWithText("Favorites: 1\nCustom cities: 0", substring = true).assertIsDisplayed()
         onNodeWithText("The wttr.in server changes to https://restored.example.org.", substring = true)
             .assertIsDisplayed()
+        onNodeWithText("\n\nCities chosen for single widgets are not part of a backup.", substring = true)
+            .assertIsDisplayed()
         assertEquals(0, restores)
         assertEquals(Settings(), app.container.settings.settings.value)
 
@@ -220,6 +219,10 @@ class BackupTilesTest {
         tap("Import backup")
         answer { choose(file) }
         onNodeWithText("server changes", substring = true).assertDoesNotExist()
+        onNodeWithText(
+            "Favorites: 1\nCustom cities: 0\n\nCities chosen for single widgets are not part of a backup.",
+            substring = true,
+        ).assertIsDisplayed()
         onNodeWithText("Cancel").performClick()
         waitForIdle()
         onNodeWithText("Restore backup?").assertDoesNotExist()
@@ -282,14 +285,12 @@ class BackupTilesTest {
     }
 
     @Test
-    fun `offers only JSON files, or all where Android does not know their type`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        fun types() = OpenJsonFile.createIntent(context, Unit).getStringArrayExtra(Intent.EXTRA_MIME_TYPES)
-        val known = shadowOf(MimeTypeMap.getSingleton())
-        known.clearMappings()
-        assertArrayEquals(arrayOf("*/*"), types())
-        known.addExtensionMimeTypeMapping("json", "application/json")
-        assertArrayEquals(arrayOf("application/json"), types())
+    fun `offers all files, as a backup may have lost its ending`() {
+        val intent = OpenFile.createIntent(ApplicationProvider.getApplicationContext(), Unit)
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertEquals(setOf(Intent.CATEGORY_OPENABLE), intent.categories)
+        assertEquals("*/*", intent.type)
+        assertFalse(intent.hasExtra(Intent.EXTRA_MIME_TYPES))
     }
 
     @Test
