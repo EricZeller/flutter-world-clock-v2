@@ -2,18 +2,9 @@ package de.ericz.worldclockv2.ui.components
 
 import android.view.SoundEffectConstants
 import android.view.View
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalView
 
-/** The sound of a tap, which Flutter's buttons and list tiles make and those of Compose do not. */
+/** The sound of a tap on something that is no `clickable`. Those make it themselves, as in Flutter. */
 fun View.playClickSound() = playSoundEffect(SoundEffectConstants.CLICK)
 
-/** [onClick] with the sound of a tap before it. */
-@Composable
-fun withClickSound(onClick: () -> Unit): () -> Unit {
-    val view = LocalView.current
-    return {
-        view.playClickSound()
-        onClick()
-    }
-}
+@Deprecated("A clickable makes the sound itself, this only doubled it.", ReplaceWith("onClick"))
+fun withClickSound(onClick: () -> Unit): () -> Unit = onClick

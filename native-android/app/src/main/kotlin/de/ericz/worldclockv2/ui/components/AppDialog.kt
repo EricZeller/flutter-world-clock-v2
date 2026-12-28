@@ -49,9 +49,7 @@ import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
     onDismiss = onDismiss,
     title = { Text(title) },
-    actions = {
-        ElevatedButton(onClick = withClickSound(onDismiss), contentPadding = buttonPadding()) { Text("OK") }
-    },
+    actions = { ElevatedButton(onDismiss, contentPadding = buttonPadding()) { Text("OK") } },
     content = if (text.isEmpty()) null else ({ Text(text) }),
     name = title,
 )
