@@ -30,7 +30,7 @@ They are committed. After a change of the source, run from the root of the repos
 
 ## Changing over from Flutter
 
-1. Add `fastlane/metadata/android/<language>/changelogs/42.txt` with at most 500 bytes and the same texts in `distribution/whatsnew`, in all five languages. Mention that weather servers need `https://` now. `tools/check_release.sh origin/main` tells what is missing; the draft of the CI runs it for every pull request.
+1. Add `fastlane/metadata/android/<language>/changelogs/42.txt` with at most 500 bytes and the same texts in `distribution/whatsnew`, in all five languages. Drafts are in [release-notes/](release-notes/); they cover the changes since 1.14.1, so also those of the pull requests 82 to 84, and mention that weather servers need `https://` now. `tools/check_release.sh origin/main` tells what is missing; the draft of the CI runs it for every pull request.
 2. Copy the drafts to `.github/workflows/`. Remove the Android steps of `ci.yml` and the whole `release-apk.yaml`; `release-desktop.yaml` stays, since Linux, macOS and Windows are still built with Flutter.
 3. Decide where the version lives. The native app has its own in `app/build.gradle.kts` (`versionCode`, `versionName`), the desktop apps theirs in `pubspec.yaml`. One release tag for both only works if both name the same version. `tool/check_release.sh` in `ci.yml` asks for release notes for the version code in `pubspec.yaml` as well, so with another version for the desktop apps that step has to go. If a Flutter version is released before the native one, it takes the version code 42 and the native app needs a higher one.
 4. Compare the signed APK with the published one: `tools/compare_apks.sh`.

@@ -1,0 +1,6 @@
+• Reescrita como app nativa de Android: una cuarta parte del tamaño, con las mismas ciudades, ajustes y widgets
+• Nuevo widget con hasta cinco favoritas; al tocar un widget se abre su ciudad
+• Pon un nombre propio a tus favoritas, por ejemplo «Mamá»
+• Avisa cuando la diferencia horaria con una ciudad va a cambiar pronto
+• Salida y puesta del sol también sin conexión
+• Un servidor meteorológico propio necesita ahora una dirección con https://

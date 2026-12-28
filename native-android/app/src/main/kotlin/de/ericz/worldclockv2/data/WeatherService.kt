@@ -112,7 +112,7 @@ class WeatherService(
         } catch (e: WeatherException) {
             throw e
         } catch (e: Exception) {
-            // The connection has the same limit of its own and can be first.
+            // The connection has limits of its own and can be first.
             throw WeatherException(WeatherFailure.Network, "$e", e, isTimeout = e is SocketTimeoutException)
         } ?: throw WeatherException(WeatherFailure.Network, "timeout", isTimeout = true)
         return withContext(io) {

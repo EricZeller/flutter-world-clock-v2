@@ -13,13 +13,16 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -75,6 +78,16 @@ internal fun PageTest.favoriteNames(): List<String> =
     onAllNodes(hasContentDescription("Drag to reorder")).fetchSemanticsNodes()
         .sortedBy { it.boundsInRoot.top }
         .map { it.texts.first() }
+
+/** Gives the favorite [name] a name of the user's own in the dialog for it; an empty one takes it away. */
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.rename(name: String, ownName: String) {
+    onNode(hasText(name) and hasContentDescription("Drag to reorder")).performClick()
+    waitForIdle()
+    onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(ownName)
+    onNode(hasText("OK") and hasClickAction()).performClick()
+    waitForIdle()
+}
 
 /** The entry of [name] in the list of all cities. */
 @OptIn(ExperimentalTestApi::class)

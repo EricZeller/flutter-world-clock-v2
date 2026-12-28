@@ -4,13 +4,12 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -19,11 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -65,7 +67,9 @@ fun AppShell(
     onShowWidgetCity: (City) -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.onInactive() }
-    BackHandler(enabled = state.selected != Tab.Clocks) { state.select(Tab.Clocks) }
+    // While a page is above the tabs, back closes that page.
+    val isUncovered = LocalPageActive.current
+    BackHandler(enabled = isUncovered && state.selected != Tab.Clocks) { state.select(Tab.Clocks) }
 
     val focusManager = LocalFocusManager.current
     LaunchedEffect(state.selected) { focusManager.clearFocus() }
@@ -115,10 +119,12 @@ internal fun appTabs(): List<TabItem> = listOf(
 )
 
 /** The pages behind the floating bar, which is gone while the keyboard is open. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BarLayout(bar: @Composable () -> Unit, pages: @Composable () -> Unit) {
-    val isKeyboardOpen = WindowInsets.isImeVisible
+    // Not whether it is visible: one that floats takes no room.
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val isKeyboardOpen by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
     val screen = WindowInsets.safeDrawing
     SubcomposeLayout { constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -205,6 +206,7 @@ private fun OverviewButton(isOverview: Boolean, onClick: () -> Unit) = AppIconBu
 )
 
 /** The list of the favorites with the shown one beside it. */
+@NonSkippableComposable // See City.label.
 @Composable
 private fun SplitView(
     favorites: List<City>,
@@ -247,6 +249,7 @@ private fun SplitView(
 }
 
 /** One page per favorite, or the overview in front of them. */
+@NonSkippableComposable // See City.label.
 @Composable
 private fun SingleView(
     favorites: List<City>,

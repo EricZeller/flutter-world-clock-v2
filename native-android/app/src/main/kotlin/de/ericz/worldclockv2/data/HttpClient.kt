@@ -32,7 +32,9 @@ class UrlConnectionClient(private val timeoutMillis: Int = WeatherService.TIMEOU
         connection.setRequestProperty("User-Agent", USER_AGENT)
         // Whoever waits is freed by canceling; these end the thread as well,
         // should the connection not notice that.
-        connection.connectTimeout = timeoutMillis
+        // Android tries the addresses of a server one after another, so a
+        // second one needs a part of the time.
+        connection.connectTimeout = timeoutMillis / 2
         connection.readTimeout = timeoutMillis
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { io.execute(connection::disconnect) }

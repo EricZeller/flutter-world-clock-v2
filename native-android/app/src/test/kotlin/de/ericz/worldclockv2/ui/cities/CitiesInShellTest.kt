@@ -37,6 +37,7 @@ import de.ericz.worldclockv2.ui.WorldClockApp
 import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
 import de.ericz.worldclockv2.ui.shell.AppShell
 import de.ericz.worldclockv2.ui.shell.ShellState
+import de.ericz.worldclockv2.ui.shell.countShown
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -83,6 +84,27 @@ class CitiesInShellTest {
         waitForIdle()
         assertTrue(isFavorite("City 05"))
         assertEquals(before, cityTile("City 05").top().value, 0.5f)
+    }
+
+    /** The clocks stay composed meanwhile, and to them it is the same city whatever it is called. */
+    @Test
+    fun `beside the rail a new name is shown everywhere at once and goes again`() = uiTest(Screen.Tablet) {
+        showShell(TestApp(this))
+        assertEquals("in the overview and beside it", 2, countShown("Berlin"))
+        openCities()
+        rename("Berlin", "Oma")
+        assertEquals(listOf("Oma"), favoriteNames())
+        assertEquals(listOf("Oma", "Tokyo"), listedNames())
+        openTab("Clocks")
+        assertEquals(2, countShown("Oma"))
+        assertEquals(0, countShown("Berlin"))
+
+        openCities()
+        rename("Oma", "")
+        assertEquals(listOf("Berlin", "Tokyo"), listedNames())
+        openTab("Clocks")
+        assertEquals(2, countShown("Berlin"))
+        assertEquals(0, countShown("Oma"))
     }
 
     @Test

@@ -31,6 +31,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.BackupService
 import de.ericz.worldclockv2.data.WeatherRequest
@@ -182,6 +183,15 @@ class AppShellTest {
 
         app.insets = keyboard(0)
         waitForIdle()
+        tab("Cities").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a keyboard that floats takes no room from the bar`() = uiTest {
+        val app = TestApp(this)
+        app.insets = WindowInsetsCompat.Builder().setVisible(WindowInsetsCompat.Type.ime(), true).build()
+        startShell(app)
+        openTab("Cities")
         tab("Cities").assertIsDisplayed()
     }
 

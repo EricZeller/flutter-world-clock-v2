@@ -125,8 +125,14 @@ class SettingsStore(
         setString(PrefKeys.WTTR_SERVER, value)
     }
 
-    fun setWidgetOpacity(value: Double) = change({ copy(widgetOpacity = value) }) {
-        setDouble(PrefKeys.WIDGET_OPACITY, value)
+    private var opacityWrite: Job? = null
+
+    /** A slider sets it many times a second; only what is still valid when its turn comes is stored. */
+    fun setWidgetOpacity(value: Double): Job {
+        opacityWrite?.cancel()
+        val write = change({ copy(widgetOpacity = value) }) { setDouble(PrefKeys.WIDGET_OPACITY, value) }
+        opacityWrite = write
+        return write
     }
 
     fun setWidgetLayout(value: WidgetLayout) = change({ copy(widgetLayout = value) }) {

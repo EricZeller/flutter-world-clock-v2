@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Shows [page] above [base]. Unlike a navigation library it keeps [base] with
@@ -48,6 +50,7 @@ fun <T : Any> PageHost(
     val state = remember { SeekableTransitionState<T?>(null) }
     val transition = rememberTransition(state, label = "page")
     val currentPage by rememberUpdatedState(page)
+    val scope = rememberCoroutineScope()
     // Still drawn while it leaves.
     var drawn by remember { mutableStateOf(page) }
 
@@ -61,7 +64,8 @@ fun <T : Any> PageHost(
             progress.collect { event -> state.seekTo(event.progress, targetState = null) }
             onBack()
         } catch (e: CancellationException) {
-            state.animateTo(currentPage)
+            // This coroutine has ended with the gesture.
+            scope.launch { state.animateTo(currentPage) }
             throw e
         }
     }

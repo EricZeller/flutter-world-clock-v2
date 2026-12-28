@@ -67,10 +67,14 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - If a backup is saved under a name that exists, Android itself numbers the new file; in the Flutter app the file dialog plugin did.
 - Before Android 10 the import offers all files, because Android does not know the type of JSON there.
 - The home screen widgets are updated as soon as their data are written, the Flutter app waits 100 ms. When the theme changes they are updated once with the final colors, in the Flutter app with every frame of the 200 ms fade.
+- Closing the quick settings counts as a return to the app, so a lost connection is tried again at once. While a sheet, dialog or menu is open, the native app notices that only when it is closed, the Flutter app at once.
 - Pull to refresh asks the server when the finger is lifted, the Flutter app 150 ms later.
 - The search also lower-cases the capitals of scripts that Unicode got after version 5.1, such as Cherokee. A search text of nothing but a byte order mark or a next line character finds nothing; for Dart it is blank and lists all cities.
 - A backup, a cached report or an answer whose JSON is nested deeper than a few hundred levels counts as broken; Dart reads it. No real file is nested like that.
 - The plugin of the Flutter app refuses to store a text that starts with one of its marks for doubles, lists and big integers; the native app stores it, and it counts as missing when it is read. The app has no such text to store.
+
+- On Android 7 to 14 in landscape the window counts as wider than in the Flutter app, which did not reach behind a cutout there, nor behind a navigation bar at the side before Android 10. Phones whose width is just below 600 or 840 dp without that part show the rail or the list beside the city, as every phone does from Android 15 on.
+- A mouse over a button shows no tooltip. A tap on an open tooltip does nothing; in the Flutter app it closes it and reaches what is below.
 
 ### Screen readers
 
@@ -84,6 +88,8 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - A word that is longer than its line starts on a line of its own, as everywhere on Android; Flutter starts it behind the word before. This needs a narrow phone with very large fonts. Titles of list tiles and names of cities break after a hyphen, as in the Flutter app; in other texts, such as the German sort menu with large letters, a word with a hyphen moves to the next line as a whole.
 - On a screen 320 dp wide with a text scale of 1.3, the French "Aujourd'hui" in the forecast takes two lines instead of three.
 - What is pressed has the grey of the splash of the Flutter app, which lays a second grey over it while the finger stays; in the light theme that is about 8 of 255 darker. Holding the switch of a setting highlights the whole tile only in the Flutter app. On the rail the wave in the primary color stays as long as the finger, in the Flutter app 0.6 seconds.
+- Before Android 12 the end of a list glows, as everywhere on those versions; the Flutter app stretches it on all.
+- Before Android 15 the menus for theme and color are laid out without the navigation bar and a cutout at the side: in landscape beside a cutout they open a little too far to the left (calculated, not seen).
 - The indicator of pull to refresh is that of Material for Compose with the colors and the movement of Flutter: 40 instead of 41 dp, and its arrow is drawn a little differently.
 
 ## App start, theme and colors

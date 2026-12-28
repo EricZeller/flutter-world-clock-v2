@@ -11,10 +11,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,7 +35,8 @@ fun WidgetSettingsPage(onBack: () -> Unit) {
     val store = container.settings
     val settings = currentSettings()
     // Like the widgets, the preview shows the first favorite.
-    val city by produceState(City.Berlin, container) { value = container.cities.loadFavorites().first() }
+    var city by remember { mutableStateOf(City.Berlin, referentialEqualityPolicy()) }
+    LaunchedEffect(container) { city = container.cities.loadFavorites().first() }
     val scroll = rememberScrollState()
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
     fun updateWidgets() {

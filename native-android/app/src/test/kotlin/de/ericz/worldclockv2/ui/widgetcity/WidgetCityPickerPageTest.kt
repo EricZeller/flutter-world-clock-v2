@@ -41,6 +41,7 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.widget.WidgetColors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -151,7 +152,12 @@ class WidgetCityPickerPageTest {
         val wttr = FakeWttr().apply { hold = CompletableDeferred() }
         val app = TestApp(this, wttr = wttr)
         val widget = app.widgets.place()
+        // The app itself waits for the server as well, as it was opened just before.
+        val before = app.container.homeWidgetSync.sync(
+            activity!!.resources, City::name, WidgetColors(background = 0, primary = 0, secondary = 0),
+        )
         showPicker(app, widget)
+        assertTrue(before.isActive)
         mainClock.autoAdvance = false
         onNodeWithText("Tokyo").performClick()
         mainClock.advanceTimeBy(200)
