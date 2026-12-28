@@ -33,6 +33,9 @@ class SettingsProvider extends ChangeNotifier {
   static const defaultWttrServer = 'https://wttr.in';
   static const defaultColorIndex = 4; // indigo
 
+  /// Below this the widgets could not be seen.
+  static const minWidgetOpacity = 0.1;
+
   // Stored values of the theme mode, kept for compatibility with older versions.
   static const _themeModeNames = {
     ThemeMode.system: 'System',
@@ -88,37 +91,43 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedThemeMode = prefs.getString(PrefKeys.themeMode);
+    // A value of another type is left out rather than keeping the app from
+    // starting.
+    T? read<T>(String key) => switch (prefs.get(key)) {
+          final T value => value,
+          _ => null,
+        };
+    final storedThemeMode = read<String>(PrefKeys.themeMode);
     _themeMode = _themeModeNames.entries
         .firstWhere(
           (entry) => entry.value == storedThemeMode,
           orElse: () => const MapEntry(ThemeMode.system, 'System'),
         )
         .key;
-    _use24hr = prefs.getBool(PrefKeys.use24hr) ?? true;
-    _showSeconds = prefs.getBool(PrefKeys.showSeconds) ?? true;
-    _showSecondsLocal = prefs.getBool(PrefKeys.showSecondsLocal) ?? false;
-    _showMoreInfo = prefs.getBool(PrefKeys.showMoreInfo) ?? true;
-    _showSunTimes = prefs.getBool(PrefKeys.showSunTimes) ?? true;
-    _showMoonPhase = prefs.getBool(PrefKeys.showMoonPhase) ?? true;
-    _showTimeDiff = prefs.getBool(PrefKeys.showTimeDiff) ?? true;
-    _showCalendarWeek = prefs.getBool(PrefKeys.showCalendarWeek) ?? true;
-    _showUtcOffset = prefs.getBool(PrefKeys.showUtcOffset) ?? false;
-    _showIanaZone = prefs.getBool(PrefKeys.showIanaZone) ?? false;
-    _showDayOfYear = prefs.getBool(PrefKeys.showDayOfYear) ?? false;
-    _showCoordinates = prefs.getBool(PrefKeys.showCoordinates) ?? false;
-    _useFahrenheit = prefs.getBool(PrefKeys.useFahrenheit) ?? false;
-    _useCustomColor = prefs.getBool(PrefKeys.useCustomColor) ?? false;
+    _use24hr = read<bool>(PrefKeys.use24hr) ?? true;
+    _showSeconds = read<bool>(PrefKeys.showSeconds) ?? true;
+    _showSecondsLocal = read<bool>(PrefKeys.showSecondsLocal) ?? false;
+    _showMoreInfo = read<bool>(PrefKeys.showMoreInfo) ?? true;
+    _showSunTimes = read<bool>(PrefKeys.showSunTimes) ?? true;
+    _showMoonPhase = read<bool>(PrefKeys.showMoonPhase) ?? true;
+    _showTimeDiff = read<bool>(PrefKeys.showTimeDiff) ?? true;
+    _showCalendarWeek = read<bool>(PrefKeys.showCalendarWeek) ?? true;
+    _showUtcOffset = read<bool>(PrefKeys.showUtcOffset) ?? false;
+    _showIanaZone = read<bool>(PrefKeys.showIanaZone) ?? false;
+    _showDayOfYear = read<bool>(PrefKeys.showDayOfYear) ?? false;
+    _showCoordinates = read<bool>(PrefKeys.showCoordinates) ?? false;
+    _useFahrenheit = read<bool>(PrefKeys.useFahrenheit) ?? false;
+    _useCustomColor = read<bool>(PrefKeys.useCustomColor) ?? false;
     _customColor =
-        Color(prefs.getInt(PrefKeys.customColor) ?? Colors.indigo.toARGB32());
-    final colorIndex = prefs.getInt(PrefKeys.colorIndex) ?? defaultColorIndex;
+        Color(read<int>(PrefKeys.customColor) ?? Colors.indigo.toARGB32());
+    final colorIndex = read<int>(PrefKeys.colorIndex) ?? defaultColorIndex;
     _colorIndex = colorIndex >= 0 && colorIndex < materialColors.length
         ? colorIndex
         : defaultColorIndex;
-    _wttrServer = prefs.getString(PrefKeys.wttrServer) ?? defaultWttrServer;
-    _widgetOpacity = prefs.getDouble(PrefKeys.widgetOpacity) ?? 0.8;
-    _widgetLayout = prefs.getString(PrefKeys.widgetLayout) ?? 'detailed';
-    _homeOverview = prefs.getBool(PrefKeys.homeOverview) ?? false;
+    _wttrServer = read<String>(PrefKeys.wttrServer) ?? defaultWttrServer;
+    _widgetOpacity = read<double>(PrefKeys.widgetOpacity) ?? 0.8;
+    _widgetLayout = read<String>(PrefKeys.widgetLayout) ?? 'detailed';
+    _homeOverview = read<bool>(PrefKeys.homeOverview) ?? false;
     notifyListeners();
   }
 

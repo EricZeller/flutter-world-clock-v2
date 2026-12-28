@@ -20,11 +20,21 @@ class WeatherReport {
     required this.current,
     required this.days,
     required this.fetchedAt,
+    this.place,
   });
 
   final CurrentWeather current;
   final List<DailyForecast> days;
   final DateTime fetchedAt;
+
+  /// The place wttr.in found, such as `Steinrode, Thuringen`; `null` if it
+  /// or an older cache did not tell.
+  final String? place;
+
+  /// Whether the report is younger than [age] at [now]. One from the future
+  /// is not: the clock was set back since.
+  bool isYoungerThan(Duration age, DateTime now) =>
+      isWithin(age, since: fetchedAt, now: now);
 
   /// The days from the one of [cityNow] (the city's wall-clock time from
   /// `wallClockIn`) on. The first day of [days] may be over: after midnight,
@@ -55,9 +65,9 @@ class WeatherReport {
     ].where((slot) => slot.time.isAfter(earliest)).take(count).toList();
   }
 
-  /// One-line summary like `☀️ Sunny +18°C`, also used by the home widget.
-  String summary({required bool fahrenheit}) => _summary(current.symbol,
-      current.description, current.temperature(fahrenheit), fahrenheit);
+  /// One-line summary like `☀️ Sunny +18°C`, at [night] with the moon.
+  String summary({required bool fahrenheit, required bool night}) =>
+      current.summary(fahrenheit: fahrenheit, night: night);
 
   /// [lang] selects the translated descriptions requested via `&lang=`.
   factory WeatherReport.fromWttr(
@@ -76,10 +86,22 @@ class WeatherReport {
       current: CurrentWeather.fromWttr(current, lang, location: location),
       days: [
         for (final day in json['weather'] as List? ?? const [])
-          DailyForecast.fromWttr(day, lang, location: location),
+          DailyForecast.fromWttr(day, lang),
       ],
       fetchedAt: fetchedAt,
+      place: _place(area),
     );
+  }
+
+  static String? _place(Object? area) {
+    if (area is! Map) return null;
+    final names = [
+      for (final key in ['areaName', 'region'])
+        if (area[key] case [{'value': final String name}, ...]
+            when name.trim().isNotEmpty)
+          name.trim(),
+    ];
+    return names.isEmpty ? null : names.toSet().join(', ');
   }
 
   factory WeatherReport.fromJson(Map<String, dynamic> json) {
@@ -88,16 +110,19 @@ class WeatherReport {
       current: current,
       days: [
         for (final day in json['days'] as List)
-          DailyForecast.fromJson(day, location: current.location),
+          DailyForecast.fromJson(day),
       ],
-      fetchedAt: DateTime.parse(json['fetchedAt']),
+      // Older versions stored the time of the device without its offset.
+      fetchedAt: DateTime.parse(json['fetchedAt']).toLocal(),
+      place: json['place'],
     );
   }
 
   Map<String, dynamic> toJson() => {
         'current': current.toJson(),
         'days': days.map((day) => day.toJson()).toList(),
-        'fetchedAt': fetchedAt.toIso8601String(),
+        'fetchedAt': fetchedAt.toUtc().toIso8601String(),
+        if (place != null) 'place': place,
       };
 }
 
@@ -129,18 +154,15 @@ class CurrentWeather {
   /// `null` when wttr.in or an older cache did not send it.
   final int? uvIndex;
 
-  /// Where wttr.in found the weather; tells whether it is night there.
+  /// Where wttr.in found the weather.
   final LatLng? location;
 
-  /// Symbol for right now; a clear sky shows the moon after sunset.
-  String get symbol => symbolAt(DateTime.now());
-
-  String symbolAt(DateTime time) {
-    final location = this.location;
-    return weatherSymbol(code,
-        night: location != null && isNightAt(location, time));
-  }
+  /// At [night] a clear sky shows the moon.
+  String symbol({required bool night}) => weatherSymbol(code, night: night);
   int temperature(bool fahrenheit) => fahrenheit ? tempF : tempC;
+  /// See [WeatherReport.summary].
+  String summary({required bool fahrenheit, required bool night}) => _summary(
+      symbol(night: night), description, temperature(fahrenheit), fahrenheit);
   int feelsLike(bool fahrenheit) => fahrenheit ? feelsLikeF : feelsLikeC;
 
   factory CurrentWeather.fromWttr(Map<String, dynamic> json, String? lang,
@@ -149,8 +171,8 @@ class CurrentWeather {
         location: location,
         code: _int(json['weatherCode']),
         description: _description(json, lang),
-        tempC: _int(json['temp_C']),
-        tempF: _int(json['temp_F']),
+        tempC: _required(json, 'temp_C'),
+        tempF: _required(json, 'temp_F'),
         feelsLikeC: _int(json['FeelsLikeC']),
         feelsLikeF: _int(json['FeelsLikeF']),
         humidity: _int(json['humidity']),
@@ -201,8 +223,6 @@ class DailyForecast {
     required this.maxC,
     required this.minF,
     required this.maxF,
-    required this.sunrise,
-    required this.sunset,
     required this.hours,
     this.uvIndex,
     this.moonPhase,
@@ -216,10 +236,6 @@ class DailyForecast {
   final int minF;
   final int maxF;
 
-  /// Local times as sent by wttr.in, e.g. `07:11 AM` or `No sunrise`; empty
-  /// if there is none.
-  final String sunrise;
-  final String sunset;
   final List<HourlyForecast> hours;
 
   /// The day's highest UV index. Like the moon, `null` when wttr.in or an
@@ -246,19 +262,14 @@ class DailyForecast {
   int _highest(int Function(HourlyForecast hour) chance) => hours.fold(
       0, (highest, hour) => chance(hour) > highest ? chance(hour) : highest);
 
-  factory DailyForecast.fromWttr(Map<String, dynamic> json, String? lang,
-      {LatLng? location}) {
+  factory DailyForecast.fromWttr(Map<String, dynamic> json, String? lang) {
     final astronomy = (json['astronomy'] as List?)?.firstOrNull ?? const {};
-    final (sunrise, sunset) =
-        _sunTimes(astronomy['sunrise'], astronomy['sunset']);
     return DailyForecast(
       date: DateTime.parse(json['date']),
       minC: _int(json['mintempC']),
       maxC: _int(json['maxtempC']),
       minF: _int(json['mintempF']),
       maxF: _int(json['maxtempF']),
-      sunrise: sunrise,
-      sunset: sunset,
       hours: [
         for (final hour in json['hourly'] as List? ?? const [])
           HourlyForecast.fromWttr(hour, lang),
@@ -266,66 +277,23 @@ class DailyForecast {
       uvIndex: _nonNegative(json['uvIndex']),
       moonPhase: MoonPhase.fromWttr(astronomy['moon_phase']),
       moonIllumination: _nonNegative(astronomy['moon_illumination']),
-    ).._markNight(location);
+    );
   }
 
-  factory DailyForecast.fromJson(Map<String, dynamic> json,
-      {LatLng? location}) {
-    final (sunrise, sunset) = _sunTimes(json['sunrise'], json['sunset']);
+  factory DailyForecast.fromJson(Map<String, dynamic> json) {
     return DailyForecast(
       date: DateTime.parse(json['date']),
       minC: json['minC'],
       maxC: json['maxC'],
       minF: json['minF'],
       maxF: json['maxF'],
-      sunrise: sunrise,
-      sunset: sunset,
       hours: [
         for (final hour in json['hours'] as List) HourlyForecast.fromJson(hour),
       ],
       uvIndex: json['uvIndex'],
       moonPhase: MoonPhase.values.asNameMap()[json['moonPhase']],
       moonIllumination: json['moonIllumination'],
-    ).._markNight(location);
-  }
-
-  /// Where the sun does not rise or set, wttr.in sends midnight for both.
-  static (String, String) _sunTimes(Object? sunrise, Object? sunset) =>
-      sunrise == sunset ? ('', '') : ('${sunrise ?? ''}', '${sunset ?? ''}');
-
-  /// Marks the hours before sunrise and after sunset of this day.
-  ///
-  /// The hours, sunrise and sunset are all wall-clock times of the city, so
-  /// they are compared as they are; wttr.in does not tell the UTC offset.
-  void _markNight(LatLng? location) {
-    final sunrise = _minutesOfDay(this.sunrise);
-    final sunset = _minutesOfDay(this.sunset);
-    final bool Function(int minutes) isNight;
-    if (sunrise != null && sunset != null) {
-      isNight = sunset < sunrise
-          // Near the midnight sun the sun sets shortly after midnight and
-          // rises again soon after.
-          ? (minutes) => minutes >= sunset && minutes < sunrise
-          : (minutes) => minutes < sunrise || minutes >= sunset;
-    } else if (sunrise != null) {
-      // The sun rises and stays up past midnight, e.g. when the midnight
-      // sun begins.
-      isNight = (minutes) => minutes < sunrise;
-    } else if (sunset != null) {
-      // The sun, up since the day before, sets and rises after midnight.
-      isNight = (minutes) => minutes >= sunset;
-    } else {
-      // Polar day or night: the sun stays above or below the horizon all
-      // day. It is polar day when the sun is over the same half of the
-      // world as [location]. Without a location every hour stays day.
-      if (location == null) return;
-      final sun = subsolarPoint(DateTime.utc(date.year, date.month, date.day));
-      final polarNight = sun.latitude * location.latitude < 0;
-      isNight = (_) => polarNight;
-    }
-    for (final hour in hours) {
-      hour.isNight = isNight(hour.hour * 60);
-    }
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -334,8 +302,6 @@ class DailyForecast {
         'maxC': maxC,
         'minF': minF,
         'maxF': maxF,
-        'sunrise': sunrise,
-        'sunset': sunset,
         'hours': hours.map((hour) => hour.toJson()).toList(),
         'uvIndex': uvIndex,
         'moonPhase': moonPhase?.name,
@@ -387,7 +353,7 @@ enum UvRisk {
 }
 
 class HourlyForecast {
-  HourlyForecast({
+  const HourlyForecast({
     required this.hour,
     required this.code,
     required this.description,
@@ -406,15 +372,12 @@ class HourlyForecast {
   final int chanceOfRain;
   final int chanceOfSnow;
 
-  /// Set by the day from its sunrise and sunset.
-  bool isNight = false;
-
-  String get symbol => weatherSymbol(code, night: isNight);
+  String symbol({required bool night}) => weatherSymbol(code, night: night);
   int temperature(bool fahrenheit) => fahrenheit ? tempF : tempC;
 
   /// Like [WeatherReport.summary].
-  String summary({required bool fahrenheit}) =>
-      _summary(symbol, description, temperature(fahrenheit), fahrenheit);
+  String summary({required bool fahrenheit, required bool night}) => _summary(
+      symbol(night: night), description, temperature(fahrenheit), fahrenheit);
 
   factory HourlyForecast.fromWttr(Map<String, dynamic> json, String? lang) =>
       HourlyForecast(
@@ -450,28 +413,31 @@ class HourlyForecast {
       };
 }
 
-int _int(Object? value) => _intOrNull(value) ?? 0;
+int _int(Object? value) => _rounded(value) ?? 0;
 
-int? _intOrNull(Object? value) => int.tryParse('${value ?? ''}'.trim());
+int? _rounded(Object? value) {
+  final number = num.tryParse('${value ?? ''}'.trim());
+  return number == null || !number.isFinite ? null : number.round();
+}
+
+/// A missing temperature must not be shown as zero degrees.
+int _required(Map<String, dynamic> json, String key) =>
+    _rounded(json[key]) ??
+    (throw FormatException('No $key in the answer of the server'));
 
 /// `null` for a missing or negative value, e.g. a broken UV index.
 int? _nonNegative(Object? value) {
-  final number = _intOrNull(value);
+  final number = int.tryParse('${value ?? ''}'.trim());
   return number == null || number < 0 ? null : number;
 }
 
 /// Prefers the translation (`lang_de`, ...) and falls back to English.
 String _description(Map<String, dynamic> json, String? lang) {
-  final translated = lang == null ? null : json['lang_$lang'] as List?;
-  final values = translated ?? json['weatherDesc'] as List? ?? const [];
-  final value = values.isEmpty ? '' : '${values.first['value'] ?? ''}';
-  return value.trim();
-}
-
-/// Minutes since midnight of a wttr.in time like `07:11 AM`, or `null`.
-int? _minutesOfDay(String raw) {
-  final match = RegExp(r'^(\d{1,2}):(\d{2}) ([AP]M)$').firstMatch(raw.trim());
-  if (match == null) return null;
-  final hour = int.parse(match.group(1)!) % 12 + (match.group(3) == 'PM' ? 12 : 0);
-  return hour * 60 + int.parse(match.group(2)!);
+  for (final key in [if (lang != null) 'lang_$lang', 'weatherDesc']) {
+    if (json[key] case [{'value': final Object value}, ...]
+        when '$value'.trim().isNotEmpty) {
+      return '$value'.trim();
+    }
+  }
+  return '';
 }

@@ -18,6 +18,8 @@ jobs:
         shell: bash
 
     strategy:
+      # The files of the others are still released if one system fails.
+      fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-latest]
     steps:

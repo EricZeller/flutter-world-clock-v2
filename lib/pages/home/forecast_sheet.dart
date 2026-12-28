@@ -57,6 +57,13 @@ class ForecastSheet extends StatelessWidget {
     final moonPhase = today?.moonPhase;
     final days = report.upcomingDays(cityNow);
     final hours = report.upcomingHours(cityNow);
+    // By the sun of the sun times below; wttr.in has old time zones for some
+    // cities.
+    bool isNight(DateTime wallClock) => isNightIn(
+          city,
+          instantIn(city.timeZone, wallClock),
+          weatherLocation: current.location,
+        );
     final wind = fahrenheit
         ? '${current.windMph} mph'
         : '${current.windKmph} km/h';
@@ -75,10 +82,17 @@ class ForecastSheet extends StatelessWidget {
               color: colorScheme.onSurface,
             ),
           ),
+          if (city.isCustom && report.place != null)
+            Text(
+              l10n.weatherFor(report.place!),
+              style: textTheme.bodySmall
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Text(current.symbol, style: const TextStyle(fontSize: 48)),
+              Text(current.symbol(night: isNight(cityNow)),
+                  style: const TextStyle(fontSize: 48)),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -144,8 +158,11 @@ class ForecastSheet extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: hours.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) =>
-                    _HourTile(slot: hours[index], use24hr: settings.use24hr),
+                itemBuilder: (context, index) => _HourTile(
+                  slot: hours[index],
+                  isNight: isNight(hours[index].time),
+                  use24hr: settings.use24hr,
+                ),
               ),
             ),
           ],
@@ -160,7 +177,13 @@ class ForecastSheet extends StatelessWidget {
               child: Column(
                 children: [
                   for (final day in days)
-                    _DayTile(day: day, cityToday: cityNow),
+                    _DayTile(
+                      day: day,
+                      cityToday: cityNow,
+                      // At midday, for which its symbol stands.
+                      isNight: isNight(DateTime.utc(
+                          day.date.year, day.date.month, day.date.day, 12)),
+                    ),
                 ],
               ),
             ),
@@ -192,9 +215,14 @@ class ForecastSheet extends StatelessWidget {
 }
 
 class _HourTile extends StatelessWidget {
-  const _HourTile({required this.slot, required this.use24hr});
+  const _HourTile({
+    required this.slot,
+    required this.isNight,
+    required this.use24hr,
+  });
 
   final HourlySlot slot;
+  final bool isNight;
   final bool use24hr;
 
   @override
@@ -219,7 +247,8 @@ class _HourTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(time, style: textTheme.labelMedium),
-            Text(forecast.symbol, style: const TextStyle(fontSize: 24)),
+            Text(forecast.symbol(night: isNight),
+                style: const TextStyle(fontSize: 24)),
             Text('${forecast.temperature(fahrenheit)}°',
                 style: textTheme.titleMedium?.copyWith(
                     color: colorScheme.onPrimaryContainer,
@@ -236,10 +265,15 @@ class _HourTile extends StatelessWidget {
 }
 
 class _DayTile extends StatelessWidget {
-  const _DayTile({required this.day, required this.cityToday});
+  const _DayTile({
+    required this.day,
+    required this.cityToday,
+    required this.isNight,
+  });
 
   final DailyForecast day;
   final DateTime cityToday;
+  final bool isNight;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +288,7 @@ class _DayTile extends StatelessWidget {
     final representative = day.representative;
 
     return ListTile(
-      leading: Text(representative?.symbol ?? '✨',
+      leading: Text(representative?.symbol(night: isNight) ?? '✨',
           style: const TextStyle(fontSize: 28)),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: representative == null

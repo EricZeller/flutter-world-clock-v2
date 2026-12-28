@@ -301,6 +301,67 @@ void main() {
     }
   });
 
+  Map<String, Object?> withData(Map<String, Object?> data) => {
+        'format': AppBackup.formatId,
+        'schemaVersion': 1,
+        'data': data,
+      };
+  final isInvalid = throwsA(isA<BackupException>()
+      .having((e) => e.error, 'error', BackupError.invalidFormat));
+
+  test('rejects endless names and lists', () {
+    final endless = 'x' * 1000;
+    for (final city in [
+      {...City.berlin.toJson(), 'name': endless},
+      {...City.berlin.toJson(), 'name': ' '},
+      {...City.berlin.toJson(), 'label': endless},
+      {...City.berlin.toJson(), 'label': 7},
+    ]) {
+      expect(() => AppBackup.fromJson(withData({'favorites': [city]})),
+          isInvalid);
+    }
+    expect(
+        () => AppBackup.fromJson(withData({
+              'favorites': List.filled(20000, City.berlin.toJson()),
+            })),
+        isInvalid);
+  });
+
+  test('a blank name of the user is none', () {
+    final backup = AppBackup.fromJson(withData({
+      'favorites': [
+        {...City.berlin.toJson(), 'label': ' '},
+      ],
+    }));
+
+    expect(backup.favorites.single.label, isNull);
+  });
+
+  test('only custom cities become custom cities', () {
+    final custom =
+        City.fromJson({...City.berlin.toJson(), 'isCustom': true});
+    final backup = AppBackup.fromJson(withData({
+      'favorites': [City.berlin.toJson()],
+      'customCities': [City.berlin.toJson(), custom.toJson()],
+    }));
+
+    expect(backup.customCities, [custom]);
+  });
+
+  test('opens the same city although doubles before it are dropped', () {
+    final cities = [
+      for (final name in ['A', 'A', 'B', 'C'])
+        {...City.berlin.toJson(), 'name': name},
+    ];
+    for (final (index, name) in ['A', 'A', 'B', 'C'].indexed) {
+      final backup = AppBackup.fromJson(
+          withData({'favorites': cities, 'currentCityIndex': index}));
+
+      expect(backup.favorites, hasLength(3));
+      expect(backup.favorites[backup.currentCityIndex].name, name);
+    }
+  });
+
   test('rejects flag paths with path traversal or separators', () {
     for (final badFlag in ['../secret.webp', 'sub/de.webp', r'sub\de.webp']) {
       expect(

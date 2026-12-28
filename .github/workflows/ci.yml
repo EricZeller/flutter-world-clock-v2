@@ -53,6 +53,13 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      # A release that forgets one of these is only refused once it is public.
+      - name: Check version and release notes
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin main
+          tool/check_release.sh "$(git show FETCH_HEAD:pubspec.yaml | sed -n 's/^version: *//p')"
+
       - name: Analyze
         run: flutter analyze
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/city_sun.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
@@ -66,10 +68,15 @@ void main() {
 
     await sync(tester);
 
-    expect(jsonDecode(widget.current['favorites'] as String), [
-      {'name': 'Mama', 'timeZone': 'Asia/Tokyo'},
-      {'name': 'Berlin', 'timeZone': 'Europe/Berlin'},
-      for (final zone in zones.take(3)) {'name': zone, 'timeZone': zone},
+    final rows = jsonDecode(widget.current['favorites'] as String) as List;
+    expect([for (final row in rows) (row['name'], row['timeZone'])], [
+      ('Mama', 'Asia/Tokyo'),
+      ('Berlin', 'Europe/Berlin'),
+      for (final zone in zones.take(3)) (zone, zone),
+    ]);
+    expect(rows.first['id'], tokyo.id);
+    expect(rows.first['offsets']['changes'], [
+      [0, 9 * 60]
     ]);
     expect(widget.updated.toSet(),
         {'WorldClockWidgetProvider', 'WorldClockListWidgetProvider'});
@@ -96,8 +103,8 @@ void main() {
 
     await sync(tester);
 
-    expect(widget.valuesOf('city_7'), [null]);
-    expect(widget.valuesOf('timeZone_7'), [null]);
+    expect(widget.valuesOf('city_7').toSet(), {null});
+    expect(widget.valuesOf('timeZone_7').toSet(), {null});
     expect(widget.current['city'], 'Berlin');
   });
 
@@ -114,18 +121,124 @@ void main() {
     await sync(tester, weather: FakeWttr(offline: true).service);
 
     final parts = widget.weatherParts();
-    DateTime from(int index) =>
-        DateTime.fromMillisecondsSinceEpoch(parts[index]['from'], isUtc: true);
-    expect(from(0), fetchedAt);
-    expect(from(1), fetchedAt.add(const Duration(hours: 1, minutes: 30)),
-        reason: 'the forecast for 15:00 counts from 13:30');
-    for (var i = 2; i < parts.length; i++) {
-      expect(from(i).difference(from(i - 1)), const Duration(hours: 3));
+    final hours = [
+      for (final part in parts)
+        DateTime.fromMillisecondsSinceEpoch(part['from'], isUtc: true),
+    ];
+    // The forecast for 15:00 counts from 13:30 and so on, until that for
+    // 21:00 the day after tomorrow. The sun adds some of its own.
+    final afternoon = fetchedAt.add(const Duration(hours: 1, minutes: 30));
+    expect(hours.first, fetchedAt);
+    expect(hours, containsAllInOrder([
+      for (var i = 0; i < 3 + 2 * 8; i++)
+        afternoon.add(Duration(hours: 3 * i)),
+    ]));
+    expect(hours.last, afternoon.add(const Duration(hours: 3 * 18)));
+  });
+
+  testWidgets('the symbol in the forecast changes with the sun',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'useFahrenheit': true});
+    final widget = HomeWidgetRecorder.install();
+    final nairobi = City.fromJson({
+      ...tokyo.toJson(),
+      'name': 'Nairobi',
+      'timeZone': 'Africa/Nairobi',
+      'latitude': -1.28,
+      'longitude': 36.82,
+    });
+    await CityRepository().saveFavorites([nairobi]);
+    // The third day of the answer has a clear sky all night and morning.
+    final json = jsonDecode(wttrBerlinFixture) as Map<String, dynamic>;
+    json['weather'] = [json['weather'][2]];
+    final today = wallClockIn('Europe/Berlin');
+    final midnight =
+        instantIn('Africa/Nairobi', DateTime.utc(today.year, today.month, today.day));
+    await FakeWttr(body: jsonEncode(json), clock: () => midnight)
+        .service
+        .refresh(server: 'https://wttr.in', zone: 'Tokyo');
+
+    await sync(tester, weather: FakeWttr(offline: true).service);
+
+    final sun = citySunTimes(nairobi, now: midnight)!;
+    for (final part in widget.weatherParts()) {
+      final from = DateTime.fromMillisecondsSinceEpoch(part['from']);
+      if (!'☀️🌙'.contains(part['icon'])) continue;
+      final isDay = !from.isBefore(sun.sunrise!) && from.isBefore(sun.sunset!);
+      expect(part['icon'], isDay ? '☀️' : '🌙', reason: '$from');
+      expect(part['text'], startsWith(part['icon']));
     }
-    expect(parts, hasLength(1 + 3 + 2 * 8),
-        reason: 'now, 15, 18 and 21 o\'clock, and the next two days');
-    expect(parts[12]['icon'], '🌙', reason: 'clear at midnight');
-    expect(parts[12]['text'], '🌙 Clear +15°C');
+    expect(widget.weatherParts().map((part) => part['from']),
+        contains(sun.sunrise!.millisecondsSinceEpoch));
+    // 15 °C at midnight, 14 °C at three.
+    expect(widget.weatherParts()[1]['temperature'], '57°');
+  });
+
+  testWidgets('an edited favorite does not wait for the server',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install()..installedWidgetIds = [7];
+    final repository = CityRepository();
+    await repository.saveFavorites([City.berlin, tokyo]);
+    await repository.saveWidgetCity(7, City.berlin);
+    final wttr = FakeWttr()..hold = Completer();
+    await sync(tester, weather: wttr.service);
+    expect(widget.current['city'], 'Berlin');
+    expect(widget.weather(), ('🛰️', '', 'Loading...'));
+
+    await repository.saveFavorites([tokyo.withLabel('Mama')]);
+    await repository.saveWidgetCity(7, tokyo.withLabel('Ex'));
+    await tester.tap(find.text('sync'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(widget.current['city'], 'Mama');
+    expect(widget.current['city_7'], 'Mama',
+        reason: 'the name of the favorite, not an older one');
+    expect(widget.current['favorites'], contains('"name":"Mama"'));
+
+    wttr.hold!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    expect(widget.current['city'], 'Mama');
+    expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
+    expect(widget.weather(7), ('☁️', '20°', '☁️ Cloudy +20°C'));
+    expect(widget.valuesOf('city'), isNot(containsAllInOrder(['Mama', 'Berlin'])),
+        reason: 'the first sync does not bring back what it began with');
+  });
+
+  testWidgets('of many syncs only the last one is written', (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    await sync(tester);
+    final before = widget.updated.length;
+
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(find.text('sync'));
+    }
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(widget.updated.length - before, lessThanOrEqualTo(4),
+        reason: 'the one that was running and the last, for both kinds');
+  });
+
+  testWidgets('tells the widgets when the clocks of a city change',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    await sync(tester);
+
+    final offsets = jsonDecode(widget.current['offsets'] as String) as Map;
+    final now = DateTime.now();
+    expect(offsets['until'], greaterThan(now.millisecondsSinceEpoch));
+    final changes = offsets['changes'] as List;
+    expect(changes.first,
+        [0, utcOffsetOf('Europe/Berlin', now: now).inMinutes]);
+    expect(changes.skip(1), hasLength(4));
+    for (final [at as int, minutes as int] in changes.skip(1)) {
+      final change = DateTime.fromMillisecondsSinceEpoch(at);
+      expect(utcOffsetOf('Europe/Berlin', now: change).inMinutes, minutes);
+      expect(
+          utcOffsetOf('Europe/Berlin',
+                  now: change.subtract(const Duration(minutes: 1)))
+              .inMinutes,
+          180 - minutes);
+    }
   });
 
   testWidgets('removed widgets are forgotten', (tester) async {
@@ -137,7 +250,7 @@ void main() {
     await sync(tester);
 
     expect(await repository.loadWidgetCities(), {7: tokyo});
-    expect(widget.valuesOf('city_9'), [null]);
+    expect(widget.valuesOf('city_9').toSet(), {null});
   });
 
   testWidgets('keeps all widget cities when the installed widgets are unknown',
@@ -158,6 +271,6 @@ void main() {
 
     await sync(tester, weather: FakeWttr(offline: true).service);
 
-    expect(widget.weather(7), ('🛜', '', '🛜 Connection error'));
+    expect(widget.weather(7), ('📡', '', 'Connection error'));
   });
 }

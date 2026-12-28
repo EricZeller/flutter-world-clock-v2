@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,7 @@ import '../helpers/time_zones.dart';
 
 /// A tap on a home screen widget opens its city.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(initializeAppTimeZones);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -36,6 +38,7 @@ void main() {
   );
   late CityRepository cities;
   late FakeWttr wttr;
+  late HomeWidgetRecorder widget;
   late StreamController<City> taps;
 
   /// Starts the app with Berlin and Tokyo as favorites.
@@ -43,7 +46,7 @@ void main() {
     tester.view.physicalSize = const Size(480, 840);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    HomeWidgetRecorder.install();
+    widget = HomeWidgetRecorder.install();
     cities = FakeCityRepository([City.berlin, tokyo, newYork]);
     wttr = FakeWttr();
     taps = StreamController.broadcast();
@@ -124,6 +127,9 @@ void main() {
     expect(find.byType(WidgetCityPage), findsOneWidget);
     expect(shownCity(tester), newYork);
     expect(await cities.loadFavorites(), [City.berlin, tokyo]);
+    expect(widget.methods.where((method) => method == 'updateWidget').length,
+        greaterThan(2),
+        reason: 'its weather goes to its widget as well');
 
     await tapWidget(tester, newYork);
     expect(find.byType(WidgetCityPage), findsOneWidget);
@@ -158,6 +164,55 @@ void main() {
     expect(find.text('https://wttr.example.org'), findsOneWidget);
   });
 
+  testWidgets('closes a menu and the last question about the server',
+      (tester) async {
+    await startApp(tester);
+    await openTab(tester, 'Cities');
+    await tester.tap(find.byTooltip('Sort the list'));
+    await tester.pumpAndSettle();
+    await tapWidget(tester, tokyo);
+    expect(shownCity(tester), tokyo);
+
+    await openTab(tester, 'Settings');
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'https://wttr.example.org');
+    for (var i = 0; i < 3; i++) {
+      await tapWidget(tester, City.berlin);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    }
+  });
+
+  test('reaches the app through the plugin', () async {
+    final cities = FakeCityRepository([City.berlin, tokyo, newYork]);
+    await cities.saveFavorites([City.berlin, tokyo]);
+    await cities.saveWidgetCity(42, newYork);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('home_widget');
+    const events = EventChannel('home_widget/updates');
+    String? launchedBy = 'worldclock://widget/42';
+    messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'initiallyLaunchedFromHomeWidget'
+            ? launchedBy
+            : null);
+    messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(onListen: (_, sink) {
+          sink.success('worldclock://widget/42');
+          sink.success('worldclock://widget/7');
+          sink.endOfStream();
+        }));
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    addTearDown(() => messenger.setMockStreamHandler(events, null));
+
+    expect(await HomeWidgetService.launchCity(cities), newYork);
+    launchedBy = null;
+    expect(await HomeWidgetService.launchCity(cities), isNull);
+    expect(await HomeWidgetService.tappedCities(cities).toList(),
+        [newYork, City.berlin]);
+  });
+
   test('finds the city of the widget', () async {
     final cities = FakeCityRepository([City.berlin, tokyo, newYork]);
     await cities.saveFavorites([tokyo, City.berlin]);
@@ -169,8 +224,11 @@ void main() {
     expect(await cityOf('worldclock://widget/7'), tokyo,
         reason: 'a widget without its own city shows the first favorite');
     expect(await cityOf(''), tokyo);
-    expect(await cityOf('worldclock://favorite/1'), City.berlin);
-    expect(await cityOf('worldclock://favorite/9'), tokyo,
+    Future<City> cityOfRow(City city) => cityOf(
+        '${Uri(scheme: 'worldclock', host: 'city', queryParameters: {'id': city.id})}');
+    expect(await cityOfRow(City.berlin), City.berlin);
+    expect(await cityOfRow(newYork), newYork,
         reason: 'the list is older than the favorites');
+    expect(await cityOf('worldclock://city?id='), tokyo);
   });
 }

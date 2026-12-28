@@ -84,7 +84,7 @@ class LandPainter extends CustomPainter {
                 cosSun *
                 (cells.cosLongitudes[i] * cosSunLon +
                     cells.sinLongitudes[i] * sinSunLon);
-        final daylight = elevation > 0
+        final daylight = elevation > dayLimit
             ? Daylight.day
             : elevation > twilightLimit
                 ? Daylight.twilight
@@ -220,7 +220,7 @@ class MarkerPainter extends CustomPainter {
       final point = projection.project(cityPosition(city));
       _paintMarker(canvas, point, city, isSelected);
       if (isLabelVisible(city, isSelected: isSelected, scale: scale)) {
-        _paintLabel(canvas, point, nameOf(city), isSelected);
+        _paintLabel(canvas, size, point, nameOf(city), isSelected);
       }
     }
   }
@@ -264,7 +264,13 @@ class MarkerPainter extends CustomPainter {
   /// matter.
   static final _labels = <String, TextPainter>{};
 
-  void _paintLabel(Canvas canvas, Offset point, String name, bool isSelected) {
+  void _paintLabel(
+    Canvas canvas,
+    Size size,
+    Offset point,
+    String name,
+    bool isSelected,
+  ) {
     if (_labels.length > 4000) _labels.clear();
     final label = _labels.putIfAbsent(
       '$isSelected|${labelColor.toARGB32()}|$name',
@@ -284,12 +290,19 @@ class MarkerPainter extends CustomPainter {
     );
 
     const padding = EdgeInsets.symmetric(horizontal: 5, vertical: 2);
-    final topLeft = Offset(8, -label.height / 2 - padding.top);
+    final width = label.width + padding.horizontal;
+    // To the left of the marker where the map ends on its right, as in New
+    // Zealand and Fiji.
+    final fits = point.dx + (8 + width) / scale <= size.width;
+    final topLeft = Offset(
+      fits ? 8 : -8 - width,
+      -label.height / 2 - padding.top,
+    );
     final bubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(
         topLeft.dx,
         topLeft.dy,
-        label.width + padding.horizontal,
+        width,
         label.height + padding.vertical,
       ),
       const Radius.circular(6),

@@ -30,6 +30,15 @@ struct City: Decodable, Hashable, Sendable {
         return CountryNames.byLanguage[language]?[code] ?? country
     }
 
+    /// The name in the widget's language, like the app shows it: "München" in
+    /// German.
+    var localizedName: String {
+        guard let code = flag?.split(separator: ".").first?.lowercased(),
+              let language = Bundle.main.preferredLocalizations.first
+        else { return name }
+        return CityNames.byLanguage[language]?["\(name)|\(code)"] ?? name
+    }
+
     /// All cities, sorted by name.
     static let all: [City] = {
         guard let url = Bundle.main.url(forResource: "cities", withExtension: "json"),
@@ -38,7 +47,7 @@ struct City: Decodable, Hashable, Sendable {
               !cities.isEmpty
         else { return [berlin] }
         return cities.sorted {
-            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending
         }
     }()
 

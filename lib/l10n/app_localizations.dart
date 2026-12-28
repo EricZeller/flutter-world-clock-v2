@@ -140,28 +140,22 @@ abstract class AppLocalizations {
   /// **'Local time: {time}'**
   String localTime(String time);
 
-  /// No description provided for @loading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading...'**
-  String get loading;
-
   /// No description provided for @weatherLoading.
   ///
   /// In en, this message translates to:
-  /// **'🛰️ Loading...'**
+  /// **'Loading...'**
   String get weatherLoading;
 
   /// No description provided for @connectionError.
   ///
   /// In en, this message translates to:
-  /// **'🛜 Connection error'**
+  /// **'Connection error'**
   String get connectionError;
 
   /// No description provided for @apiError.
   ///
   /// In en, this message translates to:
-  /// **'🛜 Couldn\'t connect to API'**
+  /// **'Weather unavailable'**
   String get apiError;
 
   /// No description provided for @searchCity.
@@ -506,6 +500,12 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
+  /// No description provided for @linkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open {url}'**
+  String linkFailed(String url);
+
   /// No description provided for @editCustomCity.
   ///
   /// In en, this message translates to:
@@ -667,6 +667,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chance of rain'**
   String get chanceOfRain;
+
+  /// No description provided for @weatherFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather for {place}'**
+  String weatherFor(String place);
 
   /// No description provided for @chanceOfSnow.
   ///
@@ -943,6 +949,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The wttr.in server changes to {server}.'**
   String backupImportServer(String server);
+
+  /// No description provided for @backupImportWidgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities chosen for single widgets are not part of a backup.'**
+  String get backupImportWidgets;
 
   /// No description provided for @backupRestoreAction.
   ///
