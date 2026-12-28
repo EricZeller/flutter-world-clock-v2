@@ -63,19 +63,24 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
                 )
             )
         }
-        scheduleNextChange(context, appWidgetManager, rows)
+        scheduleNextChange(context, appWidgetManager, rows, now)
     }
 
     /** Has the widgets updated again when the clocks of one of the [rows] change next. */
-    private fun scheduleNextChange(context: Context, appWidgetManager: AppWidgetManager, rows: List<Row>) {
+    private fun scheduleNextChange(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        rows: List<Row>,
+        now: Instant
+    ) {
         val zones = TimeZones.of(context.assets)
-        val next = rows.mapNotNull { zones.nextClockChange(it.timeZone, Instant.now()) }.minOrNull()
+        val next = rows.mapNotNull { zones.nextClockChange(it.timeZone, now) }.minOrNull()
         scheduleUpdate(context, appWidgetManager, next)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        scheduleNextChange(context, AppWidgetManager.getInstance(context), rows(context))
+        scheduleNextChange(context, AppWidgetManager.getInstance(context), rows(context), Instant.now())
     }
 
     /** The last widget was removed. */

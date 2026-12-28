@@ -65,14 +65,14 @@ object WidgetPreferences {
     }
 
     fun SharedPreferences.widgetOpacity(): Float {
-        val default = 0.8f
-        return when (val value = all[OPACITY]) {
+        val stored = when (val value = all[OPACITY]) {
             is Float -> value
             is Long -> value.toFloat()
             is Int -> value.toFloat()
-            is String -> value.toFloatOrNull()?.takeUnless { it.isNaN() } ?: default
-            else -> default
-        }.coerceIn(Settings.MIN_WIDGET_OPACITY.toFloat(), 1f)
+            is String -> value.toFloatOrNull()
+            else -> null
+        }
+        return (stored?.takeUnless { it.isNaN() } ?: 0.8f).coerceIn(Settings.MIN_WIDGET_OPACITY.toFloat(), 1f)
     }
 
     fun SharedPreferences.use24Hour(): Boolean = when (val value = all[USE_24_HOUR]) {

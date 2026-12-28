@@ -258,7 +258,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
     fun `reads the opacity in every form it was stored in`() {
         for ((stored, alpha) in listOf(
             "0.35" to 89, "1.0" to 255, "0.0004" to 26, "0.0" to 26, "7" to 255, "half" to 204, "" to 204, "NaN" to 204,
-            0.5f to 128, 1 to 255, 0L to 26, true to 204, null to 204,
+            0.5f to 128, Float.NaN to 204, 1 to 255, 0L to 26, true to 204, null to 204,
             // A double as older versions of the plugin stored it.
             java.lang.Double.doubleToRawLongBits(0.5) to 255,
         )) {
