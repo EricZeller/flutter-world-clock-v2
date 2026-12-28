@@ -56,7 +56,7 @@ fun CityPage(
         snapshotFlow { scrollState.value }.collect { currentOnScrolledUnder(it > 0) }
     }
     RefreshableColumn(onRefresh = weather::refresh, modifier = modifier, scrollState = scrollState) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(if (isLowWindow()) 0.dp else 40.dp))
         CityClock(city)
         Spacer(Modifier.height(12.dp))
         WeatherSection(

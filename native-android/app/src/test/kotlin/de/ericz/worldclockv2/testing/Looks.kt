@@ -82,6 +82,16 @@ class Picture(private val context: Context, private val bitmap: Bitmap) {
 
     fun colorAt(x: Dp, y: Dp) = Color(bitmap.getPixel(x.toPixels(), y.toPixels()))
 
+    /** How many pixels are not the same in two areas of the same size. */
+    fun differentPixels(one: DpRect, other: DpRect): Int {
+        val (dx, dy) = other.left.toPixels() - one.left.toPixels() to other.top.toPixels() - one.top.toPixels()
+        return (one.left.toPixels() until one.right.toPixels()).sumOf { x ->
+            (one.top.toPixels() until one.bottom.toPixels()).count { y ->
+                !isClose(bitmap.getPixel(x, y), bitmap.getPixel(x + dx, y + dy))
+            }
+        }
+    }
+
     fun assertColor(expected: Color, x: Dp, y: Dp) {
         val (actual, wanted) = colorAt(x, y).toArgb() to expected.toArgb()
         assertTrue("%08x at $x, $y, not %08x".format(actual, wanted), isClose(wanted, actual))
@@ -161,16 +171,13 @@ class Picture(private val context: Context, private val bitmap: Bitmap) {
 
         val icons = listOf(
             R.drawable.ic_ac_unit_rounded,
-            R.drawable.ic_air_rounded,
             R.drawable.ic_cloud_off_rounded,
             R.drawable.ic_expand_more_rounded,
             R.drawable.ic_more_time_rounded,
             R.drawable.ic_nights_stay_rounded,
             R.drawable.ic_open_in_new,
-            R.drawable.ic_thermostat_rounded,
             R.drawable.ic_umbrella_rounded,
             R.drawable.ic_update_rounded,
-            R.drawable.ic_water_drop_outlined,
             R.drawable.ic_wb_sunny_rounded,
             R.drawable.ic_wb_twilight_rounded,
         )

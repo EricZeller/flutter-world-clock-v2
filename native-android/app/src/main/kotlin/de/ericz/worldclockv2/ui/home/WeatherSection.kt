@@ -1,7 +1,11 @@
 package de.ericz.worldclockv2.ui.home
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -95,37 +99,42 @@ private fun WeatherLine(text: String, hasFailed: Boolean, onClick: (() -> Unit)?
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val showForecast = stringResource(R.string.show_forecast)
     val haptics = rememberHaptics()
+    val touches = remember { MutableInteractionSource() }
     var line = Modifier.padding(horizontal = 16.dp)
     if (onClick != null) {
-        line = line.clip(CircleShape).clickable(onClickLabel = showForecast, role = Role.Button) {
+        line = line.clickable(touches, indication = null, onClickLabel = showForecast, role = Role.Button) {
             haptics.lightImpact()
             onClick()
         }
     }
-    Row(line.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (hasFailed) {
-            Icon(
-                painterResource(R.drawable.ic_cloud_off_rounded),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = color,
+    Box(line) {
+        // Only the wave has round ends. They would cut off the first and the last line of a longer text.
+        Spacer(Modifier.matchParentSize().clip(CircleShape).indication(touches, LocalIndication.current))
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hasFailed) {
+                Icon(
+                    painterResource(R.drawable.ic_cloud_off_rounded),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = color,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text,
+                modifier = Modifier.weight(1f, fill = false),
+                color = color,
+                textAlign = TextAlign.Center,
+                style = bodyText(20f),
             )
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            text,
-            modifier = Modifier.weight(1f, fill = false),
-            color = color,
-            textAlign = TextAlign.Center,
-            style = bodyText(20f),
-        )
-        if (onClick != null) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                painterResource(R.drawable.ic_expand_more_rounded),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            if (onClick != null) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    painterResource(R.drawable.ic_expand_more_rounded),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }

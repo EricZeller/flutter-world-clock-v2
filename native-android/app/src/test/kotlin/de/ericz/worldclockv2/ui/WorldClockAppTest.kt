@@ -1,9 +1,12 @@
 package de.ericz.worldclockv2.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -242,6 +245,7 @@ class WorldClockAppTest {
             activity!!.recreate()
             startApp()
             tab(label).assertIsDisplayed()
+            onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertTextEquals(label)
         }
     }
 

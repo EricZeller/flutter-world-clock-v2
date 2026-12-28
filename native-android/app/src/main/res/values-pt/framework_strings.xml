@@ -11,10 +11,4 @@
     <string name="reorder_up">Mover para cima</string>
     <string name="reorder_down">Mover para baixo</string>
     <string name="reorder_to_end">Mover para o final</string>
-    <string name="no_characters_remaining">0 caracteres restantes</string>
-    <plurals name="characters_remaining">
-        <item quantity="one">%1$s caractere restante</item>
-        <item quantity="many">%1$s caracteres restantes</item>
-        <item quantity="other">%1$s caracteres restantes</item>
-    </plurals>
 </resources>

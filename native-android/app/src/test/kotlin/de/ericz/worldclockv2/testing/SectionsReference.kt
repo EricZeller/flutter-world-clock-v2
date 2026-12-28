@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.unit.IntRect
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import java.time.Instant
@@ -47,17 +48,20 @@ class SectionsReference(name: String) {
     /** On the clocks: Berlin with its weather, or another city without any. */
     val city: City by lazy { values["city"]?.let { LogicData.city(it.jsonPrimitive.content) } ?: berlin }
 
-    /** From where to where the page of the city reaches on the screen. */
-    val page: Pair<Int, Int> get() {
-        val (left, right) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
-        return left to right
+    /** Where on the screen the page of the city is, without what the dots or a bar cover at its end. */
+    val page: IntRect get() {
+        val (left, right, bottom) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
+        return IntRect(left, 0, right, bottom)
     }
 
     /** When the picture was taken, on the clocks of Berlin and of the device. */
     val time: Instant =
         Instant.parse("2026-12-28T${values["time"]?.jsonPrimitive?.content ?: "07:33:00"}+01:00")
 
-    fun elements(page: String): List<Element> = values[page]?.jsonArray.orEmpty().map { element ->
+    /** Whether there is a picture of this page scrolled down. */
+    fun has(page: String): Boolean = page in values
+
+    fun elements(page: String): List<Element> = values.getValue(page).jsonArray.map { element ->
         val (left, top, right, bottom) = element.jsonArray.take(4).map { it.jsonPrimitive.int }
         Element(element.jsonArray[4].jsonPrimitive.content, left, top, right, bottom)
     }

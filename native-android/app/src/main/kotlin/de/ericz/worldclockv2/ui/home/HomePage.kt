@@ -220,7 +220,7 @@ private fun SplitView(
         FavoritesOverview(
             cities = favorites,
             onSelected = onSelected,
-            modifier = Modifier.width(340.dp),
+            modifier = Modifier.width(400.dp),
             selectedIndex = index,
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             onScrolledUnder = onScrolledUnder,
@@ -308,7 +308,7 @@ private fun SingleView(
                 count = favorites.size,
                 index = state.index,
                 onSelected = onDotTapped,
-                modifier = Modifier.padding(top = 12.dp, bottom = bottomInset + 16.dp),
+                modifier = Modifier.padding(bottom = bottomInset + 2.dp),
             )
         }
     }

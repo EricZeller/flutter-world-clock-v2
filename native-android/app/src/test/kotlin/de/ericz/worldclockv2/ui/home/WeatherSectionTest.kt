@@ -6,9 +6,12 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -61,6 +65,8 @@ import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.testing.withDeviceZone
+import de.ericz.worldclockv2.ui.theme.bodyText
+import de.ericz.worldclockv2.ui.theme.color.onAndroid
 import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.json.Json
@@ -381,6 +387,41 @@ class WeatherSectionTest {
         }
         pictures.forEach { it.assertColor(colors.primaryContainer, corner - 1.dp, corner - 1.dp) }
         assertTrue(pictures.any { it.colorAt(corner + 2.dp, corner + 2.dp) != colors.primaryContainer })
+    }
+
+    /** The weather above the same text by itself, with the font size of the smallest screen and the largest letters. */
+    @Test
+    fun `the round ends of the wave do not cut off a text of several lines`() {
+        val descriptions = listOf(
+            "Moderate or heavy rain with thunder",
+            "Light rain at times and some thunder",
+            "Heavy snow and thunder nearby",
+        )
+        // Before Android 14 the largest font enlarges the big texts more.
+        for (version in listOf(33, 35)) for (description in descriptions) onAndroid(version) {
+            uiTest(Screen.Narrow, fontScale = 2f) {
+                val weather = "☁️ $description +20°C"
+                val answer = JsonObject(mapOf("value" to JsonPrimitive(description)))
+                val report = report { withCurrent("weatherDesc" to JsonArray(listOf(answer))) }
+                setAppContent(TestApp(this, preferences = mapOf("spMoreInfo" to false))) {
+                    colors = MaterialTheme.colorScheme
+                    Column(Modifier.testTag("page").background(colors.primaryContainer)) {
+                        WeatherSection(City.Berlin, report, failure = null, isLoading = false, onClick = {})
+                        Text(
+                            weather,
+                            Modifier.testTag("alone").width((288 - 2 * 16 - 6 - 24).dp),
+                            color = colors.onPrimaryContainer,
+                            textAlign = TextAlign.Center,
+                            style = bodyText(20f),
+                        )
+                    }
+                }
+                val alone = onNodeWithTag("alone").getBoundsInRoot()
+                val shown = onAllNodesWithText(weather, useUnmergedTree = true).onFirst().getBoundsInRoot()
+                val picture = picture("sections/looks-weather-long-$version", onNodeWithTag("page"))
+                assertEquals("Android $version: $description", 0, picture.differentPixels(shown, alone))
+            }
+        }
     }
 
     @Test

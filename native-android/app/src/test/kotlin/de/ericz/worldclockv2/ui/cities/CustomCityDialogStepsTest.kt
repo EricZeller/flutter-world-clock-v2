@@ -3,8 +3,6 @@ package de.ericz.worldclockv2.ui.cities
 import android.view.KeyEvent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -37,44 +35,30 @@ import org.robolectric.annotation.GraphicsMode
 class CustomCityDialogStepsTest {
     private val reference = LogicReference.load("dialogs_steps")
     private var language by mutableStateOf("en")
-    private var editing by mutableStateOf<City?>(null)
-    private var round by mutableIntStateOf(0)
+    private var editing: City? = null
 
     @Test
-    fun `a new city is entered as in the Flutter app`() = uiTest {
-        showDialog()
-        for (steps in reference.list("adding")) {
-            restart()
-            replay(steps)
-        }
+    fun `a new city is entered as in the Flutter app`() {
+        for (steps in reference.list("adding")) replay(steps, city = null)
     }
 
     @Test
-    fun `a city of an older version is edited as in the Flutter app`() = uiTest {
-        showDialog()
+    fun `a city of an older version is edited as in the Flutter app`() {
         for ((trace, steps) in reference.map("editing")) {
             val (country, flag, timeZone) = trace.substringBefore(':').split('|')
-            restart(custom(country, flag, timeZone))
-            replay(steps)
+            replay(steps, custom(country, flag, timeZone))
         }
     }
 
-    private fun PageTest.showDialog() = setAppContent(TestApp(this)) {
-        CompositionLocalProvider(LocalPlaceNames provides LogicData.placeNames(language)) {
-            key(round) {
-                CustomCityDialog(LogicData.cities, allCountryZones, editing, onSave = {}, onDismiss = {})
-            }
-        }
-    }
-
-    private fun PageTest.restart(city: City? = null) {
+    private fun replay(steps: JsonElement, city: City?) = uiTest {
         language = "en"
         editing = city
-        round++
+        setAppContent(TestApp(this)) {
+            CompositionLocalProvider(LocalPlaceNames provides LogicData.placeNames(language)) {
+                CustomCityDialog(LogicData.cities, allCountryZones, city, onSave = {}, onDismiss = {})
+            }
+        }
         waitForIdle()
-    }
-
-    private fun PageTest.replay(steps: JsonElement) {
         val done = mutableListOf<String>()
         for (step in DialogStep.all(steps)) {
             does(step.action)
@@ -130,8 +114,10 @@ class CustomCityDialogStepsTest {
         typedText(DialogField.Country),
         typedText(DialogField.TimeZone),
         listOf(errorOf(DialogField.Country) != null, errorOf(DialogField.TimeZone) != null),
-        SemanticsProperties.Disabled !in onNodeWithText("Add").fetchSemanticsNode().config,
+        SemanticsProperties.Disabled !in saveButton().fetchSemanticsNode().config,
     )
+
+    private fun PageTest.saveButton() = onNodeWithText(if (editing == null) "Add" else "Save")
 
     private fun PageTest.assertMenu(case: String, step: DialogStep) {
         assertEquals("the menu $case", 1, onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().size)

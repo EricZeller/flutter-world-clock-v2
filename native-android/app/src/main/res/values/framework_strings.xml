@@ -11,9 +11,4 @@
     <string name="reorder_up">Move up</string>
     <string name="reorder_down">Move down</string>
     <string name="reorder_to_end">Move to the end</string>
-    <string name="no_characters_remaining">No characters remaining</string>
-    <plurals name="characters_remaining">
-        <item quantity="one">%1$s character remaining</item>
-        <item quantity="other">%1$s characters remaining</item>
-    </plurals>
 </resources>

@@ -167,7 +167,7 @@ class TextFieldsTest {
     }
 
     @Test
-    fun `the texts below an outlined field share its width`() = uiTest {
+    fun `the text below an outlined field has its width`() = uiTest {
         state.edit { append("Mama") }
         showField(232.dp) { modifier ->
             AppTextField(
@@ -180,10 +180,8 @@ class TextFieldsTest {
             )
         }
         input().performClick()
-        assertAt(input(), 0.dp, 0.dp, 232.dp, 92.dp)
-        assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 92.dp)
-        val counter = onNodeWithContentDescription("36 characters remaining")
-        assertAt(counter, left = 187.dp, top = 60.dp, right = 216.dp)
+        assertAt(input(), 0.dp, 0.dp, 232.dp, 76.dp)
+        assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 76.dp)
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "Honolulu"))
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.MaxTextLength, 40))
         screenshot("dialogs/field_name")
@@ -255,8 +253,6 @@ class TextFieldsTest {
         showField(232.dp) { AppTextField(state, it, maxLength = 5) }
         input().performTextInput("Mama🏝️")
         assertEquals("an emoji is one character", "Mama🏝️", state.text.toString())
-        onNodeWithText("5/5").assertExists()
-        onNodeWithContentDescription("No characters remaining").assertExists()
 
         input().performTextInput("x")
         assertEquals("a full field stays", "Mama🏝️", state.text.toString())
@@ -282,17 +278,14 @@ class TextFieldsTest {
     }
 
     @Test
-    fun `a text that is too long already is marked`() = uiTest {
+    fun `a text that is too long already stays until it is changed`() = uiTest {
         state.edit { append("Honolulu") }
         showField(232.dp) { AppTextField(state, it, helper = "Leave empty", maxLength = 5) }
-        onNodeWithText("8/5").assertExists()
-        onNodeWithContentDescription("No characters remaining").assertExists()
-        onNodeWithText("Leave empty").assertDoesNotExist()
-        screenshot("dialogs/field_too_long")
+        assertEquals("Honolulu", state.text.toString())
+        onNodeWithText("Leave empty").assertExists()
 
         input().performTextInput("x")
         assertEquals("Honol", state.text.toString())
-        onNodeWithText("Leave empty").assertExists()
     }
 
     @Test
