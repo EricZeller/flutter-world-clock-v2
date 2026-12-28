@@ -137,7 +137,9 @@ class AboutPageTest {
      */
     @Test
     fun `everything is where it is in the Flutter app`() {
-        for (name in listOf("en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-tablet", "de-tablet-dark")) {
+        val devices =
+            listOf("en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-tablet", "de-tablet-dark")
+        for (name in devices) {
             val reference = SectionsReference(name)
             uiTest(reference.screen, reference.language, reference.isDark, reference.fontScale) {
                 showPage(reference.statusBar)
@@ -156,8 +158,13 @@ class AboutPageTest {
         }
     }
 
-    private val aboveDescription =
-        setOf("About this app", "Über diese App", "À propos de cette application", "World Clock v2", "Horloge Mondiale v2")
+    private val aboveDescription = setOf(
+        "About this app",
+        "Über diese App",
+        "À propos de cette application",
+        "World Clock v2",
+        "Horloge Mondiale v2",
+    )
 
     private val AndroidComposeUiTest<ComponentActivity>.windowHeight: Int
         get() = checkNotNull(activity).window.decorView.height
@@ -165,6 +172,7 @@ class AboutPageTest {
     @Test
     fun `screen readers hear a source once, with what a tap does`() = uiTest {
         showPage()
-        onAllNodes(hasText("GeoNames") and hasClickAction() and hasContentDescription("Open website")).assertCountEquals(1)
+        onAllNodes(hasText("GeoNames") and hasClickAction() and hasContentDescription("Open website"))
+            .assertCountEquals(1)
     }
 }
