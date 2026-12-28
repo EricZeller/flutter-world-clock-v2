@@ -186,7 +186,7 @@ class HomePageTest : HomePageTesting() {
         assertShown("Waning crescent · 42%")
         onNodeWithText("☁️ Cloudy +20°C").performClick()
         assertShown("2-day forecast")
-        assertEquals("on the page and in the forecast", 2, count(hasText("Waning crescent · 42%")))
+        assertShown("Waning crescent · 42%", "🌘 Waning crescent · 42%")
     }
 
     @Test
@@ -337,11 +337,11 @@ class HomePageTest : HomePageTesting() {
     fun `tapping the weather opens the forecast`() = uiTest {
         show(TestApp(this))
         onNodeWithText("☁️ Cloudy +20°C").performClick()
-        assertShown("Feels like +20°C", "60%", "5 km/h", "3-day forecast", "15° / 20°", "13° / 22°")
-        assertShown("UV 0 · low")
-        assertEquals("on the page and in the forecast", 2, count(hasText("Last quarter · 53%")))
-        assertEquals(2, count(hasText("UV 2")))
-        assertEquals(1, count(hasText("UV 1")))
+        assertShown("Feels like", "60%", "5 km/h", "3-day forecast", "15° / 20°", "13° / 22°")
+        assertEquals("now and what it feels like", 2, count(hasText("+20°C")))
+        assertShown("0 · low", "🌗 Last quarter · 53%")
+        // The days only say it from 3 on.
+        assertNotShown("UV 2")
     }
 
     @Test
@@ -358,16 +358,16 @@ class HomePageTest : HomePageTesting() {
         app.size = phone
         show(app)
         onNodeWithText("☁️ Cloudy +20°C").performClick()
-        assertShown("Feels like +20°C")
+        assertShown("Feels like")
 
         // In another layout, as when a phone is turned, with another report.
         app.wttr.offline = true
         app.size = tablet
-        assertShown("Feels like +20°C")
+        assertShown("Feels like")
         assertEquals("the time of its report", 1, count(hasText("Last updated", substring = true)))
         pass(app, Duration.ofMinutes(15))
         assertEquals("also on the page after a failure", 2, count(hasText("Last updated", substring = true)))
-        assertShown("Feels like +20°C")
+        assertShown("Feels like")
     }
 
     // Several cities

@@ -1,7 +1,10 @@
 package de.ericz.worldclockv2.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.data.Settings
+import de.ericz.worldclockv2.testing.looksOf
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.designReference
 import de.ericz.worldclockv2.ui.text
@@ -58,6 +62,22 @@ class FactListTest {
                 onNode(part, useUnmergedTree = true).getUnclippedBoundsInRoot()
             }
         }
+
+    @Test
+    fun `the texts can have another color`() = uiTest {
+        lateinit var colors: ColorScheme
+        setContent {
+            WorldClockTheme(Settings()) {
+                colors = MaterialTheme.colorScheme
+                Column {
+                    FactList(listOf("Week" to "52"))
+                    FactList(listOf("Wind" to "13 mph"), color = colors.onSurface)
+                }
+            }
+        }
+        for (text in listOf("Week", "52")) assertEquals(colors.onPrimaryContainer, looksOf(text).single().color)
+        for (text in listOf("Wind", "13 mph")) assertEquals(colors.onSurface, looksOf(text).single().color)
+    }
 
     @Test
     fun `is laid out as in the Flutter app`() = layoutTest {
