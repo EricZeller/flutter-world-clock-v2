@@ -79,6 +79,9 @@ private class MapGesturesNode(private var element: MapGesturesElement) : Delegat
         element = new
         if (!isSameMap) pointers.resetPointerInputHandler()
     }
+
+    /** Compose only tells this node, not the one it delegates to. */
+    override fun onDensityChange() = pointers.resetPointerInputHandler()
 }
 
 private class CancelNode(private val onCancel: () -> Unit) : Modifier.Node(), PointerInputModifierNode {
