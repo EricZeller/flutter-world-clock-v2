@@ -149,6 +149,9 @@ class HomeWidgetSync(
         val known = shown.map { (_, city) -> city }.distinct().associateWith { city ->
             results[city] ?: WeatherResult(weather.loadCached(requestFor(city, sync)))
         }
+        // The page that waited for the same weather may have asked for a sync of its own meanwhile, which
+        // writes the same.
+        if (sync !== latest) return emptyList()
         val now = clock()
         widgets.update(
             cities = shown.map { (widgetId, city) ->

@@ -19,6 +19,7 @@ import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
+import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
 
@@ -128,6 +129,8 @@ class _Sequence {
     now = () => start.add(elapsed + skipped);
     settings = await loadSettings();
     widgets = HomeWidgetRecorder.install()..installedWidgetIds = [5];
+    // That of the copy, which the recorder does not know.
+    HomeWidgetSync.resetQueue();
     tester.view
       ..physicalSize = const Size(1080, 2400)
       ..devicePixelRatio = 2;
@@ -199,7 +202,11 @@ class _Sequence {
         return (isSettingsLeft ? 'leave settings' : 'show', () async {
           if (isSettingsLeft) settingsRevision++;
           await _build();
-          if (wasEdited) favoritesEdited.value++;
+          if (!wasEdited) return;
+          // Whether the widgets are updated twice if both come at once is a
+          // matter of milliseconds.
+          await tester.pump(const Duration(milliseconds: 500));
+          favoritesEdited.value++;
         });
       case 12:
         if (isShown) return null;

@@ -499,26 +499,32 @@ class HomeWeatherTest : HomePageTesting() {
 
     @Test
     fun `each answer and other colors update the widgets, but not the overview or another tab`() = uiTest {
-        val app = TestApp(this)
+        val app = TestApp(this, hasSlowStorage = true)
+        fun settle() {
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+        }
         app.wttr.hold = CompletableDeferred()
         show(app)
+        settle()
         assertEquals("the favorites do not wait for the weather", 1, app.widgets.updates)
         assertEquals("Berlin", app.widgets.current["city"])
         assertEquals(listOf("🛰️", "", "Loading..."), app.widgetWeather())
         app.wttr.hold!!.complete(Unit)
-        waitForIdle()
+        settle()
         assertEquals("☁️ Cloudy +20°C", app.widgetWeather()[2])
         assertEquals("the widgets and the page wait for the same answer", 1, app.wttr.requests.size)
-        assertEquals("with the weather, then after the answer for the page", 3, app.widgets.updates)
+        assertEquals("and it is written once", 2, app.widgets.updates)
 
         app.container.settings.setUseCustomColor(true)
-        waitForIdle()
+        settle()
         app.container.settings.setColorIndex(8)
-        waitForIdle()
-        assertEquals("once for each color", 5, app.widgets.updates)
+        settle()
+        assertEquals("once for each color", 4, app.widgets.updates)
         tap("Show all cities")
         tap("Show one city")
         inAnotherTab {}
-        assertEquals("not for the overview or another tab", 5, app.widgets.updates)
+        settle()
+        assertEquals("not for the overview or another tab", 4, app.widgets.updates)
     }
 }
