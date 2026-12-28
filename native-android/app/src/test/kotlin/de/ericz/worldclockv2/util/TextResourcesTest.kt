@@ -78,9 +78,9 @@ class TextResourcesTest {
 
     @Test
     fun `every translation uses the placeholders of the English text`() {
-        // `{time}`, or `{count, plural, ...}` for a plural.
+        // `{time}`, `{count, plural, ...}` for a plural or `{direction, select, ...}`.
         fun placeholdersOf(text: String) =
-            Regex("""\{(\w+)[,}]""").findAll(text).map { it.groupValues[1] }.toSet()
+            Regex("""\{(\w+)(?:[}]|, (?:plural|select),)""").findAll(text).map { it.groupValues[1] }.toSet()
         for (language in LogicData.languages) {
             for ((key, text) in messages(language)) {
                 assertTrue("$key in $language", text.isNotBlank())

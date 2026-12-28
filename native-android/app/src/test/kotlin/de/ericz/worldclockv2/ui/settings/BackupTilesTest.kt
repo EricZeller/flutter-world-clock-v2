@@ -196,7 +196,7 @@ class BackupTilesTest {
 
         answer { choose(file) }
         onNodeWithText("Restore backup?").assertIsDisplayed()
-        onNodeWithText("Favorites: 1\nCustom cities: 0", substring = true).assertIsDisplayed()
+        onNodeWithText("Your cities: 1\nCustom cities: 0", substring = true).assertIsDisplayed()
         onNodeWithText("The wttr.in server changes to https://restored.example.org.", substring = true)
             .assertIsDisplayed()
         onNodeWithText("\n\nCities chosen for single widgets are not part of a backup.", substring = true)
@@ -220,7 +220,7 @@ class BackupTilesTest {
         answer { choose(file) }
         onNodeWithText("server changes", substring = true).assertDoesNotExist()
         onNodeWithText(
-            "Favorites: 1\nCustom cities: 0\n\nCities chosen for single widgets are not part of a backup.",
+            "Your cities: 1\nCustom cities: 0\n\nCities chosen for single widgets are not part of a backup.",
             substring = true,
         ).assertIsDisplayed()
         onNodeWithText("Cancel").performClick()

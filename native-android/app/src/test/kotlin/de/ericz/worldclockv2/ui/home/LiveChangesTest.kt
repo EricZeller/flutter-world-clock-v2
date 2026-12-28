@@ -8,6 +8,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.text.intl.LocaleList
@@ -23,6 +24,7 @@ import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
 import de.ericz.worldclockv2.ui.shell.AppShell
 import de.ericz.worldclockv2.ui.shell.ShellState
 import de.ericz.worldclockv2.ui.shell.Tab
+import de.ericz.worldclockv2.ui.shell.tab
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,11 +105,13 @@ class LiveChangesTest : HomePageTesting() {
         select(Tab.Settings)
         assertShown("24-hour clock")
         select(Tab.Clocks)
-        assertShown("Tokyo", "☁️ Cloudy +20°C", "Clocks", "Cities", "Settings")
+        assertShown("Tokyo", "☁️ Cloudy +20°C")
+        for (label in listOf("Clocks", "Map", "Cities", "Settings")) tab(label).assertIsDisplayed()
         assertEquals("Tokyo", app.widgets.current["city"])
 
         language = "de"
-        assertShown("Tokio", "☁️ Wolkig +20°C", "Uhren", "Städte", "Einstellungen")
+        assertShown("Tokio", "☁️ Wolkig +20°C")
+        for (label in listOf("Uhren", "Karte", "Städte", "Einstellungen")) tab(label).assertIsDisplayed()
         assertEquals(listOf("format=j1", "format=j1&lang=de"), app.wttr.requests.map { it.query }.distinct())
         assertEquals("Tokio", app.widgets.current["city"])
         assertEquals("☁️ Wolkig +20°C", app.widgetWeather()[2])

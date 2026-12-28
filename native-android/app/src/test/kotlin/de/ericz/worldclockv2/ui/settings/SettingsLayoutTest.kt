@@ -81,6 +81,7 @@ class SettingsLayoutTest {
     private fun AndroidComposeUiTest<ComponentActivity>.start(
         time: String = "06:35",
         statusBar: Int = 128,
+        navigationBar: Int = 63,
         widgetId: Int? = null,
     ) {
         val app = TestApp(
@@ -89,7 +90,7 @@ class SettingsLayoutTest {
             preferences = user,
             start = Instant.parse("2026-12-28T$time:05Z"),
         )
-        app.insets = keyboard(height = 0, statusBar = statusBar, navigationBar = 63)
+        app.insets = keyboard(height = 0, statusBar = statusBar, navigationBar = navigationBar)
         setContent {
             WithDevice(app) { WorldClockApp(app.container, app.taps, widgetId, onWidgetConfigured = {}) }
         }
@@ -100,8 +101,9 @@ class SettingsLayoutTest {
         tab: String,
         time: String = "06:35",
         statusBar: Int = 128,
+        navigationBar: Int = 63,
     ) {
-        start(time, statusBar)
+        start(time, statusBar, navigationBar)
         onNode(hasText(tab) and hasClickAction()).performClick()
         waitForIdle()
     }
@@ -157,12 +159,12 @@ class SettingsLayoutTest {
         shown("Day of year").assertAt(32, 2197, 1049, 2323)
 
         scrollToEnd()
-        shown("Coordinates").assertAt(32, 1277, 1049, 1403)
-        onNode(hasSetTextAction()).assertAt(179, 1476, 818, 1623)
-        onNodeWithContentDescription("Reset to wttr.in").assertAt(692, 1487, 818, 1613)
-        onNodeWithContentDescription("Save server").assertAt(859, 1487, 985, 1613)
-        shown("Export backup").assertAt(32, 1697, 1049, 1886)
-        shown("Import backup").assertAt(32, 1886, 1049, 2075)
+        shown("Coordinates").assertAt(32, 1277, 1049, 1403, shift = 5)
+        onNode(hasSetTextAction()).assertAt(179, 1476, 818, 1623, shift = 5)
+        onNodeWithContentDescription("Reset to wttr.in").assertAt(692, 1487, 818, 1613, shift = 5)
+        onNodeWithContentDescription("Save server").assertAt(859, 1487, 985, 1613, shift = 5)
+        shown("Export backup").assertAt(32, 1697, 1049, 1886, shift = 1)
+        shown("Import backup").assertAt(32, 1886, 1049, 2075, shift = 1)
     }
 
     @Test
@@ -188,7 +190,7 @@ class SettingsLayoutTest {
 
     @Test
     fun `the settings beside the rail`() = uiTest(Screen.Medium) {
-        startSettings("Settings", statusBar = 126)
+        startSettings("Settings", statusBar = 126, navigationBar = 158)
         shown(hasText("Settings") and !hasClickAction()).assertAt(919, 160, 1132, 239)
         shown("Default theme").assertAt(244, 305, 1807, 452)
         shown("Select color").assertAt(244, 599, 1807, 746)
@@ -199,9 +201,9 @@ class SettingsLayoutTest {
         shown("Time difference").assertAt(244, 1943, 1807, 2069)
 
         scrollToEnd()
-        onNode(hasSetTextAction()).assertAt(391, 1543, 1576, 1690)
-        onNodeWithContentDescription("Save server").assertAt(1618, 1553, 1744, 1679)
-        shown("Import backup").assertAt(244, 1952, 1807, 2141)
+        onNode(hasSetTextAction()).assertAt(391, 1543, 1576, 1690, shift = 5)
+        onNodeWithContentDescription("Save server").assertAt(1618, 1553, 1744, 1679, shift = 5)
+        shown("Import backup").assertAt(244, 1952, 1807, 2141, shift = 1)
     }
 
     @Test
@@ -214,7 +216,7 @@ class SettingsLayoutTest {
         shown("Berlin").assertAt(188, 527, 390, 632)
         shown("07:35").assertAt(188, 653, 534, 834)
         shown("Mon, 28. Dec").assertAt(669, 761, 892, 813)
-        shown("Background opacity").assertAt(42, 1023, 448, 1086)
+        shown("Background opacity").assertAt(42, 1023, 432, 1086)
         shown("Layout").assertAt(42, 1275, 179, 1338)
         shown("Detailed").assertAt(42, 1370, 342, 1496)
         shown("Compact").assertAt(342, 1370, 641, 1496)

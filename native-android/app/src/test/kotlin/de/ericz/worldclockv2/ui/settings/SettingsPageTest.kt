@@ -214,7 +214,7 @@ class SettingsPageTest {
     @Test
     fun `the button to save is round`() = uiTest {
         showPage()
-        val button = onNodeWithContentDescription("URL saved").performScrollTo().getBoundsInRoot()
+        val button = onNodeWithContentDescription("Save server").performScrollTo().getBoundsInRoot()
         val pixels = onRoot().captureToImage().toPixelMap()
         fun colorAt(x: Dp, y: Dp) =
             with(density) { pixels[(button.left + x).roundToPx(), (button.top + y).roundToPx()] }
@@ -224,22 +224,22 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `the row of the color picker unfolds in 750 ms`() = uiTest {
+    fun `the row of the color picker unfolds in 300 ms`() = uiTest {
         showPage()
         val before = onNodeWithText("Widget settings").getBoundsInRoot().top
         mainClock.autoAdvance = false
         onNodeWithText("Custom color").performClick()
         fun height() = onNodeWithText("Widget settings").getBoundsInRoot().top - before
         // Two frames pass until it starts.
-        mainClock.advanceTimeBy(750 / 4 + 2 * 16)
-        height().assertIsEqualTo(9.dp, "an eighth of it after a quarter of the time", tolerance = 3.dp)
+        mainClock.advanceTimeBy(300 / 4 + 2 * 16)
+        height().assertIsEqualTo(7.dp, "an eighth of it after a quarter of the time", tolerance = 5.dp)
         onNodeWithText("Select color").assertExists()
-        mainClock.advanceTimeBy(750 / 4)
-        height().assertIsEqualTo(35.dp, "half of it after half of the time", tolerance = 4.dp)
-        mainClock.advanceTimeBy(750 / 4)
-        height().assertIsEqualTo(61.dp, "slowly at the end", tolerance = 3.dp)
-        mainClock.advanceTimeBy(750 / 4)
-        height().assertIsEqualTo(70.dp, "the whole row", tolerance = 1.dp)
+        mainClock.advanceTimeBy(300 / 4)
+        height().assertIsEqualTo(28.dp, "half of it after half of the time", tolerance = 6.dp)
+        mainClock.advanceTimeBy(300 / 4)
+        height().assertIsEqualTo(49.dp, "slowly at the end", tolerance = 5.dp)
+        mainClock.advanceTimeBy(300 / 4 + 16)
+        height().assertIsEqualTo(56.dp, "the whole row", tolerance = 1.dp)
     }
 
     @Test

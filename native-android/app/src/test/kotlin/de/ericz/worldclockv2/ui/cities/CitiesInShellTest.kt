@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -209,8 +208,7 @@ class CitiesInShellTest {
         openCities()
         onNode(hasContentDescription("Show all cities")).assertExists("the clocks are still there")
         val (shown, hidden) = nodes().partition { it.layoutInfo.isPlaced }
-        val title = shown.single { SemanticsProperties.Heading in it.config }
-        assertEquals("Cities", title.spoken())
+        assertEquals("the title and the tab", 2, shown.count { it.spoken() == "Cities" })
         assertEquals(emptyList<String>(), hidden.mapNotNull { it.spoken() })
     }
 

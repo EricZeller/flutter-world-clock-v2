@@ -161,7 +161,7 @@ class CitiesPageTest {
         waitForIdle()
         onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
         assertEquals(listOf("Cairo", "Berlin", "Zuhause"), favoriteNames())
-        assertEquals(listOf("Berlin", "Cairo", "Zuhause"), listedNames())
+        assertEquals("those of the user first", listOf("Zuhause", "Berlin", "Cairo"), listedNames())
     }
 
     @Test

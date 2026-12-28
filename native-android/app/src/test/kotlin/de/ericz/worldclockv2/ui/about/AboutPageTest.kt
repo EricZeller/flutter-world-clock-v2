@@ -222,7 +222,7 @@ class AboutPageTest {
     }
 
     private val appBar = setOf("OK", "About this app", "Über diese App", "À propos de cette application")
-    private val aboveDescription = setOf("World Clock v2", "Horloge Mondiale v2")
+    private val aboveDescription = setOf("World Clock v2")
 
     private val AndroidComposeUiTest<ComponentActivity>.windowHeight: Int
         get() = checkNotNull(activity).window.decorView.height

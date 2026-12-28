@@ -429,12 +429,16 @@ class LensTabBarTest {
         for ((row, x) in listOf(-12 to 111, -6 to 97, 0 to 87, 20 to 68, 40 to 57, 68 to 52)) {
             assertEquals("the round end of the bar, row $row", x.toFloat(), firstX(top + row, ::isGrey), 2f)
         }
-        for ((row, x) in listOf(4 to 122, 8 to 110, 16 to 92, 28 to 85, 44 to 75, 63 to 71)) {
-            val start = firstX(top + row) { colorDifference(it, "ffcce8e2") <= 6 }
-            assertEquals("the round corner of the lens, row $row", x.toFloat(), start, 3f)
+        val surface = "ffe3eae7"
+        for ((row, x) in listOf(4 to 113, 8 to 104, 16 to 92, 28 to 81, 44 to 73, 63 to 69)) {
+            // Within the border of the bar.
+            val inside = firstX(top + row) { colorDifference(it, surface) <= 2 }.toInt()
+            val start = (inside until picture.width)
+                .first { colorDifference(picture.getPixel(it, top + row).toHexString(), surface) > 12 }
+            assertEquals("the round corner of the lens, row $row", x.toFloat(), start.toFloat(), 3f)
         }
         val downwards = mapOf(
-            8 to "ffe3eae7", 14 to "ffd1d9d7",
+            8 to surface, 14 to "ffd1d9d7",
             17 to "ff95e5d7", 20 to "ff96e6d9", 23 to "ff98e8db", 26 to "ff99ebdd",
             29 to "ff9beddf", 32 to "ff9cefe1", 35 to "ff9df0e3", 38 to "ff9ef1e3",
         )

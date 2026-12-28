@@ -109,7 +109,8 @@ fun screenEdges(
 val phoneEdges = screenEdges(statusBar = 128, navigationBar = 63)
 val narrowEdges = screenEdges(statusBar = 90, navigationBar = 63)
 val landscapeEdges = screenEdges(statusBar = 63, navigationBar = 63, cutout = 128)
-val mediumEdges = screenEdges(statusBar = 126, navigationBar = 63)
+/** From 600 dp on Android shows its taskbar. */
+val mediumEdges = screenEdges(statusBar = 126, navigationBar = 158)
 val tabletEdges = screenEdges(statusBar = 85)
 
 /**
@@ -121,7 +122,7 @@ fun SemanticsNodeInteraction.assertBounds(left: Int, top: Int, right: Int, botto
     assertNull(fetchSemanticsNode().differenceTo(expected))
 }
 
-fun SemanticsNode.differenceTo(expected: Rect): String? {
+fun SemanticsNode.differenceTo(expected: Rect, slack: Int = 0): String? {
     val actual = touchBoundsInRoot
     val difference = listOf(
         actual.left - expected.left,
@@ -129,7 +130,8 @@ fun SemanticsNode.differenceTo(expected: Rect): String? {
         actual.right - expected.right,
         actual.bottom - expected.bottom,
     ).maxOf(::abs)
-    return if (difference <= ceil(layoutInfo.density.density)) null else "$actual instead of $expected"
+    val isThere = difference <= ceil(layoutInfo.density.density) + slack
+    return if (isThere) null else "$actual instead of $expected"
 }
 
 fun SemanticsNode.textLayout(): TextLayoutResult {

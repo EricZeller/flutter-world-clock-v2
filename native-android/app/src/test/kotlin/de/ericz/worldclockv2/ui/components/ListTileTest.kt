@@ -74,7 +74,7 @@ class ListTileTest {
      * below, so the tile is one line higher.
      */
     private fun breaksWord(tile: JsonObject, layout: JsonObject) =
-        tile.text("title") == "Show more information" &&
+        tile.text("title") == "Display more info on homescreen" &&
             layout.number("width") == 296f && layout.number("scale") == 2f
 
     @Composable

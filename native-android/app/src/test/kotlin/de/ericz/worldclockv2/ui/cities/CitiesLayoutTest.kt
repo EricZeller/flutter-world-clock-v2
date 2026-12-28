@@ -18,7 +18,6 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,6 +40,7 @@ import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.WorldClockApp
+import de.ericz.worldclockv2.ui.components.assertBounds
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -104,11 +104,16 @@ class CitiesLayoutTest {
             }
         }
         onNode(hasText(tab) and hasClickAction()).performClick()
-        // They are sorted in the background.
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
+        // They are sorted in the background; until then Berlin stands for the favorites.
+        waitUntil(timeoutMillis = 10_000) { favorites().size > 1 }
         waitForIdle()
         return app
     }
+
+    /** By their handles, whose name depends on the language. */
+    private fun PageTest.favorites() =
+        onAllNodes(hasContentDescription("Drag to reorder") or hasContentDescription("Zum Sortieren ziehen"))
+            .fetchSemanticsNodes()
 
     private fun PageTest.title() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced)
 
@@ -144,8 +149,8 @@ class CitiesLayoutTest {
         showCities("Cities", statusBar = 128, navigationBar = 63)
         val picture = picture("cities-en-light-07")
         title().assertTextEquals("Cities").assertAt(466, 162, 614, 241)
-        onNodeWithContentDescription("Sort by").assertAt(828, 139, 954, 265)
-        onNodeWithContentDescription("Add custom city").assertAt(954, 139, 1080, 265)
+        onNodeWithContentDescription("Sort by").assertBounds(828, 139, 954, 265)
+        onNodeWithContentDescription("Add custom city").assertBounds(954, 139, 1080, 265)
         onAllNodesWithContentDescription("Back").assertCountEquals(0)
         // The red of the German flag, which is 40 dp wide.
         val red = listOf(40, 43, 145, 149).map { picture.getPixel(it, 643) == 0xFFDD0000.toInt() }
@@ -239,8 +244,8 @@ class CitiesLayoutTest {
             assertEquals("at $x", red.toFloat(), Color.red(picture.getPixel(x, 700)).toFloat(), 1f)
         }
         title().assertAt(1305, 111, 1417, 171)
-        onNodeWithContentDescription("Sort by").assertAt(2368, 93, 2464, 189)
-        onNodeWithContentDescription("Add custom city").assertAt(2464, 93, 2560, 189)
+        onNodeWithContentDescription("Sort by").assertBounds(2368, 93, 2464, 189)
+        onNodeWithContentDescription("Add custom city").assertBounds(2464, 93, 2560, 189)
         onNode(hasSetTextAction()).assertAt(178, 213, 906, 325)
         onNodeWithText("Your cities").assertAt(194, 357, 890, 397)
         favorite("Berlin").assertRowAt(405, 549)

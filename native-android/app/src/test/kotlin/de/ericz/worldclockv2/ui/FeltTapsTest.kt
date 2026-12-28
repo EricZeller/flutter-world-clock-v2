@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
@@ -98,11 +99,11 @@ class FeltTapsTest {
         val server = onNode(hasSetTextAction())
         server.performTextReplacement("https://example.org")
         assertFelt(VIRTUAL_KEY, "saving the server") {
-            onNodeWithContentDescription("URL saved").performScrollTo().performClick()
+            onNodeWithContentDescription("Save server").performScrollTo().performClick()
         }
         assertFelt(null, "the button of a dialog") { onNodeWithText("OK").performClick() }
         assertFelt(KEYBOARD_TAP, "back to the public server") {
-            server.performScrollTo().performTouchInput { click(Offset(right - 24.dp.toPx(), centerY)) }
+            onNodeWithContentDescription("Reset to wttr.in").performScrollTo().performClick()
         }
         onNodeWithText("OK").performClick()
 
@@ -152,7 +153,7 @@ class FeltTapsTest {
     }
 
     @Test
-    fun `on the map its buttons, but not a tapped city`() = uiTest {
+    fun `on the map its buttons, but not a tapped city`() = uiTest(Screen.Tablet) {
         val app = TestApp(this, listOf(City.Berlin, tokyo, newYork), preferences = favorites(City.Berlin))
         setAppContent(app) { MapPage(favoritesRevision = 0, onFavoritesChanged = {}) }
         assertFelt(null, "a city on the map") { tapOnMap(newYork, center = City.Berlin) }

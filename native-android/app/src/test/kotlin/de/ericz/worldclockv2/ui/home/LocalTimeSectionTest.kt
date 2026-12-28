@@ -94,7 +94,7 @@ class LocalTimeSectionTest {
             Triple(City.Berlin, "2027-03-27T12:00:00Z", "Clocks go forward 1 h tomorrow"),
             Triple(island, "2027-04-01T12:00:00Z", "Clocks go back 30 min in 2 days"),
         )) uiTest {
-            showSection(city, now)
+            showSection(city, now, preferences = mapOf("showTimeDiff" to false))
             onNodeWithText(text).assertExists()
         }
         uiTest(language = "de") {
@@ -115,12 +115,18 @@ class LocalTimeSectionTest {
         onNodeWithText("Clocks go back 1 h today").assertExists()
     }
 
-    /** Those here are put back from 00:00 to 23:00, so for an hour the change is yesterday by their date. */
+    /** On the Azores from 01:00 to 23:00 of the day before, so for an hour the change is yesterday by their date. */
     @Test
-    fun `says today in the night in which the clocks here are put back`() = uiTest {
-        val havana = City("Havana", "Cuba", "America/Havana", "cu.webp", "-05:00", "Havana")
-        showSection(havana, "2026-11-01T04:30:00Z", deviceZone = "America/Havana")
-        onNodeWithText("Clocks go back 1 h today").assertExists()
+    fun `says today in the night in which the clocks here are put back`() {
+        val azores = "Atlantic/Azores"
+        uiTest {
+            showSection(tokyo, "2026-10-25T00:30:00Z", deviceZone = azores)
+            onNodeWithText("Time difference from today: +10:00").assertExists()
+        }
+        uiTest {
+            showSection(City.Berlin, "2026-10-25T00:30:00Z", azores, mapOf("showTimeDiff" to false))
+            onNodeWithText("Clocks go back 1 h today").assertExists()
+        }
     }
 
     @Test

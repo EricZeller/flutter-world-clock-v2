@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -725,7 +726,7 @@ class HomePageTest : HomePageTesting() {
         onNode(hasText("About") and hasClickAction()).performClick()
         waitForIdle()
         onNodeWithText("About").assertIsDisplayed()
-        tap("OK")
+        tap("Back")
         onNodeWithText("About").assertDoesNotExist()
         assertShown("Germany, UTC+02:00")
     }
@@ -740,11 +741,11 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
-    fun `the icons in the menu repeat its texts for screen readers`() = uiTest {
+    fun `screen readers hear the entries of the menu once`() = uiTest {
         show(TestApp(this))
         tap("Show menu")
         for (entry in listOf("About", "Source code", "Report a bug")) {
-            onNode(hasText(entry) and hasContentDescription(entry) and hasClickAction()).assertIsDisplayed()
+            onNode(hasText(entry) and hasClickAction()).assertIsDisplayed().assertContentDescriptionEquals()
         }
     }
 
