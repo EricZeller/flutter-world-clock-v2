@@ -29,6 +29,7 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.subsolarPoint
+import de.ericz.worldclockv2.ui.LocalAppContainer
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +130,8 @@ fun WorldMap(
 @Composable
 fun rememberWorldMapState(): WorldMapState {
     val assets = LocalContext.current.assets
-    return remember { WorldMapState(LandMask.of(assets)) }
+    val clock = LocalAppContainer.current.clock
+    return remember { WorldMapState(LandMask.of(assets), clock) }
 }
 
 /** What the map keeps from one composition to the next. */
