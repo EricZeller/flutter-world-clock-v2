@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.cities
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,7 +66,7 @@ fun CustomCityDialog(
     LaunchedEffect(state, names) { state.relabel(names) }
     AppDialog(
         onDismiss = onDismiss,
-        title = { Title(stringResource(if (editing == null) R.string.add_custom_city else R.string.edit_custom_city)) },
+        title = { Title(if (editing == null) R.string.add_custom_city else R.string.edit_custom_city) },
         content = {
             val scroll = rememberScrollState()
             Column(Modifier.verticalScroll(scroll)) {
@@ -88,6 +91,10 @@ fun CustomCityDialog(
             Button(
                 onClick = { onSave(state.save(clock())) },
                 enabled = state.canSave,
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                ),
                 contentPadding = buttonPadding(),
             ) { Text(stringResource(R.string.add)) }
         },
@@ -96,14 +103,14 @@ fun CustomCityDialog(
 }
 
 @Composable
-private fun Title(text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+private fun Title(@StringRes text: Int) = Row(verticalAlignment = Alignment.CenterVertically) {
     Icon(
         painterResource(R.drawable.ic_add_location_alt_rounded),
         contentDescription = null,
         tint = ThemeExtras.iconColor,
     )
     Spacer(Modifier.width(12.dp))
-    Text(text)
+    Text(stringResource(text))
 }
 
 @Composable
@@ -115,7 +122,8 @@ private fun CountryField(state: CustomCityState, scroll: ScrollState) {
         scroll = scroll,
         maxMenuHeight = maxMenuHeight(),
         leadingIcon = {
-            if (country == null) Icon(painterResource(R.drawable.ic_public_rounded), null) else FlagIcon(country.flag)
+            if (country != null) FlagIcon(country.flag)
+            else Icon(painterResource(R.drawable.ic_public_rounded), null)
         },
         error = if (state.unknownCountry == null) null else stringResource(R.string.pick_country_from_list),
         entryIcon = { Flag(it.value, width = 28.dp) },

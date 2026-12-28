@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The parts of an [AppTextField] in the order [TextFieldLayout] gets them. */
@@ -69,7 +70,8 @@ internal data class TextFieldLayout(
             else intrinsicWidth(measurables) { maxIntrinsicWidth(Constraints.Infinity) }
         val share = labelShare.value
 
-        fun loose(maxWidth: Float) = Constraints(maxWidth = maxWidth.toWidth(), maxHeight = constraints.maxHeight)
+        fun upTo(maxWidth: Float) =
+            Constraints(maxWidth = maxWidth.toWidth(), maxHeight = constraints.maxHeight)
 
         val leading = slot(FieldSlot.Leading)?.measure(Constraints(maxWidth = width))
         val trailing = trailingWidth.toPx()
@@ -78,25 +80,28 @@ internal data class TextFieldLayout(
         val textConstraints = Constraints.fixedWidth((width - start - end).toWidth())
         val input = checkNotNull(slot(FieldSlot.Input)).measure(textConstraints)
         val hint = slot(FieldSlot.Hint)?.measure(textConstraints.copy(maxHeight = constraints.maxHeight))
-        val label = slot(FieldSlot.Label)?.measure(loose(labelSpace(width, leading, share)))
+        val label = slot(FieldSlot.Label)?.measure(upTo(labelSpace(width, leading, share)))
         labelWidth.intValue = label?.width ?: 0
 
-        val counter = slot(FieldSlot.Counter)?.measure(loose(width.toFloat()))
+        val counter = slot(FieldSlot.Counter)?.measure(upTo(width.toFloat()))
         val belowSpace = width - 2 * side.toPx() - (counter?.let { it.width + counterGap.toPx() } ?: 0f)
-        val below = slot(FieldSlot.Below)?.measure(loose(belowSpace))
+        val below = slot(FieldSlot.Below)?.measure(upTo(belowSpace))
         val belowHeight = max(below?.height ?: 0, counter?.height ?: 0)
         val belowTotal = if (belowHeight == 0) 0f else belowGap.toPx() + belowHeight
 
         val labelLine = if (label == null || isOutlined) 0f else labelHeight.toPx()
         val around = top.toPx() + labelLine + bottom.toPx()
-        // Can be less than nothing: a dialog between a low screen and the keyboard has no room for it.
-        val space = if (constraints.hasBoundedHeight) constraints.maxHeight - belowTotal else Float.MAX_VALUE
-        val textHeight = max(input.height.toFloat().coerceIn(0f, max(0f, space - around)), (hint?.height ?: 0).toFloat())
+        val space =
+            if (constraints.hasBoundedHeight) max(0f, constraints.maxHeight - belowTotal) else Float.MAX_VALUE
+        // In a dialog between a low screen and the keyboard there can be no room at all. The box is only a
+        // line then, and the text is above it, by a quarter of what is missing.
+        val inputHeight = input.height.toFloat().coerceAtMost(max(0f, space - around))
+        val textHeight = max(inputHeight, hint?.height?.toFloat() ?: 0f)
         val content = around + max(textHeight, input[FirstBaseline].toFloat())
         val wanted = maxOf(content, leading?.height?.toFloat() ?: 0f, trailing, minHeight.toPx())
-        val boxHeight = minOf(wanted, max(0f, space))
+        val boxHeight = min(wanted, space)
         val inputY =
-            if (isOutlined) (boxHeight - textHeight) / 2 - max(0f, content - max(0f, space)) / 4
+            if (isOutlined) (boxHeight - textHeight) / 2 - max(0f, content - space) / 4
             else top.toPx() + labelLine + (boxHeight - content) / 2
         val line =
             checkNotNull(slot(FieldSlot.Line)).measure(Constraints.fixed(width, boxHeight.roundToInt()))
