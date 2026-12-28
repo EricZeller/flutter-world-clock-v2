@@ -13,6 +13,7 @@ class DateNames(
     private val shortWeekdays: List<String>,
     private val shortMonths: List<String>,
     private val monthAndDay: (day: Int, month: String) -> String,
+    private val weekdayMonthAndDay: (weekday: String, day: Int, month: String) -> String,
 ) {
     /** `Thursday`, Dart's `DateFormat.EEEE`. */
     fun weekday(date: LocalDate): String = weekdays[date.dayOfWeek.value - 1]
@@ -20,12 +21,18 @@ class DateNames(
     /** `Dec 24` in English and `24. Dez.` in German, Dart's `DateFormat.MMMd`. */
     fun monthAndDay(date: LocalDate): String = monthAndDay(date.dayOfMonth, shortMonth(date))
 
+    /** `Thu, Dec 24` in English and `Do., 24. Dez.` in German, Dart's `DateFormat.MMMEd`. */
+    fun weekdayMonthAndDay(date: LocalDate): String =
+        weekdayMonthAndDay(shortWeekday(date), date.dayOfMonth, shortMonth(date))
+
     /**
      * `Thu, 24. Dec`, the pattern `EEE, d. MMM` of the home screen widget, which
      * has the same order in every language.
      */
     fun widgetDate(date: LocalDate): String =
-        "${shortWeekdays[date.dayOfWeek.value - 1]}, ${date.dayOfMonth}. ${shortMonth(date)}"
+        "${shortWeekday(date)}, ${date.dayOfMonth}. ${shortMonth(date)}"
+
+    private fun shortWeekday(date: LocalDate) = shortWeekdays[date.dayOfWeek.value - 1]
 
     private fun shortMonth(date: LocalDate) = shortMonths[date.monthValue - 1]
 

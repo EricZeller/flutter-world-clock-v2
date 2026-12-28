@@ -79,6 +79,9 @@ class SnackBars internal constructor(private val scope: CoroutineScope) {
     private var isLeaving = false
 
     internal val current: SnackBar? get() = queue.firstOrNull()
+
+    /** The share of the time that the shown message takes to come, 1 once it is there; it leaves backwards. */
+    internal val arrival: Float get() = progress.value
     internal var fullHeight by mutableIntStateOf(0)
 
     /**
@@ -235,7 +238,7 @@ private fun SnackBarAction(label: String, onClick: () -> Unit, modifier: Modifie
 
 /** Follows the finger down and calls [onSwipedAway] once let go far enough, like Flutter's `Dismissible`. */
 @Composable
-private fun Modifier.swipedAway(height: () -> Int, onSwipedAway: () -> Unit): Modifier {
+internal fun Modifier.swipedAway(height: () -> Int, onSwipedAway: () -> Unit): Modifier {
     var offset by remember { mutableFloatStateOf(0f) }
     val fling = with(LocalDensity.current) { 700.dp.toPx() }
     return draggable(

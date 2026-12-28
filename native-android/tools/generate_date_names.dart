@@ -59,6 +59,7 @@ List<String> _names(String language) {
     '        shortWeekdays = ${list(week.map((day) => short.format(day).split('|').first))},',
     '        shortMonths = ${list(year.map((day) => short.format(day).split('|').last))},',
     '        monthAndDay = { day, month -> "${_template(DateFormat.MMMd(language).pattern!)}" },',
+    '        weekdayMonthAndDay = { weekday, day, month -> "${_template(DateFormat.MMMEd(language).pattern!)}" },',
     '    ),',
   ];
 }
@@ -67,6 +68,7 @@ List<String> _names(String language) {
 String _template(String pattern) => pattern.replaceAllMapped(
   RegExp(r"'([^']+)'|[A-Za-z]+"),
   (match) => switch (match.group(0)!) {
+    'EEE' => r'$weekday',
     'd' => r'$day',
     'MMM' => r'$month',
     _ => match.group(1) ?? (throw FormatException('Unknown field', pattern)),

@@ -33,7 +33,27 @@ import kotlin.math.roundToInt
 @Composable
 fun Modifier.flutterShadow(elevation: Dp, shape: Shape, color: Color = Color.Black): Modifier {
     val shadow = remember { BlurredShape() }
-    return drawBehind { with(shadow) { draw(shape, elevation, spotColor(color)) } }
+    return drawBehind { with(shadow) { draw(shape, elevation, offset = elevation, spotColor(color)) } }
+}
+
+/**
+ * Flutter's `BoxShadow`: a copy of the surface in the [color] itself, with a [blur] and moved down by
+ * [offset]. [strength] is the share of both color and offset; what it reads only draws the shadow again.
+ */
+@Composable
+internal fun Modifier.boxShadow(
+    blur: Dp,
+    offset: Dp,
+    shape: Shape,
+    color: Color,
+    strength: () -> Float,
+): Modifier {
+    val shadow = remember { BlurredShape() }
+    return drawBehind {
+        val share = strength()
+        if (share <= 0.01f) return@drawBehind
+        with(shadow) { draw(shape, blur, offset * share, color.copy(alpha = color.alpha * share)) }
+    }
 }
 
 /** Draws a shape blurred and keeps the picture of it until the shape changes. */
@@ -41,10 +61,10 @@ private class BlurredShape {
     private var pictured: Any? = null
     private lateinit var picture: ImageBitmap
 
-    fun DrawScope.draw(shape: Shape, elevation: Dp, color: Color) {
-        if (size.isEmpty() || elevation.value <= 0) return
+    fun DrawScope.draw(shape: Shape, blur: Dp, offset: Dp, color: Color) {
+        if (size.isEmpty() || blur.value <= 0) return
         // The standard deviation of the blur, as Flutter's engine calculates it.
-        val sigma = (elevation.value * SIGMA_PER_RADIUS + 0.5f) * density
+        val sigma = (blur.value * SIGMA_PER_RADIUS + 0.5f) * density
         val margin = 3 * sigma
         // What is that blurred needs few pixels.
         val scale = maxOf(1f, sigma / 8)
@@ -55,7 +75,7 @@ private class BlurredShape {
         }
         drawImage(
             image = picture,
-            dstOffset = IntOffset((-margin).roundToInt(), (elevation.toPx() - margin).roundToInt()),
+            dstOffset = IntOffset((-margin).roundToInt(), (offset.toPx() - margin).roundToInt()),
             dstSize = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt()),
             colorFilter = ColorFilter.tint(color),
         )
