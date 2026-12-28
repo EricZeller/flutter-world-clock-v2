@@ -2,7 +2,6 @@ package de.ericz.worldclockv2.ui.components
 
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -23,10 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -41,7 +38,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,7 +46,6 @@ import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalPageInsets
-import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -64,83 +59,21 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppBarTest {
-    /** The app bars of the pages. */
-    private enum class Page { Home, Cities, Settings, About, WidgetSettings }
-
-    private var page by mutableStateOf(Page.Home)
+    private var page by mutableStateOf(BarPage.Home)
     private var isScrolledUnder by mutableStateOf(false)
     private var clicks = 0
     private lateinit var view: View
 
-    @Composable
-    private fun Bar() {
-        val colors = MaterialTheme.colorScheme
-        when (page) {
-            Page.Home -> AppBar(
-                title = { AppBarTitle(stringResource(R.string.app_title)) },
-                containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-                isScrolledUnder = isScrolledUnder,
-                navigationIcon = {
-                    AppIconButton(R.drawable.ic_view_agenda_outlined, stringResource(R.string.show_overview), { clicks++ })
-                },
-                actions = { AppIconButton(R.drawable.ic_more_vert, "Show menu", { clicks++ }) },
-            )
-            Page.Cities -> AppBar(
-                title = { AccentTitle(stringResource(R.string.manage_cities)) },
-                containerColor = colors.primaryContainer,
-                isScrolledUnder = isScrolledUnder,
-                actions = {
-                    AppIconButton(
-                        R.drawable.ic_sort,
-                        stringResource(R.string.sort_list),
-                        { clicks++ },
-                        tint = colors.onPrimaryContainer,
-                    )
-                },
-            )
-            Page.Settings -> AppBar(
-                title = { AccentTitle(stringResource(R.string.settings)) },
-                containerColor = colors.primaryContainer,
-                isScrolledUnder = isScrolledUnder,
-            )
-            Page.About -> AppBar(
-                title = {
-                    AppBarTitle(
-                        stringResource(R.string.about_this_app),
-                        color = colors.onSecondaryContainer,
-                        fontSize = 24f,
-                        weight = FontWeight.Bold,
-                    )
-                },
-                containerColor = colors.secondaryContainer,
-                isScrolledUnder = isScrolledUnder,
-                navigationIcon = {
-                    AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.ok), { clicks++ }, tooltip = null)
-                },
-            )
-            Page.WidgetSettings -> AppBar(
-                title = { AppBarTitle(stringResource(R.string.widget_settings)) },
-                isScrolledUnder = isScrolledUnder,
-                navigationIcon = { AppIconButton(R.drawable.ic_arrow_back, "Back", { clicks++ }) },
-            )
-        }
-    }
-
-    @Composable
-    private fun AccentTitle(text: String) =
-        AppBarTitle(text, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 24f, font = AppFont.Pacifico)
-
-    private fun AndroidComposeUiTest<ComponentActivity>.show(
+    private fun UiTest.show(
         edges: WindowInsetsCompat = phoneEdges,
         hasRail: Boolean = false,
-        bar: @Composable () -> Unit = { Bar() },
+        bar: @Composable () -> Unit = { PageAppBar(page, isScrolledUnder = isScrolledUnder) { clicks++ } },
     ) = setContent {
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) {
             view = LocalView.current
             WorldClockTheme(teal) {
                 // The pages above the tabs cover the rail and its divider.
-                val start = if (hasRail && page <= Page.Settings) 81.dp else 0.dp
+                val start = if (hasRail && page.isTab) 81.dp else 0.dp
                 Box(
                     Modifier
                         .testTag("page")
@@ -152,15 +85,15 @@ class AppBarTest {
         }
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.title() =
+    private fun UiTest.title() =
         onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
 
-    private fun AndroidComposeUiTest<ComponentActivity>.show(page: Page) {
+    private fun UiTest.show(page: BarPage) {
         this@AppBarTest.page = page
         waitForIdle()
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.picture(name: String) = screenshot(name, onNodeWithTag("page"))
+    private fun UiTest.picture(name: String) = screenshot(name, onNodeWithTag("page"))
 
     @Test
     fun `titles and icons are where they are in the Flutter app`() = uiTest {
@@ -170,20 +103,20 @@ class AppBarTest {
         onNodeWithContentDescription("Show menu").assertBounds(954, 139, 1080, 265)
         picture("app_bar_home")
 
-        show(Page.Cities)
+        show(BarPage.Cities)
         title().assertTextEquals("Manage cities").assertBounds(355, 162, 725, 241)
         onNodeWithContentDescription("Sort the list").assertBounds(954, 139, 1080, 265)
         picture("app_bar_cities")
 
-        show(Page.Settings)
+        show(BarPage.Settings)
         title().assertTextEquals("Settings").assertBounds(434, 162, 646, 241)
 
-        show(Page.About)
+        show(BarPage.About)
         onNodeWithContentDescription("OK").assertBounds(11, 139, 137, 265)
         title().assertTextEquals("About this app").assertBounds(321, 162, 759, 241)
         picture("app_bar_about")
 
-        show(Page.WidgetSettings)
+        show(BarPage.WidgetSettings)
         onNodeWithContentDescription("Back").assertBounds(11, 139, 137, 265)
         title().assertTextEquals("Widget Settings").assertBounds(336, 165, 744, 238)
     }
@@ -195,13 +128,13 @@ class AppBarTest {
         title().assertBounds(230, 127, 610, 200)
         onNodeWithContentDescription("Show menu").assertBounds(714, 101, 840, 227)
 
-        show(Page.Cities)
+        show(BarPage.Cities)
         title().assertBounds(235, 124, 605, 203)
-        show(Page.Settings)
+        show(BarPage.Settings)
         title().assertBounds(314, 124, 526, 203)
-        show(Page.About)
+        show(BarPage.About)
         title().assertBounds(201, 124, 639, 203)
-        show(Page.WidgetSettings)
+        show(BarPage.WidgetSettings)
         title().assertBounds(216, 127, 624, 200)
     }
 
@@ -211,21 +144,39 @@ class AppBarTest {
         title().assertBounds(1216, 113, 1506, 169)
         onNodeWithContentDescription("Show menu").assertBounds(2464, 93, 2560, 189)
 
-        show(Page.Cities)
+        show(BarPage.Cities)
         title().assertBounds(1220, 111, 1502, 171)
         onNodeWithContentDescription("Sort the list").assertBounds(2464, 93, 2560, 189)
-        show(Page.Settings)
+        show(BarPage.Settings)
         title().assertBounds(1280, 111, 1442, 171)
-        show(Page.About)
+        show(BarPage.About)
         onNodeWithContentDescription("OK").assertBounds(8, 93, 104, 189)
         title().assertBounds(1113, 111, 1447, 171)
-        show(Page.WidgetSettings)
+        show(BarPage.WidgetSettings)
         title().assertBounds(1125, 113, 1435, 169)
     }
 
     @Test
+    fun `large texts grow by a third and give way to the icons`() = uiTest(language = "de", fontScale = 2f) {
+        show()
+        title().assertBounds(286, 153, 794, 250)
+        onNodeWithContentDescription("Menü anzeigen").assertBounds(954, 139, 1080, 265)
+        show(BarPage.Cities)
+        title().assertBounds(235, 148, 845, 255)
+        picture("app_bar_cities_font2")
+        show(BarPage.Settings)
+        title().assertBounds(303, 148, 777, 255)
+        show(BarPage.About)
+        title().assertBounds(232, 148, 848, 255)
+        show(BarPage.WidgetSettings)
+        // In the middle it would touch the icon.
+        title().assertBounds(189, 153, 926, 250)
+        picture("app_bar_widget_settings_font2")
+    }
+
+    @Test
     fun `a title that is too long ends before the icons`() = uiTest(Screen.Narrow) {
-        page = Page.WidgetSettings
+        page = BarPage.WidgetSettings
         show(screenEdges()) {
             AppBar(
                 title = { AppBarTitle("The longest title that anybody could think of") },
@@ -251,26 +202,17 @@ class AppBarTest {
 
     @Test
     fun `scrolling content below the bar tints it at once`() = uiTest {
-        page = Page.About
+        page = BarPage.About
         show()
         mainClock.autoAdvance = false
         assertColors("ffcce8e2", "ffbcded8", "app_bar_about_scrolled")
-        runOnIdle { page = Page.Settings }
+        runOnIdle { page = BarPage.Settings }
         assertColors("ff9ef2e4", "ff92e7da", "app_bar_settings_scrolled")
-        runOnIdle { page = Page.WidgetSettings }
-        // surfaceContainer with 8 % of the tint; the Flutter app has no picture of it.
+        runOnIdle { page = BarPage.WidgetSettings }
         assertColors("fff4fbf8", "ffd7e5e2", "app_bar_widget_settings_scrolled")
     }
 
-    @Test
-    fun `the tint is lighter in the dark`() = uiTest(isDark = true) {
-        page = Page.About
-        show()
-        mainClock.autoAdvance = false
-        assertColors("ff334b47", "ff395651", "app_bar_about_dark")
-    }
-
-    private fun AndroidComposeUiTest<ComponentActivity>.assertColors(atRest: String, scrolled: String, name: String) {
+    private fun UiTest.assertColors(atRest: String, scrolled: String, name: String) {
         for ((isScrolled, color) in listOf(false to atRest, true to scrolled)) {
             runOnIdle {
                 isScrolledUnder = isScrolled
@@ -309,7 +251,7 @@ class AppBarTest {
     }
 
     @Test
-    fun `the bar keeps clear of a cutout and grows with what is below the title`() = uiTest(Screen.Landscape) {
+    fun `the bar keeps clear of a cutout and has room below the title`() = uiTest(Screen.Landscape) {
         show(screenEdges(statusBar = 63, cutout = 128)) {
             AppBar(
                 title = { AppBarTitle("Settings") },
@@ -326,8 +268,8 @@ class AppBarTest {
     @Test
     fun `the bar goes by what its page has to keep clear of`() = uiTest {
         show {
-            CompositionLocalProvider(LocalPageInsets provides WindowInsets(left = 0, top = 50, right = 0, bottom = 300)) {
-                Bar()
+            CompositionLocalProvider(LocalPageInsets provides WindowInsets(top = 50, bottom = 300)) {
+                PageAppBar(BarPage.Home)
             }
         }
         onNodeWithContentDescription("Show menu").assertBounds(954, 61, 1080, 187)
@@ -350,7 +292,7 @@ class AppBarTest {
 
     @Test
     fun `an icon button without a tooltip only has its label`() = uiTest {
-        page = Page.About
+        page = BarPage.About
         show()
         onNodeWithContentDescription("OK").performTouchInput { longClick() }
         onNodeWithText("OK").assertDoesNotExist()

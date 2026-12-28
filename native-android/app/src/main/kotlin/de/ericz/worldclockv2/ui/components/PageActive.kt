@@ -22,8 +22,8 @@ import kotlinx.coroutines.delay
 val LocalPageActive: ProvidableCompositionLocal<Boolean> = compositionLocalOf { true }
 
 /**
- * The current time, updated at the start of every second, so clocks change in sync with the device clock. Read
- * it where the time is shown, as only that is drawn again.
+ * The current time, updated at the start of every second, so clocks change in sync with the device clock.
+ * Read it where the time is shown, as only that is drawn again.
  *
  * It pauses while the page is not shown or the app is in the background, and is current at once afterwards.
  */

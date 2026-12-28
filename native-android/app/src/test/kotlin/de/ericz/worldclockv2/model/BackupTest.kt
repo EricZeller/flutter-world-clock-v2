@@ -103,6 +103,13 @@ class BackupTest {
     }
 
     @Test
+    fun `writes the same file also without custom cities`() {
+        val exportedAt = Instant.parse("2026-12-14T10:30:00Z")
+        val backup = AppBackup("1.14.0", exportedAt, listOf(City.Berlin), 0, emptyList(), Settings())
+        assertEquals(resourceText("/reference/data_backup_flutter_plain.json"), backup.toJsonString())
+    }
+
+    @Test
     fun `reads a file of the Flutter app without losing data`() {
         val source = resourceText("/reference/data_backup_flutter.json")
         val backup = AppBackup.fromJsonString(source)

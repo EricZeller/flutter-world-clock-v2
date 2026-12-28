@@ -88,6 +88,8 @@ void main() {
   test('backups', () {
     File('$_folder/data_backup_flutter.json')
         .writeAsStringSync(_backup(appVersion: '1.15.0').toJsonString());
+    File('$_folder/data_backup_flutter_plain.json')
+        .writeAsStringSync(_plainBackup.toJsonString());
     _write('data_backup', {
       'cases': [
         for (final (name, source) in _backupSources())
@@ -560,6 +562,16 @@ AppBackup _backup({required String appVersion}) {
   );
 }
 
+/// A backup of someone who changed nothing and has no city of their own.
+final _plainBackup = AppBackup(
+  appVersion: '1.14.0',
+  exportedAt: DateTime.utc(2026, 12, 14, 10, 30),
+  favorites: const [City.berlin],
+  currentCityIndex: 0,
+  customCities: const [],
+  settings: const BackupSettings(),
+);
+
 /// What becomes of the text of a backup file: the backup as it would be
 /// written again, or the error.
 Map<String, Object?> _restored(String source) {
@@ -576,15 +588,7 @@ Map<String, Object?> _restored(String source) {
 /// Name and text of files that a user could choose.
 Iterable<(String, String)> _backupSources() sync* {
   String edited(void Function(Map<String, dynamic> json, Map<String, dynamic> data) edit) {
-    final backup = AppBackup(
-      appVersion: '1.14.0',
-      exportedAt: DateTime.utc(2026, 12, 14, 10, 30),
-      favorites: const [City.berlin],
-      currentCityIndex: 0,
-      customCities: const [],
-      settings: const BackupSettings(),
-    );
-    final json = jsonDecode(jsonEncode(backup.toJson())) as Map<String, dynamic>;
+    final json = jsonDecode(jsonEncode(_plainBackup.toJson())) as Map<String, dynamic>;
     edit(json, json['data'] as Map<String, dynamic>);
     return jsonEncode(json);
   }

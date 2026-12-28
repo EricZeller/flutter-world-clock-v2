@@ -39,6 +39,9 @@ For the port:
 - Dates and weekdays come from the Dart package `intl`, not from Android, whose names differ between versions. Times have `AM`/`PM` in every language.
 - Cities with the same offset or time zone keep the order of the list when sorted by them; in Dart that order is undefined.
 - Requests carry the user agent `WorldClock`. Android's own would tell the server the model and build of the phone; the Flutter app sent the version of Dart.
+- Weather requests use the proxy set on the device, as Android does by itself; the Flutter app ignored it.
+- A preference of another type than expected counts as missing; the Flutter app would not start with one.
+- The names on the map are drawn in the font of the system and do not grow with its font size, as in the Flutter app, whose painter names no font.
 - Before Android 15 the navigation bar is black with light buttons, as in the Flutter app.
 - Release builds are not obfuscated, see `docs/STORES.md`.
 
@@ -46,6 +49,9 @@ For the port:
 
 - Widgets show the time by the zone rules of the phone, not by those of the app, also in the Flutter app: on Android 14 Havana is an hour off. TextClock can only do that; pull request 85 hands the widgets fixed offsets.
 - Beside the rail the Flutter app takes the room of the keyboard twice: on a phone in landscape nothing is left of the city list while searching. The native layout does not have this fault, and it was not copied. Pull request 85 fixes it in the Flutter app.
+- After an edit of a custom city the Flutter map can keep the old marker, because the list was changed in place (BUG-16). The native map draws the new one.
+- For screen readers the Flutter map is one element without a name whose action does nothing. The native map has no element.
+- Kept from the original, found while porting: the symbol of the current weather goes by the time of the download, its text by that of the sync (home_widget_sync.dart:145), so they can disagree after sunset; an empty translation of wttr.in gives no description instead of the English one (weather.dart:465).
 
 ## App start, theme and colors
 
