@@ -29,6 +29,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.fakes.RoboSplashScreen
 import org.robolectric.shadows.ShadowBuild
 
 @RunWith(AndroidJUnit4::class)
@@ -106,6 +107,23 @@ class SplashTest {
         assertEquals(R.style.Splash_3F51B5, splashTheme(resources, Settings()))
         val switchedOff = Settings(useCustomColor = false, customColor = seedColors[8])
         assertEquals(R.style.Splash_009688, splashTheme(resources, switchedOff))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `Android gets the theme of the next start with each color that is chosen`() = uiTest {
+        var settings by mutableStateOf(Settings())
+        setContent { SplashColors(settings) }
+        val splash = checkNotNull(activity).splashScreen as RoboSplashScreen
+        for ((changed, theme) in listOf(
+            settings to R.style.LaunchTheme,
+            Settings(useCustomColor = true, customColor = seedColors[8]) to R.style.Splash_009688,
+            Settings(useCustomColor = false, customColor = seedColors[8]) to R.style.LaunchTheme,
+        )) {
+            settings = changed
+            waitForIdle()
+            assertEquals("$changed", theme, splash.splashScreenTheme)
+        }
     }
 
     @Test
