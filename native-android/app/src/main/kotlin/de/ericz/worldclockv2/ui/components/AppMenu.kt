@@ -1,5 +1,7 @@
 package de.ericz.worldclockv2.ui.components
 
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.popup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -54,12 +61,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.roundToIntRect
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
+import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -91,18 +101,23 @@ fun MenuButton(
     tint: Color = LocalContentColor.current,
 ) {
     var isOpen by remember { mutableStateOf(false) }
-    Box(modifier) {
+    var place by remember { mutableStateOf(IntRect.Zero) }
+    Box(modifier.onGloballyPositioned { place = it.boundsInWindow().roundToIntRect() }) {
         AppIconButton(icon, description, onClick = { isOpen = true }, tint = tint)
-        AppMenu(isOpen, onDismiss = { isOpen = false }, items)
+        AppMenu(isOpen, onDismiss = { isOpen = false }, button = place, items)
     }
 }
 
 /**
- * A menu that opens over the element it is placed in, towards the middle of the screen. Material's own
- * for Compose opens below it, is only as wide as its texts and grows in another way.
+ * A menu that opens over its [button], towards the middle of the screen. Material's own for Compose
+ * opens below it, is only as wide as its texts and grows in another way.
+ *
+ * It has the whole window, as in Flutter, so that only a finished tap beside it closes it. A popup of
+ * its own size closes with the first touch, and thereby also with the beginning of a back gesture,
+ * which then goes back in the page.
  */
 @Composable
-fun AppMenu(isOpen: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
+private fun AppMenu(isOpen: Boolean, onDismiss: () -> Unit, button: IntRect, items: List<MenuItem>) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(isOpen) {
         if (isOpen) {
@@ -114,20 +129,27 @@ fun AppMenu(isOpen: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
     if (!isOpen && progress.value == 0f) return
     if (isOpen) TrackModal(onDismiss)
 
-    val density = LocalDensity.current
+    val isDark = ThemeExtras.isDark
     val screen = LocalWindowInfo.current.containerSize
-    val space = menuSpace(screen, WindowInsets.systemBars.union(WindowInsets.displayCutout), density)
-    Popup(
-        popupPositionProvider = remember(screen, space) { MenuPosition(screen, space) },
+    // Of the page, as in AppSheet.
+    val space = menuSpace(screen, WindowInsets.systemBars.union(WindowInsets.displayCutout), LocalDensity.current)
+    Dialog(
         onDismissRequest = onDismiss,
-        // The page can be used again while the menu fades.
-        properties = PopupProperties(focusable = isOpen),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, scrimAlpha = 0f),
     ) {
+        val window = (LocalView.current.parent as DialogWindowProvider).window
+        SideEffect {
+            window.setWindowAnimations(0)
+            window.setSystemBarIcons(isDark)
+            // The page can be used again while the menu fades.
+            if (!isOpen) window.addFlags(FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE)
+        }
         CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
+            Barrier(onDismiss)
             MenuSurface(
                 progress = { progress.value },
                 itemCount = items.size,
-                modifier = Modifier.heightIn(max = with(density) { space.height.toDp() }),
+                modifier = Modifier.placedOver(button, screen, space).semantics { popup() },
             ) {
                 items.forEachIndexed { index, item ->
                     MenuEntry(
@@ -163,24 +185,25 @@ private fun menuSpace(screen: IntSize, insets: WindowInsets, density: Density): 
     )
 }
 
+private fun Modifier.placedOver(button: IntRect, screen: IntSize, space: IntRect) =
+    layout { measurable, constraints ->
+        val menu = measurable.measure(Constraints(maxWidth = space.width, maxHeight = space.height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            menu.place(menuPosition(button, screen, space, IntSize(menu.width, menu.height)))
+        }
+    }
+
 /**
- * Over the button, aligned to the side of it that is nearer to the edge of the [screen], but within
+ * Over the [button], aligned to the side of it that is nearer to the edge of the [screen], but within
  * [space].
  */
-internal class MenuPosition(private val screen: IntSize, private val space: IntRect) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val isNearRight = anchorBounds.left > screen.width - anchorBounds.right
-        val left = if (isNearRight) anchorBounds.right - popupContentSize.width else anchorBounds.left
-        return IntOffset(
-            x = left.coerceAtMost(space.right - popupContentSize.width).coerceAtLeast(space.left),
-            y = anchorBounds.top.coerceAtMost(space.bottom - popupContentSize.height).coerceAtLeast(space.top),
-        )
-    }
+internal fun menuPosition(button: IntRect, screen: IntSize, space: IntRect, menu: IntSize): IntOffset {
+    val isNearRight = button.left > screen.width - button.right
+    val left = if (isNearRight) button.right - menu.width else button.left
+    return IntOffset(
+        x = left.coerceAtMost(space.right - menu.width).coerceAtLeast(space.left),
+        y = button.top.coerceAtMost(space.bottom - menu.height).coerceAtLeast(space.top),
+    )
 }
 
 /**
