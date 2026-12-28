@@ -48,7 +48,7 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WidgetLayout
 import de.ericz.worldclockv2.ui.theme.scaledWithText
 
-/** The lines around the buttons are this far inside of what can be touched, also if high texts need that. */
+/** What can be touched above and below the outline. A text that needs two lines takes this room as well. */
 private val margin = 4.dp
 
 /** Flutter's `SegmentedButton`, which has less space around its texts the larger they are. */
