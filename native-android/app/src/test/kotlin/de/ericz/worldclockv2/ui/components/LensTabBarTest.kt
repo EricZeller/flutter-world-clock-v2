@@ -476,16 +476,21 @@ class LensTabBarTest {
     fun `a pressed tab is grey between its round ends, but not below the lens`() = uiTest {
         show()
         val pressed = designReference("navigation").getValue("pressed").jsonObject
-        fun press(index: Int): List<String> {
+        fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
+        // From Android 12 on the wave glitters, so one pixel says little.
+        fun press(index: Int): Pair<List<Int>, String> {
             val besideTheText = tab(index).centerLeft + Offset(14 * density.density, 0f)
-            val spots = listOf(besideTheText, tab(index).topLeft + Offset(5f, 5f))
-            return pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), spots)
+            val spots = List(8) { besideTheText + Offset(it % 4 * 4f, it / 4 * 4f) }
+            val corner = tab(index).topLeft + Offset(5f, 5f)
+            val colors = pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), spots + corner)
+            val sum = colors.dropLast(1).map(::channels).reduce { sum, color -> sum.zip(color, Int::plus) }
+            return sum.map { it / spots.size } to colors.last()
         }
         val (map, corner) = press(1)
-        val expected = pressed.getValue("bar").text
+        val expected = channels(pressed.getValue("bar").text)
         // The grey of the theme is a little lighter than what stays in Flutter.
-        assertTrue("$map instead of $expected", colorDifference(map, expected) <= 6)
+        assertTrue("$map instead of $expected", map.zip(expected) { a, b -> abs(a - b) }.max() <= 6)
         assertEquals("ffe3eae7", corner)
-        assertEquals(pressed.getValue("selected in the bar").text, press(0).first())
+        assertEquals(channels(pressed.getValue("selected in the bar").text), press(0).first)
     }
 }
