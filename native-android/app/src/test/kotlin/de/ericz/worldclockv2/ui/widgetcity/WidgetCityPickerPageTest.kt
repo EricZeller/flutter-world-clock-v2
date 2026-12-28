@@ -1,0 +1,165 @@
+package de.ericz.worldclockv2.ui.widgetcity
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.AndroidComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakeWttr
+import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.favorites
+import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.tokyo
+import de.ericz.worldclockv2.testing.uiTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class WidgetCityPickerPageTest {
+    private var isDone = false
+    private var isShown by mutableStateOf(true)
+
+    private fun AndroidComposeUiTest<ComponentActivity>.showPicker(app: TestApp, widgetId: Int = 5): TestApp {
+        setAppContent(app) { if (isShown) WidgetCityPickerPage(widgetId, onDone = { isDone = true }) }
+        return app
+    }
+
+    private fun widgetCity(widgetId: Int, city: City) =
+        CityRepository.WIDGET_CITIES to JsonObject(mapOf("$widgetId" to city.toJson())).toString()
+
+    private fun AndroidComposeUiTest<ComponentActivity>.isMarked(name: String): Boolean =
+        onAllNodesWithText(name)[0].fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+
+    @Test
+    fun `lists the favorites first and marks the widget city`() = uiTest {
+        showPicker(TestApp(this, preferences = favorites(tokyo)))
+        onNodeWithText("City for this widget").assertIsDisplayed()
+        onNodeWithText("Your cities").assertIsDisplayed()
+        onNodeWithText("All cities").assertIsDisplayed()
+        onAllNodesWithText("Tokyo").assertCountEquals(2)
+        assertTrue("a new widget shows the first favorite", isMarked("Tokyo"))
+        assertEquals(false, isMarked("Berlin"))
+    }
+
+    @Test
+    fun `shows and finds the countries in the app language`() = uiTest(language = "de") {
+        showPicker(TestApp(this))
+        // Berlin is a favorite and one of all cities.
+        onAllNodesWithText("Deutschland, UTC+02:00").assertCountEquals(2)
+
+        onNode(hasSetTextAction()).performTextInput("deutschland")
+        onNodeWithText("Berlin").assertIsDisplayed()
+        onNodeWithText("Tokio").assertDoesNotExist()
+        onNodeWithText("Deine Städte").assertDoesNotExist()
+        onNode(hasSetTextAction() and hasText("deutschland")).assertExists()
+    }
+
+    @Test
+    fun `lists custom cities first and all others by their name`() = uiTest {
+        val village = City(
+            name = "Zell", country = "", timeZone = "Europe/Berlin", flag = "", utc = "+02:00", weatherZone = "Zell",
+            isCustom = true,
+        )
+        val twice = JsonArray(listOf(village.toJson(), village.toJson())).toString()
+        showPicker(
+            TestApp(
+                this,
+                cities = listOf(tokyo, newYork, City.Berlin),
+                preferences = mapOf(CityRepository.CUSTOM_CITIES to twice),
+            ),
+        )
+        val names = onAllNodes(hasText("UTC", substring = true)).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].first().text }
+        assertEquals(listOf("Berlin", "Zell", "Zell", "Berlin", "New York", "Tokyo"), names)
+    }
+
+    @Test
+    fun `choosing a city saves it and ends the configuration`() = uiTest {
+        val app = TestApp(this)
+        val widget = app.widgets.place()
+        showPicker(app, widget)
+        onNodeWithText("Tokyo").performClick()
+        waitForIdle()
+        assertTrue(isDone)
+        assertTrue(app.stored.values["flutter.${CityRepository.WIDGET_CITIES}"].toString().contains("\"$widget\":"))
+        assertEquals("Tokyo", app.widgets.current["city_$widget"])
+        assertEquals("Berlin", app.widgets.current["city"])
+        assertEquals("first from the cache, then with the weather", 2, app.widgets.updates)
+    }
+
+    @Test
+    fun `a slow download delays the configuration only briefly`() = uiTest {
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = TestApp(this, wttr = wttr)
+        val widget = app.widgets.place()
+        showPicker(app, widget)
+        mainClock.autoAdvance = false
+        onNodeWithText("Tokyo").performClick()
+        mainClock.advanceTimeBy(200)
+        assertEquals("the widget shows the chosen city right away", "Tokyo", app.widgets.current["city_$widget"])
+        assertTrue(app.widgets.current["weather_$widget"].toString().contains("🛰️ Loading..."))
+        onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        assertEquals(false, isDone)
+
+        // Further taps change nothing.
+        onAllNodesWithText("Berlin")[0].performClick()
+        mainClock.advanceTimeBy(4_500)
+        assertEquals(false, isDone)
+        assertTrue(isMarked("Tokyo"))
+        mainClock.advanceTimeBy(500)
+        assertTrue(isDone)
+        assertEquals("Tokyo", app.widgets.current["city_$widget"])
+
+        // The weather still reaches the widget.
+        wttr.hold?.complete(Unit)
+        mainClock.advanceTimeBy(500)
+        assertEquals(false, app.widgets.current["weather_$widget"].toString().contains("Loading"))
+    }
+
+    @Test
+    fun `reconfiguring marks the current city of the widget`() = uiTest {
+        showPicker(TestApp(this, preferences = mapOf(widgetCity(5, tokyo))))
+        assertTrue(isMarked("Tokyo"))
+        assertEquals(false, isMarked("Berlin"))
+    }
+
+    @Test
+    fun `leaving the page meanwhile keeps the chosen city`() = uiTest {
+        val app = TestApp(this, wttr = FakeWttr().apply { hold = CompletableDeferred() })
+        val widget = app.widgets.place()
+        showPicker(app, widget)
+        onNodeWithText("Tokyo").performClick()
+        isShown = false
+        waitForIdle()
+        mainClock.advanceTimeBy(6_000)
+        assertEquals(false, isDone)
+        assertTrue(app.stored.values["flutter.${CityRepository.WIDGET_CITIES}"].toString().contains("Tokyo"))
+    }
+}
