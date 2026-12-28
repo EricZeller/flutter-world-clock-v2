@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.model.City
@@ -24,8 +25,9 @@ data class MarkerColors(val marker: Color, val labelBackground: Color, val label
 
 /**
  * Draws the city markers and their labels, as far as they are on screen. They
- * do not grow with the map, apart from the little it is zoomed on before it
- * is drawn for the new zoom level, see [MapViewer.drawnScale].
+ * keep their size there while the map is zoomed, apart from the little they
+ * grow with it until it is drawn for the next zoom level, see
+ * [MapViewer.drawnScale].
  */
 class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabels) {
     private val cities = markers.cities
@@ -123,9 +125,9 @@ class MapLabels(
 }
 
 /**
- * Lays out the names once per text. They keep their size whatever size of
- * text is set on the device, and have the font of the system instead of the
- * app's: both as in the Flutter app, whose painter knew neither.
+ * Lays out each name once. The labels do not follow the text size of the
+ * device and have the font of the system instead of the app's, both as in the
+ * Flutter app: a painter there knows neither unless it is told.
  */
 class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
     private val density = Density(density.density, fontScale = 1f)
@@ -140,6 +142,7 @@ class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
                 constraints = Constraints(maxWidth = with(density) { MAX_LABEL_WIDTH.roundToPx() }),
+                layoutDirection = LayoutDirection.Ltr,
                 density = density,
             )
         }

@@ -10,6 +10,8 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.exp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,7 +82,7 @@ class WorldMapTest {
                 },
             ) {
                 MaterialTheme {
-                    Box(Modifier.requiredSize(size)) {
+                    Box(Modifier.requiredSize(size).noteScrolling()) {
                         WorldMap(
                             state = state,
                             cities = cities,
@@ -96,6 +99,17 @@ class WorldMapTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    /** How far a touchpad scrolls to the right, by the events of Compose. */
+    private var scrolled = 0f
+
+    private fun Modifier.noteScrolling() = pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                scrolled += awaitPointerEvent(PointerEventPass.Initial).changes.first().panOffset.x
+            }
+        }
     }
 
     private fun change(change: () -> Unit) {
@@ -314,9 +328,12 @@ class WorldMapTest {
             panEnd()
         }
         compose.waitForIdle()
-        assertNotEquals(start, viewer.x, 50.0)
+        // The first 20 pixels only tell that it is no tap.
+        assertEquals(80.0, abs(viewer.x - start), 0.01)
+        assertEquals("against the way the page would scroll", scrolled > 0, viewer.x < start)
         assertEquals(1.0, viewer.scale, 0.0)
 
+        val place = viewer.toMap(MapPoint(200.0, 400.0))
         map.performTrackpadInput {
             scaleStart()
             repeat(10) { scaleChangeBy(1.1f) }
@@ -324,7 +341,8 @@ class WorldMapTest {
             scaleEnd()
         }
         compose.waitForIdle()
-        assertTrue("${viewer.scale}", viewer.scale > 1.8)
+        assertTrue("${viewer.scale}", viewer.scale in 1.8..2.6)
+        assertEquals(place.x, viewer.toMap(MapPoint(200.0, 400.0)).x, 1.0)
         assertEquals(emptyList<City>(), tapped)
     }
 

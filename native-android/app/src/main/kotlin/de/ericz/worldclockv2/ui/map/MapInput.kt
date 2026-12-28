@@ -54,7 +54,7 @@ private class MapInput(
 ) {
     private val gestures = MapGestures(viewer, touchSlop / density.toDouble(), onTap)
 
-    /** How far two fingers on a touchpad scrolled, and how far those of a pinch are apart. */
+    /** How far fingers on a touchpad scrolled, and how far those of a pinch are apart. */
     private var scrolled = Offset.Zero
     private var spread = 0f
 
@@ -76,7 +76,7 @@ private class MapInput(
 
     private fun followFingers(event: PointerEvent) {
         val changes = event.changes
-        // One sample of all fingers after the other, as their speed is taken from it.
+        // Where the fingers were since the last event, which their speed is taken from.
         for (sample in 0 until changes.maxOf { it.historical.size }) {
             for (change in changes) {
                 val past = change.historical.getOrNull(sample) ?: continue
@@ -108,9 +108,10 @@ private class MapInput(
     }
 
     /**
-     * Two fingers on a touchpad, of which Compose tells how far they scroll
-     * or pinch at the place of the cursor, are fingers on the map again, as
-     * which the system reports them. They do not tap it.
+     * Android reports two fingers that scroll or pinch on a touchpad as
+     * fingers at the place of the cursor, which Flutter follows like those on
+     * the screen. Compose only tells how far they went, so they are made into
+     * fingers again, which do not tap though.
      */
     private fun followTouchpad(event: PointerEvent) {
         val change = event.changes.first()
@@ -164,7 +165,7 @@ private class MapInput(
         const val SCROLLING_FINGER = -1L
         val PINCHING_FINGERS = -3L..-2L
 
-        /** How far apart the system puts the fingers of a pinch at first. */
+        /** How far apart the fingers of a pinch are at first, in pixels. */
         const val PINCH_SPREAD = 200f
     }
 }

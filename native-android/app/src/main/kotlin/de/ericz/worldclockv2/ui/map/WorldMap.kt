@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 @NonSkippableComposable
 fun WorldMap(
     cities: List<City>,
-    /** Highlighted cities; the map opens centered on the first one. */
+    /** Highlighted cities, at least one; the map opens centered on the first one. */
     selectedCities: List<City>,
     /**
      * The city last tapped, highlighted as well, along with the land where it
@@ -93,9 +93,8 @@ fun WorldMap(
     val layouts = remember(measurer, density) { LabelLayouts(measurer, density) }
     val labels = remember(placed, nameOf, layouts) { MapLabels(placed, nameOf, layouts) }
     val painter = remember(markers, labels) { MarkerPainter(markers, labels) }
-    val onTap by rememberUpdatedState { place: MapPoint ->
+    val onTap by rememberUpdatedState<(MapPoint) -> Unit> { place ->
         markers.closestTo(place, viewer.projection, viewer.drawnScale)?.let(onCityTap)
-        Unit
     }
 
     LaunchedEffect(state, isActive) { state.followSun(isActive) }
@@ -161,10 +160,13 @@ class WorldMapState(private val mask: LandMask, private val now: () -> Instant =
         }
     }
 
+    /** Finds the land where it is as late as in [city] now; it stays the same while the map is open. */
     suspend fun showStripOf(city: City?, cities: MapCities, zones: TimeZones) {
         strip = city?.let { withContext(Dispatchers.Default) { cities.nearest.stripOf(it, zones, now()) } }
     }
 
     /** Decodes the fine grid before it is needed, which would hold up the first zoom. */
-    suspend fun prepareZoom() = withContext(Dispatchers.Default) { mask.fine.size }
+    suspend fun prepareZoom() {
+        withContext(Dispatchers.Default) { mask.fine }
+    }
 }

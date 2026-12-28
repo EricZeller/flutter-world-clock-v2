@@ -30,8 +30,9 @@ private val alphas = floatArrayOf(0.5f, 0.3f, 0.14f, 1f, 0.9f, 0.8f)
  *
  * The dots are calculated anew only when the minute, the strip or the size of
  * the map change. While the map moves, each frame merely hands those on
- * screen to the canvas, moved and zoomed: a picture of the whole map to be
- * moved instead would not fit into a texture.
+ * screen to a canvas that is moved and zoomed. A layer with all of them would
+ * have to be recorded again with every step of the zoom, which decides about
+ * their size, and is too big for a texture.
  */
 class LandPainter(private val mask: LandMask) {
     private val dotsOf = IdentityHashMap<LandGrid, LandDots>()

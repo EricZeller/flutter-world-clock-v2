@@ -37,6 +37,8 @@ val timeZones = TimeZones(File("../../assets/${TimeZones.ASSET}").readBytes())
 val bundledCities: List<City> =
     Json.parseToJsonElement(File("../../assets/data/cities.json").readText()).jsonArray.map(City::fromJson)
 
+fun bundledCity(name: String): City = bundledCities.first { it.name == name }
+
 fun city(
     name: String,
     timeZone: String,
