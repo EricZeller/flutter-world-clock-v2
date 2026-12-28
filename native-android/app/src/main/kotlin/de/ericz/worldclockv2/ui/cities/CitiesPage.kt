@@ -25,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -90,16 +89,25 @@ fun CitiesPage(
             computation = computation,
         )
     }
-    // The country of the device, whatever language the app is in.
-    val country by rememberUpdatedState(LocalConfiguration.current.locales[0].country)
+    val resources = LocalResources.current
+    // The country of the device, whatever language the app is in. Asked for each time, as the page is not
+    // drawn again yet when the app is resumed in another one.
+    val country = { resources.configuration.locales[0].country }
     val scope = rememberCoroutineScope()
     LaunchedEffect(state) {
         state.load()
-        state.suggestDeviceCity(country)
+        state.suggestDeviceCity(country())
         state.prepareSearch()
     }
     LaunchedEffect(state, names) { if (names !== state.names) state.translate(names) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { state.suggestDeviceCity(country) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            state.suggestDeviceCity(country())
+            state.updateOffsets()
+        }
+    }
+    val isActive = LocalPageActive.current
+    LaunchedEffect(state, isActive) { if (isActive) state.updateOffsets() }
 
     val colors = MaterialTheme.colorScheme
     val isExpanded = LocalWindowInfo.current.containerDpSize.width >= splitBreakpoint
