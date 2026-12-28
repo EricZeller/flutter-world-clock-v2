@@ -52,5 +52,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/world_clock_list_widget_info" />
         </receiver>
+        <!-- Loads the weather of the widgets while the app is closed. -->
+        <service
+            android:name=".widget.WidgetWeatherService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

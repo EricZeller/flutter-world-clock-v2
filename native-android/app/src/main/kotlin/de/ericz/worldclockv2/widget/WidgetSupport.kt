@@ -72,7 +72,8 @@ fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidg
         0,
         Intent(context, javaClass)
             .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds),
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
+            .putExtra(WidgetIntents.DRAW_ONLY, true),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager

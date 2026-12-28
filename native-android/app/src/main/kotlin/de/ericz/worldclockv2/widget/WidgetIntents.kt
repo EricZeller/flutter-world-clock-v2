@@ -18,6 +18,12 @@ object WidgetIntents {
     const val LAUNCH_ACTION = "es.antonborri.home_widget.action.LAUNCH"
 
     /**
+     * Marks the updates that the app itself asks for, to have the widgets drawn anew with what is stored. At
+     * all others, which come from Android, they also look for new weather.
+     */
+    const val DRAW_ONLY = "de.ericz.worldclockv2.DRAW_ONLY"
+
+    /**
      * Android keeps the flags of an intent that is there already. Those of
      * widgets drawn by the Flutter app have the code 0, and other flags.
      */

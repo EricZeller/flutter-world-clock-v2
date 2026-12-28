@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -27,6 +28,7 @@ import de.ericz.worldclockv2.widget.WidgetPreferences.text
 import de.ericz.worldclockv2.widget.WidgetPreferences.use24Hour
 import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
 import de.ericz.worldclockv2.widget.WidgetTexts
+import de.ericz.worldclockv2.widget.WidgetWeatherService
 import de.ericz.worldclockv2.widget.clockZone
 import de.ericz.worldclockv2.widget.nextClockChange
 import de.ericz.worldclockv2.widget.scheduleUpdate
@@ -41,7 +43,20 @@ import org.json.JSONObject
 
 /** Shows the time, date and weather of one city: its own or the first favorite. */
 class WorldClockWidgetProvider : AppWidgetProvider() {
+    /** See [WidgetIntents.DRAW_ONLY]. */
+    private var isDrawOnly = false
+
+    override fun onReceive(context: Context, intent: Intent) {
+        isDrawOnly = intent.getBooleanExtra(WidgetIntents.DRAW_ONLY, false)
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        draw(context, appWidgetManager, appWidgetIds)
+        if (!isDrawOnly) WidgetWeatherService.start(context)
+    }
+
+    private fun draw(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val data = dataOf(context)
         val zones = TimeZones.of(context.assets)
         val now = System.currentTimeMillis()
@@ -165,7 +180,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+        draw(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 
     /** From which width on, in dp, the compact widget has the name beside the time. */
@@ -291,6 +306,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         scheduleUpdate(context, AppWidgetManager.getInstance(context), time = null)
+        WidgetWeatherService.stop(context)
     }
 
     /**
