@@ -20,8 +20,12 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.core.view.ViewConfigurationCompat
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.subsolarPoint
@@ -36,9 +40,8 @@ import kotlinx.coroutines.withContext
  * proportions, covers the available space and can be panned and zoomed; it
  * opens centered on the selected city and stays there when its size changes.
  *
- * Screen readers pass over it: all of its cities are in the list as well. In
- * the Flutter app they stop at it, but only find something without a name. A
- * tap on that counts for the middle of the whole map, whatever is on screen.
+ * Screen readers only hear that it is there and get to none of its cities,
+ * which are all in the list as well.
  *
  * It is never skipped, because Compose would take [cities] with an edited
  * city for the same as before if that city [equals][City.equals] the old one.
@@ -91,6 +94,7 @@ fun WorldMap(
     }
     LaunchedEffect(state) { state.prepareZoom() }
 
+    val description = stringResource(R.string.world_map)
     val color = MaterialTheme.colorScheme.primary
     val stripColor = MaterialTheme.colorScheme.tertiary
     val markerColors = MarkerColors(
@@ -101,6 +105,7 @@ fun WorldMap(
     Spacer(
         modifier
             .fillMaxSize()
+            .semantics { contentDescription = description }
             .clipToBounds()
             .onSizeChanged { size ->
                 val pixels = density.density.toDouble()

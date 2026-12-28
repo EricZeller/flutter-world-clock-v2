@@ -18,16 +18,18 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTrackpadInput
 import androidx.compose.ui.test.pinch
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -516,11 +518,12 @@ class WorldMapTest {
         assertNotEquals(shown, suns.last())
     }
 
+    /** Not a button of the size of the world. */
     @Test
-    fun `screen readers do not find anything on the map`() {
+    fun `screen readers hear what the map is and find no button there`() {
         showMap()
-        val tree = compose.onRoot(useUnmergedTree = true).printToString()
-        assertFalse(tree, "Text" in tree || "ContentDescription" in tree || "OnClick" in tree)
+        map.assertContentDescriptionEquals("World map. The list has the same cities.").assertHasNoClickAction()
+        map.onChildren().assertCountEquals(0)
     }
 
     private fun TimeStrip.contains(city: City) =
