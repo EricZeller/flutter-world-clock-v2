@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -20,14 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -44,6 +38,7 @@ import de.ericz.worldclockv2.ui.components.LocalPageActive
 import de.ericz.worldclockv2.ui.components.TabItem
 import de.ericz.worldclockv2.ui.components.TabRail
 import de.ericz.worldclockv2.ui.home.HomePage
+import de.ericz.worldclockv2.ui.isKeyboardOpen
 import de.ericz.worldclockv2.ui.placedIf
 import de.ericz.worldclockv2.ui.settings.InterruptedExportReport
 import de.ericz.worldclockv2.ui.settings.SettingsPage
@@ -117,10 +112,7 @@ fun AppShell(
 /** The pages behind the floating bar, which is gone while the keyboard is open. */
 @Composable
 private fun BarLayout(bar: @Composable () -> Unit, pages: @Composable () -> Unit) {
-    // Not whether it is visible: one that floats takes no room.
-    val keyboard = WindowInsets.ime
-    val density = LocalDensity.current
-    val isKeyboardOpen by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    val isKeyboardOpen = isKeyboardOpen()
     val screen = WindowInsets.safeDrawing
     SubcomposeLayout { constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)

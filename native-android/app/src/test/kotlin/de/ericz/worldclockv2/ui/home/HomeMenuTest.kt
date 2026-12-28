@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
@@ -119,13 +120,17 @@ class HomeMenuTest {
                     },
                 )
                 val entries = reference.elements("menu")
-                // A popup is a window of its own, which begins at the corner of the menu.
+                // The button is not where it is in the app, so only the size and the inside are compared.
+                val menu = onNode(isPopup()).fetchSemanticsNode().boundsInRoot.roundToIntRect()
+                val here = elements().map {
+                    it.copy(left = it.left - menu.left, right = it.right - menu.left).movedDown(-menu.top)
+                }
                 val padding = (8 * resourcesDensity).toInt()
                 val moved = entries.map {
                     it.copy(left = 0, right = it.right - it.left).movedDown(padding - entries.first().top)
                 }
                 screenshot("sections/menu-$name", onNode(isPopup()))
-                assertSamePlaces(moved, elements())
+                assertSamePlaces(moved, here)
             }
         }
     }
