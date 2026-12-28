@@ -59,7 +59,7 @@ fun ListTile(
     // The color is part of the style, so that icons beside the text keep theirs.
     val sideStyle = typography.labelSmall.copy(color = quietColor)
     var tile = modifier.semantics(mergeDescendants = true) { if (selected) this.selected = true }
-    if (onClick != null) tile = tile.clickable(role = Role.Button, onClick = withClickSound(onClick))
+    if (onClick != null) tile = tile.clickable(role = Role.Button, onClick = onClick)
     Layout(
         contents = listOf(
             { Slot(sideStyle, iconColor, leading) },

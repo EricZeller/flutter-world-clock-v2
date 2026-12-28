@@ -221,7 +221,7 @@ private fun isLongLabel(label: String, width: Dp): Boolean {
 private fun SnackBarAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var isUsed by remember { mutableStateOf(false) }
     TextButton(
-        onClick = withClickSound {
+        onClick = {
             if (!isUsed) {
                 isUsed = true
                 onClick()
