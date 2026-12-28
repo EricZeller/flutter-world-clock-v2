@@ -49,9 +49,11 @@ class ZoneRules(
         LocalDateTime.ofInstant(instant.plus(offsetAt(instant)), ZoneOffset.UTC)
 
     /**
-     * The instant at which the clocks of the zone show [local]. A time that
-     * the clocks skip counts as the one after the gap, one that they show
-     * twice as the first.
+     * The instant at which the clocks of the zone show [local], as
+     * `TZDateTime` of the package finds it. A time that the clocks skip counts
+     * as the one after the gap: 02:30 as 03:30. One that they show twice is
+     * the second in zones ahead of UTC, such as Berlin, and the first in zones
+     * behind it, such as New York.
      */
     fun instantOf(local: LocalDateTime): Instant {
         val localMillis = local.toInstant(ZoneOffset.UTC).toEpochMilli()
