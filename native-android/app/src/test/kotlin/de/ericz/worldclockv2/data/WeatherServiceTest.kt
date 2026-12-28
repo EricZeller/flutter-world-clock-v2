@@ -242,6 +242,20 @@ class WeatherServiceTest {
     }
 
     @Test
+    fun `asks every server that can be entered`() = runTest {
+        for ((server, asked) in listOf(
+            "HTTPS://WTTR.IN" to "https://WTTR.IN",
+            "https://[::1]:8002" to "https://[::1]:8002",
+            "https://wttr:8002" to "https://wttr:8002",
+        )) {
+            assertTrue(server, WttrServer.isValidUrl(server))
+            val wttr = FakeWttr()
+            assertTrue(server, serviceFor(wttr).refresh(request(server = server)).isFresh)
+            assertEquals(listOf("$asked/Berlin?format=j1"), wttr.requests.map { "$it" })
+        }
+    }
+
+    @Test
     fun `a stored http server is not asked and counts as offline, since cleartext stays blocked`() = runTest {
         val wttr = FakeWttr()
         val service = serviceFor(wttr)
