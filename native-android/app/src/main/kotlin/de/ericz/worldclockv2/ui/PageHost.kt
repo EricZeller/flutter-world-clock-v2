@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
+import de.ericz.worldclockv2.ui.components.KeyTarget
+import de.ericz.worldclockv2.ui.components.takeKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,9 @@ import kotlinx.coroutines.launch
  * The transition is the one of Flutter's Material pages: both move by a
  * quarter of the width, the new one fades in, the old one out. A back gesture
  * moves only [page], see [BackGesture]. [onBack] has to take it away.
+ *
+ * What opens gets the focus. A field in [base] would else keep it, and with it
+ * the keyboard, as [base] is only out of sight.
  */
 @Composable
 fun <T : Any> PageHost(
@@ -97,7 +102,9 @@ fun <T : Any> PageHost(
                 val motion =
                     if (gesture.isActive) Modifier.graphicsLayer { with(gesture) { place(corners) } }
                     else Modifier.pageMotion(transition, hiddenShift = SHIFT) { it != null }
-                Box(motion.blockTouchesBelow()) { content(shown) }
+                val keys = remember { KeyTarget() }
+                LaunchedEffect(keys) { keys.requestFocus() }
+                Box(motion.blockTouchesBelow().takeKeys(keys)) { content(shown) }
             }
         }
     }

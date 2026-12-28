@@ -14,16 +14,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -43,8 +57,12 @@ class PageHostTest {
     private var page by mutableStateOf<String?>(null)
     private var isCovered = false
     private lateinit var back: OnBackPressedDispatcher
+    private lateinit var focus: FocusManager
+    private lateinit var input: InputModeManager
 
     private fun show() = compose.setContent {
+        focus = LocalFocusManager.current
+        input = LocalInputModeManager.current
         back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
         PageHost(
             page = page,
@@ -206,5 +224,26 @@ class PageHostTest {
         page = "Berlin"
         compose.onNodeWithText("Berlin").assertIsDisplayed()
         compose.onNodeWithText("Tokyo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the keys of a keyboard reach the page, but not what is below it`() {
+        show()
+        compose.runOnUiThread { input.requestInputMode(InputMode.Keyboard) }
+        compose.onNodeWithText("base 0").requestFocus()
+        compose.onNodeWithText("base 0").assertIsFocused()
+
+        page = "about"
+        compose.onNodeWithText("about").assertIsDisplayed()
+        compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+        for (direction in listOf(FocusDirection.Next, FocusDirection.Next, FocusDirection.Previous)) {
+            compose.runOnUiThread { focus.moveFocus(direction) }
+            compose.onNode(isFocused() and hasText("about 0")).assertExists("after $direction")
+        }
+        compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+        compose.onNodeWithText("about 1").assertIsDisplayed()
+
+        page = null
+        compose.onNodeWithText("base 0").assertIsDisplayed()
     }
 }
