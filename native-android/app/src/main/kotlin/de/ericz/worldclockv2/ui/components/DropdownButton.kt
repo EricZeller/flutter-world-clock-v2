@@ -33,12 +33,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -46,6 +50,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.res.painterResource
@@ -89,9 +94,10 @@ fun <T> DropdownButton(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val menu = remember(scope) { DropdownMenuState(scope) }
+    val focus = remember { FocusRequester() }
     val open = {
-        // Closes the keyboard of a text field.
-        focusManager.clearFocus()
+        // Closes the keyboard of a text field. After a touch the button cannot take the focus.
+        if (!focus.requestFocus(FocusDirection.Enter)) focusManager.clearFocus()
         menu.open()
     }
     val lineColor = Color(0xFFBDBDBD)
@@ -119,6 +125,7 @@ fun <T> DropdownButton(
                     .matchParentSize()
                     // Would be an element of its own for screen readers.
                     .clearAndSetSemantics {}
+                    .focusRequester(focus)
                     .clickable(onClick = open),
             )
         }
@@ -191,6 +198,10 @@ private fun <T> DropdownMenu(
             dropdownMenuPlace(button.top, button.height, constraints.maxHeight, items.size, selectedIndex)
         }
         val scroll = remember { ScrollState(place.scroll) }
+        val selectedFocus = remember { FocusRequester() }
+        LaunchedEffect(selectedFocus) { selectedFocus.requestFocus() }
+        // With a keyboard the item that has the focus is marked instead of the selected one.
+        val isTouched = LocalInputModeManager.current.inputMode == InputMode.Touch
         val scrollBarColor = if (ThemeExtras.isDark) Color(0xFFCCCCCC) else Color(0xFFBCBCBC)
         Box(
             Modifier
@@ -218,7 +229,10 @@ private fun <T> DropdownMenu(
                                 .graphicsLayer {
                                     alpha = if (isSelected) 1f else state.itemOpacity(index, items.size)
                                 }
-                                .background(if (isSelected) ThemeExtras.focusColor else Color.Transparent)
+                                .background(
+                                    if (isSelected && isTouched) ThemeExtras.focusColor else Color.Transparent,
+                                )
+                                .then(if (isSelected) Modifier.focusRequester(selectedFocus) else Modifier)
                                 .clickable(
                                     enabled = !state.isClosing,
                                     role = Role.Button,
