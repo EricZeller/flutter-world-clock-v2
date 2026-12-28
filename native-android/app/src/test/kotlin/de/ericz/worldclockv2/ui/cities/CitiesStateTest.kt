@@ -259,16 +259,16 @@ class CitiesStateTest {
         val state = open(City.Berlin, tokyo)
         assertEquals(
             listOf(
-                "favorites", "favorite Berlin|Germany|Europe/Berlin|false",
+                "favorites", "favorite 6 7 Berlin|Germany|Europe/Berlin|false",
                 "cities",
-                "city 1 Berlin|Germany|Europe/Berlin|false",
-                "city 1 Tokyo|Japan|Asia/Tokyo|false",
+                "city 1 6 7 Berlin|Germany|Europe/Berlin|false",
+                "city 1 5 5 Tokyo|Japan|Asia/Tokyo|false",
                 "end",
             ),
             state.rows.map { it.key },
         )
         query = "ber"
-        assertEquals(listOf("city 1 Berlin|Germany|Europe/Berlin|false", "end"), state.rows.map { it.key })
+        assertEquals(listOf("city 1 6 7 Berlin|Germany|Europe/Berlin|false", "end"), state.rows.map { it.key })
         query = " "
         assertEquals(6, state.rows.size)
     }
@@ -354,6 +354,18 @@ class CitiesStateTest {
         state.deleteCustomCity(state.cities.last())
         assertEquals(listOf("Zuhause", "Berlin"), state.listed())
         assertEquals(listOf(City.Berlin), state.favorites)
+    }
+
+    /** Only a backup made by hand has such cities. */
+    @Test
+    fun `cities whose names and countries only read the same together have rows of their own`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        val cities = listOf(custom("A|B", country = "C"), custom("A", country = "B|C"))
+        repository.saveCustomCities(cities)
+        repository.saveFavorites(cities)
+        val state = open(repository)
+        assertEquals(cities, state.favorites)
+        assertEquals(state.rows.size, state.rows.map { it.key }.toSet().size)
     }
 
     // The names of the user
