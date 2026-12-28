@@ -51,8 +51,11 @@ import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.widget.WidgetColors
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -140,6 +143,38 @@ class WidgetCityPickerPageTest {
         val names = onAllNodes(hasText("UTC", substring = true)).fetchSemanticsNodes()
             .map { it.config[SemanticsProperties.Text].first().text }
         assertEquals(listOf("Berlin", "Zell", "Berlin", "New York", "Tokyo"), names)
+    }
+
+    @Test
+    fun `sorting the cities and preparing the search do not hold up the page`() = uiTest {
+        val tasks = ArrayDeque<Runnable>()
+        val container = AppContainer(
+            context = checkNotNull(activity).applicationContext,
+            http = FakeWttr(),
+            readAsset = { JsonArray(listOf(tokyo, City.Berlin).map(City::toJson)).toString() },
+            preferences = FakePreferences(),
+            storage = Dispatchers.Unconfined,
+            files = Dispatchers.Unconfined,
+            computation = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    tasks += block
+                }
+            },
+        )
+        setAppContent(TestApp(this)) {
+            CompositionLocalProvider(LocalAppContainer provides container) {
+                WidgetCityPickerPage(widgetId = 5, onDone = {})
+            }
+        }
+        waitForIdle()
+        onAllNodesWithText("Berlin").assertCountEquals(0)
+        assertEquals("the cities are being sorted", 1, tasks.size)
+
+        runOnUiThread { tasks.removeFirst().run() }
+        waitForIdle()
+        onAllNodesWithText("Berlin").assertCountEquals(2)
+        onAllNodesWithText("Tokyo").assertCountEquals(1)
+        assertEquals("the search is prepared before anything is typed", 1, tasks.size)
     }
 
     @Test
@@ -237,6 +272,7 @@ class WidgetCityPickerPageTest {
             preferences = NotedPreferences(FakePreferences(), reads),
             storage = Dispatchers.Unconfined,
             files = Dispatchers.Unconfined,
+            computation = Dispatchers.Unconfined,
         )
         setAppContent(TestApp(this)) {
             CompositionLocalProvider(LocalAppContainer provides container) {

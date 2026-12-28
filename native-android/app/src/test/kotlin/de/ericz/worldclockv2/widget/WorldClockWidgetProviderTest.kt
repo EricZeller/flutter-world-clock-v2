@@ -17,12 +17,14 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.testing.DataReference
 import de.ericz.worldclockv2.testing.LogicData
+import de.ericz.worldclockv2.time.utcOffset
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.isAbsent
 import de.ericz.worldclockv2.util.string
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import java.util.TimeZone
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -345,6 +347,16 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         }
     }
 
+    /** Up to version 1.4 the app offered the city in this zone as well. */
+    @Test
+    fun `Kyiv keeps its time under the newer name of its zone`() {
+        write("city" to "Kyiv", "timeZone" to "Europe/Kyiv")
+        assertEquals(
+            LogicData.timeZones.utcOffset("Europe/Kiev", now).toMillis(),
+            TimeZone.getTimeZone(draw().zone()).getOffset(now.toEpochMilli()).toLong(),
+        )
+    }
+
     @Test
     fun `an alarm is set for when the clocks of a city change next`() {
         write("city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(age = hours(100)))
@@ -356,7 +368,11 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         assertEquals(nextClockChange("America/New_York"), alarmTime())
         write("weather_7" to weather())
         update(7)
-        assertEquals("the weather changes first", (now + hours(1, 30)).toEpochMilli(), alarmTime())
+        assertEquals(
+            "or when the weather does, if that is earlier",
+            minOf((now + hours(1, 30)).toEpochMilli(), nextClockChange("America/New_York")),
+            alarmTime(),
+        )
     }
 
     private fun nextClockChange(zone: String) = LogicData.timeZones.nextClockChange(zone, now)!!.toEpochMilli()

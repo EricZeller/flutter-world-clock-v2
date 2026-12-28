@@ -2,6 +2,7 @@ package de.ericz.worldclockv2.ui.shell
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -127,6 +128,16 @@ class AppShellTest {
                 end = bounds.right
             }
         }
+    }
+
+    @Test
+    fun `the rail replaces the bar from 600 dp on`() = uiTest {
+        val app = TestApp(this)
+        startShell(app, DpSize(599.dp, 840.dp))
+        fun bounds(label: String) = tab(label).getUnclippedBoundsInRoot()
+        assertTrue("the bar", bounds("Clocks").top > 700.dp && bounds("Cities").left >= bounds("Clocks").right)
+        resize(app, DpSize(600.dp, 840.dp))
+        assertTrue("the rail", bounds("Clocks").right < 120.dp && bounds("Cities").top >= bounds("Clocks").bottom)
     }
 
     @Test
@@ -327,6 +338,26 @@ class AppShellTest {
         resize(app, phone)
         shown("New York").assertIsDisplayed()
         onNodeWithContentDescription("City 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the next city is shown whole if the phone is turned during the swipe`() = uiTest {
+        val app = TestApp(this, cities, preferences = favorites(City.Berlin, tokyo, newYork))
+        startShell(app)
+        mainClock.autoAdvance = false
+        onRoot().performTouchInput {
+            swipe(Offset(width * 0.7f, centerY), Offset(width * 0.5f, centerY), durationMillis = 100)
+        }
+        mainClock.advanceTimeBy(80)
+        onNodeWithContentDescription("City 1 of 3").assertExists()
+        for (city in listOf("Berlin", "Tokyo")) onNodeWithText(city).assertExists()
+
+        app.size = rail
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithContentDescription("City 2 of 3").assertIsDisplayed()
+        shown("Tokyo").assertIsDisplayed()
+        onNodeWithText("Berlin").assertDoesNotExist()
     }
 
     @Test

@@ -20,14 +20,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -93,8 +96,17 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
     val scroll = rememberScrollState()
     // Otherwise the finger moves the sheet.
     val canScroll by remember { derivedStateOf { scroll.maxValue > 0 } }
+    // The keys of a keyboard only reach what is around the focus.
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { focus.requestFocus() }
 
-    Column(Modifier.verticalScroll(scroll, enabled = canScroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+    Column(
+        Modifier
+            .verticalScroll(scroll, enabled = canScroll)
+            .focusRequester(focus)
+            .focusTarget()
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+    ) {
         Text(
             LocalPlaceNames.current.name(city),
             style = bodyText(28f, font = AppFont.Pacifico).breakingAtHyphens(),
@@ -126,7 +138,8 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
         }
         if (days.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text(pluralStringResource(R.plurals.forecast, days.size, "${days.size}"), style = typography.titleMedium)
+            val title = if (days.size == 1) R.string.forecast_one else R.string.forecast_other
+            Text(stringResource(title, "${days.size}"), style = typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))) {
                 for (day in days) {

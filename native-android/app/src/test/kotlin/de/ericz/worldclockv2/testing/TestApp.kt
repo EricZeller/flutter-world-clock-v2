@@ -101,6 +101,7 @@ class TestApp(
         context = context,
         http = wttr,
         clock = { now },
+        computation = dispatcher,
         readAsset = { path ->
             when (path) {
                 CityRepository.CITIES_ASSET -> JsonArray(cities.map(City::toJson)).toString()

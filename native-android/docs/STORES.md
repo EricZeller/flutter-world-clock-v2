@@ -8,7 +8,7 @@ Compare every release candidate with the last published APK:
 native-android/tools/compare_apks.sh OLD.apk NEW.apk
 ```
 
-Exit code 0 means nothing to complain about, 1 at least one FAIL, 2 no comparison possible.
+Exit code 0 means nothing to complain about, 1 at least one FAIL, 2 no comparison possible. For a build that is not released, such as that of a pull request, `--unreleased` only warns about another certificate and a version code that was not raised.
 
 ## Decisions
 
@@ -73,14 +73,14 @@ Google ties package names and signing keys to [verified developers](https://deve
 
 ### Reproducible builds after the change
 
-The recipe is written for Flutter: it clones Flutter, patches `android/app/build.gradle` and runs `flutter build apk`. **It fails for the first native release.** Tell the maintainers the new project path, task (`:app:assembleRelease`), output path, JDK and the new library packaging. Until then the version has no green shield; the update itself does not depend on it **[unverified]**.
+The recipe is written for Flutter: it clones Flutter, patches `android/app/build.gradle` and runs `flutter build apk`. **It fails for the first native release.** Tell the maintainers the new project path, task (`:app:assembleRelease -Parm64Only`), output path (`native-android/app/build/outputs/apk/release/app-arm64-v8a-release.apk`), JDK and the new library packaging. Until then the version has no green shield; the update itself does not depend on it **[unverified]**.
 
 | Risk | Setting | Source |
 |---|---|---|
-| Dirty tree, wrong commit | Build in CI from the tagged commit, `./gradlew clean :app:assembleRelease --no-build-cache --no-configuration-cache --no-daemon` | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/) |
+| Dirty tree, wrong commit | Build in CI from the tagged commit, `./gradlew clean :app:assembleRelease -Parm64Only --no-build-cache --no-configuration-cache --no-daemon` | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/) |
 | JDK | OpenJDK or Temurin 17, 21 or 25. Not from Android Studio (JetBrains JDK), no Foojay resolver | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/#jdk-versions) |
 | Signing enforced | Without a keystore the release build should stay unsigned; ours falls back to the debug key, see above | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/#signing-config) |
-| `META-INF/version-control-info.textproto` | IzzyOnDroid recommends to **keep** it: it names the commit, and their tool corrects a difference | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/#first-basic-rule) |
+| `META-INF/version-control-info.textproto` | IzzyOnDroid recommends to **keep** it. It names no commit here (`NO_SUPPORTED_VCS_FOUND`), because `.git` is not in the folder of the Gradle project, so it is the same in every build | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/#first-basic-rule) |
 | Native libraries stripped by whatever NDK is installed | `keepDebugSymbols` for all libraries, they come stripped | [F-Droid](https://f-droid.org/docs/Reproducible_Builds/) |
 | `assets/dexopt/baseline.prof` differs between runs | Build twice and compare. Last resort: disable the `ArtProfile` tasks, which costs start-up speed | [debugging](https://izzyondroid.org/docs/reproducibleBuilds/DebugFailedRBs/#baselineprof) |
 | PNG crunching | `isCrunchPngs = false`, compress the PNGs before committing. PNGs from vector drawables only exist below minSdk 21 | [hints](https://izzyondroid.org/docs/reproducibleBuilds/RBDevHints/#compressing-images) |
@@ -128,7 +128,7 @@ android {
 
 - `optimization { enable = true }` (AGP 9.3) replaces the first two lines of `release`; the old names still work.
 - Leave `packaging.jniLibs.useLegacyPackaging` unset. The Flutter app set it to `true`.
-- arm64 only: `ndk.abiFilters += "arm64-v8a"` would also remove the other ABIs from the bundle, so set it only when the APK is built. `splits.abi` is the alternative: [bundles ignore it](https://developer.android.com/guide/app-bundle/configure-base#disable_config_apks). Neither was tried with this project **[unverified]**.
+- arm64 only: `ndk.abiFilters += "arm64-v8a"` would also remove the other ABIs from the bundle, so the project uses `splits.abi` instead: `-Parm64Only` switches it on and gives `app-arm64-v8a-release.apk`, and [bundles ignore it](https://developer.android.com/guide/app-bundle/configure-base#disable_config_apks).
 
 Before the release:
 

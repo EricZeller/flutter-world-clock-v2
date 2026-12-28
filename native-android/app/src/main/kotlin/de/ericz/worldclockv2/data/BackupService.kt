@@ -6,11 +6,10 @@ import de.ericz.worldclockv2.model.AppBackup
 import de.ericz.worldclockv2.model.BackupError
 import de.ericz.worldclockv2.model.BackupException
 import de.ericz.worldclockv2.util.decodeUtf8
+import de.ericz.worldclockv2.util.readAtMost
 import de.ericz.worldclockv2.widget.HomeWidgetService
-import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -115,18 +114,6 @@ class BackupService(
     suspend fun readBackup(uri: Uri): AppBackup = withContext(io) {
         val stream = files.openInputStream(uri) ?: throw IOException("Cannot read the file")
         parseBackup(stream.use { it.readAtMost(MAX_BACKUP_BYTES + 1) })
-    }
-
-    /** Whatever size the provider of a file tells, not more than this is read. */
-    private fun InputStream.readAtMost(limit: Int): ByteArray {
-        val bytes = ByteArrayOutputStream()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        while (bytes.size() < limit) {
-            val count = read(buffer, 0, minOf(buffer.size, limit - bytes.size()))
-            if (count < 0) break
-            bytes.write(buffer, 0, count)
-        }
-        return bytes.toByteArray()
     }
 
     /** Throws a [BackupException] if [bytes] are not a valid or supported backup. */

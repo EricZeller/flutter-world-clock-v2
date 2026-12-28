@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -167,8 +168,9 @@ internal fun CityMap(
     )
 }
 
+/** Each dialog has fields of its own, also if it takes the place of another one. */
 @Composable
-internal fun OpenDialog(state: CitiesState) {
+internal fun OpenDialog(state: CitiesState) = key(state.dialog) {
     when (val dialog = state.dialog) {
         null -> Unit
         is CitiesDialog.Rename -> RenameCityDialog(

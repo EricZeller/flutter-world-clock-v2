@@ -2,3 +2,6 @@
 # uses: it is small, and the first start is the one that counts.
 HSPLde/ericz/worldclockv2/**->**(**)**
 Lde/ericz/worldclockv2/**;
+# So is what reads the cities before the first page is shown; this library
+# brings no profile of its own.
+HSPLkotlinx/serialization/json/**->**(**)**

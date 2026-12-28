@@ -84,6 +84,11 @@ class LeavingAtOnceTest {
             assertEquals("nothing was drawn in between", "Berlin", widgets.current["city"])
             looper.idleFor(Duration.ofSeconds(1))
             assertEquals("Tokyo", widgets.current["city"])
+
+            runBlocking { container.cities.saveFavorites(listOf(City.Berlin)) }
+            shell.onFavoritesChanged(Tab.Cities)
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals("saving took longer than leaving the app", "Berlin", widgets.current["city"])
         }
     }
 }

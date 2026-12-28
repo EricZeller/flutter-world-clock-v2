@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.core.view.WindowCompat
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
@@ -76,6 +77,16 @@ class AppDialogTest {
         assertEquals(0.54f, window.attributes.dimAmount)
         assertEquals(R.style.DialogAnimation, window.attributes.windowAnimations)
         assertFalse(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+    }
+
+    @Test
+    fun `a text that is too long scrolls`() = uiTest(Screen.Landscape) {
+        show("URL saved", "API will update. ".repeat(200))
+        val text = onNodeWithText("API will update", substring = true)
+        text.performTouchInput { swipeUp() }
+        waitForIdle()
+        val scrolled = text.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("$scrolled", scrolled > 0)
     }
 
     @Test

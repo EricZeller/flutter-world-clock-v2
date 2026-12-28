@@ -1,5 +1,7 @@
 package de.ericz.worldclockv2.ui.components
 
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +49,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -120,6 +123,28 @@ class AppMenuTest {
         onAllNodesWithText("Edit").assertCountEquals(0)
         assertEquals(false, activity!!.isFinishing)
         assertEquals(emptyList<String>(), chosen)
+    }
+
+    /** Meanwhile taps on its window reach the page below, which tests that click entries do not notice. */
+    @Test
+    fun `a menu that is opened again while it fades out can be used`() = uiTest {
+        showButton(item("Edit"), item("Delete"))
+        onNodeWithContentDescription("Show menu").performClick()
+        waitForIdle()
+        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+        val untouchable = FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE
+        assertEquals(0, window.attributes.flags and untouchable)
+
+        mainClock.autoAdvance = false
+        onNode(hasText("Edit") and hasClickAction()).performClick()
+        mainClock.advanceTimeBy(150)
+        assertEquals("fading out", untouchable, window.attributes.flags and untouchable)
+        onNodeWithContentDescription("Show menu").performClick()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithText("Edit").assertIsDisplayed()
+        val reopened = checkNotNull(ShadowDialog.getLatestDialog().window)
+        assertEquals("opened again", 0, reopened.attributes.flags and untouchable)
     }
 
     @Test

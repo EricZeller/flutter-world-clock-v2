@@ -161,6 +161,42 @@ class FavoritesOverviewTest {
     }
 
     @Test
+    fun `the rows are worked out once a minute only`() = uiTest {
+        var questions = 0
+        val offset = { _: Instant -> Duration.ZERO.also { questions++ } }
+        val cities = listOf(City.Berlin, tokyo, newYork)
+        var composed = 0
+        val counted = object : AbstractList<City>() {
+            override val size get() = cities.size
+            override fun get(index: Int) = cities[index].also { composed++ }
+        }
+        setAppContent(TestApp(this, start = noon.plusSeconds(5))) {
+            FavoritesOverview(counted, onSelected = {}, deviceOffset = offset)
+        }
+        waitForIdle()
+        questions = 0
+        composed = 0
+        mainClock.advanceTimeBy(10_000)
+        assertEquals(0, composed)
+        // Once a second for all of them, instead of for each.
+        assertTrue("$questions", questions in 1..15)
+        mainClock.advanceTimeBy(60_000)
+        assertTrue("$composed", composed in 3..6)
+    }
+
+    @Test
+    fun `a new time zone of the device shows within a second`() = uiTest {
+        var here = Duration.ZERO
+        setAppContent(TestApp(this, start = noon.plusSeconds(5))) {
+            FavoritesOverview(listOf(City.Berlin), onSelected = {}, deviceOffset = { here })
+        }
+        assertRow("Berlin", "14:00", "Today · +02:00")
+        here = Duration.ofHours(-14)
+        mainClock.advanceTimeBy(1000)
+        assertRow("Berlin", "14:00", "Tomorrow · +16:00")
+    }
+
+    @Test
     fun `tapping a city selects it`() = uiTest {
         val selected = mutableListOf<Int>()
         showOverview(noon, onSelected = { selected += it })

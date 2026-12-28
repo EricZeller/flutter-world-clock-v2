@@ -16,7 +16,7 @@ sealed interface CityRow {
     }
 
     class Favorite(val city: City, val index: Int) : CityRow {
-        override val key get() = "favorite ${city.id}"
+        override val key get() = "favorite ${city.rowId}"
     }
 
     data object CitiesHeading : CityRow {
@@ -24,7 +24,7 @@ sealed interface CityRow {
     }
 
     class Listed(val city: City) : CityRow {
-        override val key get() = "city ${city.id}"
+        override val key get() = "city ${city.rowId}"
     }
 
     /** Room to scroll the last cities out from under what is at the bottom of the screen. */
@@ -32,6 +32,9 @@ sealed interface CityRow {
         override val key get() = "end"
     }
 }
+
+/** With the lengths, as a name or country of a backup can contain the separator. */
+private val City.rowId get() = "${name.length} ${country.length} $id"
 
 /** The rows of a search, which finds only [cities]. */
 fun cityRows(cities: List<City>): List<CityRow> = buildList(cities.size + 1) { addListed(cities) }

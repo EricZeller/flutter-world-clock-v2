@@ -10,9 +10,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -21,11 +23,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
@@ -37,6 +41,7 @@ import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.Tooltip
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.home.WidgetCityPage
+import de.ericz.worldclockv2.ui.settings.SettingsPage
 import de.ericz.worldclockv2.ui.settings.WidgetSettingsPage
 import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
 import de.ericz.worldclockv2.ui.shell.AppShell
@@ -135,6 +140,37 @@ class PageStyleTest {
             show { WidgetSettingsPage(onBack = {}) }
             assertBackground(bar = colors.primaryContainer, page = colors.surface, isPageTakenBelow = true)
         }
+    }
+
+    /**
+     * In the Flutter app the bar notices it by itself, here every page has to tell it. For the clocks, the
+     * cities and the page about the app see their own tests.
+     */
+    @Test
+    fun `the bars of the other pages are tinted while something is scrolled`() {
+        assertTintedBar { SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {}) }
+        assertTintedBar { WidgetCityPage(tokyo, onBack = {}) }
+        assertTintedBar { WidgetCityPickerPage(widgetId = 5, onDone = {}) }
+        assertTintedBar { WidgetSettingsPage(onBack = {}) }
+    }
+
+    /** Scrolled, the bar of the [page] has the tint over its color. */
+    private fun assertTintedBar(page: @Composable (TestApp) -> Unit) = uiTest(Screen.Landscape) {
+        show(page = page)
+        fun scrollBy(distance: Float) {
+            onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, distance) }
+            waitForIdle()
+        }
+        fun assertBar(color: Color) {
+            val picture = onNodeWithTag("page").captureToImage().asAndroidBitmap()
+            assertEquals(Color(color.toArgb()), Color(picture.getPixel(picture.width / 5, 4)))
+        }
+        assertBar(colors.primaryContainer)
+        scrollBy(60f)
+        assertBar(colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.primaryContainer))
+        scrollBy(-60f)
+        assertBar(colors.primaryContainer)
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.texts(): List<TextLayoutInput> {

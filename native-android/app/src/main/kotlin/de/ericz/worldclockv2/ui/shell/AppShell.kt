@@ -17,10 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -64,12 +68,11 @@ fun AppShell(
     onShowWidgetCity: (City) -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.onInactive() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.onActive() }
     // While a page is above the tabs, back closes that page.
     val isUncovered = LocalPageActive.current
     BackHandler(enabled = isUncovered && state.selected != Tab.Clocks) { state.select(Tab.Clocks) }
 
-    val focusManager = LocalFocusManager.current
-    LaunchedEffect(state.selected) { focusManager.clearFocus() }
     InterruptedExportReport()
 
     // Moves between the two layouts without starting anew.
@@ -138,6 +141,7 @@ private fun BarLayout(bar: @Composable () -> Unit, pages: @Composable () -> Unit
     }
 }
 
+/** The pages of the tabs. One that gets hidden loses the focus, but a tab chosen with a keyboard keeps it. */
 @Composable
 private fun Pages(
     state: ShellState,
@@ -147,7 +151,10 @@ private fun Pages(
     onShowWidgetSettings: () -> Unit,
     onShowWidgetCity: (City) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    var hasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(state.selected) { if (hasFocus) focusManager.clearFocus() }
+    Box(Modifier.fillMaxSize().onFocusChanged { hasFocus = it.hasFocus }) {
         for (tab in Tab.entries) key(tab) {
             if (tab in state.opened) {
                 val isShown = tab == state.selected

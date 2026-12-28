@@ -1,7 +1,9 @@
 package de.ericz.worldclockv2.ui.map
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,13 +31,17 @@ import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.cities.PageTest
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
+import de.ericz.worldclockv2.ui.components.LocalPageActive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -147,6 +153,28 @@ class MapPageTest {
         waitForIdle()
         tapOnMap(tokyo, center = tokyo)
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the sun stands still while another tab is shown`() = uiTest {
+        val app = TestApp(this, cities = listOf(City.Berlin))
+        var isActive by mutableStateOf(true)
+        setAppContent(app) {
+            CompositionLocalProvider(LocalPageActive provides isActive) {
+                MapPage(revision, onFavoritesChanged = {})
+            }
+        }
+        isActive = false
+        waitForIdle()
+        val hidden = screenshot("map/hidden", window())
+        // Night in Europe, where it was day.
+        app.elapsedMillis += 12 * 60 * 60 * 1000L
+        mainClock.advanceTimeBy(61_000)
+        assertTrue("stands still", screenshot("map/hidden_later", window()).sameAs(hidden))
+
+        isActive = true
+        waitForIdle()
+        assertFalse("the current sun at once", screenshot("map/shown_again", window()).sameAs(hidden))
     }
 
     @Test

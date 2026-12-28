@@ -141,8 +141,9 @@ private fun AppMenu(isOpen: Boolean, onDismiss: () -> Unit, button: IntRect, ite
         SideEffect {
             window.setWindowAnimations(0)
             window.setSystemBarIcons(isDark)
-            // The page can be used again while the menu fades.
-            if (!isOpen) window.addFlags(FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE)
+            // The page can be used again while the menu fades, also to open it once more in the same window.
+            val untouchable = FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE
+            if (isOpen) window.clearFlags(untouchable) else window.addFlags(untouchable)
         }
         CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
             Barrier(onDismiss)

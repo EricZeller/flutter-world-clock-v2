@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -61,7 +63,7 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
     actions = {
         Button(onClick = onDismiss, contentPadding = buttonPadding()) { Text(stringResource(R.string.ok)) }
     },
-    content = if (text.isEmpty()) null else ({ Text(text) }),
+    content = if (text.isEmpty()) null else ({ Text(text, Modifier.verticalScroll(rememberScrollState())) }),
     name = title,
 )
 

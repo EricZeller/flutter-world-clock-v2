@@ -3,7 +3,10 @@
 # Compares two APKs of World Clock v2 and fails when Google Play or
 # IzzyOnDroid would complain about NEW as an update of OLD.
 #
-#   compare_apks.sh OLD.apk NEW.apk
+#   compare_apks.sh [--unreleased] OLD.apk NEW.apk
+#
+# --unreleased is for a build between two releases, which nobody gets as an
+# update: another certificate and the version code of OLD are only warnings.
 #
 # Exit code: 0 nothing to complain about (warnings are possible), 1 at least
 # one FAIL, 2 the comparison could not be made.
@@ -31,7 +34,12 @@ die() {
   exit 2
 }
 
-[ $# -eq 2 ] || die "usage: compare_apks.sh OLD.apk NEW.apk"
+update_level=FAIL
+if [ "${1:-}" = --unreleased ]; then
+  update_level=warn
+  shift
+fi
+[ $# -eq 2 ] || die "usage: compare_apks.sh [--unreleased] OLD.apk NEW.apk"
 for apk in "$1" "$2"; do
   [ -f "$apk" ] || die "no such file: $apk"
 done
@@ -289,6 +297,8 @@ fi
 change="$(value old versionCode) -> $(value new versionCode)"
 if [ "$(value new versionCode)" -gt "$(value old versionCode)" ]; then
   report ok "version code" "$change"
+elif [ "$(value new versionCode)" -eq "$(value old versionCode)" ]; then
+  report "$update_level" "version code" "$change: an update needs a higher one"
 else
   report FAIL "version code" "$change: an update needs a higher one"
 fi
@@ -394,7 +404,11 @@ fi
 vcs_file=META-INF/version-control-info.textproto
 if unzip -p "$new_apk" "$vcs_file" >"$tmp/vcs" 2>/dev/null; then
   revision=$(sed -n 's/.*revision: *"\([^"]*\)".*/\1/p' "$tmp/vcs")
-  report warn "VCS info" "$vcs_file names ${revision:-no commit}: IzzyOnDroid recommends to keep the file, but it must name the tagged commit"
+  if grep -q NO_SUPPORTED_VCS_FOUND "$tmp/vcs"; then
+    report info "VCS info" "$vcs_file names no commit, as always here: the Gradle project is in a subfolder"
+  else
+    report warn "VCS info" "$vcs_file names ${revision:-no commit}: IzzyOnDroid recommends to keep the file, but it must name the tagged commit"
+  fi
 else
   report ok "VCS info" "no $vcs_file"
 fi
@@ -402,7 +416,7 @@ fi
 if cmp -s "$tmp/old.certs" "$tmp/new.certs"; then
   report ok "certificate" "same, SHA-256 $(value new certs)"
 else
-  report FAIL "certificate" "differs: Android and both stores reject the update"
+  report "$update_level" "certificate" "differs: Android and both stores reject the update"
   show_list - "$tmp/old.certs"
   show_list + "$tmp/new.certs"
 fi

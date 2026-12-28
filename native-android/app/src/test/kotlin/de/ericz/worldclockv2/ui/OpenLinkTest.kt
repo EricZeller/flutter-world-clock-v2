@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.ui
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -48,5 +49,15 @@ class OpenLinkTest {
         assertFalse(activity.openInBrowser(url))
 
         assertNull(shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test
+    fun `does not crash if the app for links must not be started`() {
+        val context = object : ContextWrapper(activity) {
+            override fun startActivity(intent: Intent) = throw SecurityException("not exported")
+        }
+
+        assertFalse(context.openInCustomTab(url))
+        assertFalse(context.openInBrowser(url))
     }
 }

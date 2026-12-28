@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /**
  * The city pages, starting at [initialPage] whenever they are built anew, such
@@ -44,11 +45,20 @@ fun CityPager(
     LaunchedEffect(state) {
         snapshotFlow { state.currentPage }.drop(1).collect { currentOnPageChanged(it) }
     }
-    val density = LocalDensity.current
+    val density by rememberUpdatedState(LocalDensity.current)
+    val fling = remember(state) { PageFling(state) { density } }
+    // With pages of another size a fling would end beside its page, or is cancelled on the way.
+    LaunchedEffect(state) {
+        snapshotFlow { state.layoutInfo.pageSize }.collect {
+            if (state.currentPageOffsetFraction == 0f) return@collect
+            // A finger that still drags the pages cancels this, but not the effect.
+            launch { state.scrollToPage(fling.target ?: state.currentPage) }
+        }
+    }
     HorizontalPager(
         state = state,
         modifier = modifier,
-        flingBehavior = remember(state, density) { PageFling(state, density) },
+        flingBehavior = fling,
     ) { index ->
         val isInView by remember(state, index) {
             derivedStateOf {
@@ -63,9 +73,13 @@ fun CityPager(
  * Settles like Flutter's `PageView`: a fling leads to the next page in its
  * direction, however short it was; without one the nearest page is shown.
  */
-private class PageFling(private val state: PagerState, density: Density) : TargetedFlingBehavior {
+private class PageFling(private val state: PagerState, private val density: () -> Density) : TargetedFlingBehavior {
     /** What Flutter takes for a fling: 18 dp within the 100 ms it measures the speed in. */
-    private val minVelocity = with(density) { 180.dp.toPx() }
+    private val minVelocity get() = with(density()) { 180.dp.toPx() }
+
+    /** Where the last fling leads to, unless it has got there. */
+    var target: Int? = null
+        private set
 
     override suspend fun ScrollScope.performFling(
         initialVelocity: Float,
@@ -78,6 +92,7 @@ private class PageFling(private val state: PagerState, density: Density) : Targe
             else -> 0f
         }
         val target = (position + ahead).roundToInt().coerceIn(0, state.pageCount - 1)
+        this@PageFling.target = target
         val distance = (target - position) * (state.layoutInfo.pageSize + state.layoutInfo.pageSpacing)
         onRemainingDistanceUpdated(distance)
         var scrolled = 0f
@@ -88,6 +103,7 @@ private class PageFling(private val state: PagerState, density: Density) : Targe
             onRemainingDistanceUpdated(distance - scrolled)
             if (abs(step - consumed) > 0.5f) cancelAnimation()
         }
+        this@PageFling.target = null
         return 0f
     }
 
