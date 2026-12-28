@@ -5,12 +5,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,18 +28,64 @@ import kotlinx.coroutines.launch
  * scrolls by [wheelStep] pixels elsewhere, zooms.
  */
 fun Modifier.mapGestures(viewer: MapViewer, wheelStep: Float, onTap: (MapPoint) -> Unit): Modifier =
-    pointerInput(viewer, wheelStep) {
-        val input = MapInput(viewer, density, viewConfiguration.touchSlop, wheelStep, onTap)
-        coroutineScope {
-            var movement: Job? = null
-            awaitPointerEventScope {
-                while (true) {
-                    input.handle(awaitPointerEvent())
+    this then MapGesturesElement(viewer, wheelStep, onTap)
+
+private data class MapGesturesElement(
+    val viewer: MapViewer,
+    val wheelStep: Float,
+    val onTap: (MapPoint) -> Unit,
+) : ModifierNodeElement<MapGesturesNode>() {
+    override fun create() = MapGesturesNode(this)
+
+    override fun update(node: MapGesturesNode) = node.update(this)
+}
+
+/**
+ * A `pointerInput` that also learns when Android cancels a gesture on the
+ * touchpad, which Compose only tells a node.
+ */
+private class MapGesturesNode(private var element: MapGesturesElement) : DelegatingNode() {
+    private var onCancel = {}
+
+    private val pointers = delegate(
+        SuspendingPointerInputModifierNode {
+            val viewer = element.viewer
+            val input = MapInput(viewer, density, viewConfiguration.touchSlop, element.wheelStep) { element.onTap(it) }
+            coroutineScope {
+                var movement: Job? = null
+                fun moveOn() {
                     if (viewer.isMoving && movement?.isActive != true) movement = launch { viewer.moveOn() }
                 }
+                onCancel = {
+                    input.cancelTouchpad()
+                    moveOn()
+                }
+                awaitPointerEventScope {
+                    while (true) {
+                        input.handle(awaitPointerEvent())
+                        moveOn()
+                    }
+                }
             }
-        }
+        },
+    )
+
+    init {
+        delegate(CancelNode { onCancel() })
     }
+
+    fun update(new: MapGesturesElement) {
+        val isSameMap = new.viewer == element.viewer && new.wheelStep == element.wheelStep
+        element = new
+        if (!isSameMap) pointers.resetPointerInputHandler()
+    }
+}
+
+private class CancelNode(private val onCancel: () -> Unit) : Modifier.Node(), PointerInputModifierNode {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = Unit
+
+    override fun onCancelPointerInput() = onCancel()
+}
 
 /** Moves the map after a gesture until it rests. */
 private suspend fun MapViewer.moveOn() {
@@ -57,6 +109,9 @@ private class MapInput(
     /** How far fingers on a touchpad scrolled, and how far those of a pinch are apart. */
     private var scrolled = Offset.Zero
     private var spread = 0f
+
+    /** The last event of [followTouchpad]. */
+    private var touchpad: PointerInputChange? = null
 
     fun handle(event: PointerEvent) {
         when {
@@ -124,11 +179,8 @@ private class MapInput(
             PointerEventType.PanMove, PointerEventType.PanEnd -> {
                 for (past in change.historical) scrolled -= past.panOffset
                 scrolled -= change.panOffset
-                val position = (change.position + scrolled).toMapPoint()
-                gestures.move(SCROLLING_FINGER, position, time)
-                if (event.type == PointerEventType.PanEnd) {
-                    gestures.up(SCROLLING_FINGER, position, time, isCanceled = true)
-                }
+                gestures.move(SCROLLING_FINGER, (change.position + scrolled).toMapPoint(), time)
+                if (event.type == PointerEventType.PanEnd) endTouchpad(change)
             }
             PointerEventType.ScaleStart -> {
                 spread = PINCH_SPREAD
@@ -142,16 +194,26 @@ private class MapInput(
                 for (finger in PINCHING_FINGERS) {
                     gestures.move(finger, pinchingFinger(change.position, finger), time)
                 }
-                if (event.type == PointerEventType.ScaleEnd) {
-                    for (finger in PINCHING_FINGERS) {
-                        gestures.up(finger, pinchingFinger(change.position, finger), time, isCanceled = true)
-                    }
-                }
+                if (event.type == PointerEventType.ScaleEnd) endTouchpad(change)
             }
             else -> return
         }
+        touchpad = change
         gestures.settle()
         change.consume()
+    }
+
+    fun cancelTouchpad() {
+        touchpad?.let(::endTouchpad)
+    }
+
+    /** Lifts the fingers of [followTouchpad] that are still down, where they were at its [last] event. */
+    private fun endTouchpad(last: PointerInputChange) {
+        val time = last.uptimeMillis
+        gestures.up(SCROLLING_FINGER, (last.position + scrolled).toMapPoint(), time, isCanceled = true)
+        for (finger in PINCHING_FINGERS) {
+            gestures.up(finger, pinchingFinger(last.position, finger), time, isCanceled = true)
+        }
     }
 
     private fun pinchingFinger(center: Offset, finger: Long): MapPoint {
