@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.SettingsStore
@@ -23,8 +24,8 @@ class HomeState(
     /** Outlives the page, so the shown city is stored in any case. */
     private val scope: CoroutineScope,
 ) {
-    /** `null` until they are known. */
-    var favorites by mutableStateOf<List<City>?>(null)
+    /** `null` until they are known. Compared by instance, as cities are equal whatever the user calls them. */
+    var favorites by mutableStateOf<List<City>?>(null, referentialEqualityPolicy())
         private set
     var index by mutableIntStateOf(0)
         private set

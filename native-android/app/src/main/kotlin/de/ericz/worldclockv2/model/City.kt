@@ -35,9 +35,19 @@ class City(
     /** Whether a bundled city is the capital of its country. */
     val isCapital: Boolean = false,
     val isCustom: Boolean = false,
-    /** The name the user gave a favorite, shown instead of [name]. */
-    val label: String? = null,
+    label: String? = null,
 ) {
+    /**
+     * The name the user gave a favorite, shown instead of [name].
+     *
+     * It never changes, but with a `val` Compose would take a city for one
+     * that it has already drawn if they are only [equal][equals], and keep
+     * showing the old name. It does so with lists of cities in any case, so a
+     * composable that gets one has to be a `NonSkippableComposable`.
+     */
+    var label: String? = label
+        private set
+
     /** This city with another [label], or without one. */
     fun withLabel(label: String?) = City(
         name, country, timeZone, flag, utc, weatherZone, latitude, longitude,
