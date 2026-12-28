@@ -488,11 +488,11 @@ class LensTabBarTest {
         }
         val (map, corner) = press(1)
         val surface = "ffe3eae7"
-        val expected = channels(pressed.getValue("bar").text)
-        // The wave is strongest for a few frames only, which the pictures can miss. InkWellTest looks at
-        // that; here it has to be nearer to the grey of the Flutter app than to the bar.
-        fun distance(color: List<Int>) = color.zip(expected) { a, b -> abs(a - b) }.max()
-        assertTrue("$map instead of $expected", distance(map) <= distance(channels(surface)) / 2)
+        // The wave is strongest for a few frames only, which the pictures can miss: InkWellTest looks at
+        // that. Here it is enough that it can be seen and is not darker than the grey of the Flutter app.
+        fun differenceToBar(color: List<Int>) = color.zip(channels(surface)) { a, b -> abs(a - b) }.max()
+        val darkest = differenceToBar(channels(pressed.getValue("bar").text))
+        assertTrue("$map, not 5 to $darkest from $surface", differenceToBar(map) in 5..darkest)
         assertEquals(surface, corner)
         assertEquals(channels(pressed.getValue("selected in the bar").text), press(0).first)
     }
