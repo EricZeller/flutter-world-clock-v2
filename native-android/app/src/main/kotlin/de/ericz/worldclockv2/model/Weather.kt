@@ -100,9 +100,9 @@ data class WeatherReport(
         fun fromWttr(json: JsonElement, fetchedAt: Instant, lang: String? = null): WeatherReport {
             val answer = json.jsonObject
             val current = requireNotNull(answer.list("current_condition")?.firstOrNull()) { "No current weather" }
-            val area = answer.list("nearest_area")?.firstOrNull().orEmptyObject()
-            val latitude = area["latitude"].text.toDoubleOrNull()
-            val longitude = area["longitude"].text.toDoubleOrNull()
+            val area = answer.list("nearest_area")?.firstOrNull() as? JsonObject ?: JsonObject(emptyMap())
+            val latitude = area["latitude"].degrees(max = 90.0)
+            val longitude = area["longitude"].degrees(max = 180.0)
             val location = if (latitude == null || longitude == null) null else LatLng(latitude, longitude)
             return WeatherReport(
                 current = CurrentWeather.fromWttr(current.jsonObject, lang, location),
@@ -387,6 +387,10 @@ private val JsonElement?.text: String
 
 /** What Dart reads as a number; Kotlin would also take `5d` and `NaN`. */
 private val decimal = Regex("[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?")
+
+/** One of the coordinates of a place on earth; `null` for anything else. */
+private fun JsonElement?.degrees(max: Double): Double? =
+    text.trim().takeIf(decimal::matches)?.toDouble()?.takeIf { it in -max..max }
 
 private val JsonElement?.numberOrNull: Int?
     get() = text.trim().takeIf(decimal::matches)?.toDouble()

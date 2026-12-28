@@ -4,6 +4,7 @@ import de.ericz.worldclockv2.testing.FakePreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,22 @@ class FlutterPreferencesTest {
         assertEquals(4282339765L, prefs.getInt("color"))
         assertEquals(0.35, prefs.getDouble("opacity"))
         assertEquals(0.0001, prefs.getDouble("small"))
+    }
+
+    @Test
+    fun `stores several values at once, each like alone`() {
+        prefs.setString("text", "ä")
+        prefs.setBoolean("flag", true)
+        prefs.setInt("index", 4)
+        prefs.setDouble("opacity", 0.0001)
+        val together = FakePreferences()
+        val values = mapOf("text" to "ä", "flag" to true, "index" to 4L, "opacity" to 0.0001)
+        assertTrue(FlutterPreferences(together).setAll(values))
+        assertEquals(store.values.toMap(), together.values.toMap())
+
+        together.failing = "flutter.flag"
+        assertFalse(FlutterPreferences(together).setAll(values))
+        assertThrows(IllegalStateException::class.java) { prefs.setAll(mapOf("index" to 4)) }
     }
 
     @Test
