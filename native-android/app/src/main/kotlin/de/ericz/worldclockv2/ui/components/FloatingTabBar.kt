@@ -98,7 +98,12 @@ fun FloatingTabBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, item ->
-                BarDestination(item, index == selectedIndex, tapOnTab { onSelected(index) }, Modifier.weight(1f))
+                BarDestination(
+                    item = item,
+                    isSelected = index == selectedIndex,
+                    onClick = tapOnTab { onSelected(index) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -114,7 +119,9 @@ private fun BarDestination(item: TabItem, isSelected: Boolean, onClick: () -> Un
         label = "selection",
     )
     val interactions = remember { MutableInteractionSource() }
-    Box(modifier.selectable(isSelected, interactions, indication = null, role = Role.Tab, onClick = onClick)) {
+    Box(
+        modifier.selectable(isSelected, interactions, indication = null, role = Role.Tab, onClick = onClick),
+    ) {
         // Below the color of the tab, so the selected one shows none.
         Spacer(Modifier.matchParentSize().clip(CircleShape).indication(interactions, ripple()))
         Column(
@@ -210,7 +217,10 @@ private fun RailDestination(item: TabItem, isSelected: Boolean, onClick: () -> U
                     .background(colors.secondaryContainer, CircleShape),
             )
             Spacer(
-                Modifier.matchParentSize().clip(CircleShape).indication(interactions, ripple(color = colors.primary)),
+                Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .indication(interactions, ripple(color = colors.primary)),
             )
             Icon(
                 painter = painterResource(if (isSelected) item.selectedIcon else item.icon),

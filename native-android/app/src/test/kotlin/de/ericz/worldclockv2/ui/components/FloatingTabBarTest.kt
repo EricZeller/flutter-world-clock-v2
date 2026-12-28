@@ -3,7 +3,6 @@ package de.ericz.worldclockv2.ui.components
 import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
@@ -73,29 +72,32 @@ class FloatingTabBarTest {
     private var tapsBehind = 0
     private lateinit var view: View
 
-    private fun AndroidComposeUiTest<ComponentActivity>.show(edges: WindowInsetsCompat = phoneEdges) = setContent {
-        DeviceConfigurationOverride(device then DeviceConfigurationOverride.WindowInsets(edges)) {
-            view = LocalView.current
-            WorldClockTheme(teal) {
-                val items = appTabs()
-                labels = items.map { it.label }
-                Box(Modifier.testTag("page").fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    Spacer(
-                        Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .pointerInput(Unit) { detectTapGestures { tapsBehind++ } },
-                    )
-                    FloatingTabBar(selected, { taps += it; selected = it }, items)
+    private fun UiTest.show(edges: WindowInsetsCompat = phoneEdges) = setContent {
+        // The insets reset what is around them, and a language counts from the start only.
+        key(device) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges) then device) {
+                view = LocalView.current
+                WorldClockTheme(teal) {
+                    val items = appTabs()
+                    labels = items.map { it.label }
+                    Box(Modifier.testTag("page").fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        Spacer(
+                            Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .pointerInput(Unit) { detectTapGestures { tapsBehind++ } },
+                        )
+                        FloatingTabBar(selected, { taps += it; selected = it }, items)
+                    }
                 }
             }
         }
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.boundsOf(label: String) =
+    private fun UiTest.boundsOf(label: String) =
         onNodeWithText(label).fetchSemanticsNode().boundsInRoot
 
-    private fun AndroidComposeUiTest<ComponentActivity>.picture(name: String) = screenshot(name, onNodeWithTag("page"))
+    private fun UiTest.picture(name: String) = screenshot(name, onNodeWithTag("page"))
 
     @Test
     fun `is where it is in the Flutter app`() = uiTest {
@@ -144,6 +146,7 @@ class FloatingTabBarTest {
 
     @Test
     fun `labels fit on a narrow phone in every language and size`() = uiTest {
+        val seen = mutableSetOf<String>()
         show(screenEdges())
         for (language in listOf("en", "de", "es", "fr", "pt")) {
             for (width in listOf(320.dp, 360.dp)) {
@@ -152,17 +155,20 @@ class FloatingTabBarTest {
                         DeviceConfigurationOverride.FontScale(scale) then
                         DeviceConfigurationOverride.ForcedSize(DpSize(width, 780.dp))
                     waitForIdle()
+                    seen += labels
                     for (label in labels) {
                         val tab = boundsOf(label)
                         val text = onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
                         val space = 4 * density.density
-                        val message = "$language, $width, texts x$scale: $label at ${text.boundsInRoot} in $tab"
+                        val message = "$language, $width, x$scale: $label at ${text.boundsInRoot} in $tab"
                         assertTrue(message, text.boundsInRoot.isWithin(tab.deflate(space - 1)))
                         assertEquals(message, 1, text.lineCount())
                     }
                 }
             }
         }
+        val settings = setOf("Settings", "Einstellungen", "Ajustes", "Paramètres", "Configurações")
+        assertEquals("the longest label of each language", settings, settings intersect seen)
     }
 
     private fun Rect.isWithin(other: Rect) =
@@ -217,11 +223,11 @@ class FloatingTabBarTest {
         onNodeWithText("Clocks").assertIsNotSelected()
         onNodeWithText("Cities").assertIsSelected()
 
-        fun info(label: String) =
-            view.accessibilityNodeProvider.createAccessibilityNodeInfo(onNodeWithText(label).fetchSemanticsNode().id)!!
-        assertTrue(info("Cities").isSelected)
-        assertFalse(info("Clocks").isSelected)
-        assertFalse("a tab is no check box", info("Cities").isCheckable)
+        val cities = view.nodeInfo(onNodeWithText("Cities"))
+        assertTrue(cities.isSelected)
+        assertFalse(view.nodeInfo(onNodeWithText("Clocks")).isSelected)
+        assertFalse("a tab is no check box", cities.isCheckable)
+        assertEquals("the second of the tabs", 1, cities.collectionItemInfo.columnIndex)
     }
 
     @Test
