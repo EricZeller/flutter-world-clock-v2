@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,6 +17,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +38,7 @@ import de.ericz.worldclockv2.testing.withDeviceZone
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import java.time.Instant
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +89,7 @@ class HomeLayoutTest {
         start: Dp = 0.dp,
         index: Int = 0,
         isOverview: Boolean = false,
+        shown: List<City> = cities,
         check: AndroidComposeUiTest<ComponentActivity>.() -> Unit,
     ) = withDeviceZone("Europe/Berlin") {
         uiTest(screen, language, isDark, fontScale) {
@@ -91,7 +97,7 @@ class HomeLayoutTest {
                 this,
                 cities = LogicData.cities,
                 wttr = FakeWttr(offline = true),
-                preferences = favorites(*cities.toTypedArray(), index = index) + mapOf(
+                preferences = favorites(*shown.toTypedArray(), index = index) + mapOf(
                     CityRepository.CUSTOM_CITIES to "[${cities.last().toJson()}]",
                     WeatherService.CACHE_KEY to weather.replace("LANGUAGE", language),
                     "useCustomColor" to true, "colorIndex" to 8L, "customColor" to 0xFF009688L,
@@ -131,6 +137,18 @@ class HomeLayoutTest {
             bounds.right - expected.right, bounds.bottom - expected.bottom,
         ).all { abs(it) <= 1.2f * density.density }
         assertTrue("${matcher.description}\n is $bounds\n not $expected", isNear)
+    }
+
+    /** Scrolls to the end, where [text] has to be [bottom] pixels from the top. */
+    private fun AndroidComposeUiTest<ComponentActivity>.assertEndsAt(text: String, bottom: Int, x: Float = 0.5f) {
+        repeat(4) {
+            onRoot().performTouchInput {
+                swipe(Offset(width * x, height * 0.6f), Offset(width * x, height * 0.2f), durationMillis = 100)
+            }
+            waitForIdle()
+        }
+        val end = onAllNodes(hasText(text)).fetchSemanticsNodes().last().boundsInRoot.bottom
+        assertEquals("$text at the end", bottom.toFloat(), end, 1.2f * density.density)
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.assertRowAt(
@@ -181,6 +199,8 @@ class HomeLayoutTest {
             assertAt(hasText("Deutschland, UTC+01:00"), 43, 685, 1037, 797)
             assertAt(hasText("07:33:07"), 105, 800, 975, 1110)
             assertAt(hasContentDescription("Stadt 1 von 6"), 0, 2061, 1080, 2082)
+            // 12 dp above the dots, and 16 dp of space below the text.
+            assertEndsAt("Tag des Jahres", 2061 - 32 - 42)
         }
 
     @Test
@@ -198,6 +218,14 @@ class HomeLayoutTest {
             assertRowAt("Mama", 0, 671, 1080, 1047)
             assertRowAt("Havanna", 0, 1047, 1080, 1422)
             assertRowAt("Kathmandu", 0, 1422, 1080, 1798)
+            // 32 dp above the floating bar.
+            assertEndsAt("Bergdorf", 2400 - 276 - 84)
+        }
+
+    @Test
+    fun `phone with a single city, which ends above the floating bar`() =
+        page("de-font2-single", 7, top = 128, bottom = 276, language = "de", fontScale = 2f, shown = cities.take(1)) {
+            assertEndsAt("Tag des Jahres", 2400 - 276 - 63)
         }
 
     @Test
@@ -228,6 +256,9 @@ class HomeLayoutTest {
             assertAt(hasText("Mama") and isSelectable(), 255 + 21, 423 + 5, 1147 - 21, 614 - 5, false)
             assertAt(hasText("Deutschland, UTC+01:00"), 1454, 601, 2096, 669)
             assertAt(hasText("07:33:08") and !hasAnyAncestor(isSelectable()), 1342, 677, 2208, 977)
+            // 24 and 32 dp above the system bar.
+            assertEndsAt("Bergdorf", 1080 - 63 - 63 - 5, x = 0.2f)
+            assertEndsAt("Tag des Jahres", 1080 - 63 - 84, x = 0.7f)
         }
 
     @Test

@@ -124,7 +124,7 @@ class Picture(private val context: Context, private val bitmap: Bitmap) {
         val left = at.left.toPixels()
         val top = at.top.toPixels()
         val ground = bitmap.getPixel(left - 3, top + size / 2)
-        val differences = (icons + null).associateWith { candidate ->
+        val differences = (icons + icon + null).associateWith { candidate ->
             val expected = pixelsOf(candidate, color, ground, size)
             // It can be a pixel or two away.
             (-2..2).flatMap { x -> (-2..2).map { y -> difference(expected, left + x, top + y, size) } }.min()
