@@ -88,7 +88,13 @@ class MainActivity : ComponentActivity() {
     private fun drawBehindSystemBars() {
         // Without it Android paints both bars black, whatever their color.
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.BLACK))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = true
+        val isTransparent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        enableEdgeToEdge(
+            navigationBarStyle = if (isTransparent) {
+                SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(Color.BLACK)
+            },
+        )
     }
 }
