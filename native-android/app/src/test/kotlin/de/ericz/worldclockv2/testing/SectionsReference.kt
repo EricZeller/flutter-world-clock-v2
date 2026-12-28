@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.unit.IntRect
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import java.time.Instant
@@ -47,10 +48,10 @@ class SectionsReference(name: String) {
     /** On the clocks: Berlin with its weather, or another city without any. */
     val city: City by lazy { values["city"]?.let { LogicData.city(it.jsonPrimitive.content) } ?: berlin }
 
-    /** From where to where the page of the city reaches on the screen. */
-    val page: Pair<Int, Int> get() {
-        val (left, right) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
-        return left to right
+    /** Where on the screen the page of the city is, without what the dots or a bar cover at its end. */
+    val page: IntRect get() {
+        val (left, right, bottom) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
+        return IntRect(left, 0, right, bottom)
     }
 
     /** When the picture was taken, on the clocks of Berlin and of the device. */

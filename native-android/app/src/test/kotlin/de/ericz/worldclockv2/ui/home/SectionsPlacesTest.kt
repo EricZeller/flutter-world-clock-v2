@@ -5,13 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -63,15 +65,20 @@ class SectionsPlacesTest {
 
     @Test
     fun `the weather and the local time`() =
-        onDevices("en-light", "de-dark", "en-700", "en-land", "en-tablet") { name, reference, app ->
+        onDevices("en-light", "de-dark", "en-320-font2", "en-700", "en-land", "en-tablet") { name, reference, app ->
             val expected = reference.elements("home")
-            val (left, right) = reference.page
+            val page = reference.page
             val hasWeather = reference.city == SectionsReference.berlin
             setAppContent(app) {
-                Box(Modifier.testTag("page").fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer)) {
+                val (width, end) = with(LocalDensity.current) { page.width.toDp() to page.bottom.toDp() }
+                Box(
+                    Modifier.testTag("page").fillMaxWidth().height(end).clipToBounds()
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                ) {
                     Column(
-                        Modifier.offset { IntOffset(left, expected.first().top) }
-                            .requiredWidth(with(LocalDensity.current) { (right - left).toDp() }),
+                        Modifier.offset { IntOffset(page.left, expected.first().top) }
+                            .requiredWidth(width)
+                            .wrapContentHeight(Alignment.Top, unbounded = true),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         WeatherSection(
