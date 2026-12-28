@@ -39,8 +39,7 @@ class MapMarkersTest {
     @Test
     fun `a tap is for the closest marker that is drawn, like in Dart`() {
         val reference = mapReference("map_taps")
-        val name = reference.getValue("highlighted").jsonPrimitive.content
-        val highlighted = bundledCities.first { it.name == name }
+        val highlighted = bundledCity(reference.getValue("highlighted").jsonPrimitive.content)
         val markers = MapMarkers(MapCities(bundledCities), selected = listOf(City.Berlin), highlighted)
         val (width, height) = reference.getValue("map").doubles()
         val projection = MapProjection(MapSize(width, height))

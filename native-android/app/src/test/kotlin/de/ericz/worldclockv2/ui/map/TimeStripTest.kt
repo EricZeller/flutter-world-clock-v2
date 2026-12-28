@@ -109,8 +109,7 @@ class TimeStripTest {
         for (strip in mapReference("map_cities").getValue("strips").objects) {
             val name = strip.getValue("city").jsonPrimitive.content
             val now = strip.getValue("now").jsonPrimitive.content
-            val city = bundledCities.first { it.name == name }
-            val cells = nearest.stripOf(city, timeZones, Instant.parse(now)).cells
+            val cells = nearest.stripOf(bundledCity(name), timeZones, Instant.parse(now)).cells
             assertEquals("$name $now", strip.getValue("cells").jsonPrimitive.int, cells.count { it })
             assertEquals(
                 "$name $now",

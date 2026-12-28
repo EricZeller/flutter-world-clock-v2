@@ -24,7 +24,7 @@ class MapGesturesReferenceTest {
             val name = entry.getValue("city").jsonPrimitive.content
             val (width, height) = entry.getValue("viewport").doubles()
             val viewer = MapViewer()
-            viewer.resize(MapSize(width, height), cityPosition(bundledCities.first { it.name == name }))
+            viewer.resize(MapSize(width, height), cityPosition(bundledCity(name)))
             val (mapWidth, mapHeight) = entry.getValue("map").doubles()
             assertEquals("$name in $width x $height", MapSize(mapWidth, mapHeight), viewer.projection.size)
             assertView("$name in $width x $height", entry.getValue("view").doubles(), viewer)

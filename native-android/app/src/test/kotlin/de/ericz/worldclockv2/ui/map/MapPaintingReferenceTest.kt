@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
@@ -47,17 +48,18 @@ class MapPaintingReferenceTest {
             val scale = entry.number("scale")
             val now = Instant.parse(entry.text("now"))
             val strip = entry.text("tapped")?.let { name ->
-                nearest.stripOf(bundledCities.first { it.name == name }, timeZones, now)
+                nearest.stripOf(bundledCity(name), timeZones, now)
             }
             val viewer = MapViewer()
             viewer.resize(MapSize(width, height), cityPosition(City.Berlin))
             val projection = viewer.projection
             val sketch = Sketch()
             LandPainter(landMask).draw(sketch, viewer, subsolarPoint(now), strip, landColor, stripColor)
-            // The painter leaves out what is off screen, so all of the fine grid is drawn without it.
+            // The painter draws the fine grid only zoomed in, when a part of it is off screen.
             if (scale > 1) {
                 sketch.dots.clear()
-                val dots = LandDots(landMask.at(scale)).apply { update(projection, subsolarPoint(now), strip) }
+                val dots = LandDots(landMask.at(scale))
+                dots.update(projection, subsolarPoint(now), strip)
                 dots.draw(sketch, sketch.paints(), 0f, 0f, width.toFloat(), height.toFloat())
             }
             val name = "${entry.text("tapped")} at $scale, $now"
@@ -88,11 +90,12 @@ class MapPaintingReferenceTest {
             viewer.zoomTo(entry.number("drawnScale"), entry.number("x"), entry.number("y"))
             viewer.zoomTo(entry.number("scale"), entry.number("x"), entry.number("y"))
             assertEquals(entry.number("drawnScale"), viewer.drawnScale, 0.0)
-            val highlighted = entry.text("highlighted")?.let { name -> bundledCities.first { it.name == name } }
+            val highlighted = entry.text("highlighted")?.let(::bundledCity)
             val painter = MarkerPainter(MapMarkers(cities, listOf(City.Berlin), highlighted), labels)
             val sketch = Sketch()
             CanvasDrawScope().draw(density, LayoutDirection.Ltr, ComposeCanvas(sketch), Size(400f, 800f)) {
-                with(painter) { drawMarkers(viewer, MarkerColors(markerColor, labelBackground, Color.White)) }
+                val colors = MarkerColors(markerColor, labelBackground, Color.White)
+                with(painter) { drawMarkers(viewer, colors) }
             }
             val expected = entry.getValue("shapes").jsonArray.map { it.jsonArray }
             val actual = sketch.shapes.filter { it.x in 0f..400f && it.y in 0f..800f }
@@ -140,12 +143,13 @@ private class Sketch : Canvas() {
     fun paints(): Array<Paint> = Array(6) { shade ->
         Paint().apply {
             val color = if (shade < 3) landColor else stripColor
-            setColor(android.graphics.Color.valueOf(color.red, color.green, color.blue, opacities[shade]).toArgb())
+            setColor(color.copy(alpha = opacities[shade]).toArgb())
         }
     }
 
     override fun drawPoints(points: FloatArray, offset: Int, count: Int, paint: Paint) {
-        dots += Dots(nameOf(paint), opacityOf(paint), paint.strokeWidth, points.copyOfRange(offset, offset + count))
+        val drawn = points.copyOfRange(offset, offset + count)
+        dots += Dots(nameOf(paint), opacityOf(paint), paint.strokeWidth, drawn)
     }
 
     override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) = note(cx, cy, radius, paint)
@@ -155,8 +159,8 @@ private class Sketch : Canvas() {
     ) = note(left, (top + bottom) / 2, rx, paint)
 
     private fun note(x: Float, y: Float, radius: Float, paint: Paint) {
-        val (placeX, placeY, scale) = place
-        shapes += Shape(nameOf(paint), opacityOf(paint), placeX + x * scale, placeY + y * scale, radius * scale)
+        val (dx, dy, scale) = place
+        shapes += Shape(nameOf(paint), opacityOf(paint), dx + x * scale, dy + y * scale, radius * scale)
     }
 
     override fun save(): Int = saved.size.also { saved += place }
