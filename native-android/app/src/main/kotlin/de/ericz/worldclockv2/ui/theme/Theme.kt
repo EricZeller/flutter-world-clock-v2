@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.theme
 
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -72,7 +73,8 @@ private fun SystemBarIcons(isDark: Boolean) {
     LaunchedEffect(window, configuration, isDark) {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !isDark
-            isAppearanceLightNavigationBars = !isDark
+            // Before Android 15 the bar is black, see MainActivity.
+            isAppearanceLightNavigationBars = !isDark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
         }
     }
 }

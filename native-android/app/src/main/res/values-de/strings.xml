@@ -88,7 +88,7 @@
     <string name="polar_day">Polartag</string>
     <string name="polar_night">Polarnacht</string>
     <plurals name="forecast">
-        <item quantity="one">1-Tages-Vorhersage</item>
+        <item quantity="one">%1$s-Tages-Vorhersage</item>
         <item quantity="other">%1$s-Tage-Vorhersage</item>
     </plurals>
     <string name="next_hours">Nächste Stunden</string>

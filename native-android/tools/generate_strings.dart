@@ -76,7 +76,9 @@ String _resource(String key, String text, String english, String language) {
         '        <item quantity="$quantity">${_escape(_numbered(text, arguments))}</item>';
     return [
       '    <plurals name="$name">',
-      item('one', plural.group(2)!),
+      // French and Portuguese use this form for 0 as well, so the number has
+      // to be an argument instead of the 1 of the message.
+      item('one', plural.group(2)!.replaceFirst('1', '{${arguments.single}}')),
       // Spanish, French and Portuguese have a form of their own for millions.
       if (const ['es', 'fr', 'pt'].contains(language))
         item('many', plural.group(3)!),

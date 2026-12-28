@@ -43,12 +43,13 @@ class MapMarkersTest {
         val highlighted = bundledCities.first { it.name == name }
         val markers = MapMarkers(MapCities(bundledCities), selected = listOf(City.Berlin), highlighted)
         val (width, height) = reference.getValue("map").doubles()
+        val projection = MapProjection(MapSize(width, height))
         for (tap in reference.getValue("taps").jsonArray.map { it.jsonArray }) {
             val (scale, x, y) = tap.take(3).map { it.jsonPrimitive.double }
             assertEquals(
                 "$tap",
                 tap.getOrNull(3)?.jsonPrimitive?.contentOrNull,
-                markers.closestTo(MapPoint(x, y), MapSize(width, height), scale)?.name,
+                markers.closestTo(MapPoint(x, y), projection, scale)?.name,
             )
         }
     }

@@ -3,9 +3,9 @@ package de.ericz.worldclockv2.model
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.double
 import de.ericz.worldclockv2.util.isAbsent
+import de.ericz.worldclockv2.util.jsonNumber
 import de.ericz.worldclockv2.util.string
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -51,8 +51,8 @@ class City(
         put("flag", JsonPrimitive(flag))
         put("utc", JsonPrimitive(utc))
         put("weatherZone", JsonPrimitive(weatherZone))
-        put("latitude", latitude?.let(::JsonPrimitive) ?: JsonNull)
-        put("longitude", longitude?.let(::JsonPrimitive) ?: JsonNull)
+        put("latitude", jsonNumber(latitude))
+        put("longitude", jsonNumber(longitude))
         if (population != null) put("population", JsonPrimitive(population))
         if (isCapital) put("capital", JsonPrimitive(true))
         put("isCustom", JsonPrimitive(isCustom))

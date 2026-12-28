@@ -17,9 +17,34 @@ Everything the Flutter app (World Clock v2, `de.ericz.worldclockv2`, 1.14.1+41) 
 
 ## Status
 
+2026-12-28, in progress. Done and tested against values from the real Dart code: time zones, times, sun, search, sorting, place names, weather, backup, preferences, repository, widget data and sync, colors, typography, geometry and drawing of the map. A first update test Flutter → native on Android 14 passed (all data kept, both widgets keep running, taps open the right city). Being written: the screens. After that: shell, comparison of the screens, update tests from the released 1.14.1 and from 2de90ab with the release build.
+
 ## Decisions
 
+By the owner:
+
+- Weather servers need `https://`; the Flutter app also takes `http://`. A stored `http://` server stays stored but is not asked, so the weather is offline until it is changed. A backup that names one gets the default server.
+- The four permissions that came with WorkManager are gone: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`.
+- `aboutDescription` calls the app an Android app instead of a Flutter app, in all five languages. The ARB files stay as they are.
+- Version 2.0.0, code 42.
+- The open pull requests 82 to 84 are part of this port (it matches 2de90ab); 85 and 86 follow as branches of their own on top.
+
+For the port:
+
+- Only what the shipped app can reach is ported: the variants of the pages for `embedded: false` and the routes `/settings` and `/location` are not (rows marked **[standalone]**).
+- No navigation library: `ui/PageHost.kt` keeps the tabs composed below About, the widget settings and the city of a tapped widget, as Flutter's navigator does. A library would drop their state.
+- Data of the Flutter app are packaged from `../assets`; texts, names, icons and the land mask are generated from its sources and committed, see `docs/RELEASE.md`.
+- The layout runs from left to right in every device language, as in the Flutter app, which is English on a device in Arabic or Hebrew.
+- The font comes as static cuts (400, 500, 700) with the outlines of the variable font, whose default is weight 300 and which Android before 8 cannot vary. It draws 500 and 600 alike.
+- Dates and weekdays come from the Dart package `intl`, not from Android, whose names differ between versions. Times have `AM`/`PM` in every language.
+- Cities with the same offset or time zone keep the order of the list when sorted by them; in Dart that order is undefined.
+- Requests carry the user agent `WorldClock`. Android's own would tell the server the model and build of the phone; the Flutter app sent the version of Dart.
+- Before Android 15 the navigation bar is black with light buttons, as in the Flutter app.
+- Release builds are not obfuscated, see `docs/STORES.md`.
+
 ## Deviations and findings
+
+- Widgets show the time by the zone rules of the phone, not by those of the app, also in the Flutter app: on Android 14 Havana is an hour off. TextClock can only do that; pull request 85 hands the widgets fixed offsets.
 
 ## App start, theme and colors
 

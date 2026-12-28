@@ -54,9 +54,7 @@ class CityTimeReferenceTest {
         val expected = reference.map("listed offsets")
         assertEquals(expected.keys.toList(), zoneNames)
         for ((zone, offsets) in expected) {
-            val actual = (2025..2028).map { year ->
-                zones.listedUtcOffset(zone, LocalDate.of(year, 12, 24).atStartOfDay().toInstant(ZoneOffset.UTC))
-            }
+            val actual = (2025..2028).map { year -> zones.listedUtcOffset(zone, startOfMonth(year, 12)) }
             assertEquals(zone, offsets.texts, actual)
         }
     }
@@ -111,8 +109,9 @@ class CityTimeReferenceTest {
     @Test
     fun `the difference to every zone is that of Dart`() {
         val instants = listOf(
-            "2026-01-15T08:05:09Z", "2026-03-08T06:59:59Z", "2026-03-29T01:00:00Z", "2026-07-01T12:34:56Z",
-            "2026-10-25T00:59:59Z", "2026-11-01T06:00:00Z", "2026-12-31T23:59:59Z",
+            "2026-01-15T08:05:09Z", "2026-03-08T06:59:59Z", "2026-03-29T01:00:00Z",
+            "2026-07-01T12:34:56Z", "2026-10-25T00:59:59Z", "2026-11-01T06:00:00Z",
+            "2026-12-31T23:59:59Z",
         ).map(Instant::parse)
         val lines = reference.map("differences").keys.associateWith { device ->
             instants.flatMap { now ->
@@ -142,8 +141,9 @@ class CityTimeReferenceTest {
         val lines = changes.map("differences").keys.associateWith { device ->
             val offsets = offsetsOf(device)
             zoneNames.flatMap { zone ->
-                generateSequence(Instant.parse("2026-01-03T05:07:11.130Z")) { it + Duration.ofHours(9 * 24 + 7) }
-                    .takeWhile { it < Instant.parse("2028-01-01T00:00:00Z") }
+                val start = Instant.parse("2026-01-03T05:07:11.130Z")
+                generateSequence(start) { it + Duration.ofHours(9 * 24 + 7) }
+                    .takeWhile { it < startOfMonth(2028, 1) }
                     .mapNotNull { now ->
                         zones.nextDifferenceChange(zone, now, offsets)?.let { next ->
                             val at = ChronoUnit.MICROS.between(Instant.EPOCH, next.at)
@@ -162,7 +162,7 @@ class CityTimeReferenceTest {
     private fun offsetChangeQuestions(zone: String): List<Pair<Instant, Duration>> = buildList {
         val twoWeeks = Duration.ofDays(14)
         var now = Instant.parse("2026-01-02T03:04:05.006Z")
-        while (now < Instant.parse("2028-01-01T00:00:00Z")) {
+        while (now < startOfMonth(2028, 1)) {
             add(now to twoWeeks)
             add(now to Duration.ofDays(365))
             now += Duration.ofHours(11 * 24 + 5)

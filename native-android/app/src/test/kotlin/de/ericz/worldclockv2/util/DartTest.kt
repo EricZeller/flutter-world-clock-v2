@@ -58,10 +58,12 @@ class DartTest {
 
     @Test
     fun `quoted and missing values are no numbers`() {
-        val values = StrictJson.parseToJsonElement("""{"number": 4, "text": "4", "null": null}""").jsonObject
-        assertEquals(listOf(4L, null, null, null), listOf("number", "text", "null", "gone").map { values[it].int })
-        assertEquals(listOf(null, "4", null, null), listOf("number", "text", "null", "gone").map { values[it].string })
-        assertEquals(listOf(false, false, true, true), listOf("number", "text", "null", "gone").map { values[it].isAbsent })
+        val json = StrictJson.parseToJsonElement("""{"number": 4, "text": "4", "null": null}""").jsonObject
+        val values = listOf("number", "text", "null", "gone").map { json[it] }
+        assertEquals(listOf(4L, null, null, null), values.map { it.int })
+        assertEquals(listOf(4.0, null, null, null), values.map { it.double })
+        assertEquals(listOf(null, "4", null, null), values.map { it.string })
+        assertEquals(listOf(false, false, true, true), values.map { it.isAbsent })
     }
 
     @Test

@@ -88,7 +88,7 @@
     <string name="polar_day">Jour polaire</string>
     <string name="polar_night">Nuit polaire</string>
     <plurals name="forecast">
-        <item quantity="one">Prévisions sur 1 jour</item>
+        <item quantity="one">Prévisions sur %1$s jour</item>
         <item quantity="many">Prévisions sur %1$s jours</item>
         <item quantity="other">Prévisions sur %1$s jours</item>
     </plurals>
