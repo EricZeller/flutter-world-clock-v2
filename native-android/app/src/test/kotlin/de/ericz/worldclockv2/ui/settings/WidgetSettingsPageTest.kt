@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,6 +37,7 @@ import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.data.PrefKeys
 import de.ericz.worldclockv2.data.WidgetLayout
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.setAppContent
@@ -250,6 +252,42 @@ class WidgetSettingsPageTest {
         }
         waitForIdle()
         assertEquals(resting, app.opacity, 0.001)
+    }
+
+    @Test
+    fun `the widgets are also updated if a resting finger goes on to scroll the page`() =
+        uiTest(Screen.Landscape) {
+            val app = showPage()
+            onNodeWithText("Layout").performScrollTo()
+            val before = slider.getBoundsInRoot().top
+            slider.performTouchInput { down(Offset(width * 0.25f, centerY)) }
+            mainClock.advanceTimeBy(150)
+            assertEquals(0, app.widgets.updates)
+            slider.performTouchInput {
+                repeat(5) { moveBy(Offset(0f, 40f)) }
+                up()
+            }
+            waitForIdle()
+            assertTrue("the page has scrolled", slider.getBoundsInRoot().top > before)
+            assertTrue("${app.opacity}", app.opacity < 0.4)
+            assertEquals("${app.opacity}", app.widgets.current["widgetOpacity"])
+            assertEquals(1, app.widgets.updates)
+        }
+
+    @Test
+    fun `the widgets are updated once if a resting finger goes on to move the slider`() = uiTest {
+        val app = showPage()
+        slider.performTouchInput { down(Offset(width * 0.25f, centerY)) }
+        mainClock.advanceTimeBy(150)
+        val resting = app.opacity
+        slider.performTouchInput { repeat(5) { moveBy(Offset(40f, 0f)) } }
+        waitForIdle()
+        assertTrue("$resting to ${app.opacity}", app.opacity > resting + 0.1)
+        assertEquals(0, app.widgets.updates)
+        slider.performTouchInput { up() }
+        waitForIdle()
+        assertEquals("${app.opacity}", app.widgets.current["widgetOpacity"])
+        assertEquals(1, app.widgets.updates)
     }
 
     @Test
