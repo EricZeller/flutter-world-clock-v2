@@ -101,7 +101,8 @@ class CustomCityStepsTest {
         }
 
         fun sees(): List<String?> {
-            val open = listOf("country" to state.countryMenu, "zone" to state.zoneMenu).filter { it.second.isOpen }
+            val menus = listOf("country" to state.countryMenu, "zone" to state.zoneMenu)
+            val open = menus.filter { it.second.isOpen }
             val menu = open.lastOrNull()?.second
             return listOf(
                 open.lastOrNull()?.first,

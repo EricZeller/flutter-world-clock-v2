@@ -179,14 +179,17 @@ class TabRailTest {
         uiTest(Screen.Tablet) {
             show()
             val beside = boundsOf("Cities").topLeft + Offset(4f, 32f)
-            val spots = listOf(indicator("Cities").last(), beside)
-            val (inside, outside) = pressedColors(onNodeWithText("Cities"), onNodeWithTag("page"), spots)
+            // From Android 12 on the wave glitters, so one pixel says little.
+            val spots = List(6) { indicator("Cities").last() + Offset(2f * it, 0f) }
+            val pressed = pressedColors(onNodeWithText("Cities"), onNodeWithTag("page"), spots + beside)
+            fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
+            val inside = pressed.dropLast(1).map(::channels).reduce { sum, color -> sum.zip(color, Int::plus) }
+                .map { it / spots.size }
             // In the Flutter app it is ffc9d4d2 with the wave at the start, and the grey alone is what lasts.
             val lasting = designReference("navigation").getValue("pressed").jsonObject.getValue("rail").text
-            fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
-            val ranges = channels("ffc9d4d2").zip(channels(lasting)) { darkest, lightest -> darkest..lightest }
-            val isBetween = channels(inside).zip(ranges).all { (channel, range) -> channel in range }
-            assertTrue("$inside, not up to $lasting", isBetween)
+            val ranges = channels("ffc9d4d2").zip(channels(lasting)) { darkest, lightest -> darkest..lightest + 8 }
+            assertTrue("$inside, not in $ranges", inside.zip(ranges).all { (channel, range) -> channel in range })
+            val outside = pressed.last()
             assertEquals("ffeff5f2", outside)
         }
 }

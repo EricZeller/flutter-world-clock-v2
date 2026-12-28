@@ -33,10 +33,12 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -66,6 +68,7 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -212,18 +215,20 @@ private fun CloseWhenMoved(state: SearchableDropdownState, scroll: ScrollState) 
     // The keyboard makes the dialog lower, whose content then scrolls to the field.
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
-    var isKeyboardMoving by remember { mutableStateOf(false) }
+    var restingKeyboard by remember {
+        mutableIntStateOf(Snapshot.withoutReadObservation { keyboard.getBottom(density) })
+    }
     LaunchedEffect(keyboard, density, scroll) {
-        snapshotFlow { keyboard.getBottom(density) }.drop(1).collectLatest {
-            isKeyboardMoving = true
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest { height ->
             delay(KEYBOARD_STEP_MILLIS)
             snapshotFlow { scroll.isScrollInProgress }.first { !it }
-            isKeyboardMoving = false
+            restingKeyboard = height
         }
     }
-    LaunchedEffect(state, scroll) {
-        snapshotFlow { state.isOpen && scroll.isScrollInProgress && !isKeyboardMoving }
-            .collect { if (it) state.close() }
+    LaunchedEffect(state, scroll, keyboard, density) {
+        snapshotFlow {
+            state.isOpen && scroll.isScrollInProgress && keyboard.getBottom(density) == restingKeyboard
+        }.collect { if (it) state.close() }
     }
 }
 
@@ -249,7 +254,7 @@ private fun DropdownMenu(
 ) {
     val insets = WindowInsets.safeDrawing
     val entriesWidth = entriesWidth(state.shown, hasIcon = entryIcon != null)
-    Layout(content = { MenuPanel(state, entryIcon) }, modifier = Modifier.fillMaxSize()) { (panel), constraints ->
+    Layout({ MenuPanel(state, entryIcon) }, Modifier.fillMaxSize()) { (panel), constraints ->
         val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
         val field = bounds.field.roundToIntRect()
         val width = max(field.width, entriesWidth).coerceAtMost(screen.width)
@@ -296,12 +301,9 @@ private fun entriesWidth(entries: List<DropdownEntry>, hasIcon: Boolean): Int {
     val label = MaterialTheme.typography.labelLarge
     val comment = MaterialTheme.typography.bodySmall
     return remember(entries, hasIcon, density, label, comment) {
-        val texts = entries.maxOfOrNull {
-            max(
-                measurer.measure(it.label, label, softWrap = false).size.width,
-                if (it.comment.isEmpty()) 0 else measurer.measure(it.comment, comment, softWrap = false).size.width,
-            )
-        } ?: 0
+        fun widthOf(text: String, style: TextStyle) =
+            if (text.isEmpty()) 0 else measurer.measure(text, style, softWrap = false).size.width
+        val texts = entries.maxOfOrNull { max(widthOf(it.label, label), widthOf(it.comment, comment)) } ?: 0
         val spaces = if (hasIcon) listOf(12.dp, 28.dp, 12.dp, 4.dp, 12.dp) else listOf(48.dp, 4.dp, 12.dp)
         with(density) { texts + spaces.sumOf { it.roundToPx() } }
     }
@@ -350,6 +352,7 @@ private fun MenuEntry(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -368,9 +371,9 @@ private fun MenuEntry(
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.padding(start = 4.dp)) {
-            Text(entry.label, color = colors.onSurface, style = MaterialTheme.typography.labelLarge)
+            Text(entry.label, color = colors.onSurface, style = typography.labelLarge)
             if (entry.comment.isNotEmpty()) {
-                Text(entry.comment, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(entry.comment, color = colors.onSurfaceVariant, style = typography.bodySmall)
             }
         }
     }
