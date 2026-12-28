@@ -15,6 +15,7 @@ import de.ericz.worldclockv2.data.HttpClient
 import de.ericz.worldclockv2.data.HttpResponse
 import de.ericz.worldclockv2.data.WidgetLayout
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.model.LatLng
 import de.ericz.worldclockv2.testing.DataReference
 import de.ericz.worldclockv2.testing.FakePreferences
 import de.ericz.worldclockv2.testing.FakeWttr
@@ -231,18 +232,21 @@ class HomeWidgetSyncTest {
         assertEquals(hours.sorted(), hours)
     }
 
+    /** A server that only has the weather of [day], with a clear sky all night and morning. */
+    private fun clearSkyOn(day: LocalDate): FakeWttr {
+        val answer = StrictJson.parseToJsonElement(FakeWttr().body).jsonObject
+        val clearDay = JsonArray(listOf(answer.getValue("weather").jsonArray[2]))
+        return FakeWttr(body = JsonObject(answer + ("weather" to clearDay)).toString(), today = day)
+    }
+
     @Test
     fun `the symbol in the forecast changes with the sun`() = runTest {
         val nairobi = City(
             "Nairobi", "Kenya", "Africa/Nairobi", "ke.webp", "+03:00", "Nairobi", latitude = -1.28, longitude = 36.82,
         )
         val day = LocalDate.of(2026, 10, 3)
-        // The third day of the answer has a clear sky all night and morning.
-        val answer = StrictJson.parseToJsonElement(FakeWttr().body).jsonObject
-        val clearDay = JsonArray(listOf(answer.getValue("weather").jsonArray[2]))
-        val wttr = FakeWttr(body = JsonObject(answer + ("weather" to clearDay)).toString(), today = day)
         now = LogicData.timeZones.find(nairobi.timeZone).instantOf(day.atStartOfDay())
-        val app = app(wttr)
+        val app = app(clearSkyOn(day))
         app.settings.setUseFahrenheit(true)
         app.cities.saveFavorites(listOf(nairobi))
         app.sync()
@@ -258,6 +262,23 @@ class HomeWidgetSyncTest {
         }
         assertTrue(sun.sunrise.toEpochMilli() in parts().map { it["from"].int })
         assertEquals("15 °C at midnight, 14 °C at three", "57°", parts()[1]["temperature"].string)
+    }
+
+    /** Where the server found it, as the app only knows its time zone. */
+    @Test
+    fun `the sun of a custom city is that of the place its weather is from`() = runTest {
+        val home = City("Home", "Germany", "Europe/Berlin", "de.webp", "+02:00", "Home", isCustom = true)
+        val day = LocalDate.of(2026, 10, 3)
+        now = LogicData.timeZones.find(home.timeZone).instantOf(day.atStartOfDay())
+        val app = app(clearSkyOn(day))
+        app.cities.saveFavorites(listOf(home))
+        app.sync()
+
+        val berlin = LatLng(52.517, 13.400)
+        val sunrise = LogicData.timeZones.citySunTimes(home, now, berlin)!!.sunrise!!.toEpochMilli()
+        val icons = parts().associate { it["from"].int to it["icon"].string }
+        assertEquals("☀️", icons[sunrise])
+        assertEquals("before it", "🌙", icons.filterKeys { it!! < sunrise }.values.last())
     }
 
     @Test
