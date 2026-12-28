@@ -137,6 +137,17 @@ class CityTimeReferenceTest {
     }
 
     @Test
+    fun `the changes of every zone in the next two years are those of Dart`() {
+        val lines = zoneNames.associateWith { zone ->
+            listOf("2026-01-15T08:05:09Z", "2026-07-01T12:34:56Z").map(Instant::parse).flatMap { now ->
+                zones.offsetChanges(zone, now, within = Duration.ofDays(730))
+                    .map { "${now.toEpochMilli()} ${it.at.toEpochMilli()} ${it.offset.seconds}" }
+            }
+        }
+        changes.assertLines("starts", lines.filterValues { it.isNotEmpty() })
+    }
+
+    @Test
     fun `the next change of the difference to a device is that of Dart`() {
         val lines = changes.map("differences").keys.associateWith { device ->
             val offsets = offsetsOf(device)

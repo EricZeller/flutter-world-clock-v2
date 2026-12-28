@@ -42,6 +42,15 @@ fun TimeZones.formatTime(
     showSeconds: Boolean,
 ): String = formatClock(wallClock(timeZone, now), use24Hour, showSeconds)
 
+/**
+ * Whether [since] is less than [age] before [now]. A time in the future is
+ * not: the clock was set back since.
+ */
+fun isWithin(age: Duration, since: Instant, now: Instant): Boolean {
+    val passed = Duration.between(since, now)
+    return !passed.isNegative && passed < age
+}
+
 /** Offset of [timeZone] relative to the device's local time zone. */
 fun TimeZones.differenceToLocal(
     timeZone: String,
@@ -72,6 +81,30 @@ fun TimeZones.listedUtcOffset(
 internal fun startOfMonth(year: Int, month: Int): Instant =
     LocalDate.of(year, month, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
 
+/** A UTC [offset] and when it begins. */
+data class OffsetStart(val at: Instant, val offset: Duration)
+
+/**
+ * The changes of the UTC offset of [timeZone] after [now] and within [within]
+ * of it, each with the offset from then on.
+ */
+fun TimeZones.offsetChanges(timeZone: String, now: Instant, within: Duration): Sequence<OffsetStart> {
+    val zone = find(timeZone)
+    val start = now.toEpochMilli()
+    val end = start + within.toMillis()
+    return sequence {
+        var offset = zone.ruleAt(start).offset
+        for (at in zone.transitionAt) {
+            if (at <= start) continue
+            if (at > end) break
+            val next = zone.ruleAt(at).offset
+            if (next == offset) continue
+            offset = next
+            yield(OffsetStart(Instant.ofEpochMilli(at), next))
+        }
+    }
+}
+
 data class OffsetChange(val at: Instant, val change: Duration)
 
 /**
@@ -82,17 +115,8 @@ fun TimeZones.nextOffsetChange(
     timeZone: String,
     now: Instant,
     within: Duration = twoWeeks,
-): OffsetChange? {
-    val zone = find(timeZone)
-    val start = now.toEpochMilli()
-    val end = start + within.toMillis()
-    val before = zone.ruleAt(start).offset
-    return zone.transitionAt.asSequence()
-        .dropWhile { it <= start }
-        .takeWhile { it <= end }
-        .map { OffsetChange(Instant.ofEpochMilli(it), zone.ruleAt(it).offset - before) }
-        .firstOrNull { !it.change.isZero }
-}
+): OffsetChange? = offsetChanges(timeZone, now, within).firstOrNull()
+    ?.let { OffsetChange(it.at, it.offset - utcOffset(timeZone, now)) }
 
 data class DifferenceChange(val at: Instant, val difference: Duration)
 
@@ -103,8 +127,8 @@ data class DifferenceChange(val at: Instant, val difference: Duration)
  * York is five hours behind Berlin instead of six for two or three weeks each
  * March.
  *
- * Changes that last less than half a day are left out, such as the hour
- * between the clocks of New York and Chicago changing.
+ * Changes that last less than a day are left out, such as the hour between the
+ * clocks of New York and Chicago changing.
  */
 fun TimeZones.nextDifferenceChange(
     timeZone: String,
@@ -118,17 +142,17 @@ fun TimeZones.nextDifferenceChange(
     fun isChanged(instant: Instant) = difference(instant) != before
 
     for (day in 1..within.toDays()) {
-        val changed = now + Duration.ofDays(day)
-        if (!isChanged(changed) || !isChanged(changed + Duration.ofHours(12))) continue
+        var after = now + Duration.ofDays(day)
+        if (!isChanged(after)) continue
         // The device only tells its offset, not when it changes, so the
         // minute is searched for within the day.
-        var until = changed - Duration.ofDays(1)
-        var after = changed
+        var until = after - Duration.ofDays(1)
         while (Duration.between(until, after) > Duration.ofMinutes(1)) {
             val middle = until + Duration.between(until, after).dividedBy(2)
             if (isChanged(middle)) after = middle else until = middle
         }
-        return DifferenceChange(after, difference(changed))
+        val settled = after + Duration.ofDays(1)
+        if (isChanged(settled)) return DifferenceChange(after, difference(settled))
     }
     return null
 }

@@ -111,6 +111,12 @@ class TimeZones(data: ByteArray) {
     companion object {
         const val ASSET = "data/timezones.tzf"
 
+        private var loaded: TimeZones? = null
+
+        /** Read once for the whole process, which can be started by the widgets alone. */
+        @Synchronized
+        fun of(assets: AssetManager): TimeZones = loaded ?: load(assets).also { loaded = it }
+
         fun load(assets: AssetManager) = TimeZones(assets.open(ASSET).use { it.readBytes() })
 
         /** One chunk per zone: its length, four unused bytes and the zone. */
