@@ -11,6 +11,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.StateRestorationTester
@@ -24,6 +25,8 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.BackupService
@@ -34,6 +37,7 @@ import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.model.AppBackup
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.setAppContent
@@ -274,6 +278,22 @@ class BackupTilesTest {
         onNodeWithText("Restore backup?").assertDoesNotExist()
         assertEquals(1, restores)
     }
+
+    @Test
+    fun `the whole question can be read on a small screen with large letters`() =
+        uiTest(Screen.Narrow, fontScale = 2f) {
+            provider.content =
+                backup(Settings(wttrServer = "https://restored.example.org")).toJsonString().encodeToByteArray()
+            showPage()
+            tap("Import backup")
+            answer { choose(file) }
+            val text = onNodeWithText("The wttr.in server changes", substring = true)
+            fun range() = text.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            assertTrue("${range().maxValue()}", range().maxValue() > 0)
+            repeat(10) { text.performTouchInput { swipeUp() } }
+            waitForIdle()
+            assertEquals("at the end", range().maxValue(), range().value(), 0f)
+        }
 
     @Test
     fun `shows an error dialog for an unsupported backup schema version`() = uiTest {

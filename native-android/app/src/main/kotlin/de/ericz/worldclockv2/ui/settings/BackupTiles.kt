@@ -1,6 +1,8 @@
 package de.ericz.worldclockv2.ui.settings
 
 import android.util.Log
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -13,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import de.ericz.worldclockv2.R
@@ -145,7 +148,12 @@ private fun RestoreDialog(backup: AppBackup, onAnswer: (Boolean) -> Unit) {
     AppDialog(
         onDismiss = { onAnswer(false) },
         title = { Text(title) },
-        content = { Text(listOfNotNull(contents, newServer).joinToString("\n\n")) },
+        content = {
+            Text(
+                listOfNotNull(contents, newServer).joinToString("\n\n"),
+                Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
         actions = {
             TextButton(onClick = { onAnswer(false) }, contentPadding = textButtonPadding()) {
                 Text(stringResource(R.string.cancel))
