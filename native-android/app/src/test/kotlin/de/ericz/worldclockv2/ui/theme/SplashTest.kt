@@ -1,11 +1,16 @@
 package de.ericz.worldclockv2.ui.theme
 
 import android.app.Application
+import android.app.UiModeManager
 import android.content.res.Resources
 import android.content.res.TypedArray
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.core.content.res.use
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,12 +18,14 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.theme.color.seedColorScheme
 import de.ericz.worldclockv2.ui.theme.color.systemColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -46,18 +53,17 @@ class SplashTest {
     }
 
     @Test
-    fun `has the colors of the clocks page for each color and mode of the settings`() {
-        for (night in listOf("notnight", "night")) {
-            RuntimeEnvironment.setQualifiers("+$night")
-            for (mode in ThemeMode.entries) for (seed in listOf(null) + seedColors) {
-                val settings = Settings(themeMode = mode, useCustomColor = seed != null)
-                    .let { if (seed == null) it else it.copy(customColor = seed) }
-                val isDark = mode == ThemeMode.Dark || mode == ThemeMode.System && night == "night"
+    fun `has the colors of the clocks page for each color, in the light and in the dark`() {
+        for (isDark in listOf(false, true)) {
+            RuntimeEnvironment.setQualifiers(if (isDark) "+night" else "+notnight")
+            for (seed in listOf(null) + seedColors) {
+                val settings =
+                    if (seed == null) Settings() else Settings(useCustomColor = true, customColor = seed)
                 val colors =
                     if (seed != null) seedColorScheme(seed, isDark)
                     else systemColorScheme(isDark) { resources.getColor(it, null) }
                 val splash = settings.splash()
-                val case = "$settings on a device in $night"
+                val case = "$settings, dark: $isDark"
                 val background = splash.read(android.R.attr.windowSplashScreenBackground) { getColor(0, 0) }
                 val content = colors.onPrimaryContainer.toArgb()
                 assertEquals(case, colors.primaryContainer.toArgb(), background)
@@ -65,6 +71,24 @@ class SplashTest {
                 assertEquals(case, content, splash.colorOf(R.drawable.splash_icon))
                 assertEquals(case, content, splash.colorOf(R.drawable.splash_branding))
             }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `is in the mode that is chosen in the settings`() = uiTest {
+        var settings by mutableStateOf(Settings())
+        setContent { SplashColors(settings) }
+        val manager = shadowOf(checkNotNull(activity).getSystemService(UiModeManager::class.java))
+        for ((mode, expected) in listOf(
+            ThemeMode.System to UiModeManager.MODE_NIGHT_AUTO,
+            ThemeMode.Dark to UiModeManager.MODE_NIGHT_YES,
+            ThemeMode.Light to UiModeManager.MODE_NIGHT_NO,
+            ThemeMode.System to UiModeManager.MODE_NIGHT_AUTO,
+        )) {
+            settings = Settings(themeMode = mode)
+            waitForIdle()
+            assertEquals("$mode", expected, manager.applicationNightMode)
         }
     }
 
@@ -81,7 +105,7 @@ class SplashTest {
 
     @Test
     fun `has the color of the device for a color that cannot be chosen any more`() {
-        val old = Settings(themeMode = ThemeMode.Dark, useCustomColor = true, customColor = 0xFF123456.toInt())
-        assertEquals(splashTheme(resources, Settings(themeMode = ThemeMode.Dark)), splashTheme(resources, old))
+        val old = Settings(useCustomColor = true, customColor = 0xFF123456.toInt())
+        assertEquals(R.style.LaunchTheme, splashTheme(resources, old))
     }
 }
