@@ -1,0 +1,136 @@
+package de.ericz.worldclockv2.data
+
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
+import kotlin.concurrent.thread
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The connection itself, against a server on this computer. */
+class UrlConnectionClientTest {
+    private val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
+    private val url = URL("http://127.0.0.1:${server.localPort}/Berlin%2C%20Mitte?format=j1&lang=de")
+    private val client = UrlConnectionClient(timeoutMillis = 5_000)
+    private val requests = LinkedBlockingQueue<List<String>>()
+
+    /** What the server read last from a connection: -1 once the client ended it. */
+    private val ends = LinkedBlockingQueue<Int>()
+
+    @After
+    fun tearDown() = server.close()
+
+    /** Answers every connection with [answer] and leaves it open if it is [stalled]. */
+    private fun serve(answer: ByteArray, stalled: Boolean = false) {
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val socket = try {
+                    server.accept()
+                } catch (_: IOException) {
+                    return@thread
+                }
+                thread(isDaemon = true) { socket.use { it.answer(answer, stalled) } }
+            }
+        }
+    }
+
+    private fun Socket.answer(answer: ByteArray, stalled: Boolean) {
+        val input = getInputStream()
+        val head = StringBuilder()
+        while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+        requests += head.trim().lines()
+        getOutputStream().apply { write(answer) }.flush()
+        if (stalled) ends += try { input.read() } catch (_: IOException) { -1 }
+    }
+
+    private fun answer(status: String, body: ByteArray = ByteArray(0), vararg headers: String): ByteArray {
+        val lines = listOf("HTTP/1.1 $status", "Content-Length: ${body.size}", "Connection: close") + headers
+        return (lines.joinToString("\r\n") + "\r\n\r\n").encodeToByteArray() + body
+    }
+
+    @Test
+    fun `sends the address as it is and no trace of the phone`() = runBlocking {
+        serve(answer("200 OK", "{\"ä\": 1}".encodeToByteArray()))
+        val response = client.get(url)
+        assertEquals(200, response.status)
+        assertEquals("{\"ä\": 1}", response.body.decodeToString())
+        assertNull(response.location)
+
+        val request = requests.poll(5, TimeUnit.SECONDS)!!
+        assertEquals("GET /Berlin%2C%20Mitte?format=j1&lang=de HTTP/1.1", request.first())
+        assertEquals(listOf("User-Agent: WorldClock"), request.filter { it.startsWith("User-Agent", ignoreCase = true) })
+    }
+
+    @Test
+    fun `reads the body of an error`() = runBlocking {
+        serve(answer("404 Not Found", "unknown".encodeToByteArray()))
+        val response = client.get(url)
+        assertEquals(404, response.status)
+        assertEquals("unknown", response.body.decodeToString())
+    }
+
+    @Test
+    fun `an error without a body is no failure`() = runBlocking {
+        serve(answer("503 Service Unavailable"))
+        assertEquals(503, client.get(url).status)
+    }
+
+    @Test
+    fun `does not follow a redirect`() = runBlocking {
+        serve(answer("302 Found", ByteArray(0), "Location: /elsewhere"))
+        val response = client.get(url)
+        assertEquals(302, response.status)
+        assertEquals("/elsewhere", response.location)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `no server is a failure`() {
+        server.close()
+        assertThrows(IOException::class.java) { runBlocking { client.get(url) } }
+    }
+
+    @Test
+    fun `canceling frees the caller at once and ends the connection`() {
+        for (answer in listOf("", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"a")) {
+            serve(answer.encodeToByteArray(), stalled = true)
+            val start = System.nanoTime()
+            assertThrows(TimeoutCancellationException::class.java) {
+                runBlocking { withTimeout(300) { client.get(url) } }
+            }
+            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 3_000)
+            assertEquals("the server sees the end", -1, ends.poll(3, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun `a server that never answers does not hold the thread forever`() {
+        serve(ByteArray(0), stalled = true)
+        assertThrows(IOException::class.java) { runBlocking { UrlConnectionClient(timeoutMillis = 200).get(url) } }
+    }
+
+    @Test
+    fun `leaves gzip to the connection`() = runBlocking {
+        // Android unpacks an answer only if the app did not ask for gzip
+        // itself; the connection of the computer never asks.
+        val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(1) } }.toByteArray()
+        serve(answer("200 OK", zipped, "Content-Encoding: gzip"))
+        assertArrayEquals(zipped, client.get(url).body)
+        val request = requests.poll(5, TimeUnit.SECONDS)!!
+        assertTrue(request.none { it.startsWith("Accept-Encoding", ignoreCase = true) })
+    }
+}
