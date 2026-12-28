@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.ui.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +27,7 @@ import de.ericz.worldclockv2.testing.uiTest
 import java.time.Duration
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,15 +95,17 @@ class FavoritesOverviewTest {
     }
 
     @Test
-    fun `names the weekday of a city two days ahead`() = uiTest {
+    fun `names the weekday of a city two days ahead`() {
         val kiritimati = City("Kiritimati", "Kiribati", "Pacific/Kiritimati", "ki.webp", "+14:00", "Kiritimati")
-        // A device in Pago Pago, 25 hours behind: Monday 23:30 there.
-        showOverview(
-            Instant.parse("2026-10-06T10:30:00Z"),
-            cities = listOf(kiritimati),
-            deviceOffset = offsetsOf("Pacific/Pago_Pago"),
-        )
-        assertRow("Kiritimati", "00:30:00", "Wednesday · +25:00")
+        for ((language, day) in listOf("en" to "Wednesday", "de" to "Mittwoch")) uiTest(language = language) {
+            // A device in Pago Pago, 25 hours behind: Monday 23:30 there.
+            showOverview(
+                Instant.parse("2026-10-06T10:30:00Z"),
+                cities = listOf(kiritimati),
+                deviceOffset = offsetsOf("Pacific/Pago_Pago"),
+            )
+            assertRow("Kiritimati", "00:30:00", "$day · +25:00")
+        }
     }
 
     @Test
@@ -142,6 +146,17 @@ class FavoritesOverviewTest {
         assertTrue("${name.width}", name.width > 60.dp)
         assertTrue("$time beside $name", time.left >= name.right)
         assertTrue("${time.right}", time.right <= 304.5.dp)
+        assertTrue("$time takes at most 42 %, with the icon", time.width + 28.dp * (time.width / 170.dp) <= 135.dp)
+    }
+
+    @Test
+    fun `the times tick`() = uiTest {
+        val app = TestApp(this, start = noon)
+        setAppContent(app) { FavoritesOverview(listOf(City.Berlin), onSelected = {}) }
+        mainClock.advanceTimeBy(3000)
+        assertRow("Berlin", "14:00:0${app.now.epochSecond % 60}")
+        mainClock.advanceTimeBy(1000)
+        assertRow("Berlin", "14:00:0${app.now.epochSecond % 60}")
     }
 
     @Test
@@ -156,6 +171,7 @@ class FavoritesOverviewTest {
     fun `marks the city shown beside the list for screen readers`() = uiTest {
         showOverview(noon, selectedIndex = 1)
         onNodeWithText("Berlin").assertIsNotSelected()
-        onNodeWithText("Tokyo").assertIsSelected()
+        val row = onNodeWithText("Tokyo").assertIsSelected().fetchSemanticsNode()
+        assertFalse("the icon says nothing", SemanticsProperties.ContentDescription in row.config)
     }
 }

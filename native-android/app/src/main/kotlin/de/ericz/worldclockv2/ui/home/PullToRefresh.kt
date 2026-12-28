@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -37,7 +41,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A column that scrolls and calls [onRefresh] when it is pulled down from its
- * top, also when it is not high enough to scroll. The indicator is that of
+ * top, also when it is not high enough to scroll. The finger has to start
+ * there: moving on after scrolling back does not count. The indicator is that of
  * Material with the colors and the way of moving of Flutter's
  * `RefreshIndicator`. It stays until [onRefresh] returns.
  */
@@ -54,13 +59,21 @@ fun RefreshableColumn(
     val isIndicatorShown by remember { derivedStateOf { indicator.distanceFraction > 0f } }
     var isRefreshing by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
+    var startsAtTop by remember { mutableStateOf(true) }
     Box {
         Column(
             modifier = modifier
                 .onSizeChanged { height = it.height }
+                .pointerInput(scrollState) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        startsAtTop = scrollState.value == 0
+                    }
+                }
                 .pullToRefresh(
                     isRefreshing = isRefreshing,
                     state = indicator,
+                    enabled = startsAtTop,
                     // A quarter of the height for the finger, of whose way half is counted.
                     threshold = with(LocalDensity.current) { (height / 8f).toDp() },
                     onRefresh = {

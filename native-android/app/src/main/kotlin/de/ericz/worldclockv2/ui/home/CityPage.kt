@@ -1,7 +1,9 @@
 package de.ericz.worldclockv2.ui.home
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +67,10 @@ fun CityPage(
             onClick = { shown.report?.let { onShowForecast(OpenForecast(city, it, shown.failure != null)) } },
         )
         Spacer(Modifier.height(24.dp))
-        LocalTimeSection(city, clock = LocalAppContainer.current.clock)
+        // As wide as the page, or what is below the clock in it would follow its width.
+        Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
+            LocalTimeSection(city, clock = LocalAppContainer.current.clock)
+        }
         Spacer(Modifier.height(bottomPadding))
     }
 }
