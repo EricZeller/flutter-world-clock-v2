@@ -1,0 +1,47 @@
+{
+  "format": "de.ericz.worldclockv2.backup",
+  "schemaVersion": 1,
+  "appVersion": "1.14.0",
+  "exportedAt": "2026-12-14T10:30:00.000Z",
+  "data": {
+    "favorites": [
+      {
+        "name": "Berlin",
+        "country": "Germany",
+        "timeZone": "Europe/Berlin",
+        "flag": "de.webp",
+        "utc": "+02:00",
+        "weatherZone": "Berlin",
+        "latitude": null,
+        "longitude": null,
+        "isCustom": false
+      }
+    ],
+    "currentCityIndex": 0,
+    "customCities": [],
+    "settings": {
+      "themeMode": "system",
+      "useCustomColor": false,
+      "colorIndex": 4,
+      "use24hr": true,
+      "showSeconds": true,
+      "showSecondsLocal": false,
+      "showMoreInfo": true,
+      "showSunTimes": true,
+      "showMoonPhase": true,
+      "showTimeDiff": true,
+      "showCalendarWeek": true,
+      "showUtcOffset": false,
+      "showIanaZone": false,
+      "showDayOfYear": false,
+      "showCoordinates": false,
+      "useFahrenheit": false,
+      "homeOverview": false,
+      "wttrServer": "https://wttr.in",
+      "widget": {
+        "opacity": 0.8,
+        "layout": "detailed"
+      }
+    }
+  }
+}
