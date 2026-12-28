@@ -47,11 +47,44 @@ For the port:
 
 ## Deviations and findings
 
-- Widgets show the time by the zone rules of the phone, not by those of the app, also in the Flutter app: on Android 14 Havana is an hour off. TextClock can only do that; pull request 85 hands the widgets fixed offsets.
-- Beside the rail the Flutter app takes the room of the keyboard twice: on a phone in landscape nothing is left of the city list while searching. The native layout does not have this fault, and it was not copied. Pull request 85 fixes it in the Flutter app.
+What the native app does in another way than the Flutter app. Nothing of it was asked for; each entry is either how Android or Compose works or a fault that was not worth copying. Faults of the original that were kept are in the last table of this file.
+
+### Behaviour
+
+- Beside the rail the Flutter app takes the room of the keyboard twice: on a phone in landscape nothing is left of the city list while searching (BUG-25). This fault was not copied. Pull request 85 fixes it in the Flutter app.
 - After an edit of a custom city the Flutter map can keep the old marker, because the list was changed in place (BUG-16). The native map draws the new one.
-- For screen readers the Flutter map is one element without a name whose action does nothing. The native map has no element.
-- Kept from the original, found while porting: the symbol of the current weather goes by the time of the download, its text by that of the sync (home_widget_sync.dart:145), so they can disagree after sunset; an empty translation of wttr.in gives no description instead of the English one (weather.dart:465).
+- Back closes an open country or time zone menu first and the dialog after that; in the Flutter app one Back closes the whole dialog. Escape closes the menu first in both.
+- Where the keyboard leaves little room, the native dialog for a custom city scrolls the text of the field into view once the keyboard is up. In the Flutter app it stays half covered until something is typed, and that first letter then closes the open menu.
+- The weather on the page follows the time once a minute: after sunset the sun of a clear sky becomes a moon within a minute, and at midnight sun times and moon phase change. The Flutter app draws them anew only with the next request, up to 15 minutes later.
+- A redirect from `https://` to `http://` is not followed and counts as an error of the server, because the app loads nothing without encryption.
+- Without a browser the menu of the clocks does nothing. The Flutter app then shows the website in a page of its own. The links of the About page do nothing in both.
+- A finger that slides over a row and is lifted on it counts as a tap, as everywhere on Android; in the Flutter app it does not.
+- When rows of the city list above the ones in sight come or go, the Flutter list keeps the distance scrolled and the native one the number of rows scrolled away. The two differ only if those rows are not equally high.
+- A favorite held over the end of the list scrolls it; in the Flutter app this goes on while the dropped row settles (250 ms), natively it stops when the finger is lifted.
+- When the dialog for a name opens, the Flutter app shows the round handle below the caret at once, the native app only after a tap on the text.
+- The land with the time of a city tapped on the map is colored a moment after the marker is highlighted; in the Flutter app both come in the same frame.
+- A new size of the map stops a fling that is still running. Two fingers on a touchpad that hardly move do nothing on the map; in the Flutter app they count as a tap. (Both found by reading, not tried in the Flutter app.)
+- If a backup is saved under a name that exists, Android itself numbers the new file; in the Flutter app the file dialog plugin did.
+- Before Android 10 the import offers all files, because Android does not know the type of JSON there.
+- The home screen widgets are updated as soon as their data are written, the Flutter app waits 100 ms. When the theme changes they are updated once with the final colors, in the Flutter app with every frame of the 200 ms fade.
+- Pull to refresh asks the server when the finger is lifted, the Flutter app 150 ms later.
+- The search also lower-cases the capitals of scripts that Unicode got after version 5.1, such as Cherokee. A search text of nothing but a byte order mark or a next line character finds nothing; for Dart it is blank and lists all cities.
+- A backup, a cached report or an answer whose JSON is nested deeper than a few hundred levels counts as broken; Dart reads it. No real file is nested like that.
+- The plugin of the Flutter app refuses to store a text that starts with one of its marks for doubles, lists and big integers; the native app stores it, and it counts as missing when it is read. The app has no such text to store.
+
+### Screen readers
+
+- The Flutter map is one element without a name, and a tap on it counts for the middle of the whole map: at zoom 1 it always taps Ouagadougou. The native map has no element.
+- The items of the bar and the rail are announced as tabs with their position ("tab, 2 of 3"); in the Flutter app those of the bar are buttons.
+- The names Dialog, Popup menu and Scrim, which Flutter gives to the sheet, to menus and to the dark area beside them, are missing; the native app has no texts for them.
+
+### Looks
+
+- Compose begins texts and boxes at whole pixels and gives each line of text a whole number of pixels, Flutter does not. Rows of the city list can be a pixel higher, and at a density like 2.625 what is further down can be away from its place in the Flutter app: up to 3 dp at the end of the settings, up to 2.7 dp along a row of chips in the forecast, up to 1.1 dp in dialogs.
+- A word that is longer than its line starts on a line of its own, as everywhere on Android; Flutter starts it behind the word before. This needs a narrow phone with very large fonts. Titles of list tiles and names of cities break after a hyphen, as in the Flutter app; in other texts, such as the German sort menu with large letters, a word with a hyphen moves to the next line as a whole.
+- On a screen 320 dp wide with a text scale of 1.3, the French "Aujourd'hui" in the forecast takes two lines instead of three.
+- What is pressed has the grey of the splash of the Flutter app, which lays a second grey over it while the finger stays; in the light theme that is about 8 of 255 darker. Holding the switch of a setting highlights the whole tile only in the Flutter app. On the rail the wave in the primary color stays as long as the finger, in the Flutter app 0.6 seconds.
+- The indicator of pull to refresh is that of Material for Compose with the colors and the movement of Flutter: 40 instead of 41 dp, and its arrow is drawn a little differently.
 
 ## App start, theme and colors
 
@@ -1253,7 +1286,7 @@ Pumps `SettingsPage` without the shell (standalone), except the last test.
 
 ## Suspected bugs in the original
 
-Found by reading, reported only. Nothing here was fixed or tried out; the last column says how sure the finding is.
+Reported only; unless an entry says otherwise, the native app behaves the same. BUG-01 to BUG-21 were found by reading and not tried out, the others while porting. The last column says how sure the finding is.
 
 | ID | Place | What looks wrong | Certainty |
 |---|---|---|---|
@@ -1278,3 +1311,25 @@ Found by reading, reported only. Nothing here was fixed or tried out; the last c
 | BUG-19 | android/app/src/main/kotlin/de/ericz/worldclockv2/WorldClockListWidgetProvider.kt:26,33-37,89-90 | Unlike the city widget, the list widget does not catch broken JSON or colors; the receiver would crash. The app never writes such values. | medium, very rare |
 | BUG-20 | android/app/src/main/kotlin/de/ericz/worldclockv2/WorldClockListWidgetProvider.kt:69-79 | The number of rows depends on the orientation at the time of the update. If the launcher rotates and sends no new options, it stays that of the other orientation until the next update. Not tried. | unsure |
 | BUG-21 | lib/pages/location/location_page.dart:50,93-102 with lib/widgets/world_map/world_map.dart:142-152 | From 840 dp the map is laid out in the first frame, when the favorites are still the placeholder `[Berlin]`, and it is centered only then and after a size change. On a tablet it therefore opens on Berlin, whatever the first favorite is. Found by reading, not tried. | medium to high |
+| BUG-22 | lib/services/home_widget_sync.dart:145 | The symbol of the current weather on a widget goes by the time of the download, its text by that of the sync, so they can disagree after sunset. | high, small effect |
+| BUG-23 | lib/models/weather.dart:465 | An empty translation of wttr.in gives no description instead of the English one. | high, rare |
+| BUG-24 | android/app/src/main/kotlin/de/ericz/worldclockv2/WorldClockWidgetProvider.kt | The clock of a widget follows the time zone rules of the phone, not those of the app: on Android 14 Havana is an hour later in the app than on its widget. Pull request 85 hands the widgets fixed offsets. | seen on the emulator |
+| BUG-25 | lib/pages/app_shell.dart:249-256 with the scaffold of the page | Beside the rail the room of the keyboard is taken twice, so on a phone in landscape nothing is left of the city list while searching. Not copied. | seen on the emulator |
+| BUG-26 | lib/pages/location/custom_city_dialog.dart:413,452 | After picking a country whose name is part of another one listed before it, "done" on the keyboard picks the other one: Sudan becomes South Sudan, Guinea Equatorial Guinea, Rusia Bielorrusia. The menu highlights the first label that contains the text. | seen in a test |
+| BUG-27 | lib/pages/location/rename_city_dialog.dart:42 | The dialog for a name has no room in landscape with the keyboard open: the field shrinks to a line with the text across it, and the buttons stick out of the dialog, as its content does not scroll. | seen in a test |
+| BUG-28 | lib/pages/location/custom_city_dialog.dart | The arrows that open the country and time zone menus have no name for screen readers. | high (accessibility) |
+| BUG-29 | the same | A tap on a country or time zone field that has to scroll into view closes its menu at once, so it takes a second tap or a letter (320 dp, font size 2.0, landscape, or a tablet with the keyboard open). | seen in a test |
+| BUG-30 | the same | After a country or zone was picked, the first arrow key takes the highlight away and the next one starts at the first entry again. The arrow keys also do not scroll the list, so the highlighted entry can be out of sight. | seen in a test |
+| BUG-31 | the same | The scroll bar of an open menu starts lower than the list, by the height of the status bar. | seen on the emulator, small effect |
+| BUG-32 | lib/pages/home/home_page.dart:299-319 | After a very hard swipe the pager swings into the page after next, which then asks for its weather. | seen in a test, small effect |
+| BUG-33 | lib/pages/home/home_page.dart:213-237, lib/pages/location/location_page.dart:416 | The app bar stays tinted when the overview, or the list of cities, is left while it is scrolled. | seen in a test, small effect |
+| BUG-34 | lib/pages/home/forecast_sheet.dart:64-65, lib/pages/about.dart:70-73, lib/pages/widget_settings.dart:43 | The end of the forecast, of the About page and, in landscape, of the widget settings lies under the navigation bar. | seen on the emulator |
+| BUG-35 | lib/pages/home/forecast_sheet.dart:141-143 | The tiles of the hours are always 112 dp high: from text scale 1.3 on the chance of rain is cut off, at 2.0 the temperature as well. | seen on the emulator |
+| BUG-36 | lib/pages/home/forecast_sheet.dart | On a narrow screen or with big fonts the names of the days break inside a word ("Tomorro-w"). | seen on the emulator |
+| BUG-37 | lib/pages/home/home_menu.dart:58 | The icons of the menu repeat their text for screen readers. | high (accessibility) |
+| BUG-38 | lib/pages/settings/settings_page.dart:318 | At a width of 320 dp the second switch for the seconds reaches beyond the content of its card. | seen on the emulator |
+| BUG-39 | lib/pages/settings/settings_page.dart:284 | The row for the color is always 70 dp high, so its title is cut off at 320 dp and with large letters. | seen on the emulator |
+| BUG-40 | lib/pages/home/weather_section.dart:93 | The line "Last updated" cannot shrink; with a wide font it overflows on a narrow phone. | seen in a test |
+| BUG-41 | lib/models/weather.dart:269,388 | Only the current temperature is required. A missing one in the forecast is shown as 0 degrees. | high, only with incomplete answers |
+| BUG-42 | lib/models/backup.dart:408,425 | The limit of 300 characters also counts for `weatherZone`, which is "name, country", and the name field has no limit: a custom city with a name of about 290 characters makes the app refuse its own backup. | high, very rare |
+| BUG-43 | lib/pages/home/favorites_overview.dart:155-217 | On a phone 320 dp wide with seconds switched on, the width of the digits decides whether the line below the name fits, so rows can change their height from one second to the next. | seen in the native app, which lays it out alike |
