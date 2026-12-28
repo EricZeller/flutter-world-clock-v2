@@ -25,8 +25,8 @@ const val COARSE_STEP = 1.2
  * is used first.
  */
 class LandMask(data: ByteArray) {
-    val coarse: LandGrid by lazy { LandGrid(data, start = 0, drawnFrom = 1.0) }
-    val fine: LandGrid by lazy { LandGrid(data, start = LandGrid.byteCount(data, 0), drawnFrom = FINE_LAND_FROM) }
+    val coarse by lazy { LandGrid(data, start = 0, drawnFrom = 1.0) }
+    val fine by lazy { LandGrid(data, start = LandGrid.byteCount(data, 0), drawnFrom = FINE_LAND_FROM) }
 
     /** The grid drawn at the zoom level [scale]. */
     fun at(scale: Double): LandGrid = if (scale >= FINE_LAND_FROM) fine else coarse

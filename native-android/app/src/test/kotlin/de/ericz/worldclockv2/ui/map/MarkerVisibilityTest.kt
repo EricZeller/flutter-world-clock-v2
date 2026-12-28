@@ -8,8 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkerVisibilityTest {
-    private fun somewhere(population: Int? = null, isCapital: Boolean = false, isCustom: Boolean = false) =
-        city("Somewhere", "Europe/Berlin", population = population, isCapital = isCapital, isCustom = isCustom)
+    private fun somewhere(
+        population: Int? = null,
+        isCapital: Boolean = false,
+        isCustom: Boolean = false,
+    ) = city(
+        name = "Somewhere",
+        timeZone = "Europe/Berlin",
+        population = population,
+        isCapital = isCapital,
+        isCustom = isCustom,
+    )
 
     /** The zoom level from which the name of [city] is drawn. */
     private fun labelFrom(city: City) =
@@ -65,8 +74,9 @@ class MarkerVisibilityTest {
     fun `draws the bundled cities from the zoom levels of Dart`() {
         val reference = mapReference("map_cities")
         val scales = reference.getValue("scales").doubles()
-        fun firstScales(isVisible: (City, Boolean, Double) -> Boolean) =
-            bundledCities.joinToString("") { city -> scales.indexOfFirst { isVisible(city, false, it) }.toString() }
+        fun firstScales(isVisible: (City, Boolean, Double) -> Boolean) = bundledCities
+            .map { city -> scales.indexOfFirst { isVisible(city, false, it) } }
+            .joinToString("")
         assertEquals(reference.getValue("markersFrom").jsonPrimitive.content, firstScales(::isMarkerVisible))
         assertEquals(reference.getValue("labelsFrom").jsonPrimitive.content, firstScales(::isLabelVisible))
     }

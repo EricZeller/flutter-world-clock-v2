@@ -43,9 +43,14 @@ class MapGeometryReferenceTest {
             assertEquals(expected.number("step"), grid.step, 0.0)
             assertEquals(expected.number("drawnFrom"), grid.drawnFrom, 0.0)
             assertEquals(expected.number("cells"), grid.size.toDouble(), 0.0)
-            assertEquals(expected.getValue("bandStarts").jsonArray.map { it.jsonPrimitive.int }, grid.bandStarts.toList())
+            assertEquals(
+                expected.getValue("bandStarts").jsonArray.map { it.jsonPrimitive.int },
+                grid.bandStarts.toList(),
+            )
             val columns = List(grid.rows) { mutableListOf<Int>() }
-            for (cell in 0 until grid.size) columns[grid.cellRows[cell].toInt()] += grid.cellColumns[cell].toInt()
+            for (cell in 0 until grid.size) {
+                columns[grid.cellRows[cell].toInt()] += grid.cellColumns[cell].toInt()
+            }
             assertEquals(
                 expected.getValue("rowHashes").jsonArray.map { it.jsonPrimitive.long },
                 columns.map(::hash),
@@ -56,8 +61,8 @@ class MapGeometryReferenceTest {
     @Test
     fun `knows the coordinates of the Dart cells with their sines and cosines`() {
         for ((name, grid) in grids) {
-            val samples = reference.getValue("grids").jsonObject.getValue(name).jsonObject.getValue("samples").jsonArray
-            for (sample in samples.map { it.doubles() }) {
+            val expected = reference.getValue("grids").jsonObject.getValue(name).jsonObject
+            for (sample in expected.getValue("samples").jsonArray.map { it.doubles() }) {
                 val (latitude, longitude) = sample
                 val row = ((MAP_NORTH - latitude) / grid.step - 0.5).roundToInt()
                 val column = ((longitude + 180) / grid.step - 0.5).roundToInt()
