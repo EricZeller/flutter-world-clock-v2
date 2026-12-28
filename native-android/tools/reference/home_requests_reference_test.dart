@@ -130,6 +130,7 @@ class _Sequence {
     settings = await loadSettings();
     widgets = HomeWidgetRecorder.install()..installedWidgetIds = [5];
     // That of the copy, which the recorder does not know.
+    // ignore: invalid_use_of_visible_for_testing_member
     HomeWidgetSync.resetQueue();
     tester.view
       ..physicalSize = const Size(1080, 2400)
