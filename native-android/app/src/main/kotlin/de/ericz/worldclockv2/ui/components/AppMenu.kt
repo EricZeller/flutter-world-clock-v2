@@ -64,8 +64,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * An entry of an [AppMenu]. One with an [icon] or a place for a check mark is as high as a list tile, others are
- * lower.
+ * An entry of an [AppMenu]. One with an [icon] or a place for a check mark is as high as a list tile, others
+ * are lower.
  *
  * @param isChecked whether it has a check mark, `null` for an entry that never gets one
  * @param isEnabled `false` for a title above the entries
@@ -264,7 +264,7 @@ private fun MenuEntry(item: MenuItem, onClick: (() -> Unit)?, modifier: Modifier
             titleStyle = labelStyle,
         )
     } else {
-        val color = MaterialTheme.colorScheme.onSurface
+        val alpha = if (item.isEnabled) 1f else 0.38f
         Box(
             modifier
                 .fillMaxWidth()
@@ -272,6 +272,8 @@ private fun MenuEntry(item: MenuItem, onClick: (() -> Unit)?, modifier: Modifier
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
-        ) { Text(item.label, color = if (item.isEnabled) color else color.copy(alpha = 0.38f), style = labelStyle) }
+        ) {
+            Text(item.label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), style = labelStyle)
+        }
     }
 }

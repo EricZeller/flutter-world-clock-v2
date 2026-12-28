@@ -37,7 +37,8 @@ internal fun WttrServerTile(state: SettingsPageState, modifier: Modifier = Modif
                 hint = currentSettings().wttrServer,
                 error = if (state.isValidServer) null else stringResource(R.string.invalid_url),
                 trailingIcon = {
-                    AppIconButton(R.drawable.ic_restart_alt_rounded, stringResource(R.string.reset_server), reset)
+                    val resetServer = stringResource(R.string.reset_server)
+                    AppIconButton(R.drawable.ic_restart_alt_rounded, resetServer, reset)
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 focusedErrorWidth = 1.dp,
@@ -52,8 +53,6 @@ internal fun WttrServerTile(state: SettingsPageState, modifier: Modifier = Modif
 
 @Composable
 private fun SaveButton(onClick: () -> Unit) {
-    val label = stringResource(R.string.save_server)
-    Tooltip(label) {
-        FilledIconButton(onClick) { Icon(painterResource(R.drawable.ic_save_outlined), contentDescription = label) }
-    }
+    val name = stringResource(R.string.save_server)
+    Tooltip(name) { FilledIconButton(onClick) { Icon(painterResource(R.drawable.ic_save_outlined), name) } }
 }

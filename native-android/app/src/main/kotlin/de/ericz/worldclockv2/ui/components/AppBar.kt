@@ -75,12 +75,7 @@ fun PageAppBar(
                     ProvideTextScale(maxScale = 1.34f) {
                         Box(Modifier.semantics(mergeDescendants = true) { heading() }) {
                             FitScaleDown {
-                                Text(
-                                    text = title,
-                                    softWrap = false,
-                                    maxLines = 1,
-                                    style = textStyle(TextRole.TitleLarge, fontSize = 24f, font = AppFont.Pacifico),
-                                )
+                                Text(title, softWrap = false, maxLines = 1, style = titleStyle())
                             }
                         }
                     }
@@ -91,6 +86,9 @@ fun PageAppBar(
         bottom()
     }
 }
+
+@Composable
+private fun titleStyle() = textStyle(TextRole.TitleLarge, fontSize = 24f, font = AppFont.Pacifico)
 
 /** Flutter's `BackButton`, the navigation icon on the pages above the tabs. */
 @Composable

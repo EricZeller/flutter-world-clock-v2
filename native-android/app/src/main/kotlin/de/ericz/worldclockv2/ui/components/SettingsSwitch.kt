@@ -69,7 +69,9 @@ fun SettingsSwitch(
 
     val scope = rememberCoroutineScope()
     val travel = with(LocalDensity.current) { SwitchLook.travel.toPx() }
-    val look = SwitchLook(MaterialTheme.colorScheme, painterResource(R.drawable.ic_check), painterResource(R.drawable.ic_close))
+    val look = SwitchLook(
+        MaterialTheme.colorScheme, painterResource(R.drawable.ic_check), painterResource(R.drawable.ic_close),
+    )
     // Flutter's switch only vibrates.
     SoundEffectOnInteraction(enabled = false) {
         Spacer(

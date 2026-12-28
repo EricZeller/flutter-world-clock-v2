@@ -111,7 +111,7 @@ enum class FieldBorder { Outline, Underline }
  * What is typed is in [state]: read `state.text`, or collect it with `snapshotFlow`. "Done" on the
  * keyboard leaves the field and calls [onDone].
  *
- * @param suffix at the end of the line, about what is typed there. Screen readers hear it as the state of the field.
+ * @param suffix at the end of the line, about what is typed there; for screen readers the state of the field
  * @param labelMaxLines a label of more than one line is not cut off with an ellipsis
  * @param verticalPadding above and below the text of a field with [FieldBorder.Underline]
  * @param trailingPadding around the [trailingIcon], which is a button of 48 dp

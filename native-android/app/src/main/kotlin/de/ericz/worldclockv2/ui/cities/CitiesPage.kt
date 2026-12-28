@@ -97,7 +97,7 @@ fun CitiesPage(
     OpenDialog(state)
 }
 
-/** Reads the cities again when another tab has changed them, and follows the clock and the place of the device. */
+/** Reads the cities when another tab has changed them, and follows the clock and the place of the device. */
 @Composable
 private fun KeepUpToDate(state: CitiesState, favoritesRevision: Int) {
     val names = LocalPlaceNames.current
