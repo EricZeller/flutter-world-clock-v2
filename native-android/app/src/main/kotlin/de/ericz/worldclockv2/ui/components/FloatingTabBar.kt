@@ -245,7 +245,7 @@ private fun RailDestination(item: TabItem, isSelected: Boolean, onClick: () -> U
 @Composable
 private fun tapOnTab(onTap: () -> Unit): () -> Unit {
     val haptics = rememberHaptics()
-    return withClickSound {
+    return {
         haptics.selectionClick()
         onTap()
     }

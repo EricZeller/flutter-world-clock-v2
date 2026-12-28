@@ -48,8 +48,9 @@ import de.ericz.worldclockv2.ui.theme.textStyle
  * @param containerColor `surface` by default, or `surfaceContainer` while content is scrolled under it
  * @param contentColor of the title and all icons. By default they are `onSurface`, and those in [actions]
  * `onSurfaceVariant`.
- * @param isScrolledUnder tints the bar, at once as in Flutter. There it is the vertical scroll area next to
- * the bar that counts, not one inside a pager or another scroll area.
+ * @param isScrolledUnder tints the bar, at once as in Flutter. There all vertical scroll areas of the page
+ * count that are not inside a pager or another one, and the last that moved decides. So the page changes this
+ * only when one scrolls: the bar stays tinted when a scrolled area makes way for another.
  * @param bottom below the title, adds to the height
  */
 @Composable
@@ -164,7 +165,7 @@ fun AppIconButton(
 ) {
     val button = @Composable {
         IconButton(
-            onClick = withClickSound(onClick),
+            onClick = onClick,
             enabled = enabled,
             colors = IconButtonDefaults.iconButtonColors(
                 contentColor = tint,
