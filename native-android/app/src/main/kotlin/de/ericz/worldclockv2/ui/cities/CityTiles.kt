@@ -122,8 +122,8 @@ fun FavoriteTile(
     flag: String,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
-    handle: Modifier,
     modifier: Modifier = Modifier,
+    handle: Modifier = Modifier,
 ) = ListTile(
     title = {
         Row(verticalAlignment = Alignment.CenterVertically) {

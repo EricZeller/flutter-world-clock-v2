@@ -89,6 +89,7 @@ void main() {
     bool overview = false,
   }) async {
     addTearDown(tester.view.reset);
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({
       CityRepository.favoritesKey: jsonEncode([
         for (final city in _cities.take(20)) city.toJson(),
