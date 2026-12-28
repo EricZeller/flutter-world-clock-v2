@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.ui.theme
 
 import android.os.Build
+import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -61,22 +62,25 @@ private fun appColorScheme(settings: Settings, isDark: Boolean): ColorScheme {
     return remember(palettes, isDark) { systemColorScheme(isDark) { resources.getColor(it, null) } }
 }
 
-/**
- * Dark icons on light colors and light ones on dark, by the mode of the app instead of the
- * system's. Flutter's app bars do the same.
- */
 @Composable
 private fun SystemBarIcons(isDark: Boolean) {
     val window = LocalActivity.current?.window ?: return
     // With each change of it, enableEdgeToEdge() goes by the mode of the system again.
     val configuration = LocalConfiguration.current
-    LaunchedEffect(window, configuration, isDark) {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !isDark
-            // Before Android 15 the bar is black, see MainActivity.
-            isAppearanceLightNavigationBars = !isDark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
-        }
-    }
+    LaunchedEffect(window, configuration, isDark) { window.setSystemBarIcons(isDark) }
+}
+
+/**
+ * Dark icons on light colors and light ones on dark, by the mode of the app instead of the
+ * system's. Flutter's app bars do the same. Every window has its own, so dialogs have to set them
+ * too.
+ */
+fun Window.setSystemBarIcons(isDark: Boolean) {
+    val bars = WindowCompat.getInsetsController(this, decorView)
+    bars.isAppearanceLightStatusBars = !isDark
+    // Before Android 15 the bar is black, see MainActivity.
+    val hasBlackBar = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
+    bars.isAppearanceLightNavigationBars = !isDark && !hasBlackBar
 }
 
 private val LocalIsDark = staticCompositionLocalOf { false }

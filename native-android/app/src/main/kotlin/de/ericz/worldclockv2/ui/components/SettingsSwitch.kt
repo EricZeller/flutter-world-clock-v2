@@ -1,7 +1,5 @@
 package de.ericz.worldclockv2.ui.components
 
-import android.view.HapticFeedbackConstants
-import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -28,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -48,9 +45,9 @@ fun SettingsSwitch(
     @DrawableRes onIcon: Int = R.drawable.ic_check,
     @DrawableRes offIcon: Int = R.drawable.ic_close,
 ) {
-    val view = LocalView.current
+    val haptics = rememberHaptics()
     val change by rememberUpdatedState { isOn: Boolean ->
-        view.lightImpact()
+        haptics.lightImpact()
         onChange(isOn)
     }
     val interactions = remember { MutableInteractionSource() }
@@ -104,8 +101,3 @@ fun SettingsSwitch(
 
 private const val TOGGLE_MILLIS = 300
 private const val PRESS_MILLIS = 100
-
-/** Flutter's `HapticFeedback.lightImpact()`. */
-internal fun View.lightImpact() {
-    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-}

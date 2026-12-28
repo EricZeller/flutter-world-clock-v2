@@ -54,7 +54,7 @@ class TypeTest {
      */
     private fun differenceTo(flutter: JsonObject, screenDensity: Float): String? {
         fun number(key: String) = flutter.getValue(key).number
-        val density = TextScale(Density(screenDensity, number("scale")), linear = true)
+        val density = Density(screenDensity, number("scale"))
         val style = density.textStyle(
             role = TextRole.entries.single { it.flutterName == flutter.getValue("role").text },
             fontSize = number("fontSize"),
@@ -62,6 +62,7 @@ class TypeTest {
             font = AppFont.valueOf(flutter.getValue("font").text.replace(" ", "")),
             height = number("lineHeight"),
             letterSpacing = number("letterSpacing"),
+            letters = density.textSize(number("fontSize"), Float.POSITIVE_INFINITY, isLinear = true),
         )
         val maxWidth = flutter["maxWidth"]?.let { (it.number * screenDensity).roundToInt() }
             ?: Constraints.Infinity

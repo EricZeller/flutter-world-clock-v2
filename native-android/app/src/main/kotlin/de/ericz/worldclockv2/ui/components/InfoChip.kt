@@ -14,13 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.ui.theme.TextRole
+import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 /**
@@ -58,7 +57,7 @@ private fun Chip(label: String, @DrawableRes icon: Int?, symbol: String?, modifi
                 painter = painterResource(checkNotNull(icon)),
                 contentDescription = null,
                 // Grows with the text.
-                modifier = Modifier.size(with(LocalDensity.current) { 18.sp.toDp() }),
+                modifier = Modifier.size(scaledWithText(18f)),
                 tint = colors.primary,
             )
         }
