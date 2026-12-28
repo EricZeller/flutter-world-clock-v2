@@ -54,6 +54,10 @@ data class Settings(
 
         /** Below this the widgets could not be seen. */
         const val MIN_WIDGET_OPACITY = 0.1
+
+        /** The opacity for a stored or imported [value], which can be any number. */
+        fun widgetOpacityOf(value: Double?): Double =
+            value?.takeIf { it.isFinite() }?.coerceIn(MIN_WIDGET_OPACITY, 1.0) ?: DEFAULT_WIDGET_OPACITY
     }
 }
 

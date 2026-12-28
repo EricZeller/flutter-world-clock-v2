@@ -209,8 +209,7 @@ class AppBackup(
                 colorIndex = json["colorIndex"].int?.takeIf { it in seedColors.indices }?.toInt()
                     ?: default.colorIndex,
                 wttrServer = json["wttrServer"].string?.takeIf(WttrServer::isValidUrl) ?: default.wttrServer,
-                widgetOpacity = widget["opacity"].double?.coerceIn(Settings.MIN_WIDGET_OPACITY, 1.0)
-                    ?: default.widgetOpacity,
+                widgetOpacity = Settings.widgetOpacityOf(widget["opacity"].double),
                 widgetLayout = WidgetLayout.of(widget["layout"].string),
                 homeOverview = flag("homeOverview", default.homeOverview),
             )

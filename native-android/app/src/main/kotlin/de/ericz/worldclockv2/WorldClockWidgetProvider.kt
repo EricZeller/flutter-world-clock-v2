@@ -7,10 +7,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
+import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.res.ResourcesCompat
@@ -19,6 +19,10 @@ import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.widget.WidgetIntents
 import de.ericz.worldclockv2.widget.WidgetPreferences
+import de.ericz.worldclockv2.widget.WidgetPreferences.backgroundColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.primaryColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.secondaryColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.text
 import de.ericz.worldclockv2.widget.WidgetPreferences.use24Hour
 import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
 import de.ericz.worldclockv2.widget.clockZone
@@ -26,6 +30,7 @@ import de.ericz.worldclockv2.widget.nextClockChange
 import de.ericz.worldclockv2.widget.scheduleUpdate
 import de.ericz.worldclockv2.widget.setCappedTextSize
 import java.time.Instant
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -34,39 +39,22 @@ import org.json.JSONObject
 /** Shows the time, date and weather of one city: its own or the first favorite. */
 class WorldClockWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        var data = WidgetPreferences.of(context)
-        if (data.all.isEmpty()) {
-            // Try with package prefix as well
-            data = context.getSharedPreferences(
-                "${context.packageName}.${WidgetPreferences.FILE}",
-                Context.MODE_PRIVATE
-            )
-        }
+        val data = dataOf(context)
         val zones = TimeZones.of(context.assets)
         val now = System.currentTimeMillis()
         for (appWidgetId in appWidgetIds) {
-            // A widget with its own city has keys like "city_42"; all others
-            // show the app's first city from the plain keys.
-            val ownCity = data.contains("city_$appWidgetId")
-            fun cityValue(key: String, default: String): String =
-                (if (ownCity) data.getString("${key}_$appWidgetId", null) else null)
-                    ?: data.getString(key, null)
-                    ?: default
+            val shown = ShownCity(data, appWidgetId)
             val views = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
-                val city = cityValue("city", "Berlin").ifBlank { "Berlin" }
-                val weather = weatherParts(cityValue("weather", "")).at(now)
-                val timeZone =
-                    zones.clockZone(cityValue("timeZone", DEFAULT_ZONE), Instant.ofEpochMilli(now))
+                val city = shown.name
+                val weather = shown.weather.at(now)
+                val timeZone = zones.clockZone(shown.timeZone, Instant.ofEpochMilli(now))
 
                 // Settings
-                val widgetOpacity = data.widgetOpacity()
-                val widgetLayout = data.getString("widgetLayout", "detailed")
+                val widgetLayout = data.text(WidgetPreferences.LAYOUT)
                 val use24Hour = data.use24Hour()
 
                 // Colors
-                val bgColorStr = data.getString("bgColor", "#042c4d")
-                val primaryColor = data.getString("primaryColor", "#FFFFFF")
-                val secondaryColor = data.getString("secondaryColor", "#0aaea6")
+                val primaryColor = data.primaryColor
 
                 setViewVisibility(
                     R.id.widget_weather_icon,
@@ -89,32 +77,26 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 }
 
                 // Apply colors and transparency
-                try {
-                    val baseColor = Color.parseColor(bgColorStr)
-                    val alpha = (widgetOpacity.coerceIn(0f, 1f) * 255).roundToInt()
-
-                    setInt(R.id.widget_background_view, "setColorFilter", baseColor)
-                    setInt(R.id.widget_background_view, "setImageAlpha", alpha)
-                    // Both layouts share one bitmap to keep the update small.
-                    val cityBitmap = createPacificoText(context, city, Color.parseColor(secondaryColor))
-                    setImageViewBitmap(R.id.widget_city, cityBitmap)
-                    setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
-                    setTextColor(R.id.widget_time, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_time_compact, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_date, Color.parseColor(primaryColor))
-                    setTextColor(R.id.widget_weather_icon, Color.parseColor(primaryColor))
-                } catch (e: Exception) {
-                    setInt(R.id.widget_background_view, "setColorFilter", Color.parseColor("#042C4D"))
-                    setInt(R.id.widget_background_view, "setImageAlpha", 204)
-                    val cityBitmap = createPacificoText(context, city, Color.parseColor("#0AAEA6"))
-                    setImageViewBitmap(R.id.widget_city, cityBitmap)
-                    setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
-                }
+                setInt(R.id.widget_background_view, "setColorFilter", data.backgroundColor)
+                setInt(R.id.widget_background_view, "setImageAlpha", (data.widgetOpacity() * 255).roundToInt())
+                // Both layouts share one bitmap to keep the update small.
+                val cityBitmap = createPacificoText(context, city, data.secondaryColor)
+                setImageViewBitmap(R.id.widget_city, cityBitmap)
+                setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
+                setTextColor(R.id.widget_time, primaryColor)
+                setTextColor(R.id.widget_time_compact, primaryColor)
+                setTextColor(R.id.widget_date, primaryColor)
+                setTextColor(R.id.widget_weather_icon, primaryColor)
 
                 // TextClock handling
                 setString(R.id.widget_time, "setTimeZone", timeZone)
                 setString(R.id.widget_time_compact, "setTimeZone", timeZone)
                 setString(R.id.widget_date, "setTimeZone", timeZone)
+
+                // In the order of the language: "Thu, Dec 24" or "Do., 24. Dez.".
+                val dateFormat = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
+                setCharSequence(R.id.widget_date, "setFormat12Hour", dateFormat)
+                setCharSequence(R.id.widget_date, "setFormat24Hour", dateFormat)
 
                 // TextClock otherwise follows the device's 12/24-hour setting.
                 // Set both formats so the app's setting is authoritative.
@@ -143,15 +125,39 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
-        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
-        (widgetIds.toList() + null)
-            .flatMap { widgetId -> nextChanges(data, widgetId, zones, now) }
-            .minOrNull()
-            ?.let { scheduleUpdate(context, appWidgetManager, Instant.ofEpochMilli(it)) }
+        scheduleNextChange(context, appWidgetManager, now)
     }
 
-    /** What a widget shows as the weather from a time on. */
-    private class WeatherPart(val from: Long, val short: String, val text: String)
+    private fun dataOf(context: Context): SharedPreferences {
+        val data = WidgetPreferences.of(context)
+        if (data.all.isNotEmpty()) return data
+        // Try with package prefix as well
+        return context.getSharedPreferences(
+            "${context.packageName}.${WidgetPreferences.FILE}",
+            Context.MODE_PRIVATE
+        )
+    }
+
+    /**
+     * What a widget shows. One with a city of its own has keys like "city_42";
+     * all others show the app's first city from the plain keys.
+     */
+    private inner class ShownCity(private val data: SharedPreferences, private val widgetId: Int) {
+        private val isOwn = data.contains(WidgetPreferences.forWidget(WidgetPreferences.CITY, widgetId))
+
+        val name = value(WidgetPreferences.CITY)?.ifBlank { null } ?: "Berlin"
+        val weather = weatherParts(value(WidgetPreferences.WEATHER))
+        val timeZone = value(WidgetPreferences.TIME_ZONE) ?: "Europe/Berlin"
+
+        private fun value(key: String): String? =
+            (if (isOwn) data.text(WidgetPreferences.forWidget(key, widgetId)) else null) ?: data.text(key)
+    }
+
+    /**
+     * What a widget shows as the weather from a time on: until another one, or
+     * if that is missing until the next part begins.
+     */
+    private class WeatherPart(val from: Long, val until: Long?, val short: String, val text: String)
 
     /**
      * The weather and forecast that the app's HomeWidgetService stored; none
@@ -161,40 +167,43 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         val parts = JSONArray(stored ?: "[]")
         List(parts.length()) { index ->
             val part = parts.getJSONObject(index)
-            val short = "${part.getString("icon")} ${part.getString("temperature")}".trim()
-            WeatherPart(part.getLong("from"), short, part.getString("text"))
+            val from = part.getLong("from")
+            val isLast = index == parts.length() - 1
+            WeatherPart(
+                from = from,
+                until = when {
+                    !part.isNull("until") -> part.getLong("until")
+                    isLast -> from + LAST_PART_MILLIS
+                    else -> null
+                },
+                short = "${part.getString("icon")} ${part.getString("temperature")}".trim(),
+                text = part.getString("text")
+            )
         }
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
         emptyList()
     }
 
     /**
-     * The part for [time], or `null` once the last one is over. The first one
-     * also counts before its time, in case the clock was set back since.
+     * The part for [time], or `null` once it is over. The first one also counts
+     * before its time, in case the clock was set back since.
      */
     private fun List<WeatherPart>.at(time: Long): WeatherPart? =
-        if (isEmpty() || time >= last().from + LAST_PART_MILLIS) null
-        else lastOrNull { it.from <= time } ?: first()
+        (lastOrNull { it.from <= time } ?: firstOrNull())?.takeUnless { it.until != null && time >= it.until }
 
-    /**
-     * When the weather and the UTC offset of the city of a widget change next;
-     * without a [widgetId] those of the city of all others.
-     */
-    private fun nextChanges(
-        data: SharedPreferences,
-        widgetId: Int?,
-        zones: TimeZones,
-        now: Long
-    ): List<Long> {
-        fun value(key: String) = data.getString(WidgetPreferences.forWidget(key, widgetId), null)
-        val parts = weatherParts(value(WidgetPreferences.WEATHER))
-        val weatherChanges = parts.map { it.from } +
-            listOfNotNull(parts.lastOrNull()?.let { it.from + LAST_PART_MILLIS })
-        val timeZone = value(WidgetPreferences.TIME_ZONE) ?: if (widgetId == null) DEFAULT_ZONE else null
-        return listOfNotNull(
-            weatherChanges.filter { it > now }.minOrNull(),
-            timeZone?.let { zones.nextClockChange(it, Instant.ofEpochMilli(now)) }?.toEpochMilli()
-        )
+    /** Has the widgets updated again when the weather or the clocks of one of them change next. */
+    private fun scheduleNextChange(context: Context, appWidgetManager: AppWidgetManager, now: Long) {
+        val data = dataOf(context)
+        val zones = TimeZones.of(context.assets)
+        val next = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+            .map { ShownCity(data, it) }
+            .flatMap { shown ->
+                shown.weather.flatMap { listOfNotNull(it.from, it.until) } +
+                    listOfNotNull(zones.nextClockChange(shown.timeZone, Instant.ofEpochMilli(now))?.toEpochMilli())
+            }
+            .filter { it > now }
+            .minOrNull()
+        scheduleUpdate(context, appWidgetManager, next?.let(Instant::ofEpochMilli))
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -204,6 +213,13 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
             for (key in WidgetPreferences.cityKeys) editor.remove("${key}_$appWidgetId")
         }
         editor.apply()
+        scheduleNextChange(context, AppWidgetManager.getInstance(context), System.currentTimeMillis())
+    }
+
+    /** The last widget was removed. */
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        scheduleUpdate(context, AppWidgetManager.getInstance(context), time = null)
     }
 
     /**
@@ -263,7 +279,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         oldIds: List<Int>,
         newIds: List<Int>
     ) {
-        val stored = prefs.getString(WIDGET_CITIES, null) ?: return
+        val stored = prefs.text(WIDGET_CITIES) ?: return
         val cities = try {
             JSONObject(stored)
         } catch (e: JSONException) {
@@ -323,7 +339,6 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         const val WIDGET_CITIES = FlutterPreferences.PREFIX + CityRepository.WIDGET_CITIES
         // Keep in sync with WidgetWeather in the app.
         const val LAST_PART_MILLIS = 3 * 60 * 60 * 1000L
-        const val DEFAULT_ZONE = "Europe/Berlin"
         const val MAX_BITMAP_WIDTH = 1200f
     }
 }
