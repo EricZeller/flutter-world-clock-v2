@@ -3,18 +3,24 @@ package de.ericz.worldclockv2.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.StateRestorationTester
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,6 +50,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -55,6 +62,7 @@ class BackupTilesTest {
     private val dialogs = FakeFileDialogs()
     private val file = Uri.parse("content://files/backup.json")
     private lateinit var provider: BackupServiceTest.FileProvider
+    private lateinit var view: View
     private var restores = 0
 
     @Before
@@ -64,6 +72,7 @@ class BackupTilesTest {
 
     @Composable
     private fun Page() = CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) {
+        view = LocalView.current
         SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = { restores++ })
     }
 
@@ -82,6 +91,12 @@ class BackupTilesTest {
         waitForIdle()
     }
 
+    /** A dialog with this [title], which is that of the tile as well, and [text]. */
+    private fun AndroidComposeUiTest<ComponentActivity>.assertMessage(title: String, text: String) {
+        onNode(hasText(title) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        onNodeWithText(text, substring = true).assertIsDisplayed()
+    }
+
     private val TestApp.isExportPending get() = "flutter.${BackupService.EXPORT_PENDING}" in stored.values
 
     private fun backup(settings: Settings = Settings(), favorites: List<City> = listOf(City.Berlin)) =
@@ -90,7 +105,10 @@ class BackupTilesTest {
     @Test
     fun `exports a backup and shows confirmation`() = uiTest {
         val app = showPage(TestApp(this, preferences = favorites(tokyo, City.Berlin)))
+        onNodeWithText("Export backup")
+            .assertTextEquals("Export backup", "Save cities and settings as a JSON file")
         tap("Export backup")
+        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
         val intent = dialogs.intents.single()
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
         assertEquals(setOf(Intent.CATEGORY_OPENABLE), intent.categories)
@@ -109,9 +127,11 @@ class BackupTilesTest {
     fun `a second tap while the save dialog is open does nothing`() = uiTest {
         showPage()
         tap("Export backup")
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         tap("Export backup")
         tap("Import backup")
         assertEquals(1, dialogs.intents.size)
+        assertEquals(HapticFeedbackConstants.LONG_PRESS, shadowOf(view).lastHapticFeedbackPerformed())
         onNodeWithText("Could not export the backup.").assertDoesNotExist()
 
         answer { choose(file) }
@@ -143,7 +163,7 @@ class BackupTilesTest {
         val app = showPage()
         dialogs.areMissing = true
         tap("Export backup")
-        onNodeWithText("Could not export the backup.").assertIsDisplayed()
+        assertMessage("Export backup", "Could not export the backup.")
         assertFalse(app.isExportPending)
         onNodeWithText("OK").performClick()
 
@@ -167,11 +187,15 @@ class BackupTilesTest {
         )
         provider.content = backup(restored).toJsonString().encodeToByteArray()
         val app = showPage()
+        onNodeWithText("Import backup")
+            .assertTextEquals("Import backup", "Restore cities and settings from a JSON file")
         tap("Import backup")
+        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
         val intent = dialogs.intents.single()
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
         assertEquals(setOf(Intent.CATEGORY_OPENABLE), intent.categories)
         assertEquals("*/*", intent.type)
+        assertFalse(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
 
         answer { choose(file) }
         onNodeWithText("Restore backup?").assertIsDisplayed()
@@ -221,7 +245,7 @@ class BackupTilesTest {
         answer { choose(file) }
         onNodeWithText("Restore").performClick()
         waitForIdle()
-        onNodeWithText("Could not restore the backup.").assertIsDisplayed()
+        assertMessage("Import backup", "Could not restore the backup.")
         onNodeWithText("Backup restored").assertDoesNotExist()
         assertEquals(0, restores)
     }
@@ -233,7 +257,7 @@ class BackupTilesTest {
         showPage()
         tap("Import backup")
         answer { choose(file) }
-        onNodeWithText("schema v99", substring = true).assertIsDisplayed()
+        assertMessage("Import backup", "schema v99")
     }
 
     @Test
@@ -247,22 +271,25 @@ class BackupTilesTest {
             provider.content = content
             tap("Import backup")
             answer { choose(file) }
-            onNodeWithText("The selected file is not a valid World Clock backup.").assertIsDisplayed()
+            assertMessage("Import backup", "The selected file is not a valid World Clock backup.")
             onNodeWithText("OK").performClick()
         }
 
         provider.isGone = true
         tap("Import backup")
         answer { choose(file) }
-        onNodeWithText("Could not read the backup file.").assertIsDisplayed()
+        assertMessage("Import backup", "Could not read the backup file.")
     }
 
     @Test
-    fun `lets choose any file where Android does not know the type of JSON files`() {
-        val known = MimeTypeMap.getSingleton().getMimeTypeFromExtension("json")
+    fun `offers only JSON files, or all where Android does not know their type`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val types = OpenJsonFile.createIntent(context, Unit).getStringArrayExtra(Intent.EXTRA_MIME_TYPES)
-        assertArrayEquals(arrayOf(known ?: "*/*"), types)
+        fun types() = OpenJsonFile.createIntent(context, Unit).getStringArrayExtra(Intent.EXTRA_MIME_TYPES)
+        val known = shadowOf(MimeTypeMap.getSingleton())
+        known.clearMappings()
+        assertArrayEquals(arrayOf("*/*"), types())
+        known.addExtensionMimeTypeMapping("json", "application/json")
+        assertArrayEquals(arrayOf("application/json"), types())
     }
 
     @Test
@@ -280,15 +307,13 @@ class BackupTilesTest {
                 }
             }
         }
-        assertEquals("the tile", 1, onAllNodesWithText("Export backup").fetchSemanticsNodes().size)
         val report = "The app was closed during the last export"
         onNodeWithText(report, substring = true).assertDoesNotExist()
         tap("Export backup")
         assertTrue(app.isExportPending)
 
         tester.emulateSaveAndRestore()
-        onNodeWithText(report, substring = true).assertIsDisplayed()
-        assertEquals("and the title", 2, onAllNodesWithText("Export backup").fetchSemanticsNodes().size)
+        assertMessage("Export backup", report)
         assertFalse(app.isExportPending)
         // The answer comes too late, but must not end the app.
         answer { choose(file) }

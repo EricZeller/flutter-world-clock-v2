@@ -1,11 +1,15 @@
 package de.ericz.worldclockv2.ui.settings
 
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -25,9 +29,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.data.PrefKeys
 import de.ericz.worldclockv2.data.WidgetLayout
 import de.ericz.worldclockv2.testing.TestApp
@@ -40,6 +46,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -80,25 +87,72 @@ class WidgetSettingsPageTest {
     fun `the preview label is readable in light mode`() = uiTest {
         showPage()
         assertEquals(colors.onSurfaceVariant, labelColor)
+        assertWallpaper(
+            from = colors.primary.copy(alpha = 0.2f).compositeOver(colors.surface),
+            to = colors.primary.copy(alpha = 0.1f).compositeOver(colors.surface),
+        )
     }
 
     @Test
     fun `in dark mode the preview has a dark wallpaper`() = uiTest(isDark = true) {
         showPage()
         assertEquals(Color(0xB3FFFFFF), labelColor)
-        // Between the app bar and the text below, which keeps 16 dp away.
+        assertWallpaper(from = Color(0xFF263238), to = Color(0xFF455A64))
+    }
+
+    /** The colors at the top left and the bottom right of what is behind the preview. */
+    private fun AndroidComposeUiTest<ComponentActivity>.assertWallpaper(from: Color, to: Color) {
+        val page = onRoot().captureToImage().toPixelMap()
+        // It is between the app bar and the text below, which keeps 16 dp away.
         val top = with(density) { 56.dp.roundToPx() }
         val textBelow = onNodeWithText("Widget transparency").getBoundsInRoot()
         val bottom = with(density) { (textBelow.top - 16.dp).roundToPx() }
-        val page = onRoot().captureToImage().toPixelMap()
-        assertNear(Color(0xFF263238), page[1, top + 1])
-        assertNear(Color(0xFF455A64), page[page.width - 2, bottom - 2])
+        assertNear(from, page[1, top + 1])
+        assertNear(to, page[page.width - 2, bottom - 2])
     }
 
-    private fun assertNear(expected: Color, actual: Color) {
-        val isNear = abs(expected.red - actual.red) < 0.02f && abs(expected.green - actual.green) < 0.02f &&
-            abs(expected.blue - actual.blue) < 0.02f
-        assertTrue("$actual, not $expected", isNear)
+    @Test
+    fun `the preview has the chosen opacity`() = uiTest {
+        val app = showPage(mapOf(PrefKeys.WIDGET_OPACITY to FlutterPreferences.DOUBLE_PREFIX + "1.0"))
+        // The name is 16 dp away from the edges of the widget, whose corners have a radius of 24 dp.
+        val name = onNodeWithText("Berlin").getBoundsInRoot()
+        fun inCorner(distance: Dp) = with(density) {
+            val fromName = distance - 16.dp
+            onRoot().captureToImage().toPixelMap()[
+                (name.left + fromName).roundToPx(), (name.top + fromName).roundToPx(),
+            ]
+        }
+        val wallpaper = colors.primary.copy(alpha = 0.15f).compositeOver(colors.surface)
+        assertNear(wallpaper, inCorner(5.dp), 0.04f)
+        assertNear(colors.primaryContainer, inCorner(10.dp))
+
+        app.container.settings.setWidgetOpacity(0.1)
+        waitForIdle()
+        val translucent = colors.primaryContainer.copy(alpha = 0.1f).compositeOver(wallpaper)
+        assertNear(translucent, inCorner(10.dp), 0.04f)
+    }
+
+    @Test
+    fun `slider and layout do not vibrate, as in the Flutter app`() = uiTest {
+        lateinit var view: View
+        setAppContent(TestApp(this)) {
+            view = LocalView.current
+            WidgetSettingsPage(onBack = {})
+        }
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        slider.performTouchInput { down(center); moveTo(centerLeft); up() }
+        onNodeWithText("Compact").performClick()
+        waitForIdle()
+        assertEquals(HapticFeedbackConstants.LONG_PRESS, shadowOf(view).lastHapticFeedbackPerformed())
+    }
+
+    private fun assertNear(expected: Color, actual: Color, tolerance: Float = 0.02f) {
+        val difference = maxOf(
+            abs(expected.red - actual.red),
+            abs(expected.green - actual.green),
+            abs(expected.blue - actual.blue),
+        )
+        assertTrue("$actual, not $expected", difference < tolerance)
     }
 
     @Test
