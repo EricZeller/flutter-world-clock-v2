@@ -118,6 +118,16 @@ class CityTest {
     }
 
     @Test
+    fun `the ID tells cities apart by what they are compared by`() {
+        assertEquals("Berlin|Germany|Europe/Berlin|false", City.Berlin.id)
+        assertEquals(City.Berlin.id, City.fromJson(berlin("flag" to JsonPrimitive("x"))).withLabel("Oma").id)
+        for (other in listOf("name", "country", "timeZone").map { berlin(it to JsonPrimitive("x")) } +
+            berlin("isCustom" to JsonPrimitive(true))) {
+            assertNotEquals("$other", City.Berlin.id, City.fromJson(other).id)
+        }
+    }
+
+    @Test
     fun `rejects what Dart cannot read as a city either`() {
         val texts = listOf("name", "country", "timeZone", "flag", "utc", "weatherZone").flatMap { key ->
             listOf(berlin(key to JsonNull), berlin(key to JsonPrimitive(1)), JsonObject(berlin() - key))

@@ -337,9 +337,9 @@ class WeatherServiceTest {
         val expected = DataReference.load("data_weather").getValue("stored").jsonArray.map { it.string }
         val service = serviceFor(FakeWttr())
         val written = listOf(
-            request("Berlin", "de") to local(12, 0),
-            request("São Paulo") to local(12, 1),
-            request("Berlin", "de") to local(12, 2).plusNanos(5_000),
+            request("Berlin", "de") to Instant.parse("2026-10-03T12:00:00Z"),
+            request("São Paulo") to Instant.parse("2026-10-03T12:01:00Z"),
+            request("Berlin", "de") to Instant.parse("2026-10-03T12:02:00.000005Z"),
         ).map { (request, time) ->
             now = time
             service.refresh(request)

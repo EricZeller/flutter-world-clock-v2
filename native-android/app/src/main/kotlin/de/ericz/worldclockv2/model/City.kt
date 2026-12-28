@@ -38,6 +38,9 @@ class City(
     /** The name the user gave a favorite, shown instead of [name]. */
     val label: String? = null,
 ) {
+    /** Tells the city apart from all others, by what [equals] compares. */
+    val id: String get() = listOf(name, country, timeZone, isCustom).joinToString("|")
+
     /** This city with another [label], or without one. */
     fun withLabel(label: String?) = City(
         name, country, timeZone, flag, utc, weatherZone, latitude, longitude,

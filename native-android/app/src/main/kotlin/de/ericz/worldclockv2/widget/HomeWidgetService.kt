@@ -54,7 +54,12 @@ data class WidgetCity(
 )
 
 /** A favorite as the list widget shows it. */
-data class ListedCity(val name: String, val timeZone: String)
+data class ListedCity(
+    /** See [City.id]. */
+    val id: String,
+    val name: String,
+    val timeZone: String,
+)
 
 /** The colors of the app's theme that the widgets are drawn in, as ARGB. */
 data class WidgetColors(val background: Int, val primary: Int, val secondary: Int)
@@ -175,6 +180,7 @@ class HomeWidgetService(
 
         fun encodeFavorites(favorites: List<ListedCity>): String = buildJsonArray {
             for (city in favorites) addJsonObject {
+                put("id", city.id)
                 put("name", city.name)
                 put("timeZone", city.timeZone)
             }

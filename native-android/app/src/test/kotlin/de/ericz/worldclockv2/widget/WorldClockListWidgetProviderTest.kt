@@ -32,7 +32,7 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
 
     private fun writeFavorites(count: Int) = write(
         "favorites" to HomeWidgetService.encodeFavorites(
-            zones.take(count).map { ListedCity(it.substringAfter('/'), it) },
+            zones.take(count).map { ListedCity(id = it, name = it.substringAfter('/'), timeZone = it) },
         ),
     )
 

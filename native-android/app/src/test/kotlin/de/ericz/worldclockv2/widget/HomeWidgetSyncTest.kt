@@ -21,6 +21,7 @@ import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.repositoryFile
 import de.ericz.worldclockv2.testing.resourcesIn
+import de.ericz.worldclockv2.time.citySunTimes
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.int
@@ -169,8 +170,10 @@ class HomeWidgetSyncTest {
         )
         app.sync()
         assertEquals(
-            """[{"name":"Mama","timeZone":"Asia/Tokyo"},{"name":"Berlin","timeZone":"Europe/Berlin"},""" +
-                zones.take(3).joinToString(",") { """{"name":"$it","timeZone":"$it"}""" } + "]",
+            """[{"id":"Tokyo|Japan|Asia/Tokyo|false","name":"Mama","timeZone":"Asia/Tokyo"},""" +
+                """{"id":"Berlin|Germany|Europe/Berlin|false","name":"Berlin","timeZone":"Europe/Berlin"},""" +
+                zones.take(3).joinToString(",") { """{"id":"$it|Japan|$it|true","name":"$it","timeZone":"$it"}""" } +
+                "]",
             written()["favorites"],
         )
     }
@@ -212,15 +215,55 @@ class HomeWidgetSyncTest {
         now += Duration.ofHours(5)
         app.sync()
 
-        fun from(index: Int) = Instant.ofEpochMilli(parts()[index]["from"].int!!)
-        assertEquals(fetchedAt, from(0))
-        assertEquals("the forecast for 15:00 counts from 13:30", fetchedAt.plusSeconds(90 * 60), from(1))
-        for (index in 2..parts().lastIndex) {
-            assertEquals(Duration.ofHours(3), Duration.between(from(index - 1), from(index)))
+        val hours = parts().map { Instant.ofEpochMilli(it["from"].int!!) }
+        // The forecast for 15:00 counts from 13:30 and so on, until that for
+        // 21:00 the day after tomorrow. The sun adds some of its own.
+        val forecast = (0L..<3 + 2 * 8).map { fetchedAt + Duration.ofMinutes(90) + Duration.ofHours(3 * it) }
+        assertEquals(fetchedAt, hours.first())
+        assertEquals(forecast, hours.filter { it in forecast })
+        assertEquals(forecast.last(), hours.last())
+        assertEquals(hours.sorted(), hours)
+    }
+
+    @Test
+    fun `the symbol in the forecast changes with the sun`() = runTest {
+        val nairobi = City(
+            "Nairobi", "Kenya", "Africa/Nairobi", "ke.webp", "+03:00", "Nairobi", latitude = -1.28, longitude = 36.82,
+        )
+        val day = LocalDate.of(2026, 10, 3)
+        // The third day of the answer has a clear sky all night and morning.
+        val answer = StrictJson.parseToJsonElement(FakeWttr().body).jsonObject
+        val clearDay = JsonArray(listOf(answer.getValue("weather").jsonArray[2]))
+        val wttr = FakeWttr(body = JsonObject(answer + ("weather" to clearDay)).toString(), today = day)
+        now = LogicData.timeZones.find(nairobi.timeZone).instantOf(day.atStartOfDay())
+        val app = app(wttr)
+        app.settings.setUseFahrenheit(true)
+        app.cities.saveFavorites(listOf(nairobi))
+        app.sync()
+
+        val sun = LogicData.timeZones.citySunTimes(nairobi, now)!!
+        val daylight = sun.sunrise!!..<sun.sunset!!
+        for (part in parts()) {
+            val from = Instant.ofEpochMilli(part["from"].int!!)
+            val icon = part["icon"].string!!
+            if (icon != "☀️" && icon != "🌙") continue
+            assertEquals("$from", if (from in daylight) "☀️" else "🌙", icon)
+            assertTrue(part["text"].string!!.startsWith(icon))
         }
-        assertEquals("now, 15, 18 and 21 o'clock, and the next two days", 1 + 3 + 2 * 8, parts().size)
-        assertEquals("clear at midnight", "🌙", parts()[12]["icon"].string)
-        assertEquals("🌙 Clear +15°C", parts()[12]["text"].string)
+        assertTrue(sun.sunrise.toEpochMilli() in parts().map { it["from"].int })
+        assertEquals("15 °C at midnight, 14 °C at three", "57°", parts()[1]["temperature"].string)
+    }
+
+    @Test
+    fun `a widget shows the present name of its city as a favorite`() = runTest {
+        placeWidgets(7, 8)
+        val app = app()
+        app.cities.saveFavorites(listOf(tokyo.withLabel("Mama")))
+        app.cities.saveWidgetCity(7, tokyo.withLabel("Aunt"))
+        app.cities.saveWidgetCity(8, City.Berlin.withLabel("Home"))
+        app.sync()
+        assertEquals("Mama", written()["city_7"])
+        assertEquals("it is no favorite", "Home", written()["city_8"])
     }
 
     @Test

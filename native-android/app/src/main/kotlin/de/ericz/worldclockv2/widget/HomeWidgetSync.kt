@@ -12,8 +12,10 @@ import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import de.ericz.worldclockv2.time.TimeZones
-import de.ericz.worldclockv2.time.ZoneRules
+import de.ericz.worldclockv2.time.citySunTimes
+import de.ericz.worldclockv2.time.isNightIn
 import de.ericz.worldclockv2.util.weatherStatusText
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -100,14 +102,16 @@ class HomeWidgetSync(
 
         val favorites = cities.loadFavorites()
         // In parallel, so a slow network delays the widgets only once.
-        val shown = listOf(null to favorites.first()) + widgetCities.toList()
+        val shown = listOf(null to favorites.first()) +
+            // The favorite has the current name of the user's own.
+            widgetCities.map { (widgetId, city) -> widgetId to (favorites.find { it == city } ?: city) }
         val entries = coroutineScope {
             shown.map { (widgetId, city) -> async { entry(widgetId, city, texts, download) } }.awaitAll()
         }
         widgets.update(
             cities = entries,
             removedWidgetIds = cleared,
-            favorites = favorites.map { ListedCity(texts.name(it), it.timeZone) },
+            favorites = favorites.map { ListedCity(it.id, texts.name(it), it.timeZone) },
             colors = colors,
             settings = settings.settings.value,
         )
@@ -117,12 +121,7 @@ class HomeWidgetSync(
         val request = WeatherRequest(settings.settings.value.wttrServer, city.weatherZone, texts.weatherLanguage)
         val result = if (download) weather.current(request) else WeatherResult(weather.loadCached(request))
         val parts = if (result.report != null) {
-            weatherOf(
-                result.report,
-                timeZones().find(city.timeZone),
-                settings.settings.value.useFahrenheit,
-                now = clock(),
-            )
+            weatherOf(result.report, city, timeZones(), settings.settings.value.useFahrenheit)
         } else {
             // Without a report the widget shows the same status as the app.
             listOf(
@@ -143,32 +142,47 @@ class HomeWidgetSync(
         /**
          * The weather of [report] from when it was fetched on, so a widget
          * stays current while the app is closed. Like in the app, an hour of
-         * the forecast counts from 90 minutes before it.
+         * the forecast counts from 90 minutes before it, and the symbol changes
+         * when the sun rises or sets.
          */
         fun weatherOf(
             report: WeatherReport,
-            zone: ZoneRules,
+            city: City,
+            timeZones: TimeZones,
             fahrenheit: Boolean,
-            now: Instant,
         ): List<WidgetWeather> {
-            val current = WidgetWeather(
-                from = report.fetchedAt,
-                icon = report.current.symbolAt(report.fetchedAt),
-                temperature = "${report.current.temperature(fahrenheit)}°",
-                text = report.summary(fahrenheit, now),
-            )
-            val forecast = report.days.flatMap { day ->
-                day.hours.map { hour ->
-                    WidgetWeather(
-                        from = zone.instantOf(day.date.atStartOfDay().plusHours(hour.hour.toLong()))
-                            .minusSeconds(90 * 60),
-                        icon = hour.symbol,
-                        temperature = "${hour.temperature(fahrenheit)}°",
-                        text = hour.summary(fahrenheit),
-                    )
+            val place = report.current.location
+            val zone = timeZones.find(city.timeZone)
+            val hours = report.days
+                .flatMap { day ->
+                    day.hours.map { hour ->
+                        val time = zone.instantOf(day.date.atStartOfDay().plusHours(hour.hour.toLong()))
+                        time - Duration.ofMinutes(90) to hour
+                    }
                 }
+                .filter { (from) -> from > report.fetchedAt }
+            val end = hours.lastOrNull()?.let { (from) -> from + Duration.ofHours(3) } ?: report.fetchedAt
+            val sunChanges = report.days
+                .mapNotNull { timeZones.citySunTimes(city, zone.instantOf(it.date.atTime(12, 0)), place) }
+                .flatMap { listOfNotNull(it.sunrise, it.sunset) }
+                .filter { it > report.fetchedAt && it < end }
+
+            val parts = mutableListOf<WidgetWeather>()
+            for (from in (listOf(report.fetchedAt) + hours.map { it.first } + sunChanges).sorted()) {
+                // A minute later: at the very sunrise it is neither day nor night.
+                val night = isNightIn(city, from + Duration.ofMinutes(1), place)
+                val begun = hours.lastOrNull { (begin) -> begin <= from }
+                val hour = begun?.second
+                val part = WidgetWeather(
+                    from = from,
+                    icon = hour?.symbol(night) ?: report.current.symbol(night),
+                    temperature = "${hour?.temperature(fahrenheit) ?: report.current.temperature(fahrenheit)}°",
+                    text = hour?.summary(fahrenheit, night) ?: report.summary(fahrenheit, night),
+                )
+                // Where the sun does not show, its rise and set change nothing.
+                if (parts.isEmpty() || begun?.first == from || part.icon != parts.last().icon) parts += part
             }
-            return listOf(current) + forecast.filter { it.from > report.fetchedAt }
+            return parts
         }
     }
 }
