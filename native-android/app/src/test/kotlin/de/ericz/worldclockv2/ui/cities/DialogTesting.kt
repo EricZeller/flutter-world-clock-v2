@@ -28,6 +28,7 @@ import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.testing.keyboard
+import de.ericz.worldclockv2.testing.patience
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.util.ReflectionHelpers
@@ -50,7 +51,7 @@ internal class DialogResult<T> {
 @OptIn(ExperimentalTestApi::class)
 internal fun uiTestOn(size: String, test: suspend PageTest.() -> Unit) {
     RuntimeEnvironment.setQualifiers("en-$size-port-notnight-320dpi")
-    runAndroidComposeUiTest<ComponentActivity> { test() }
+    runAndroidComposeUiTest<ComponentActivity>(testTimeout = patience) { test() }
 }
 
 /** The fields of the dialog for custom cities, from top to bottom. */
