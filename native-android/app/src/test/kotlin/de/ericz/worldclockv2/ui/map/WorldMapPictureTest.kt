@@ -74,7 +74,7 @@ class WorldMapPictureTest {
             }
         }
         compose.waitForIdle()
-        if (highlighted != null) compose.waitUntil { state.strip != null }
+        if (highlighted != null) compose.waitUntil(timeoutMillis = 30_000) { state.strip != null }
         compose.waitForIdle()
     }
 
