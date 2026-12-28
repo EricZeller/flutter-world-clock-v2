@@ -31,6 +31,7 @@ import de.ericz.worldclockv2.testing.TextLook
 import de.ericz.worldclockv2.testing.assertLooks
 import de.ericz.worldclockv2.testing.offsetsOf
 import de.ericz.worldclockv2.testing.picture
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
@@ -301,6 +302,31 @@ class LocalTimeSectionTest {
         showSection(tokyo, "2026-10-23T12:00:00Z")
         val chip = onNodeWithText("Time difference in 2 days: +08:00").getBoundsInRoot()
         assertTrue("$chip", chip.left >= 15.9.dp && chip.right <= 304.1.dp && chip.height > 60.dp)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the time wraps in the middle and keeps away from the edges`() =
+        uiTest(Screen.Narrow, language = "de", fontScale = 2f) {
+            val preferences = mapOf("use24hr" to false, "showSecondsLocal" to true, "spMoreInfo" to false)
+            showSection(City.Berlin, "2026-12-14T16:05:09Z", preferences = preferences)
+            screenshot("sections/local-time-narrow", onNodeWithTag("page"))
+            val time = onNodeWithText("Lokale Zeit: 05:05:09 PM").getBoundsInRoot()
+            assertTrue("$time", time.left >= 15.9.dp && time.right <= 304.1.dp && time.height > 80.dp)
+            assertEquals("in the middle", 320f, (time.left + time.right).value, 1f)
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the time stays where it is while the seconds pass`() = uiTest {
+        // The digits of 09 and 11 differ a lot in width.
+        val start = Instant.parse("2026-12-14T09:10:09Z")
+        val app = TestApp(this, preferences = mapOf("showSecondsLocal" to true), start = start)
+        setAppContent(app) { LocalTimeSection(tokyo, deviceOffset = offsetsOf("Europe/Berlin")) }
+        val before = onNodeWithText("Local time: 10:10:09").getBoundsInRoot()
+        mainClock.advanceTimeBy(2000)
+        waitForIdle()
+        assertEquals(before, onNodeWithText("Local time: 10:10:11").getBoundsInRoot())
     }
 
     @Test
