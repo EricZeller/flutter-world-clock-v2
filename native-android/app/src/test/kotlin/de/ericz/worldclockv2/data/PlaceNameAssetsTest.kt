@@ -53,7 +53,7 @@ class PlaceNameAssetsTest {
 
     @Test
     fun `exist for every language of the app`() {
-        assertEquals(setOf("en", "de", "es", "fr", "pt"), languages)
+        assertEquals("the languages all tests of names go through", LogicData.languages.toSet(), languages)
         assertEquals(languages, files.keys)
         assertEquals(
             "English is the language the cities are named in",
@@ -74,6 +74,17 @@ class PlaceNameAssetsTest {
     fun `keep the English names of the cities' countries`() {
         for (city in LogicData.cities) {
             assertEquals(city.country, countries("en")[CountryZone.countryCode(city.flag)])
+        }
+    }
+
+    @Test
+    fun `are loaded in every language`() {
+        val munich = LogicData.city("Munich")
+        for (language in languages) {
+            val names = LogicData.placeNames(language)
+            assertEquals(language, countries(language)["de"], names.country(munich))
+            assertEquals(language, cities(language)["Munich|de"] ?: "Munich", names.name(munich))
+            assertEquals(language, exonyms(language)["Munich|de"].orEmpty(), names.otherNames(munich))
         }
     }
 
