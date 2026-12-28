@@ -30,6 +30,7 @@ const _screens = {
   'Phone': (Size(1078, 2399), 2.625, FakeViewPadding(top: 128, bottom: 63)),
   'Narrow': (Size(840, 1680), 2.625, FakeViewPadding(top: 90, bottom: 63)),
   'Landscape': (Size(2399, 1078), 2.625, FakeViewPadding(left: 128, top: 63, bottom: 63)),
+  'Medium': (Size(1837, 2362), 2.625, FakeViewPadding(top: 126, bottom: 63)),
   'Tablet': (Size(2560, 1600), 2.0, FakeViewPadding(top: 85)),
 };
 
@@ -42,6 +43,8 @@ final _cases = [
   ('Landscape', 'en', 1.0),
   ('Landscape', 'de', 1.0),
   ('Landscape', 'de', 2.0),
+  ('Medium', 'en', 1.0),
+  ('Medium', 'de', 2.0),
   ('Tablet', 'en', 1.0),
   ('Tablet', 'de', 1.0),
   ('Tablet', 'de', 2.0),
@@ -183,7 +186,7 @@ void main() {
       ];
 
       Map<String, Object> appBar() {
-        final bar = find.byType(AppBar);
+        final bar = find.bySubtype<AppBar>();
         return {
           'bar': bounds(bar),
           'title': bounds(find.byWidget(tester.widget<AppBar>(bar).title!)),
@@ -192,7 +195,7 @@ void main() {
       }
 
       final isRail = rail.evaluate().isNotEmpty;
-      final labels = [l10n.navClocks, l10n.navCities, l10n.navSettings];
+      final labels = [l10n.navClocks, l10n.navMap, l10n.navCities, l10n.navSettings];
       final result = {
         'screen': name,
         'language': language,
@@ -204,6 +207,8 @@ void main() {
         ],
         'Home': appBar(),
       };
+      await openTab(tester, l10n.navMap);
+      result['Map'] = appBar();
       await openTab(tester, l10n.navCities);
       result['Cities'] = appBar();
       await openTab(tester, l10n.navSettings);
@@ -261,7 +266,8 @@ void main() {
     return color;
   }
 
-  testWidgets('tabs of the bar that change or are pressed', (tester) async {
+  // The lens of the bar is compared in calmer_design_reference_test.dart.
+  testWidgets('tabs of the bar that are pressed', (tester) async {
     tester.view.physicalSize = const Size(480, 840);
     tester.view.devicePixelRatio = 1;
     await pumpApp(tester, language: 'en');
@@ -270,11 +276,6 @@ void main() {
         tester.getRect(destinations().at(index)).centerLeft + const Offset(14, 0);
     pressed['bar'] = await pressedColor(tester, spot(1));
     pressed['selected in the bar'] = await pressedColor(tester, spot(0));
-    frames['bar'] = await framesOf(
-      tester,
-      [spot(1), spot(0)],
-      () => tester.widget<FloatingTabBar>(bar).onSelected(1),
-    );
   });
 
   testWidgets('tabs of the rail that change or are pressed', (tester) async {
@@ -302,7 +303,7 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
 
       String color() {
-        final model = within(find.byType(AppBar), find.byType(PhysicalModel));
+        final model = within(find.bySubtype<AppBar>(), find.byType(PhysicalModel));
         final argb = tester.widget<PhysicalModel>(model.first).color.toARGB32();
         return argb.toRadixString(16);
       }

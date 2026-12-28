@@ -28,10 +28,9 @@ class AppManifestTest {
         app.packageManager.getActivityInfo(ComponentName(app, MainActivity::class.java), 0)
 
     @Test
-    fun `only the French app has a translated title, the launcher shows the same name everywhere`() {
+    fun `the app has the same name everywhere`() {
         for (language in LogicData.languages) {
-            val title = if (language == "fr") "Horloge Mondiale v2" else "World Clock v2"
-            assertEquals(language, title, resourcesIn(language).getString(R.string.app_title))
+            assertEquals(language, "World Clock v2", resourcesIn(language).getString(R.string.app_title))
         }
         assertEquals("World Clock v2", activity.loadLabel(app.packageManager))
         // Neither is a resource, which could be translated.

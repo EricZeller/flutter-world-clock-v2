@@ -59,7 +59,14 @@ class FlutterResourcesTest {
             val copy = native.resolve("res").resolve(file)
             copy.isFile && copy.readBytes().contentEquals(resources.resolve(file).readBytes())
         }
-        assertEquals(emptyList<File>(), changed)
+        assertEquals(listOf(File("xml/world_clock_widget_info.xml")), changed)
+        // The Flutter app needs a second activity to choose the city of a widget, as one that is open
+        // already would not notice.
+        val info = resources.resolve(changed.single()).readText()
+        assertEquals(
+            info.replace("worldclockv2.WidgetConfigureActivity", "worldclockv2.MainActivity"),
+            native.resolve("res").resolve(changed.single()).readText(),
+        )
     }
 
     @Test
