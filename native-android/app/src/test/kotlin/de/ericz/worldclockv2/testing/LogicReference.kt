@@ -16,7 +16,7 @@ import org.junit.Assert.assertEquals
 fun repositoryFile(path: String) = File("../../$path")
 
 /**
- * Results of the Dart code, written by `tools/reference/logic_reference_test.dart`
+ * Results of the Dart code, written by the tests in `tools/reference`
  * to `src/test/resources/reference`.
  */
 class LogicReference private constructor(private val file: String, val values: JsonObject) {
@@ -52,21 +52,22 @@ class LogicReference private constructor(private val file: String, val values: J
             |First lines of $group here: ${wrong.getValue(group).take(3)}
             |The lines are in app/build/reference/kotlin/$file/$key.
             |This writes those of Dart to app/build/reference/dart/$file/$key:
-            |REFERENCE_LINES='$group' $COMMAND
+            |REFERENCE_LINES='$group' ${command(file)}
             """.trimMargin(),
         )
     }
 
     companion object {
-        private const val COMMAND =
-            "flutter test native-android/tools/reference/logic_reference_test.dart"
+        /** What writes the [file] anew: `logic_time` comes from `logic_reference_test.dart`. */
+        private fun command(file: String) =
+            "flutter test native-android/tools/reference/${file.substringBefore('_')}_reference_test.dart"
 
         fun load(file: String): LogicReference {
             val source = File("src/test/resources/reference/$file.json").readText()
             val values = Json.parseToJsonElement(source).jsonObject
             for ((path, hash) in values.getValue("inputs").jsonObject) {
                 assertEquals(
-                    "$path is not the one $file.json was made from; run: $COMMAND",
+                    "$path is not the one $file.json was made from; run: ${command(file)}",
                     hash.jsonPrimitive.content,
                     fnv1a(repositoryFile(path).readBytes()),
                 )
