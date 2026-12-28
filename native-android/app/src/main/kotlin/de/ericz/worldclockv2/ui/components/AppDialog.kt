@@ -108,9 +108,9 @@ fun AppDialog(
     }
 }
 
-/** What is beside the dialog. A tap there closes it, which screen readers offer last. */
+/** What is beside a dialog or menu. A tap there closes it, which screen readers offer last. */
 @Composable
-private fun Barrier(onDismiss: () -> Unit) {
+internal fun Barrier(onDismiss: () -> Unit) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val description = stringResource(R.string.dismiss)
     Box(
