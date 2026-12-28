@@ -36,15 +36,19 @@ import kotlinx.coroutines.withContext
  * proportions, covers the available space and can be panned and zoomed; it
  * opens centered on the selected city.
  *
- * Screen readers do not get to know about it, as in the Flutter app: all of
- * its cities are in the list as well.
+ * Screen readers pass over it: all of its cities are in the list as well. In
+ * the Flutter app they stop at it, but only find something without a name that
+ * does nothing when it is tapped.
  *
  * It is never skipped, because Compose would take [cities] with an edited
  * city for the same as before if that city [equals][City.equals] the old one.
+ * Whoever keeps the list has to tell the two apart as well, for example with
+ * `referentialEqualityPolicy()`.
  */
 @Composable
 @NonSkippableComposable
 fun WorldMap(
+    /** The same list as long as nothing changed, since the map is prepared anew for another one. */
     cities: List<City>,
     /** Highlighted cities, at least one; the map opens centered on the first one. */
     selectedCities: List<City>,
