@@ -102,9 +102,11 @@ class AppBackup(
 
             val data = json["data"] as? JsonObject ?: invalid("Missing data section.")
             if (data["favorites"].isAbsent) invalid("Missing city list.")
-            val favorites = parseCities(data["favorites"])
-            if (favorites.isEmpty()) invalid("Favorites list must not be empty.")
-            val customCities = parseCities(data["customCities"]) + favorites.filter { it.isCustom }
+            val listed = parseCities(data["favorites"])
+            if (listed.isEmpty()) invalid("Favorites list must not be empty.")
+            val favorites = listed.distinct()
+            // The favorites can hold custom cities that are missing in the list.
+            val customCities = parseCities(data["customCities"]) + favorites
             val settings = data["settings"]
             if (!settings.isAbsent && settings !is JsonObject) invalid("Settings section must be an object.")
 
@@ -113,8 +115,9 @@ class AppBackup(
                 exportedAt = parseTime(json["exportedAt"].string) ?: Instant.EPOCH,
                 favorites = favorites,
                 currentCityIndex = data["currentCityIndex"].int
-                    ?.coerceIn(0L, favorites.lastIndex.toLong())?.toInt() ?: 0,
-                customCities = customCities.distinct(),
+                    ?.let { listed[it.coerceIn(0L, listed.lastIndex.toLong()).toInt()] }
+                    ?.let(favorites::indexOf) ?: 0,
+                customCities = customCities.filter { it.isCustom }.distinct(),
                 settings = parseSettings(settings as? JsonObject ?: JsonObject(emptyMap())),
             )
         }
@@ -127,20 +130,31 @@ class AppBackup(
             null
         }
 
-        /** The cities of a list, each once; none if it is missing. */
+        /** The cities of a list; none if it is missing. */
         private fun parseCities(json: JsonElement?): List<City> {
             if (json.isAbsent) return emptyList()
             val cities = json as? JsonArray ?: invalid("City list must be an array.")
-            return cities.map { parseCity(it as? JsonObject ?: invalid("City entry must be an object.")) }.distinct()
+            if (cities.size > MAX_CITIES) invalid("City list is too long.")
+            return cities.map { parseCity(it as? JsonObject ?: invalid("City entry must be an object.")) }
         }
+
+        /** More than twice as many as the app has. */
+        private const val MAX_CITIES = 2000
+
+        /** Longer texts are no names, and could not be handed to a widget. */
+        private const val MAX_TEXT_LENGTH = 300
 
         private fun parseCity(json: JsonObject): City {
             // Custom cities could be saved without a country or flag up to 1.10.
             for ((field, mustHaveText) in requiredTexts) {
                 val value = json[field].string
-                if (value == null || mustHaveText && value.isEmpty()) {
-                    invalid("City is missing required string field \"$field\".")
+                if (value == null || mustHaveText && value.isBlank() || value.length > MAX_TEXT_LENGTH) {
+                    invalid("City has no valid string field \"$field\".")
                 }
+            }
+            val label = json["label"].string
+            if (!json["label"].isAbsent && (label == null || label.length > MAX_TEXT_LENGTH)) {
+                invalid("Invalid name of the user.")
             }
             val flag = json["flag"].string!!
             if ('/' in flag || '\\' in flag || ".." in flag) invalid("Invalid flag path.")
@@ -195,7 +209,8 @@ class AppBackup(
                 colorIndex = json["colorIndex"].int?.takeIf { it in seedColors.indices }?.toInt()
                     ?: default.colorIndex,
                 wttrServer = json["wttrServer"].string?.takeIf(WttrServer::isValidUrl) ?: default.wttrServer,
-                widgetOpacity = widget["opacity"].double?.coerceIn(0.0, 1.0) ?: default.widgetOpacity,
+                widgetOpacity = widget["opacity"].double?.coerceIn(Settings.MIN_WIDGET_OPACITY, 1.0)
+                    ?: default.widgetOpacity,
                 widgetLayout = WidgetLayout.of(widget["layout"].string),
                 homeOverview = flag("homeOverview", default.homeOverview),
             )

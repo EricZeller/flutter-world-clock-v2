@@ -87,7 +87,7 @@
       "homeOverview": true,
       "wttrServer": "https://weather.example.org",
       "widget": {
-        "opacity": 0.0004,
+        "opacity": 0.35,
         "layout": "compact"
       }
     }

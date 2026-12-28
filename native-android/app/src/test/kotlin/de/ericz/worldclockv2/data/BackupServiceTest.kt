@@ -23,7 +23,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -52,7 +53,8 @@ import org.robolectric.Shadows.shadowOf
 class BackupServiceTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val store = FakePreferences()
-    private var now = Instant.parse("2026-12-14T12:00:00Z")
+    /** On the clocks of the device, whose date the file is named after. */
+    private var now = LocalDateTime.of(2026, 12, 14, 12, 0).atZone(ZoneId.systemDefault()).toInstant()
 
     /** The app with [store] on the disk, as after a start. */
     private inner class App {
@@ -242,7 +244,7 @@ class BackupServiceTest {
 
         val widgets = WidgetPreferences.of(context)
         assertEquals(false, widgets.all["use24hr"])
-        assertEquals("0.0004", widgets.all["widgetOpacity"])
+        assertEquals("0.35", widgets.all["widgetOpacity"])
         assertEquals("compact", widgets.all["widgetLayout"])
     }
 

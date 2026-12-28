@@ -103,6 +103,15 @@ class CityTest {
         assertEquals("nothing else is lost or stored", City.Berlin.toJson(), restored.withLabel(null).toJson())
     }
 
+    /** Such a favorite was shown without any name. */
+    @Test
+    fun `a blank name of the user is none`() {
+        for (blank in listOf("", " ", "\n\t ")) {
+            assertNull(City.fromJson(berlin("label" to JsonPrimitive(blank))).label)
+        }
+        assertEquals(" Oma ", City.fromJson(berlin("label" to JsonPrimitive(" Oma "))).label)
+    }
+
     @Test
     fun `compares by identity fields, not by reference`() {
         val restored = City.fromJson(City.Berlin.toJson())

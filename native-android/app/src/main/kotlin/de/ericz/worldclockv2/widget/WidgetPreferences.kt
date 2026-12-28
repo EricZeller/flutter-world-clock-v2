@@ -3,6 +3,7 @@ package de.ericz.worldclockv2.widget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import de.ericz.worldclockv2.data.Settings
 
 /**
  * What the home screen widgets show, in the file and format of the Flutter
@@ -54,7 +55,7 @@ object WidgetPreferences {
             is Int -> value.toFloat()
             is String -> value.toFloatOrNull() ?: default
             else -> default
-        }.coerceIn(0.1f, 1f)
+        }.coerceIn(Settings.MIN_WIDGET_OPACITY.toFloat(), 1f)
     }
 
     fun SharedPreferences.use24Hour(): Boolean = when (val value = all[USE_24_HOUR]) {

@@ -107,10 +107,11 @@ class City(
                 population = number("population")?.toInt(),
                 isCapital = city["capital"].boolean == true,
                 isCustom = city["isCustom"].boolean == true,
+                // A blank name would leave the city without one.
                 label = city["label"].let { value ->
                     if (value.isAbsent) null
                     else value.string ?: throw InvalidCityException("no text in label")
-                },
+                }?.takeIf { it.isNotBlank() },
             )
         }
 
