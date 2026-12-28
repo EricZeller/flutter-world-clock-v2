@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -117,7 +118,13 @@ private fun LayoutButton(
         modifier
             .fillMaxHeight()
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
-            .selectable(isSelected, role = Role.Button, onClick = onClick)
+            .selectable(
+                selected = isSelected,
+                interactionSource = null,
+                indication = ripple(color = if (isSelected) colors.onSecondaryContainer else colors.onSurface),
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(vertical = lerp(8.dp, 0.dp, growth))
             .padding(start = lerp(12.dp, 4.dp, growth), end = lerp(16.dp, 4.dp, growth)),
         horizontalArrangement = Arrangement.Center,

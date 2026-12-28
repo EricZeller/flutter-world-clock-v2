@@ -14,6 +14,7 @@ import androidx.compose.ui.test.StateRestorationTester
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -99,7 +100,8 @@ class BackupTilesTest {
 
         answer { choose(file) }
         onNodeWithText("Backup exported").assertIsDisplayed()
-        assertEquals(listOf(tokyo, City.Berlin), AppBackup.fromJsonString(provider.content.decodeToString()).favorites)
+        val exported = AppBackup.fromJsonString(provider.content.decodeToString())
+        assertEquals(listOf(tokyo, City.Berlin), exported.favorites)
         assertFalse(app.isExportPending)
     }
 
@@ -226,7 +228,8 @@ class BackupTilesTest {
 
     @Test
     fun `shows an error dialog for an unsupported backup schema version`() = uiTest {
-        provider.content = """{"format":"${AppBackup.FORMAT_ID}","schemaVersion":99,"data":{}}""".encodeToByteArray()
+        val newer = """{"format":"${AppBackup.FORMAT_ID}","schemaVersion":99,"data":{}}"""
+        provider.content = newer.encodeToByteArray()
         showPage()
         tap("Import backup")
         answer { choose(file) }
@@ -235,12 +238,18 @@ class BackupTilesTest {
 
     @Test
     fun `tells a file that is no backup from one that cannot be read`() = uiTest {
-        provider.content = "{}".encodeToByteArray()
         showPage()
-        tap("Import backup")
-        answer { choose(file) }
-        onNodeWithText("The selected file is not a valid World Clock backup.").assertIsDisplayed()
-        onNodeWithText("OK").performClick()
+        val otherJson = "{}".encodeToByteArray()
+        val brokenJson = """{"format":"${AppBackup.FORMAT_ID}",""".encodeToByteArray()
+        val notUtf8 = byteArrayOf('{'.code.toByte(), 0xC3.toByte(), 0x28, '}'.code.toByte())
+        val tooLarge = ByteArray(BackupService.MAX_BACKUP_BYTES + 1) { ' '.code.toByte() }
+        for (content in listOf(otherJson, brokenJson, notUtf8, tooLarge)) {
+            provider.content = content
+            tap("Import backup")
+            answer { choose(file) }
+            onNodeWithText("The selected file is not a valid World Clock backup.").assertIsDisplayed()
+            onNodeWithText("OK").performClick()
+        }
 
         provider.isGone = true
         tap("Import backup")
@@ -271,6 +280,7 @@ class BackupTilesTest {
                 }
             }
         }
+        assertEquals("the tile", 1, onAllNodesWithText("Export backup").fetchSemanticsNodes().size)
         val report = "The app was closed during the last export"
         onNodeWithText(report, substring = true).assertDoesNotExist()
         tap("Export backup")
@@ -278,6 +288,7 @@ class BackupTilesTest {
 
         tester.emulateSaveAndRestore()
         onNodeWithText(report, substring = true).assertIsDisplayed()
+        assertEquals("and the title", 2, onAllNodesWithText("Export backup").fetchSemanticsNodes().size)
         assertFalse(app.isExportPending)
         // The answer comes too late, but must not end the app.
         answer { choose(file) }
