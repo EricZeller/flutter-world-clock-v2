@@ -1,20 +1,24 @@
 package de.ericz.worldclockv2.ui.cities
 
+import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -60,7 +64,7 @@ class CustomCityDialogTest {
         setAppContent(app) {
             CompositionLocalProvider(LocalPlaceNames provides LogicData.placeNames(language)) {
                 if (!result.isClosed) {
-                    CustomCityDialog(cities, countryZones, editing, result::close, onDismiss = { result.close() })
+                    CustomCityDialog(cities, countryZones, editing, result::close, { result.close() })
                 }
             }
         }
@@ -93,9 +97,10 @@ class CustomCityDialogTest {
         waitForIdle()
         val city = checkNotNull(result.value)
         assertEquals(
-            listOf("Zuhause", "United States", "us.webp", "America/New_York", "-04:00", "Zuhause, United States"),
-            listOf(city.name, city.country, city.flag, city.timeZone, city.utc, city.weatherZone),
+            listOf("Zuhause", "United States", "us.webp", "America/New_York", "-04:00"),
+            listOf(city.name, city.country, city.flag, city.timeZone, city.utc),
         )
+        assertEquals("Zuhause, United States", city.weatherZone)
         assertTrue(city.isCustom)
     }
 
@@ -172,7 +177,8 @@ class CustomCityDialogTest {
         val menu = menu().getUnclippedBoundsInRoot()
         assertTrue("the menu opens below the field, not over it", menu.top >= field.bottom)
         assertTrue("and ends above the keyboard", menu.bottom + 8.dp <= (914 - 336).dp)
-        assertEquals("30% of the space above the keyboard", (914 - 336) * 0.3f, (menu.height + 16.dp).value, 1f)
+        val height = (menu.height + 16.dp).value
+        assertEquals("30% of the space above the keyboard", (914 - 336) * 0.3f, height, 1f)
         screenshot("dialogs/custom_countries_keyboard")
     }
 
@@ -193,7 +199,38 @@ class CustomCityDialogTest {
     }
 
     @Test
-    fun `long lists of zones fit on a small phone`() = uiTest(Screen.Narrow) {
+    fun `the menu is at most 300 dp high`() = uiTestOn("w800dp-h1280dp") {
+        showDialog()
+        tap(field(DialogField.Country))
+        assertEquals(300f, (menu().getUnclippedBoundsInRoot().height + 16.dp).value, 1f)
+    }
+
+    @Test
+    fun `the text stays in view above the keyboard and while typing`() = uiTest(Screen.Narrow) {
+        showDialog()
+        focusDialog()
+        setDialogInsets(keyboard = 0.dp, statusBar = 34.dp, navigationBar = 24.dp)
+        tap(field(DialogField.Country))
+        // As in the Flutter app: with 20 dp above the text or 39 dp below it, whichever is nearer.
+        fun assertFieldAt(expected: Float, case: String) =
+            assertEquals(case, expected, field(DialogField.Country).getUnclippedBoundsInRoot().top.value, 1f)
+        setDialogInsets(keyboard = 283.dp, statusBar = 34.dp, navigationBar = 24.dp)
+        assertFieldAt(154.4f, "above a keyboard that comes in one step, as before Android 11")
+        assertTrue("which does not close the menu", menuEntries().isNotEmpty())
+
+        type(DialogField.Country, "a")
+        assertFieldAt(154.4f, "it is there already")
+        scrollDialog(50.dp)
+        menu().assertDoesNotExist()
+        type(DialogField.Country, "au")
+        assertFieldAt(146.4f, "typed when it was above")
+        scrollDialog((-100).dp)
+        type(DialogField.Country, "aus")
+        assertFieldAt(154.4f, "typed when it was below")
+    }
+
+    @Test
+    fun `long lists of zones fit on a small phone`() = uiTestOn("w320dp-h568dp") {
         showDialog()
         type(DialogField.Name, "Zuhause")
         find(DialogField.Country, "indonesia", "Indonesia")
@@ -204,6 +241,33 @@ class CustomCityDialogTest {
         find(DialogField.Country, "russia", "Russia")
         tap(field(DialogField.TimeZone))
         assertTrue(menuEntries().isNotEmpty())
+    }
+
+    @Test
+    fun `flags are 28 dp wide in the menu and fill 24 dp in the field`() = uiTest {
+        showDialog()
+        type(DialogField.Country, "germ")
+        /** From where to where there is red, which is in the middle of the flag. */
+        fun redPart(node: SemanticsNodeInteraction, picture: Bitmap): List<Float> = with(density) {
+            val bounds = node.getUnclippedBoundsInRoot()
+            val left = bounds.left.roundToPx()
+            val y = ((bounds.top + bounds.bottom) / 2).roundToPx()
+            val red = (left..left + 56.dp.roundToPx()).filter { x ->
+                val color = Color(picture.getPixel(x, y))
+                color.red > 0.6f && color.green < 0.3f && color.blue < 0.3f
+            }
+            listOf(red.first() - left, red.last() + 1 - left).map { it.toDp().value }
+        }
+        val menuPicture = screenshot("dialogs/custom_countries", onNode(isDialog()))
+        val inMenu = redPart(entry("Germany"), menuPicture)
+        assertEquals(12f, inMenu[0], 0.8f)
+        assertEquals(40f, inMenu[1], 0.8f)
+
+        pick("Germany")
+        val fieldPicture = screenshot("dialogs/custom_picked", onNode(isDialog()))
+        val inField = redPart(field(DialogField.Country), fieldPicture)
+        assertEquals(12f, inField[0], 0.8f)
+        assertEquals(36f, inField[1], 0.8f)
     }
 
     @Test
@@ -290,6 +354,18 @@ class CustomCityDialogTest {
         assertEquals("Germany", typedText(DialogField.Country))
         assertEquals("Europe/Berlin", typedText(DialogField.TimeZone))
         field(DialogField.Country).assert(SemanticsMatcher.expectValue(SemanticsProperties.Focused, false))
+    }
+
+    @Test
+    fun `a hardware keyboard goes through the menu`() = uiTest {
+        showDialog()
+        type(DialogField.Country, "china")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("China (Hong Kong)", typedText(DialogField.Country))
+        press(KeyEvent.KEYCODE_ENTER)
+        menu().assertDoesNotExist()
+        assertEquals("China (Hong Kong)", typedText(DialogField.Country))
+        assertEquals("Asia/Hong Kong", typedText(DialogField.TimeZone))
     }
 
     @Test

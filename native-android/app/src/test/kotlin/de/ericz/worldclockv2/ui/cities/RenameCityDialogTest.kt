@@ -1,5 +1,9 @@
 package de.ericz.worldclockv2.ui.cities
 
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -82,6 +86,14 @@ class RenameCityDialogTest {
     }
 
     @Test
+    fun `enter on a hardware keyboard saves the name`() = uiTest {
+        val result = showDialog()
+        type(DialogField.Name, "Mama")
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals("Mama", result.value)
+    }
+
+    @Test
     fun `cancel, back and a tap beside the dialog return nothing`() {
         val ways = listOf<PageTest.() -> Unit>(
             { onNodeWithText("Cancel").performClick() },
@@ -108,6 +120,17 @@ class RenameCityDialogTest {
         onNodeWithText("OK").performClick()
         waitForIdle()
         assertEquals("x".repeat(40), result.value)
+    }
+
+    @Test
+    fun `the keyboard starts with a capital letter and has a button for done`() = uiTest {
+        showDialog()
+        focusDialog()
+        val editor = EditorInfo()
+        val root = field(DialogField.Name).fetchSemanticsNode().root as ViewRootForTest
+        runOnUiThread { checkNotNull(root.view.onCreateInputConnection(editor)) }
+        assertTrue(editor.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0)
+        assertEquals(EditorInfo.IME_ACTION_DONE, editor.imeOptions and EditorInfo.IME_MASK_ACTION)
     }
 
     @Test

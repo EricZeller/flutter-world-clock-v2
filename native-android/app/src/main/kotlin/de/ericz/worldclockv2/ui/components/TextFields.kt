@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -288,10 +289,12 @@ private fun FieldDecoration(
     val line = @Composable {
         Box(
             Modifier.drawBehind {
+                // Whole pixels, as Flutter draws it.
+                val width = lineWidth.roundToPx().coerceAtLeast(1).toFloat()
                 when (border) {
-                    FieldBorder.Underline -> drawUnderline(lineColor, lineWidth.toPx())
+                    FieldBorder.Underline -> drawUnderline(lineColor, width)
                     FieldBorder.Outline ->
-                        drawOutline(lineColor, lineWidth.toPx(), labelWidth.intValue, labelShare.value)
+                        drawOutline(lineColor, width, labelWidth.intValue, labelShare.value)
                 }
             },
         )
@@ -301,10 +304,15 @@ private fun FieldDecoration(
         contents = listOf(
             line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below, counter ?: nothing,
         ),
-        measurePolicy =
-            TextFieldLayout(
-                border, verticalPadding, scaledWithText(16f), trailingWidth, look.lineWidth, labelShare, labelWidth,
-            ),
+        measurePolicy = TextFieldLayout(
+            border = border,
+            verticalPadding = verticalPadding,
+            labelHeight = scaledWithText(16f),
+            trailingWidth = trailingWidth,
+            lineWidth = look.lineWidth,
+            labelShare = labelShare,
+            labelWidth = labelWidth,
+        ),
     )
 }
 
@@ -388,7 +396,12 @@ private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
     val density = LocalDensity.current
     LaunchedEffect(isFocused, keyboard, density) {
         if (!isFocused) return@LaunchedEffect
-        snapshotFlow { keyboard.getBottom(density) }.collectLatest { requester.bringIntoView() }
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest {
+            requester.bringIntoView()
+            // Once more when what is around has made way for the keyboard, which can come in one step.
+            repeat(2) { withFrameNanos {} }
+            requester.bringIntoView()
+        }
     }
     Box(Modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
 }
