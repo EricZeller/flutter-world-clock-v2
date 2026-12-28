@@ -22,6 +22,8 @@ from fontTools.ttLib import TTFont
 # Shown by widgets of Flutter itself: dropdowns, the layout buttons of the
 # widget settings and back buttons.
 FROM_FLUTTER = {"arrow_back", "arrow_drop_down", "arrow_drop_up", "check"}
+# Only on pages that the app cannot open since it has tabs.
+UNREACHABLE = {"arrow_back_ios_new", "edit_location_alt", "edit_location_alt_outlined"}
 SIZE = 24
 
 root = Path(__file__).resolve().parents[2]
@@ -32,6 +34,7 @@ if not (flutter / "packages").is_dir():
 names = set(FROM_FLUTTER)
 for file in (root / "lib").rglob("*.dart"):
     names |= set(re.findall(r"\bIcons\.(\w+)", file.read_text()))
+names -= UNREACHABLE
 
 code_points = {
     name: int(code, 16)
