@@ -1,25 +1,20 @@
 package de.ericz.worldclockv2.data
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.SharedPreferences
-import de.ericz.worldclockv2.util.dartString
 
 /**
  * The preferences of the app, in the file, with the keys and in the types of
  * the Flutter plugin `shared_preferences`, which wrote them up to version
- * 1.14: every key starts with `flutter.`, an int is a Long and a double a
- * String after [DOUBLE_PREFIX].
+ * 1.14: every key starts with `flutter.`, an int is a Long and a double the
+ * text of Kotlin after [DOUBLE_PREFIX].
  *
  * A value of another type than asked for counts as missing. Writes return
  * whether the value reached the disk, like those of the plugin.
  */
-class FlutterPreferences(val store: SharedPreferences) {
-    constructor(context: Context) :
-        this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE))
-
+class FlutterPreferences(private val store: SharedPreferences) {
     fun getString(key: String): String? =
-        (value(key) as? String)?.takeUnless { it.startsWith(DOUBLE_PREFIX) }
+        (value(key) as? String)?.takeUnless { value -> otherTypes.any(value::startsWith) }
 
     fun getBoolean(key: String): Boolean? = value(key) as? Boolean
 
@@ -43,7 +38,7 @@ class FlutterPreferences(val store: SharedPreferences) {
     fun setInt(key: String, value: Long): Boolean = edit { putLong(PREFIX + key, value) }
 
     fun setDouble(key: String, value: Double): Boolean =
-        edit { putString(PREFIX + key, DOUBLE_PREFIX + value.dartString()) }
+        edit { putString(PREFIX + key, DOUBLE_PREFIX + value) }
 
     fun remove(key: String): Boolean = edit { remove(PREFIX + key) }
 
@@ -57,5 +52,12 @@ class FlutterPreferences(val store: SharedPreferences) {
         const val FILE = "FlutterSharedPreferences"
         const val PREFIX = "flutter."
         const val DOUBLE_PREFIX = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu"
+
+        /** How texts begin that the plugin reads as a double, a list or a big integer. */
+        private val otherTypes = listOf(
+            DOUBLE_PREFIX,
+            "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu",
+            "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBCaWdJbnRlZ2Vy",
+        )
     }
 }

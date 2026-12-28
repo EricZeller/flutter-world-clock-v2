@@ -14,6 +14,7 @@ import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.WidgetLayout
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.util.dartString
+import de.ericz.worldclockv2.util.toDartJson
 import de.ericz.worldclockv2.widget.WidgetPreferences.putFlag
 import de.ericz.worldclockv2.widget.WidgetPreferences.putText
 import de.ericz.worldclockv2.widget.WidgetPreferences.removeValue
@@ -107,10 +108,14 @@ class HomeWidgetService(
         }
     }
 
-    /** IDs of the widgets on the home screen. */
-    fun installedWidgetIds(): List<Int> {
-        val manager = AppWidgetManager.getInstance(context) ?: return emptyList()
-        return providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+    /** IDs of the widgets on the home screen, or `null` if unknown. */
+    fun installedWidgetIds(): List<Int>? = try {
+        AppWidgetManager.getInstance(context)?.let { manager ->
+            providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+        }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "Could not find the widgets", e)
+        null
     }
 
     /**
@@ -126,11 +131,16 @@ class HomeWidgetService(
         return city ?: favorites.first()
     }
 
+    /** Failures are only logged, since the app must keep working without the widgets. */
     private suspend fun write(change: SharedPreferences.Editor.() -> Unit) = lock.withLock {
         withContext(io) {
             if (!WidgetPreferences.edit(context, change)) Log.w(TAG, "Could not store the widget data")
         }
-        refresh()
+        try {
+            refresh()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not update the widgets", e)
+        }
     }
 
     private fun refresh() {
@@ -161,14 +171,14 @@ class HomeWidgetService(
                 put("temperature", part.temperature)
                 put("text", part.text)
             }
-        }.toString()
+        }.toDartJson()
 
         fun encodeFavorites(favorites: List<ListedCity>): String = buildJsonArray {
             for (city in favorites) addJsonObject {
                 put("name", city.name)
                 put("timeZone", city.timeZone)
             }
-        }.toString()
+        }.toDartJson()
 
         private fun Int.toHex() = "#" + toUInt().toString(16).padStart(8, '0')
     }
