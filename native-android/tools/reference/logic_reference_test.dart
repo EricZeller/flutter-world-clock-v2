@@ -429,7 +429,11 @@ void main() {
             now = now.add(const Duration(days: 47, hours: 5, seconds: 3601))
           )
             if (subsolarPoint(now) case final sun)
-              [now.millisecondsSinceEpoch, sun.latitude, sun.longitude],
+              [
+                now.millisecondsSinceEpoch,
+                for (final degrees in [sun.latitude, sun.longitude])
+                  num.parse(degrees.toStringAsFixed(10)),
+              ],
         ],
         // D for day, T for twilight and N for night, city by city.
         'daylight': {

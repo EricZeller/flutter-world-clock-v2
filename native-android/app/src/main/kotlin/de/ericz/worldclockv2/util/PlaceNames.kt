@@ -29,6 +29,7 @@ class PlaceNames private constructor(
     private val exonyms: Map<String, List<String>>,
 ) {
     private val searchTexts = ConcurrentHashMap<SearchKey, SearchTexts>()
+    private val sortableNames = ConcurrentHashMap<String, SortableName>()
 
     /**
      * The country of [city] in the language: Deutschland for Germany in German.
@@ -56,6 +57,14 @@ class PlaceNames private constructor(
      */
     fun cityName(city: City): String =
         if (city.isCustom) city.name else cities[key(city)] ?: city.name
+
+    /** The [name] of [city] to sort by, folded only the first time. */
+    fun sortableName(city: City): SortableName = sortable(name(city))
+
+    /** The [country] of [city] to sort by, folded only the first time. */
+    fun sortableCountry(city: City): SortableName = sortable(country(city))
+
+    private fun sortable(name: String) = sortableNames.getOrPut(name) { SortableName(name) }
 
     /**
      * The country and current offset shown below a city, such as `Deutschland,

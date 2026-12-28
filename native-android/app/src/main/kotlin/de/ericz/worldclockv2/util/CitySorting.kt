@@ -29,11 +29,11 @@ fun sortCities(
         .map { it.city }
 }
 
-/** What a city is sorted by, found out once and not again for every comparison. */
+/** What a city is sorted by, found out when it is needed and not again for every comparison. */
 private class SortKeys(val city: City, names: PlaceNames, now: Instant) {
-    val name = SortableName(names.name(city))
-    val country = SortableName(names.country(city))
-    val offset = names.zones.utcOffset(city.timeZone, now)
+    val name by lazy(LazyThreadSafetyMode.NONE) { names.sortableName(city) }
+    val country by lazy(LazyThreadSafetyMode.NONE) { names.sortableCountry(city) }
+    val offset by lazy(LazyThreadSafetyMode.NONE) { names.zones.utcOffset(city.timeZone, now) }
 }
 
 /**
