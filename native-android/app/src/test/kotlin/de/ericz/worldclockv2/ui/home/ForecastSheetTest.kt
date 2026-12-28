@@ -36,9 +36,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.TextLook
 import de.ericz.worldclockv2.testing.assertLooks
+import de.ericz.worldclockv2.testing.layoutsOf
 import de.ericz.worldclockv2.testing.looksOf
 import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.resourceText
@@ -242,6 +244,17 @@ class ForecastSheetTest {
         showForecast(city = tokyo.withLabel("Mama"))
         onNodeWithText("Mama").assertExists()
         onAllNodesWithText("Tokyo").assertCountEquals(0)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long name of the city breaks after a hyphen`() = uiTest(Screen.Narrow, fontScale = 2f) {
+        showForecast(city = tokyo.withLabel("Frankfurt-Sachsenhausen"))
+        val layout = layoutsOf("Frankfurt-Sachsenhausen").single()
+        val lines = List(layout.lineCount) {
+            layout.layoutInput.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).replace("\u200B", "")
+        }
+        assertEquals(listOf("Frankfurt-", "Sachsenhausen"), lines)
     }
 
     @Test

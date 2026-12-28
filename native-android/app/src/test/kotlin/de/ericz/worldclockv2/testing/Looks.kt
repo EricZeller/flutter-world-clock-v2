@@ -34,20 +34,26 @@ data class TextLook(
     val font: AppFont = AppFont.RedHatDisplay,
 )
 
-/** How all texts that say [text] are drawn, also those that screen readers say in other words. */
+/** The layouts of all texts that say [text], also of those that screen readers say in other words. */
 @OptIn(ExperimentalTestApi::class)
-fun AndroidComposeUiTest<ComponentActivity>.looksOf(text: String): List<TextLook> =
+fun AndroidComposeUiTest<ComponentActivity>.layoutsOf(text: String): List<TextLayoutResult> =
     onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
         val layouts = mutableListOf<TextLayoutResult>()
         assertTrue(checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action)(layouts))
-        val style = layouts.single().layoutInput.style
-        TextLook(
-            size = style.fontSize.value,
-            color = style.color,
-            weight = checkNotNull(style.fontWeight),
-            font = AppFont.entries.single { it.family == style.fontFamily },
-        )
+        layouts.single()
     }
+
+/** How all texts that say [text] are drawn. */
+@OptIn(ExperimentalTestApi::class)
+fun AndroidComposeUiTest<ComponentActivity>.looksOf(text: String): List<TextLook> = layoutsOf(text).map { layout ->
+    val style = layout.layoutInput.style
+    TextLook(
+        size = style.fontSize.value,
+        color = style.color,
+        weight = checkNotNull(style.fontWeight),
+        font = AppFont.entries.single { it.family == style.fontFamily },
+    )
+}
 
 /** Fails unless each of these texts looks as given; of several that say the same, the first one. */
 @OptIn(ExperimentalTestApi::class)
