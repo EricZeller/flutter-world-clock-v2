@@ -83,13 +83,18 @@ private fun Widget(city: City, settings: Settings) {
     // In the language of the app, like in the widgets.
     val dateNames = DateNames.of(stringResource(R.string.language))
     when (settings.widgetLayout) {
-        WidgetLayout.Detailed -> DetailedWidget(name, clock, dateNames.widgetDate(time.toLocalDate()))
+        WidgetLayout.Detailed -> DetailedWidget(
+            name = name,
+            weather = if (settings.useFahrenheit) "☀️ 64°" else "☀️ 18°",
+            clock = clock,
+            date = dateNames.weekdayMonthAndDay(time.toLocalDate()),
+        )
         WidgetLayout.Compact -> CompactWidget(name, clock)
     }
 }
 
 @Composable
-private fun DetailedWidget(name: String, clock: String, date: String) {
+private fun DetailedWidget(name: String, weather: String, clock: String, date: String) {
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     Column {
         Row(
@@ -99,7 +104,7 @@ private fun DetailedWidget(name: String, clock: String, date: String) {
         ) {
             CityName(name, fontSize = 28f, Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
-            Text("☀️ 18°", color = color, style = bodyText(fontSize = 16f, weight = FontWeight.Bold))
+            Text(weather, color = color, style = bodyText(fontSize = 16f, weight = FontWeight.Bold))
         }
         Spacer(Modifier.height(8.dp))
         Row(
