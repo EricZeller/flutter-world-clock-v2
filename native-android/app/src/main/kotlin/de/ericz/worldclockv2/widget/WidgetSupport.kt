@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.formatOffset
 import de.ericz.worldclockv2.time.nextOffsetChange
+import de.ericz.worldclockv2.time.offsetChanges
 import de.ericz.worldclockv2.time.utcOffset
 import java.time.Duration
 import java.time.Instant
@@ -23,41 +24,48 @@ import java.util.TimeZone
 private const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
 
 /** How far the font size of the phone counts in a widget. */
-private const val MAX_FONT_SCALE = 1.3f
+const val MAX_FONT_SCALE = 1.3f
 
 /**
  * What a TextClock takes for [timeZone]: its ID, with which it changes by
  * itself at the right second, or the offset at [now] if the phone does not know
- * the zone or has old rules for it. Those can be right now and wrong in a few
- * hours, so the next day counts as well; until it is over the widget is updated
- * several times.
+ * the zone or has old rules for it. Those can be right now and wrong soon, so
+ * the next two weeks count as well; until they are over the widget is updated
+ * many times. A difference that begins later is left to these updates.
  */
 fun TimeZones.clockZone(
     timeZone: String,
     now: Instant,
-    phoneOffset: (timeZone: String, at: Instant) -> Duration = ::offsetOfPhone,
+    /** `null` if the phone does not know the zone. */
+    phoneOffset: (timeZone: String, at: Instant) -> Duration? = ::offsetOfPhone,
 ): String {
-    val isKnown = (0L..24).all { hour ->
-        val at = now + Duration.ofHours(hour)
-        phoneOffset(timeZone, at) == utcOffset(timeZone, at)
-    }
+    val times = (0L..24).map { now + Duration.ofHours(it) } +
+        (2L..14).map { now + Duration.ofDays(it) } +
+        offsetChanges(timeZone, now, within = Duration.ofDays(14)).flatMap { sequenceOf(it.at.minusMillis(1), it.at) }
+    val isKnown = times.all { phoneOffset(timeZone, it) == utcOffset(timeZone, it) }
     return if (isKnown) timeZone else "GMT${formatOffset(utcOffset(timeZone, now))}"
 }
 
-private fun offsetOfPhone(timeZone: String, at: Instant): Duration =
-    Duration.ofMillis(TimeZone.getTimeZone(timeZone).getOffset(at.toEpochMilli()).toLong())
+private fun offsetOfPhone(timeZone: String, at: Instant): Duration? {
+    val zone = TimeZone.getTimeZone(timeZone)
+    // What Java answers for a zone it does not know.
+    if (zone.id == "GMT" && timeZone != "GMT") return null
+    return Duration.ofMillis(zone.getOffset(at.toEpochMilli()).toLong())
+}
 
 /** When the clocks of [timeZone] change next, or `null` if they do not within a year. */
 fun TimeZones.nextClockChange(timeZone: String, now: Instant): Instant? =
     nextOffsetChange(timeZone, now, within = Duration.ofDays(366))?.at
 
 /**
- * Updates all widgets of this provider again at [time]. The alarm does not wake
- * the phone; it waits until it is used. It is lost with a restart, but then
- * Android updates the widgets itself. With battery saver on, only the regular
- * updates of `updatePeriodMillis` come.
+ * Updates all widgets of this provider again at [time], and only then. Without
+ * a time, or once no widget is left, they are not updated any more.
+ *
+ * The alarm does not wake the phone; it waits until it is used. It is lost with
+ * a restart, but then Android updates the widgets itself. With battery saver
+ * on, only the regular updates of `updatePeriodMillis` come.
  */
-fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidgetManager, time: Instant) {
+fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidgetManager, time: Instant?) {
     val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
     val update = PendingIntent.getBroadcast(
         context,
@@ -68,7 +76,12 @@ fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidg
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    alarms.setWindow(AlarmManager.RTC, time.toEpochMilli(), ALARM_WINDOW_MILLIS, update)
+    if (time == null || widgetIds.isEmpty()) {
+        alarms.cancel(update)
+        update.cancel()
+    } else {
+        alarms.setWindow(AlarmManager.RTC, time.toEpochMilli(), ALARM_WINDOW_MILLIS, update)
+    }
 }
 
 /**

@@ -242,6 +242,20 @@ class WeatherServiceTest {
     }
 
     @Test
+    fun `asks every server that can be entered`() = runTest {
+        for ((server, asked) in listOf(
+            "HTTPS://WTTR.IN" to "https://WTTR.IN",
+            "https://[::1]:8002" to "https://[::1]:8002",
+            "https://wttr:8002" to "https://wttr:8002",
+        )) {
+            assertTrue(server, WttrServer.isValidUrl(server))
+            val wttr = FakeWttr()
+            assertTrue(server, serviceFor(wttr).refresh(request(server = server)).isFresh)
+            assertEquals(listOf("$asked/Berlin?format=j1"), wttr.requests.map { "$it" })
+        }
+    }
+
+    @Test
     fun `a stored http server is not asked and counts as offline, since cleartext stays blocked`() = runTest {
         val wttr = FakeWttr()
         val service = serviceFor(wttr)
@@ -308,8 +322,11 @@ class WeatherServiceTest {
 
     @Test
     fun `a corrupted cache is ignored and replaced`() = runTest {
-        for (stored in listOf("not json", "[]", "null", """{"$SERVER|Berlin|en": 1}""", """{"$SERVER|Berlin|en": {}}""")) {
-            store.values["flutter.weatherCache"] = stored
+        for (content in listOf<Any>(
+            "not json", "[]", "null", """{"$SERVER|Berlin|en": 1}""", """{"$SERVER|Berlin|en": {}}""", 42L,
+        )) {
+            val stored = "$content"
+            store.values["flutter.weatherCache"] = content
             val wttr = FakeWttr(offline = true)
             val service = serviceFor(wttr)
             assertNull(stored, service.loadCached(request()))
@@ -326,14 +343,16 @@ class WeatherServiceTest {
         assertTrue(serviceFor(FakeWttr()).refresh(request()).isFresh)
     }
 
+    /** JSON has no `NaN`, so it would keep the report and all others from being cached. */
     @Test
-    fun `a report that cannot be cached is still shown and leaves the cache as it is`() = runTest {
+    fun `a report from nowhere is shown and cached without its place`() = runTest {
         val wttr = FakeWttr()
         val service = serviceFor(wttr)
         service.refresh(request("Tokyo"))
         wttr.body = wttr.body.replace("\"52.517\"", "\"NaN\"")
         assertTrue(service.refresh(request()).isFresh)
-        assertEquals(listOf(request("Tokyo").cacheKey), cache().keys.toList())
+        assertNull(service.loadCached(request())!!.current.location)
+        assertNotNull(service.loadCached(request("Tokyo"))!!.current.location)
     }
 
     @Test
@@ -625,6 +644,43 @@ class WeatherServiceTest {
         }
         wttr.offline = true
         assertEquals(local(12, 45), service.refresh(request()).report!!.fetchedAt)
+    }
+
+    @Test
+    fun `offline, a report of a place with a line in its name is found`() = runTest {
+        val wttr = FakeWttr()
+        val service = serviceFor(wttr)
+        service.refresh(request("Home | Work", lang = "de"))
+        wttr.offline = true
+        val result = service.refresh(request("Home | Work"))
+        assertEquals(WeatherFailure.Network, result.failure)
+        assertEquals("Wolkig", result.report!!.current.description)
+        for (part in listOf("Home ", " Work", "Home", "")) {
+            assertNull(part, service.refresh(request(part)).report)
+        }
+    }
+
+    /** The others are compared as instants, see above. */
+    @Test
+    fun `offline, a newer report that cannot be read does not hide an older one`() = runTest {
+        val wttr = FakeWttr()
+        val service = serviceFor(wttr)
+        service.refresh(request(lang = "de"))
+        val report = cache().values.single().jsonObject
+        fun fetchedAt(time: String) = report + ("fetchedAt" to JsonPrimitive(time))
+        store.values["flutter.weatherCache"] = JsonObject(
+            mapOf(
+                request(server = "https://other.example", lang = "es").cacheKey to
+                    JsonObject(fetchedAt("2026-10-03T13:00:00.000Z") + ("current" to JsonPrimitive("broken"))),
+                // 10:00 in UTC, although the text is the greatest.
+                request(lang = "fr").cacheKey to JsonObject(fetchedAt("2026-10-03T15:00:00.000+05:00")),
+                request(lang = "de").cacheKey to JsonObject(fetchedAt("2026-10-03T12:00:00.000Z")),
+            ),
+        ).toString()
+        wttr.offline = true
+        val result = service.refresh(request())
+        assertEquals(WeatherFailure.Network, result.failure)
+        assertEquals(Instant.parse("2026-10-03T12:00:00Z"), result.report!!.fetchedAt)
     }
 
     @Test

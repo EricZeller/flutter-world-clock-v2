@@ -51,10 +51,10 @@ class City(
     /** Tells the city apart from all others, by what [equals] compares. */
     val id: String get() = listOf(name, country, timeZone, isCustom).joinToString("|")
 
-    /** This city with another [label], or without one. */
+    /** This city with another [label], or without one. A blank one would leave the city without a name. */
     fun withLabel(label: String?) = City(
         name, country, timeZone, flag, utc, weatherZone, latitude, longitude,
-        population, isCapital, isCustom, label,
+        population, isCapital, isCustom, label?.takeIf { it.isNotBlank() },
     )
 
     fun toJson(): JsonObject = buildJsonObject {

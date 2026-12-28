@@ -70,8 +70,11 @@ class SettingsStore(
             customColor = prefs.getInt(PrefKeys.CUSTOM_COLOR)?.toInt() ?: default.customColor,
             colorIndex = prefs.getInt(PrefKeys.COLOR_INDEX)
                 ?.takeIf { it in seedColors.indices }?.toInt() ?: default.colorIndex,
-            wttrServer = prefs.getString(PrefKeys.WTTR_SERVER) ?: default.wttrServer,
-            widgetOpacity = prefs.getDouble(PrefKeys.WIDGET_OPACITY) ?: default.widgetOpacity,
+            // One without encryption stays, although it is not asked any more: the
+            // default server would get to know the cities instead, unasked.
+            wttrServer = prefs.getString(PrefKeys.WTTR_SERVER)
+                ?.takeIf { isServerAddress(it, allowCleartext = true) } ?: default.wttrServer,
+            widgetOpacity = Settings.widgetOpacityOf(prefs.getDouble(PrefKeys.WIDGET_OPACITY)),
             widgetLayout = WidgetLayout.of(prefs.getString(PrefKeys.WIDGET_LAYOUT)),
             homeOverview = flag(PrefKeys.HOME_OVERVIEW, default.homeOverview),
         )
@@ -140,37 +143,45 @@ class SettingsStore(
     }
 
     /**
-     * Applies all settings of a restored backup. Returns `false` if one of
-     * them could not be stored.
+     * Stores all settings of a restored backup and only then shows them. If
+     * they could not be stored everything stays as it was, and the result is
+     * `false`.
      */
     suspend fun replaceAll(settings: Settings): Boolean {
+        val previous = state.value
         val restored = settings.copy(customColor = seedColors[settings.colorIndex])
-        state.value = restored
-        return withContext(io) { with(restored) { store() } }
+        return withContext(io) {
+            val isStored = prefs.setAll(restored.toPreferences())
+            // Android keeps in memory what it could not store and would store it
+            // along with the next change.
+            if (!isStored) prefs.setAll(previous.toPreferences())
+            isStored
+        }.also { isStored -> if (isStored) state.value = restored }
     }
 
-    private fun Settings.store(): Boolean =
-        prefs.setString(PrefKeys.THEME_MODE, themeMode.storedName) &&
-            prefs.setBoolean(PrefKeys.USE_CUSTOM_COLOR, useCustomColor) &&
-            prefs.setInt(PrefKeys.COLOR_INDEX, colorIndex.toLong()) &&
-            prefs.setInt(PrefKeys.CUSTOM_COLOR, customColor.toUnsignedLong()) &&
-            prefs.setBoolean(PrefKeys.USE_24_HOUR, use24Hour) &&
-            prefs.setBoolean(PrefKeys.SHOW_SECONDS, showSeconds) &&
-            prefs.setBoolean(PrefKeys.SHOW_SECONDS_LOCAL, showSecondsLocal) &&
-            prefs.setBoolean(PrefKeys.SHOW_MORE_INFO, showMoreInfo) &&
-            prefs.setBoolean(PrefKeys.SHOW_SUN_TIMES, showSunTimes) &&
-            prefs.setBoolean(PrefKeys.SHOW_MOON_PHASE, showMoonPhase) &&
-            prefs.setBoolean(PrefKeys.SHOW_TIME_DIFF, showTimeDiff) &&
-            prefs.setBoolean(PrefKeys.SHOW_CALENDAR_WEEK, showCalendarWeek) &&
-            prefs.setBoolean(PrefKeys.SHOW_UTC_OFFSET, showUtcOffset) &&
-            prefs.setBoolean(PrefKeys.SHOW_IANA_ZONE, showIanaZone) &&
-            prefs.setBoolean(PrefKeys.SHOW_DAY_OF_YEAR, showDayOfYear) &&
-            prefs.setBoolean(PrefKeys.SHOW_COORDINATES, showCoordinates) &&
-            prefs.setBoolean(PrefKeys.USE_FAHRENHEIT, useFahrenheit) &&
-            prefs.setBoolean(PrefKeys.HOME_OVERVIEW, homeOverview) &&
-            prefs.setString(PrefKeys.WTTR_SERVER, wttrServer) &&
-            prefs.setDouble(PrefKeys.WIDGET_OPACITY, widgetOpacity) &&
-            prefs.setString(PrefKeys.WIDGET_LAYOUT, widgetLayout.storedName)
+    private fun Settings.toPreferences(): Map<String, Any> = mapOf(
+        PrefKeys.THEME_MODE to themeMode.storedName,
+        PrefKeys.USE_CUSTOM_COLOR to useCustomColor,
+        PrefKeys.COLOR_INDEX to colorIndex.toLong(),
+        PrefKeys.CUSTOM_COLOR to customColor.toUnsignedLong(),
+        PrefKeys.USE_24_HOUR to use24Hour,
+        PrefKeys.SHOW_SECONDS to showSeconds,
+        PrefKeys.SHOW_SECONDS_LOCAL to showSecondsLocal,
+        PrefKeys.SHOW_MORE_INFO to showMoreInfo,
+        PrefKeys.SHOW_SUN_TIMES to showSunTimes,
+        PrefKeys.SHOW_MOON_PHASE to showMoonPhase,
+        PrefKeys.SHOW_TIME_DIFF to showTimeDiff,
+        PrefKeys.SHOW_CALENDAR_WEEK to showCalendarWeek,
+        PrefKeys.SHOW_UTC_OFFSET to showUtcOffset,
+        PrefKeys.SHOW_IANA_ZONE to showIanaZone,
+        PrefKeys.SHOW_DAY_OF_YEAR to showDayOfYear,
+        PrefKeys.SHOW_COORDINATES to showCoordinates,
+        PrefKeys.USE_FAHRENHEIT to useFahrenheit,
+        PrefKeys.HOME_OVERVIEW to homeOverview,
+        PrefKeys.WTTR_SERVER to wttrServer,
+        PrefKeys.WIDGET_OPACITY to widgetOpacity,
+        PrefKeys.WIDGET_LAYOUT to widgetLayout.storedName,
+    )
 
     private fun setFlag(key: String, value: Boolean, update: Settings.() -> Settings): Job =
         change(update) { setBoolean(key, value) }
