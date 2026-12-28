@@ -95,7 +95,12 @@ class CustomCityDialogStepsTest {
                 tap(field(DialogField.Name))
                 type(DialogField.Name, argument)
             }
-            "type" -> type(dialogField(argument.substringBefore(' ')), argument.substringAfter(' ', ""))
+            "type" -> {
+                val field = dialogField(argument.substringBefore(' '))
+                // The time zone cannot be entered before the country.
+                val isEnabled = SemanticsProperties.Disabled !in field(field).fetchSemanticsNode().config
+                if (isEnabled) type(field, argument.substringAfter(' ', ""))
+            }
             "tap" -> tap(field(dialogField(argument)))
             "arrow" -> tap(arrow(dialogField(argument)))
             "pick" -> pick(argument)
