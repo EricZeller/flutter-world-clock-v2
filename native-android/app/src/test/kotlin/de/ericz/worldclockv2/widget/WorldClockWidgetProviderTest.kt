@@ -16,11 +16,13 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.testing.DataReference
 import de.ericz.worldclockv2.testing.LogicData
+import de.ericz.worldclockv2.time.utcOffset
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.isAbsent
 import de.ericz.worldclockv2.util.string
 import java.time.Duration
 import java.time.Instant
+import java.util.TimeZone
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -266,6 +268,16 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         }
         write("timeZone" to "Asia/Calcutta")
         assertEquals("the app takes a zone it does not know for UTC", "GMT+00:00", draw().zone())
+    }
+
+    /** Up to version 1.4 the app offered the city in this zone as well. */
+    @Test
+    fun `Kyiv keeps its time under the newer name of its zone`() {
+        write("city" to "Kyiv", "timeZone" to "Europe/Kyiv")
+        assertEquals(
+            LogicData.timeZones.utcOffset("Europe/Kiev", now).toMillis(),
+            TimeZone.getTimeZone(draw().zone()).getOffset(now.toEpochMilli()).toLong(),
+        )
     }
 
     @Test
