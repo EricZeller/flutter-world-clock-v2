@@ -119,6 +119,21 @@ class SettingsSwitchTest {
     }
 
     @Test
+    fun `a flick counts up to where the finger leaves the thumb`() = uiTest {
+        setContent { WorldClockTheme(Settings()) { SettingsSwitch(isOn, ::change) } }
+        val switch = onNode(isToggleable())
+        switch.performTouchInput {
+            down(Offset(20.dp.toPx(), centerY))
+            moveBy(Offset(viewConfiguration.touchSlop + 6.dp.toPx(), 0f))
+            // Android hands over the last movement together with the lifting.
+            moveBy(Offset(8.dp.toPx(), 0f), delayMillis = 0)
+            up()
+        }
+        switch.assertIsOn()
+        assertEquals(listOf(true), changes)
+    }
+
+    @Test
     fun `looks in every moment as in the Flutter app`() = uiTest {
         val looks = componentReference("switches")
         setContent {
