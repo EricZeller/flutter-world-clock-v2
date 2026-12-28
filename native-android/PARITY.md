@@ -67,6 +67,7 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - If a backup is saved under a name that exists, Android itself numbers the new file; in the Flutter app the file dialog plugin did.
 - Before Android 10 the import offers all files, because Android does not know the type of JSON there.
 - The home screen widgets are updated as soon as their data are written, the Flutter app waits 100 ms. When the theme changes they are updated once with the final colors, in the Flutter app with every frame of the 200 ms fade.
+- Closing the quick settings counts as a return to the app, so a lost connection is tried again at once. While a sheet, dialog or menu is open, the native app notices that only when it is closed, the Flutter app at once.
 - Pull to refresh asks the server when the finger is lifted, the Flutter app 150 ms later.
 - The search also lower-cases the capitals of scripts that Unicode got after version 5.1, such as Cherokee. A search text of nothing but a byte order mark or a next line character finds nothing; for Dart it is blank and lists all cities.
 - A backup, a cached report or an answer whose JSON is nested deeper than a few hundred levels counts as broken; Dart reads it. No real file is nested like that.
