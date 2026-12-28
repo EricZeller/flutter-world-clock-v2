@@ -303,6 +303,49 @@ final gestures = <String, Future<void> Function(MapDriver map)>{
     await map.wait(8);
     await map.up(1);
   },
+  // Two moves tell Flutter no speed, whether they are all or follow a rest.
+  'two moves only': (map) async {
+    await map.down(1, 200, 400);
+    await map.wait(8);
+    await map.move(1, const Offset(-40, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-40, 0));
+    await map.wait(8);
+    await map.up(1);
+  },
+  'two moves after a rest': (map) async {
+    await map.down(1, 300, 400);
+    await map.glide({1: const Offset(-80, 0)}, events: 10);
+    await map.wait(60);
+    await map.move(1, const Offset(-15, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-15, 0));
+    await map.wait(8);
+    await map.up(1);
+  },
+  'three moves after a rest': (map) async {
+    await map.down(1, 300, 400);
+    await map.glide({1: const Offset(-80, 0)}, events: 10);
+    await map.wait(60);
+    await map.move(1, const Offset(-15, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-15, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-15, 0));
+    await map.wait(8);
+    await map.up(1);
+  },
+  'two moves of a pinch': (map) async {
+    await map.down(1, 180, 380);
+    await map.down(2, 220, 420);
+    await map.wait(8);
+    await map.move(1, const Offset(-30, -30));
+    await map.wait(8);
+    await map.move(2, const Offset(30, 30));
+    await map.wait(8);
+    await map.up(1);
+    await map.up(2);
+  },
   'drag during a fling': (map) async {
     await map.zoom(4);
     await map.down(1, 300, 300);

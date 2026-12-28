@@ -175,17 +175,22 @@ class MapGestures(
         private val tracker = VelocityTracker()
         private var last = 0L
 
+        /** The values since the last moment without any. */
+        private var count = 0
+
         fun add(time: Long, value: MapPoint) {
             tracker.addPosition(time, Offset(value.x.toFloat(), value.y.toFloat()))
+            count = if (time - last > STOPPED_AFTER) 1 else count + 1
             last = time
         }
 
         /**
          * Nothing once the value has not changed for a moment, as under a
-         * finger that rests before it is lifted.
+         * finger that rests before it is lifted. Nor from only two values, by
+         * which Compose would already tell a speed but Flutter does not.
          */
         fun at(time: Long): MapPoint {
-            if (time - last > STOPPED_AFTER) return MapPoint(0.0, 0.0)
+            if (time - last > STOPPED_AFTER || count < MIN_VALUES) return MapPoint(0.0, 0.0)
             val velocity = tracker.calculateVelocity()
             return MapPoint(velocity.x.toDouble(), velocity.y.toDouble())
         }
@@ -197,6 +202,7 @@ class MapGestures(
         const val MOUSE_SLOP = 1.0
         const val MAX_FLING_VELOCITY = 8000.0
         const val STOPPED_AFTER = 40L
+        const val MIN_VALUES = 3
 
         fun MapPoint.distanceTo(other: MapPoint) = hypot(x - other.x, y - other.y)
 
