@@ -13,7 +13,7 @@ import org.junit.Test
 class ClockZoneTest {
     private val zones = LogicData.timeZones
 
-    private fun clockZone(zone: String, now: String, phone: (String, Instant) -> Duration) =
+    private fun clockZone(zone: String, now: String, phone: (String, Instant) -> Duration?) =
         zones.clockZone(zone, Instant.parse(now), phone)
 
     /** A phone that still changes the clocks in Vancouver, as was the rule until 2026. */
@@ -39,21 +39,39 @@ class ClockZoneTest {
         assertEquals("America/Vancouver", clockZone("America/Vancouver", "2026-07-01T12:00:00Z", ::oldPhone))
     }
 
+    @Test
+    fun `an hour in which the phone is wrong is found`() {
+        val change = Instant.parse("2026-10-25T01:00:00Z")
+        for ((name, wrongFrom, wrongUntil) in listOf(
+            Triple("too late", change, change + Duration.ofHours(1)),
+            Triple("too early", change - Duration.ofHours(1), change),
+        )) {
+            fun phone(zone: String, at: Instant): Duration =
+                if (at >= wrongFrom && at < wrongUntil) Duration.ofHours(if (at < change) 1 else 2)
+                else zones.utcOffset(zone, at)
+            // At noon of every day it is right.
+            assertEquals(name, "GMT+02:00", clockZone("Europe/Berlin", "2026-10-20T12:00:00Z", ::phone))
+            assertEquals(name, "Europe/Berlin", clockZone("Europe/Berlin", "2026-10-26T12:00:00Z", ::phone))
+        }
+    }
+
     /** No update comes just when it does so, since the clocks do not change by the rules of the app. */
     @Test
-    fun `the offset counts already a day before the phone changes the clocks wrongly`() {
+    fun `the offset counts already two weeks before the phone changes the clocks wrongly`() {
         // At 9:00 UTC on 1 November.
-        assertEquals("America/Vancouver", clockZone("America/Vancouver", "2026-10-31T08:59:00Z", ::oldPhone))
-        assertEquals("GMT-07:00", clockZone("America/Vancouver", "2026-10-31T09:00:00Z", ::oldPhone))
+        assertEquals("America/Vancouver", clockZone("America/Vancouver", "2026-10-18T08:59:00Z", ::oldPhone))
+        for (now in listOf("2026-10-18T09:00:00Z", "2026-10-25T03:00:00Z", "2026-11-01T08:59:00Z")) {
+            assertEquals("GMT-07:00", clockZone("America/Vancouver", now, ::oldPhone))
+        }
     }
 
     @Test
-    fun `a zone the phone does not know has its offset, unless that is what the phone takes for it`() {
+    fun `a zone the phone does not know has its offset`() {
         val now = "2026-12-28T12:00:00Z"
-        fun unknown(zone: String, at: Instant): Duration = Duration.ZERO
+        fun unknown(zone: String, at: Instant): Duration? = null
         assertEquals("GMT+05:45", clockZone("Asia/Kathmandu", now, ::unknown))
         assertEquals("GMT-02:30", clockZone("America/St_Johns", "2026-07-01T12:00:00Z", ::unknown))
-        assertEquals("Africa/Abidjan", clockZone("Africa/Abidjan", now, ::unknown))
+        assertEquals("GMT+00:00", clockZone("Africa/Abidjan", now, ::unknown))
     }
 
     /** Whatever the time zone data of this computer is. */

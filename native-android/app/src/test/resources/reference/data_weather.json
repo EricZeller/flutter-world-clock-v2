@@ -2209,13 +2209,280 @@
    "name": "area is a text",
    "lang": null,
    "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[\"x\"]}",
-   "report": null
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "area is a number",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[5]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "area is a list",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[[{\"latitude\":\"52.5\",\"longitude\":\"13\"}]]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
   },
   {
    "name": "area is an object",
    "lang": null,
    "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":{}}",
    "report": null
+  },
+  {
+   "name": "at \"90\", \"-180\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"90\",\"longitude\":\"-180\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":90.0,\"longitude\":-180.0},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"-90\", \"180\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"-90\",\"longitude\":\"180\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":-90.0,\"longitude\":180.0},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"90.0001\", \"0\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"90.0001\",\"longitude\":\"0\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"-91\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"-91\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"52.5\", \"180.5\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"52.5\",\"longitude\":\"180.5\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"52.5\", \"-181\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"52.5\",\"longitude\":\"-181\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"NaN\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"NaN\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"Infinity\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"Infinity\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"52.5\", \"-Infinity\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"52.5\",\"longitude\":\"-Infinity\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"1e999\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"1e999\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"52.5d\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"52.5d\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"0x10\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"0x10\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"5.25e1\", \"+13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"5.25e1\",\"longitude\":\"+13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":52.5,\"longitude\":13.4},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"\\n52.5\", \"13.4\\t\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"\\n52.5\",\"longitude\":\"13.4\\t\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":52.5,\"longitude\":13.4},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \"52,5\", \"13.4\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\"52,5\",\"longitude\":\"13.4\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at \".5\", \"5.\"",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":\".5\",\"longitude\":\"5.\",\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":0.5,\"longitude\":5.0},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at 52, true",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":52,\"longitude\":true,\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":null,\"longitude\":null},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
+  },
+  {
+   "name": "at -0.0, 0",
+   "lang": null,
+   "source": "{\"current_condition\":[{\"weatherCode\":\"113\",\"temp_C\":\"5\",\"temp_F\":\"41\"}],\"nearest_area\":[{\"latitude\":-0.0,\"longitude\":0,\"areaName\":[{\"value\":\"A\"}]}]}",
+   "report": {
+    "json": "{\"current\":{\"code\":113,\"description\":\"\",\"tempC\":5,\"tempF\":41,\"feelsLikeC\":0,\"feelsLikeF\":0,\"humidity\":0,\"windKmph\":0,\"windMph\":0,\"uvIndex\":null,\"latitude\":-0.0,\"longitude\":0.0},\"days\":[],\"fetchedAt\":\"2026-10-03T17:20:01.234567Z\",\"place\":\"A\"}",
+    "symbols": [
+     "☀️",
+     "🌙"
+    ],
+    "days": []
+   }
   },
   {
    "name": "area without a longitude",

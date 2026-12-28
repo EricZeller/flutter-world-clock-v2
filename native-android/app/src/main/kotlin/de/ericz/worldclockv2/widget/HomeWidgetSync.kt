@@ -144,8 +144,7 @@ class HomeWidgetSync(
 
         val favorites = cities.loadFavorites()
         val shown = listOf(null to favorites.first()) +
-            // The favorite has the current name of the user's own.
-            widgetCities.map { (widgetId, city) -> widgetId to (favorites.find { it == city } ?: city) }
+            widgetCities.map { (widgetId, city) -> widgetId to city.namedAsIn(favorites) }
         val known = shown.map { (_, city) -> city }.distinct().associateWith { city ->
             results[city] ?: WeatherResult(weather.loadCached(requestFor(city, sync)))
         }
@@ -178,16 +177,19 @@ class HomeWidgetSync(
         isLoading: Boolean,
         now: Instant,
     ): List<WidgetWeather> {
-        val (icon, text) = when {
-            failure != null -> "📡" to sync.failures.getValue(failure)
-            isLoading -> "🛰️" to sync.loading
-            else -> return emptyList()
+        val status = when {
+            failure != null -> WidgetWeather(now, "📡", temperature = "", sync.failures.getValue(failure))
+            isLoading -> WidgetWeather(now, "🛰️", temperature = "", sync.loading, until = now + LOADING_TIME)
+            else -> null
         }
-        return listOf(WidgetWeather(now, icon, temperature = "", text = text))
+        return listOfNotNull(status)
     }
 
     companion object {
         private const val TAG = "HomeWidgetSync"
+
+        /** How long a widget says that it is loading, in case the app is ended meanwhile. */
+        private val LOADING_TIME: Duration = Duration.ofMinutes(2)
 
         /**
          * The weather of [report] from when it was fetched on, so a widget

@@ -140,6 +140,15 @@ class CitySortingTest {
         assertEquals(listOf(london), find("gmt"))
         assertEquals(listOf(berlin), find("+1 germany"))
         assertEquals(listOf(auckland), find("+13"))
+        for (query in listOf("UTC+1, Germany", "Germany, UTC+1", "UTC + 1, Germany")) {
+            assertEquals(query, listOf(berlin), find(query))
+        }
+        assertEquals(listOf(london), find("GMT, London"))
+        assertEquals(listOf(caracas), find("UTC - 4"))
+        assertEquals(listOf(caracas), find("UTC \u2212 4"))
+        for (query in listOf("UTC -", "UTC +", "+0:60", "+1:99", "UTC+0:60", "+0060")) {
+            assertEquals(query, emptyList<City>(), find(query))
+        }
     }
 
     @Test
@@ -148,8 +157,16 @@ class CitySortingTest {
         val jerusalem = city("Jerusalem", "Israel", "Asia/Jerusalem", "+03:00")
         val petersburg = city("Saint Petersburg", "Russia", "Europe/Moscow", "+03:00")
         val bukavu = city("Bukavu", "DR Congo", "Africa/Lubumbashi", "+02:00")
-        val all = cities + listOf(washington, jerusalem, petersburg, bukavu)
-        fun find(query: String) = filterCities(all, query, english, summer)
+        val stockholm = city("Stockholm", "Sweden", "Europe/Stockholm", "+02:00")
+        val kingston = city("Kingston", "Jamaica", "America/Jamaica", "-05:00")
+        val istanbul = city("Istanbul", "Turkey", "Europe/Istanbul", "+03:00")
+        val kyiv = city("Kyiv", "Ukraine", "Europe/Kyiv", "+03:00")
+        val tashkent = city("Tashkent", "Uzbekistan", "Asia/Tashkent", "+05:00", flag = "uz.webp")
+        val sydney = city("Sydney", "Australia", "Australia/Sydney", "+10:00")
+        val all = cities + listOf(
+            washington, jerusalem, petersburg, bukavu, stockholm, kingston, istanbul, kyiv, tashkent, sydney,
+        )
+        fun find(query: String, names: PlaceNames = english) = filterCities(all, query, names, summer)
 
         assertEquals(listOf(washington), find("Washington DC"))
         assertEquals(listOf(washington), find("New-York"))
@@ -157,8 +174,13 @@ class CitySortingTest {
         assertEquals(listOf(petersburg), find("st petersburg"))
         assertEquals(listOf(stJohns), find("St. John's"))
         assertEquals(listOf(stJohns), find("st johns"))
+        assertEquals(listOf(stJohns, washington, petersburg, stockholm), find("st"))
         assertEquals(listOf(washington), find("USA"))
-        assertEquals(emptyList<City>(), find("UK"))
+        assertEquals(listOf(washington), find("(USA)"))
+        assertEquals(listOf(stJohns), find("(St.) Johns"))
+        assertEquals(listOf(kyiv), find("UK"))
+        assertEquals(listOf(kyiv), find("(UK)"))
+        assertEquals("Usbekistan as well", listOf(washington, tashkent), find("us", german))
     }
 
     @Test

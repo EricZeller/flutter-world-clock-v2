@@ -435,4 +435,24 @@ class WeatherTest {
         assertNull(at("null").place)
         assertFalse("is only stored if it is known", "place" in at("null").toJson())
     }
+
+    @Test
+    fun `a place that is not on earth is none`() {
+        fun locationOf(area: String) = parseAnswer(
+            """{"current_condition": [{"temp_C": "7", "temp_F": "45"}], "nearest_area": [$area]}""",
+        ).current.location
+        fun at(latitude: String, longitude: String) =
+            locationOf("""{"latitude": "$latitude", "longitude": "$longitude"}""")
+
+        assertEquals(LatLng(90.0, -180.0), at("90", "-180"))
+        assertEquals(LatLng(-90.0, 180.0), at("-90", "180"))
+        assertEquals(LatLng(52.5, 13.4), at(" 52.5 ", "13.4"))
+        for ((latitude, longitude) in listOf(
+            "91" to "13.4", "-90.1" to "13.4", "52.5" to "181", "52.5" to "-180.5", "NaN" to "13.4",
+            "Infinity" to "13.4", "52.5" to "-Infinity", "52.5d" to "13.4", "" to "13.4",
+        )) {
+            assertNull("$latitude, $longitude", at(latitude, longitude))
+        }
+        for (area in listOf("\"not a map\"", "5", "[]", "null")) assertNull(area, locationOf(area))
+    }
 }
