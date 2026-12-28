@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +43,11 @@ import de.ericz.worldclockv2.ui.theme.bodyText
 import de.ericz.worldclockv2.util.DateNames
 import de.ericz.worldclockv2.util.moonPhaseText
 import de.ericz.worldclockv2.util.weatherStatusText
+import java.time.Duration
 import java.time.Instant
+
+/** After this the age of a report is shown while a newer one is loading. */
+private val currentFor = Duration.ofHours(1)
 
 /** Weather summary on the home screen. Tapping it opens the forecast. */
 @Composable
@@ -61,14 +66,17 @@ fun WeatherSection(
     val today = report?.dayOf(zones.wallClock(city.timeZone, now))
     val sunTimes = if (settings.showSunTimes) zones.citySunTimes(city, now, report?.current?.location) else null
     val moonDay = today?.takeIf { settings.showMoonPhase && it.moonPhase != null }
+    // By the clock itself, as the minute began before a report that was just downloaded.
+    val isOld = remember(report, now) { report?.isYoungerThan(currentFor, container.clock()) == false }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         WeatherLine(
             text = report?.summary(settings.useFahrenheit, night = isNightIn(city, now, report.current.location))
                 ?: weatherStatusText(LocalResources.current, failure, isLoading),
+            hasFailed = report == null && failure != null,
             onClick = if (report == null) null else onClick,
         )
-        if (report != null && failure != null) OutdatedLine(report, now)
+        if (report != null && (failure != null || isOld)) OutdatedLine(report, now)
         if (settings.showMoreInfo && (sunTimes != null || moonDay != null)) {
             FlowRow(
                 Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp),
@@ -83,7 +91,8 @@ fun WeatherSection(
 }
 
 @Composable
-private fun WeatherLine(text: String, onClick: (() -> Unit)?) {
+private fun WeatherLine(text: String, hasFailed: Boolean, onClick: (() -> Unit)?) {
+    val color = MaterialTheme.colorScheme.onPrimaryContainer
     val showForecast = stringResource(R.string.show_forecast)
     val haptics = rememberHaptics()
     var line = Modifier.padding(horizontal = 16.dp)
@@ -95,7 +104,16 @@ private fun WeatherLine(text: String, onClick: (() -> Unit)?) {
     }
     FitScaleDown(line.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text, color = MaterialTheme.colorScheme.onPrimaryContainer, style = bodyText(20f))
+            if (hasFailed) {
+                Icon(
+                    painterResource(R.drawable.ic_cloud_off_rounded),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = color,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, color = color, style = bodyText(20f))
             if (onClick != null) {
                 Spacer(Modifier.width(6.dp))
                 Icon(

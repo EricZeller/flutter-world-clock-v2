@@ -13,6 +13,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -335,6 +336,19 @@ class HomeWeatherTest : HomePageTesting() {
         }
         assertPosition(1, 3)
         assertEquals(listOf("/Berlin"), app.paths)
+    }
+
+    @Test
+    fun `old weather says so while the new one is loading`() = uiTest {
+        val app = TestApp(this)
+        app.cacheWeather(Duration.ofDays(1))
+        app.wttr.hold = CompletableDeferred()
+        show(app)
+        assertShown("☁️ Cloudy +20°C")
+        assertEquals(1, count(hasText("Last updated", substring = true)))
+        app.wttr.hold!!.complete(Unit)
+        assertNotShown("Last updated")
+        assertShown("☁️ Cloudy +20°C")
     }
 
     @Test

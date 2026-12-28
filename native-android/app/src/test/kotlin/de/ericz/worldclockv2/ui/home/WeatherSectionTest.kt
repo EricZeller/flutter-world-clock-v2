@@ -156,6 +156,12 @@ class WeatherSectionTest {
     fun `shows a loading text until weather arrives`() = uiTest {
         showWeather(isLoading = true)
         onNodeWithText("Loading...").assertHasNoClickAction()
+        val icon = iconBefore("Loading...")
+        with(picture("sections/looks-weather-loading", onNodeWithTag("page"))) {
+            for (x in 0 until 20) for (y in 0 until 20) {
+                assertColor(colors.primaryContainer, icon.left + x.dp, icon.top + y.dp)
+            }
+        }
         onAllNodesWithContentDescription("Show forecast").assertCountEquals(0)
     }
 
@@ -163,6 +169,7 @@ class WeatherSectionTest {
     fun `shows a connection error without cached weather`() = uiTest {
         showWeather(failure = WeatherFailure.Network)
         onNodeWithText("Connection error").assertHasNoClickAction()
+        assertHasIcon("Connection error")
         onAllNodesWithText("Last updated", substring = true).assertCountEquals(0)
     }
 
@@ -170,6 +177,7 @@ class WeatherSectionTest {
     fun `shows an API error when the server rejects the city`() = uiTest {
         showWeather(failure = WeatherFailure.Server)
         onNodeWithText("Weather unavailable").assertHasNoClickAction()
+        assertHasIcon("Weather unavailable")
     }
 
     @Test
@@ -178,6 +186,29 @@ class WeatherSectionTest {
             showWeather(report(), failure = WeatherFailure.Network)
             onNodeWithText("☁️ Cloudy +20°C").assertHasClickAction()
             onNodeWithText("Last updated 12:20").assertExists()
+        }
+    }
+
+    /** Where a failure has its icon. */
+    private fun AndroidComposeUiTest<ComponentActivity>.iconBefore(text: String) =
+        onNodeWithText(text).getBoundsInRoot().squareBefore(20.dp, gap = 8.dp)
+
+    private fun AndroidComposeUiTest<ComponentActivity>.assertHasIcon(text: String) =
+        picture("sections/looks-weather-failed", onNodeWithTag("page"))
+            .assertIcon(R.drawable.ic_cloud_off_rounded, colors.onPrimaryContainer, iconBefore(text))
+
+    /** Also one from the future, as after the clock was set back. */
+    @Test
+    fun `tells how old the weather is from an hour on`() {
+        val minutes = Duration.ofMinutes(1)
+        for ((age, isOld) in listOf(
+            Duration.ZERO to false, Duration.ofHours(1) - minutes to false,
+            Duration.ofHours(1) to true, minutes.negated() to true,
+        )) uiTest {
+            val app = TestApp(this)
+            val answer = Json.parseToJsonElement(resourceText("/fixtures/wttr_berlin_de.json")).jsonObject
+            showWeather(WeatherReport.fromWttr(answer, app.now - age), isLoading = true, app = app)
+            onAllNodesWithText("Last updated", substring = true).assertCountEquals(if (isOld) 1 else 0)
         }
     }
 
