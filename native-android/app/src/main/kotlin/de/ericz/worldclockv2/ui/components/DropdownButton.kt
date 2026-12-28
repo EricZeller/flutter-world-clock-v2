@@ -122,25 +122,27 @@ fun <T> DropdownButton(
                     .clickable(onClick = open),
             )
         }
-    }
-    menu.anchor?.let { anchor ->
-        TrackModal(menu::close)
-        CloseWhenRotated(menu::close)
-        Popup(
-            popupPositionProvider = WindowOrigin,
-            onDismissRequest = menu::close,
-            properties = PopupProperties(focusable = true, clippingEnabled = false),
-        ) {
-            KeepSystemBarIcons()
-            ProvideTextScale {
-                DropdownMenu(
-                    state = menu,
-                    button = anchor,
-                    items = items,
-                    selectedIndex = items.indexOf(selected).coerceAtLeast(0),
-                    onSelected = onSelected,
-                    itemContent = itemContent,
-                )
+        // In here it has a place of its own. A list tile lays out only one element, and Compose does not
+        // show a popup that is placed nowhere.
+        menu.anchor?.let { anchor ->
+            TrackModal(menu::close)
+            CloseWhenRotated(menu::close)
+            Popup(
+                popupPositionProvider = WindowOrigin,
+                onDismissRequest = menu::close,
+                properties = PopupProperties(focusable = true, clippingEnabled = false),
+            ) {
+                KeepSystemBarIcons()
+                ProvideTextScale {
+                    DropdownMenu(
+                        state = menu,
+                        button = anchor,
+                        items = items,
+                        selectedIndex = items.indexOf(selected).coerceAtLeast(0),
+                        onSelected = onSelected,
+                        itemContent = itemContent,
+                    )
+                }
             }
         }
     }

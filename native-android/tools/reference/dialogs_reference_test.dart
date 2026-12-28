@@ -597,6 +597,7 @@ void main() {
     // Android's back button does not know about an open menu.
     await openDialog(tester);
     await act(tester, 'type country g');
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(CustomCityDialog), findsNothing);

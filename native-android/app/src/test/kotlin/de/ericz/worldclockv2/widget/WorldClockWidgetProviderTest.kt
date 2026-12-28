@@ -178,8 +178,12 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             assertEquals("EEE, d. MMM", view.find<TextClock>(R.id.widget_date).format24Hour)
             assertEquals(if (use24Hour) 25f else 19f, view.find<TextView>(R.id.widget_time_compact).textSize)
             // Newer versions shrink the time themselves.
+            val time = view.find<TextView>(R.id.widget_time)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                assertEquals(if (use24Hour) 32f else 22f, view.find<TextView>(R.id.widget_time).textSize)
+                assertEquals(if (use24Hour) 32f else 22f, time.textSize)
+            } else {
+                assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, time.autoSizeTextType)
+                assertEquals(14 to 32, time.autoSizeMinTextSize to time.autoSizeMaxTextSize)
             }
         }
     }
