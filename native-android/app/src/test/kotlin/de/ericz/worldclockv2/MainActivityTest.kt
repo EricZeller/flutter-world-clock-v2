@@ -2,6 +2,7 @@ package de.ericz.worldclockv2
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -13,6 +14,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
@@ -22,6 +26,7 @@ import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.widget.WidgetIntents
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Before
@@ -128,6 +133,37 @@ class MainActivityTest {
             waitFor(hasText("City for this widget"))
             compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(0)
             assertEquals(Activity.RESULT_CANCELED, shadowOf(it.get()).resultCode)
+        }
+    }
+
+    @Test
+    fun `the chosen city belongs to the widget the launcher asked about`() {
+        // Launchers place a widget before they have it configured. The other one has its city already.
+        for (id in listOf(41, 42)) {
+            shadowOf(AppWidgetManager.getInstance(context))
+                .bindAppWidgetId(id, ComponentName(context, WorldClockWidgetProvider::class.java))
+        }
+        val widgetCities = FlutterPreferences.PREFIX + CityRepository.WIDGET_CITIES
+        stored.edit().putString(widgetCities, """{"41": ${tokyo.toJson()}}""").commit()
+        val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
+        start(configure) {
+            waitFor(hasText("New York"))
+            compose.onAllNodesWithText("New York").onFirst().performClick()
+            val activity = it.get()
+            for (attempt in 1..500) {
+                compose.waitForIdle()
+                if (activity.isFinishing) break
+                Thread.sleep(10)
+            }
+            val result = shadowOf(activity)
+            assertEquals(Activity.RESULT_OK, result.resultCode)
+            assertEquals(42, result.resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
+            val cities = JSONObject(stored.getString(widgetCities, null)!!)
+            assertEquals(
+                mapOf("41" to "Tokyo", "42" to "New York"),
+                cities.keys().asSequence().associateWith { cities.getJSONObject(it).getString("name") },
+            )
         }
     }
 

@@ -284,7 +284,7 @@ class WeatherServiceTest {
 
     @Test
     fun `the cache has room for many favorites and widget cities`() = runTest {
-        assertTrue(WeatherService.MAX_CACHED_LOCATIONS >= 50)
+        assertEquals(50, WeatherService.MAX_CACHED_LOCATIONS)
         val service = serviceFor(FakeWttr())
         repeat(WeatherService.MAX_CACHED_LOCATIONS) { service.refresh(request("City $it", "de")) }
         assertEquals(WeatherService.MAX_CACHED_LOCATIONS, cache().size)
