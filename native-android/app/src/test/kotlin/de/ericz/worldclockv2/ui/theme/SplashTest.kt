@@ -22,18 +22,25 @@ import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.theme.color.seedColorScheme
 import de.ericz.worldclockv2.ui.theme.color.systemColorScheme
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.fakes.RoboSplashScreen
+import org.robolectric.shadows.ShadowBuild
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [31, 35])
 class SplashTest {
     private val resources get() = ApplicationProvider.getApplicationContext<Application>().resources
+
+    /** One whose Material You colors the app uses on Android 12 as well. */
+    @Before
+    fun `the device is a Pixel`() = ShadowBuild.setManufacturer("Google")
 
     private fun Settings.splash(): Resources.Theme =
         resources.newTheme().also { it.applyStyle(splashTheme(resources, this), true) }
@@ -89,6 +96,33 @@ class SplashTest {
             settings = Settings(themeMode = mode)
             waitForIdle()
             assertEquals("$mode", expected, manager.applicationNightMode)
+        }
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `has the stored color where the app does not use those of the device`() {
+        ShadowBuild.setManufacturer("Fairphone")
+        ShadowBuild.setBrand("Fairphone")
+        assertEquals(R.style.Splash_3F51B5, splashTheme(resources, Settings()))
+        val switchedOff = Settings(useCustomColor = false, customColor = seedColors[8])
+        assertEquals(R.style.Splash_009688, splashTheme(resources, switchedOff))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `Android gets the theme of the next start with each color that is chosen`() = uiTest {
+        var settings by mutableStateOf(Settings())
+        setContent { SplashColors(settings) }
+        val splash = checkNotNull(activity).splashScreen as RoboSplashScreen
+        for ((changed, theme) in listOf(
+            settings to R.style.LaunchTheme,
+            Settings(useCustomColor = true, customColor = seedColors[8]) to R.style.Splash_009688,
+            Settings(useCustomColor = false, customColor = seedColors[8]) to R.style.LaunchTheme,
+        )) {
+            settings = changed
+            waitForIdle()
+            assertEquals("$changed", theme, splash.splashScreenTheme)
         }
     }
 

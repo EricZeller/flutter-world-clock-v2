@@ -6,7 +6,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
@@ -19,7 +18,6 @@ fun SearchField(search: TextFieldState, results: Int) = AppTextField(
     label = stringResource(R.string.search_city),
     suffix =
         if (search.text.isBlank()) null
-        // In French and Portuguese Android would take the singular for 0 as well.
-        else pluralStringResource(R.plurals.search_hint, if (results == 1) 1 else 2, "$results"),
+        else stringResource(if (results == 1) R.string.search_hint_one else R.string.search_hint_other, "$results"),
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
 )

@@ -33,11 +33,18 @@ class TextResourcesTest {
 
     private val english = messages("en")
 
-    /** The texts by the name of their resource; each case of a select is one of its own. */
+    /**
+     * The texts by the name of their resource; each case of a select is one of its own, and so are the two
+     * of a plural, where the number is a placeholder also if the message has a 1.
+     */
     private fun textsOf(messages: Map<String, String>): Map<String, String> = buildMap {
         for ((key, text) in messages) {
             val cases = select.matchEntire(text)?.groupValues?.get(1)
-            if (cases == null) put(key, text)
+            val forms = plural.matchEntire(text)?.groupValues
+            if (forms != null) {
+                put("${key}_one", forms[2].replaceFirst("1", "{${forms[1]}}"))
+                put("${key}_other", forms[3])
+            } else if (cases == null) put(key, text)
             else for (match in case.findAll(cases)) put("${key}_${match.groupValues[1]}", match.groupValues[2])
         }
     }
@@ -69,7 +76,7 @@ class TextResourcesTest {
         for (language in LogicData.languages) {
             assertEquals(language, english.keys, messages(language).keys)
             val folder = if (language == "en") "values" else "values-$language"
-            val names = Regex("""<(?:string|plurals) name="(\w+)"""")
+            val names = Regex("""<string name="(\w+)"""")
                 .findAll(repositoryFile("native-android/app/src/main/res/$folder/strings.xml").readText())
                 .map { it.groupValues[1] }.toList()
             assertEquals(language, listOf("language") + textsOf(english).keys.map(::nameOf), names)
@@ -96,7 +103,6 @@ class TextResourcesTest {
         for (language in LogicData.languages) {
             val resources = resourcesIn(language)
             for ((key, text) in textsOf(messages(language))) {
-                if (plural.matches(text)) continue
                 val names = placeholder.findAll(englishTexts.getValue(key))
                     .map { "‹${it.groupValues[1]}›" }.toList()
                 val id = idOf(key, "string")
@@ -126,15 +132,17 @@ class TextResourcesTest {
 
     @Test
     fun `days and results have their own text for one`() {
-        for ((key, id) in listOf("forecast" to R.plurals.forecast, "searchHint" to R.plurals.search_hint)) {
+        for ((key, ids) in listOf(
+            "forecast" to (R.string.forecast_one to R.string.forecast_other),
+            "searchHint" to (R.string.search_hint_one to R.string.search_hint_other),
+        )) {
             for (language in LogicData.languages) {
                 val (_, _, one, other) = plural.matchEntire(messages(language).getValue(key))!!.groupValues
                 for (count in listOf(0, 1, 2, 3, 7, 852, 1_000_000)) {
                     assertEquals(
                         "$count in $language",
                         (if (count == 1) one else other).replace("{count}", "$count"),
-                        // French and Portuguese count 0 like 1, the app does not.
-                        resourcesIn(language).getQuantityString(id, if (count == 0) 2 else count, "$count"),
+                        resourcesIn(language).getString(if (count == 1) ids.first else ids.second, "$count"),
                     )
                 }
             }

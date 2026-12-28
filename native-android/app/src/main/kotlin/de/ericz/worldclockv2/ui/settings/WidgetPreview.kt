@@ -33,6 +33,7 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.LocalPlaceNames
 import de.ericz.worldclockv2.ui.components.FitScaleDown
 import de.ericz.worldclockv2.ui.components.rememberSecondTick
+import de.ericz.worldclockv2.ui.home.rememberMinute
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.ThemeExtras
 import de.ericz.worldclockv2.ui.theme.bodyText
@@ -77,7 +78,7 @@ internal fun WidgetPreview(city: City, settings: Settings) {
 private fun Widget(city: City, settings: Settings) {
     val container = LocalAppContainer.current
     val name = LocalPlaceNames.current.name(city)
-    val now by rememberSecondTick(container.clock)
+    val now by rememberSecondTick(container.clock).rememberMinute()
     val time = container.timeZones.wallClock(city.timeZone, now)
     val clock = formatClock(time, settings.use24Hour, showSeconds = false)
     // In the language of the app, like in the widgets.

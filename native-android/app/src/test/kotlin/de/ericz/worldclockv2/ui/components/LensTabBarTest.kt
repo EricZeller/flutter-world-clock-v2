@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.components
 
+import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.background
@@ -20,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -73,7 +76,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -401,35 +403,68 @@ class LensTabBarTest {
     @Test
     fun `looks like in the Flutter app in the dark`() = compareLook(isDark = true)
 
-    /** Colors of the lens in a picture that Flutter drew of the same bar, at rest and lifted. */
+    /**
+     * The colors, the size and the border of the lens at rest and lifted, worked out from the colors of the
+     * theme and the numbers in the code of the Flutter app.
+     */
     private fun compareLook(isDark: Boolean) = uiTest(isDark = isDark) {
         selected = 1
         show(screenEdges())
         val mode = if (isDark) "dark" else "light"
+        val differences = mutableListOf<String>()
+        fun compare(part: String, picture: Bitmap, place: Offset, expected: Color, tolerance: Int = 2) {
+            val actual = picture.getPixel(place.x.toInt(), place.y.toInt()).toHexString()
+            val isRight = colorDifference(actual, expected.toArgb().toHexString()) <= tolerance
+            if (!isRight) differences += "$part: $actual instead of ${expected.toArgb().toHexString()}"
+        }
+        fun widthOfName() =
+            onAllNodesWithText(names[1], useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot.width
+
         val atRest = picture("lens_$mode")
+        val rest = tab(1)
+        val nameAtRest = widthOfName()
         mainClock.autoAdvance = false
-        touch { down(tab(1).center) }
-        val step = Offset(5 * density.density, 0f)
+        touch { down(rest.center) }
+        // Until the sides of the lens are between the icons of the tabs.
+        val step = Offset(3 * density.density, 0f)
         repeat(12) {
             touch { moveBy(step, 0) }
             mainClock.advanceTimeByFrame()
         }
         mainClock.advanceTimeBy(400)
         val lifted = picture("lens_${mode}_lifted")
+        val center = rest.center + Offset((lens.position - 1) * rest.width, 0f)
+        val growthOfName = widthOfName() / nameAtRest - 1
+        val coverOfName = lens.coverOf(1)
         touch { up() }
-        val middle = tab(1).center.y.toInt()
-        val x = tab(1).left.toInt() + 20
-        val surface = atRest.getPixel(tab(0).left.toInt() + 20, middle)
-        assertEquals(colors.surfaceContainerHigh.toArgb(), surface)
-        assertEquals(colors.secondaryContainer.toArgb(), atRest.getPixel(x, middle))
-        val held = lifted.getPixel((tab(1).left + 60 * density.density).toInt() + 110, middle)
-        val isTranslucent = held != surface && held != colors.secondaryContainer.toArgb()
-        assertTrue("translucent once lifted: ${held.toHexString()}", isTranslucent)
+
+        val surface = colors.surfaceContainerHigh
+        val color = colors.secondaryContainer
+        val rim = if (isDark) Color.White else colors.onSecondaryContainer
+        compare("the bar", atRest, tab(0).centerLeft + Offset(20f, 0f), surface)
+        compare("at rest", atRest, rest.centerLeft + Offset(20f, 0f), color)
+        // The second row of pixels, as the first one may be shared with what is around.
+        val row = Offset(0f, 1f)
+        compare("border at rest", atRest, rest.topCenter + row, rim.copy(alpha = 0.06f).compositeOver(color))
+
+        // The shadow is also below the lens itself, less so at its edges.
+        val shaded = Color.Black.copy(alpha = 0.14f).compositeOver(surface)
+        val glass = color.copy(alpha = 1 - 0.12f).compositeOver(shaded)
+        compare("lifted", lifted, Offset(tab(2).left, center.y), glass)
+        val border = rim.copy(alpha = 0.06f + 0.16f).compositeOver(glass)
+        val top = center - Offset(0f, 1.08f * rest.height / 2)
+        compare("border at the top", lifted, top + row, border, tolerance = 4)
+        val left = center - Offset(1.05f * rest.width / 2, 0f)
+        compare("border at the left", lifted, left + Offset(1f, 0f), border, tolerance = 4)
+        assertEquals("", differences.joinToString("\n"))
+        assertEquals("the name grows", 0.08f * coverOfName, growthOfName, 0.005f)
+
         // Between the lens and the edge of the bar.
-        val below = (tab(1).bottom + 3.5f * density.density).toInt()
-        val center = (tab(1).left + 95 * density.density).toInt()
-        assertEquals("no shadow at rest", surface, atRest.getPixel(center, below))
-        assertNotEquals("a shadow once lifted", surface, lifted.getPixel(center, below))
+        val below = Offset(center.x, rest.bottom + 3.5f * density.density)
+        compare("no shadow at rest", atRest, below, surface, tolerance = 0)
+        assertEquals("", differences.joinToString("\n"))
+        val shadow = lifted.getPixel(below.x.toInt(), below.y.toInt()).toHexString()
+        assertTrue("a shadow once lifted: $shadow", colorDifference(shadow, surface.toArgb().toHexString()) > 2)
     }
 
     /** The numbers are from a picture of the Flutter app, in pixels from the first tab. */

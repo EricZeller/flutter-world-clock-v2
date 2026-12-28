@@ -155,6 +155,14 @@ class TextFieldsTest {
         }
     }
 
+    /** Android would choose the form by the language of the device, not by that of the text. */
+    @Test
+    fun `one result is one on a device in a language without a singular`() = uiTest(language = "ja") {
+        state.setTextAndPlaceCursorAtEnd("york")
+        setContent { WorldClockTheme(Settings()) { SearchField(state, results = 1) } }
+        onNodeWithText("1 result").assertExists()
+    }
+
     @Test
     fun `the label moves from the place of the text onto the outline`() = uiTest {
         showField(395.4.dp) { modifier ->

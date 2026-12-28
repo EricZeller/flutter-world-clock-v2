@@ -59,11 +59,8 @@
     <string name="sort_by_country">País</string>
     <string name="sort_by_utc">Desvio UTC</string>
     <string name="sort_by_continent">Continente</string>
-    <plurals name="search_hint">
-        <item quantity="one">%1$s resultado</item>
-        <item quantity="many">%1$s resultados</item>
-        <item quantity="other">%1$s resultados</item>
-    </plurals>
+    <string name="search_hint_one">%1$s resultado</string>
+    <string name="search_hint_other">%1$s resultados</string>
     <string name="add_custom_city">Adicionar cidade personalizada</string>
     <string name="city_name">Nome da cidade</string>
     <string name="country">País</string>
@@ -93,11 +90,8 @@
     <string name="sunset">Pôr do sol</string>
     <string name="polar_day">Dia polar</string>
     <string name="polar_night">Noite polar</string>
-    <plurals name="forecast">
-        <item quantity="one">Previsão de %1$s dia</item>
-        <item quantity="many">Previsão de %1$s dias</item>
-        <item quantity="other">Previsão de %1$s dias</item>
-    </plurals>
+    <string name="forecast_one">Previsão de %1$s dia</string>
+    <string name="forecast_other">Previsão de %1$s dias</string>
     <string name="next_hours">Próximas horas</string>
     <string name="today">Hoje</string>
     <string name="tomorrow">Amanhã</string>

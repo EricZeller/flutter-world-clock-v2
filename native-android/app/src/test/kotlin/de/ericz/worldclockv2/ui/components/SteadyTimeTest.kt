@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.designReference
@@ -101,14 +102,22 @@ class SteadyTimeTest {
     }
 
     @Test
-    fun `the widest seconds are where they are without it`() = uiTest {
+    fun `the widest seconds are where they are without it`() = uiTest { compareWithPlainText() }
+
+    /** On a wide screen, so that the lines have room for the time. */
+    @Test
+    fun `the widest seconds are where they are without it with large letters as well`() =
+        uiTest(Screen.Tablet, fontScale = 2f) { compareWithPlainText(scale = 2) }
+
+    private fun UiTest.compareWithPlainText(scale: Int = 1) {
         show()
-        for ((time, space, size) in listOf(
+        for ((time, narrow, size) in listOf(
             Triple("21:11:00", null, 80f),
             Triple("Local time: 09:34:00 PM", 379f, 30f),
             Triple("Local time: 09:34:00 PM", 288f, 30f),
             Triple("Local time: 21:34:00", 200f, 30f),
         )) {
+            val space = narrow?.times(scale)
             width = space
             fontSize = size
             val steady = picture(time)
@@ -118,7 +127,7 @@ class SteadyTimeTest {
             assertEquals("$time in $space, across", 0f, difference.x, 0.35f)
             assertEquals("$time in $space, down", 0f, difference.y, 0.05f)
             val changed = differentColumns(steady, plain)
-            assertTrue("$time in $space: $changed", changed.size <= widthOfTime(space))
+            assertTrue("$time in $space: $changed", changed.size <= widthOfTime(space) * scale)
         }
     }
 
