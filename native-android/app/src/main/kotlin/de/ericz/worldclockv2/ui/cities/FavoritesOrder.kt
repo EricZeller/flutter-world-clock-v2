@@ -62,12 +62,14 @@ class FavoritesOrder(
     /** What the dragged row looks like. */
     internal val picture: GraphicsLayer,
     private val rows: () -> List<CityRow>,
+    /** How many favorites there are, also while a search hides them. */
+    private val count: () -> Int,
     private val onScrolled: () -> Unit,
     private val onMove: (from: Int, to: Int) -> Unit,
 ) {
-    /** The favorite [index] on its way, [height] pixels high. */
+    /** The favorite [index] of [count] on its way, [height] pixels high. */
     @Stable
-    internal class Drag(val index: Int, val height: Int, private val start: Float) {
+    internal class Drag(val index: Int, val count: Int, val height: Int, private val start: Float) {
         /** How far the finger moved since it touched the handle. */
         var distance by mutableFloatStateOf(0f)
 
@@ -115,7 +117,7 @@ class FavoritesOrder(
     /** Lifts the favorite [index], if it is in sight. */
     internal fun start(index: Int): Drag? {
         val row = places().firstOrNull { it.index == index } ?: return null
-        val drag = Drag(index, row.height, row.top.toFloat())
+        val drag = Drag(index, count(), row.height, row.top.toFloat())
         this.drag = drag
         scope.launch { drag.lift.animateTo(1f, tween(MOVE_MILLIS, easing = LinearEasing)) }
         return drag
@@ -176,7 +178,9 @@ class FavoritesOrder(
         scope.launch {
             val millis = (MOVE_MILLIS * drag.lift.value).roundToInt()
             drag.lift.animateTo(0f, tween(millis, easing = LinearEasing))
-            if (this@FavoritesOrder.drag === drag) finish(drag)
+            if (this@FavoritesOrder.drag !== drag) return@launch
+            // One may have been removed just now, before the page could cancel this.
+            if (count() == drag.count) finish(drag) else cancel()
         }
     }
 
