@@ -731,11 +731,16 @@ class CitiesPageTest {
         assertEquals(listOf("Tokyo", "Japan, UTC+09:00"), favorite(0).texts)
         val labels = favorite(0).config[SemanticsProperties.ContentDescription]
         assertEquals(listOf("Drag to reorder"), labels)
-        assertEquals("what a tap does", "Edit", favorite(0).config[SemanticsActions.OnClick].label)
+        val tap = favorite(0).config[SemanticsActions.OnClick]
+        assertEquals("what a tap does", "Edit", tap.label)
         assertEquals(
             listOf("Tokyo", "Japan, UTC+09:00 \nAsia/Tokyo"),
             cityTile("Tokyo").fetchSemanticsNode().texts,
         )
+
+        runOnUiThread { checkNotNull(tap.action)() }
+        waitForIdle()
+        onNodeWithText("Custom name").assertIsDisplayed()
     }
 
     @Test
