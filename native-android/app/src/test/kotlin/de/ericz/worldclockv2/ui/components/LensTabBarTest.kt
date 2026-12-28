@@ -461,10 +461,13 @@ class LensTabBarTest {
             return pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), spots)
         }
         val (map, corner) = press(1)
+        val surface = "ffe3eae7"
         val expected = pressed.getValue("bar").text
-        // The grey of the theme is a little lighter than what stays in Flutter.
-        assertTrue("$map instead of $expected", colorDifference(map, expected) <= 6)
-        assertEquals("ffe3eae7", corner)
+        // The wave is strongest for a few frames only, which the pictures can miss. InkWellTest looks at
+        // that; here it has to be nearer to the grey of the Flutter app than to the bar.
+        val half = colorDifference(surface, expected) / 2
+        assertTrue("$map instead of $expected", colorDifference(map, expected) <= half)
+        assertEquals(surface, corner)
         assertEquals(pressed.getValue("selected in the bar").text, press(0).first())
     }
 }
