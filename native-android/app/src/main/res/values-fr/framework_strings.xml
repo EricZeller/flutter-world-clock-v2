@@ -5,4 +5,16 @@
     <string name="back">Retour</string>
     <string name="show_menu">Afficher le menu</string>
     <string name="refresh">Actualiser</string>
+    <string name="dismiss">Ignorer</string>
+    <string name="alert">Alerte</string>
+    <string name="reorder_to_start">Déplacer vers le début</string>
+    <string name="reorder_up">Déplacer vers le haut</string>
+    <string name="reorder_down">Déplacer vers le bas</string>
+    <string name="reorder_to_end">Déplacer vers la fin</string>
+    <string name="no_characters_remaining">0 caractères restants</string>
+    <plurals name="characters_remaining">
+        <item quantity="one">%1$s caractère restant</item>
+        <item quantity="many">%1$s caractères restants</item>
+        <item quantity="other">%1$s caractères restants</item>
+    </plurals>
 </resources>
