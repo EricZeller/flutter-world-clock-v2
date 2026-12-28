@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -40,7 +41,9 @@ import de.ericz.worldclockv2.ui.components.AppBar
 import de.ericz.worldclockv2.ui.components.AppBarTitle
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.LocalPageActive
+import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
+import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.currentSettings
 import de.ericz.worldclockv2.ui.pageInsets
 import de.ericz.worldclockv2.ui.placedIf
@@ -90,6 +93,8 @@ fun HomePage(
     // As in Flutter whatever was moved last decides, so the bar stays tinted
     // when the overview is left while it is scrolled.
     var isScrolledUnder by remember { mutableStateOf(false) }
+    val snackBars = rememberSnackBars()
+    val resources = LocalResources.current
     // Not in the page, so it stays open when the layout changes.
     var forecast by remember { mutableStateOf<OpenForecast?>(null) }
 
@@ -97,52 +102,57 @@ fun HomePage(
         haptics.lightImpact()
         state.jumpTo(index)
     }
-    Column(Modifier.fillMaxSize().background(colors.primaryContainer)) {
-        AppBar(
-            title = { AppBarTitle(stringResource(R.string.app_title)) },
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-            isScrolledUnder = isScrolledUnder,
-            navigationIcon = {
-                if (!isSplit) {
-                    OverviewButton(isOverview) {
-                        haptics.lightImpact()
-                        container.settings.setHomeOverview(!isOverview)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(colors.primaryContainer)) {
+            AppBar(
+                title = { AppBarTitle(stringResource(R.string.app_title)) },
+                containerColor = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+                isScrolledUnder = isScrolledUnder,
+                navigationIcon = {
+                    if (!isSplit) {
+                        OverviewButton(isOverview) {
+                            haptics.lightImpact()
+                            container.settings.setHomeOverview(!isOverview)
+                        }
                     }
+                },
+                actions = {
+                    HomeMenu(onShowAbout, onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) })
+                },
+            )
+            val sides =
+                if (isCompact) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+            Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets.only(sides))) {
+                val favorites = state.favorites
+                if (favorites != null && isSplit) {
+                    SplitView(
+                        favorites = favorites,
+                        index = state.index,
+                        onSelected = onTap,
+                        onWeatherUpdated = syncWidgets,
+                        onShowForecast = { forecast = it },
+                        onScrolledUnder = { isScrolledUnder = it },
+                    )
+                } else if (favorites != null) {
+                    SingleView(
+                        favorites = favorites,
+                        state = state,
+                        isOverview = isOverview,
+                        bottomInset = bottomInset,
+                        overviewPadding = if (isCompact) bottomInset + 32.dp else 96.dp,
+                        onSelected = { index ->
+                            onTap(index)
+                            container.settings.setHomeOverview(false)
+                        },
+                        onWeatherUpdated = syncWidgets,
+                        onShowForecast = { forecast = it },
+                        onScrolledUnder = { isScrolledUnder = it },
+                    )
                 }
-            },
-            actions = { HomeMenu(onShowAbout) },
-        )
-        val sides =
-            if (isCompact) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-        Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets.only(sides))) {
-            val favorites = state.favorites
-            if (favorites != null && isSplit) {
-                SplitView(
-                    favorites = favorites,
-                    index = state.index,
-                    onSelected = onTap,
-                    onWeatherUpdated = syncWidgets,
-                    onShowForecast = { forecast = it },
-                    onScrolledUnder = { isScrolledUnder = it },
-                )
-            } else if (favorites != null) {
-                SingleView(
-                    favorites = favorites,
-                    state = state,
-                    isOverview = isOverview,
-                    bottomInset = bottomInset,
-                    overviewPadding = if (isCompact) bottomInset + 32.dp else 96.dp,
-                    onSelected = { index ->
-                        onTap(index)
-                        container.settings.setHomeOverview(false)
-                    },
-                    onWeatherUpdated = syncWidgets,
-                    onShowForecast = { forecast = it },
-                    onScrolledUnder = { isScrolledUnder = it },
-                )
             }
         }
+        SnackBarHost(snackBars, Modifier.align(Alignment.BottomCenter))
     }
     forecast?.let { ForecastSheet(it.city, it.report, it.isOffline, onDismiss = { forecast = null }) }
 }

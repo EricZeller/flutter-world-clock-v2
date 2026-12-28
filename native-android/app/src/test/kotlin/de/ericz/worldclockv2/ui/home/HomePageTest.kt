@@ -677,6 +677,15 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
+    fun `shows the address of a link that no app can open`() = uiTest {
+        show(TestApp(this))
+        shadowOf(activity!!.application).checkActivities(true)
+        tap("Show menu")
+        onNodeWithText("Report a bug").performClick()
+        assertShown("Could not open https://github.com/EricZeller/flutter-world-clock-v2/issues")
+    }
+
+    @Test
     fun `the icons in the menu repeat its texts for screen readers`() = uiTest {
         show(TestApp(this))
         tap("Show menu")
