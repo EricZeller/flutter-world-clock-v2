@@ -6,6 +6,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class FavoritesOrderTest {
-    /** Favorites of 100 pixels each, of which those from the second on made room by moving up, [shifted] of them. */
+    /** Favorites of 100 pixels each. The first [shifted] behind the dragged one made room by moving up. */
     private fun places(count: Int, shifted: Int = 0) = List(count) { index ->
         RowPlace(index, top = index * 100 - if (index in 1..shifted) 100 else 0, height = 100)
     }
@@ -168,6 +169,33 @@ class FavoritesOrderTest {
         list().performTouchInput { up() }
         waitForIdle()
         assertEquals(many.drop(1) + City.Berlin, app.container.cities.loadFavorites())
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun `a second finger on another handle takes over`() = uiTest {
+        var changes = 0
+        val app = showThree { changes++ }
+        val (first, last) = listOf(0, 2).map { handle(it).getUnclippedBoundsInRoot() }
+        fun TouchInjectionScope.centerOf(bounds: DpRect) = Offset(
+            ((bounds.left + bounds.right) / 2).toPx(),
+            ((bounds.top + bounds.bottom) / 2).toPx(),
+        )
+        window().performTouchInput {
+            down(0, centerOf(last))
+            repeat(10) { moveBy(0, Offset(0f, -20.dp.toPx())) }
+            down(1, centerOf(first))
+            repeat(10) { moveBy(1, Offset(0f, 8.dp.toPx())) }
+            // The first finger does not have its favorite anymore.
+            moveBy(0, Offset(0f, 5.dp.toPx()))
+            up(0)
+        }
+        waitForIdle()
+        assertEquals(0, changes)
+        window().performTouchInput { up(1) }
+        waitForIdle()
+        assertEquals(listOf("Tokyo", "Berlin", "New York"), favoriteNames())
+        assertEquals(listOf(tokyo, City.Berlin, newYork), app.container.cities.loadFavorites())
         assertEquals(1, changes)
     }
 

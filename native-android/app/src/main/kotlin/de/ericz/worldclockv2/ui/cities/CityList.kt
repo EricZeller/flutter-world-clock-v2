@@ -33,11 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
-import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.LocalPageActive
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
-import java.time.Instant
 import kotlinx.coroutines.launch
 
 /**
@@ -57,11 +55,6 @@ internal fun CityList(
     val order = rememberFavoritesOrder(state, list, position) { currentOnScroll(list.canScrollBackward) }
     val rows = state.rows
     SideEffect { position.follow(rows) }
-
-    // The offsets change with daylight saving time, so they are looked up again now and then.
-    val clock = LocalAppContainer.current.clock
-    val isActive = LocalPageActive.current
-    val now = remember(rows, isActive) { clock() }
 
     val scrolling = remember(list) {
         object : NestedScrollConnection {
@@ -87,9 +80,9 @@ internal fun CityList(
                     onAdd = { state.toggleFavorite(row.city) },
                 )
                 CityRow.FavoritesHeading -> Heading(stringResource(R.string.favorites))
-                is CityRow.Favorite -> FavoriteRow(state, row, order, now)
+                is CityRow.Favorite -> FavoriteRow(state, row, order)
                 CityRow.CitiesHeading -> Heading(stringResource(R.string.all_cities))
-                is CityRow.Listed -> ListedRow(state, row, position, now)
+                is CityRow.Listed -> ListedRow(state, row, position)
                 CityRow.End -> Spacer(Modifier.height(240.dp))
             }
         }
@@ -129,13 +122,13 @@ private fun Heading(text: String) = Text(
 )
 
 @Composable
-private fun FavoriteRow(state: CitiesState, row: CityRow.Favorite, order: FavoritesOrder, now: Instant) {
+private fun FavoriteRow(state: CitiesState, row: CityRow.Favorite, order: FavoritesOrder) {
     val scope = rememberCoroutineScope()
     val isPageActive by rememberUpdatedState(LocalPageActive.current)
     val moves = moveActions(row.index, state.favorites.size) { to -> state.moveFavorite(row.index, to) }
     FavoriteTile(
         name = state.names.name(row.city),
-        details = state.names.details(row.city, now),
+        details = state.names.details(row.city, state.now),
         flag = row.city.flag,
         onEdit = { scope.launch { state.editFavorite(row.city) { isPageActive } } },
         onRemove = { state.toggleFavorite(row.city) },
@@ -165,13 +158,13 @@ private fun moveActions(index: Int, count: Int, onMove: (to: Int) -> Unit): List
 }
 
 @Composable
-private fun ListedRow(state: CitiesState, row: CityRow.Listed, position: ListPosition, now: Instant) {
+private fun ListedRow(state: CitiesState, row: CityRow.Listed, position: ListPosition) {
     val scope = rememberCoroutineScope()
     val isPageActive by rememberUpdatedState(LocalPageActive.current)
     val city = row.city
     CityTile(
         name = state.names.name(city),
-        details = state.names.details(city, now),
+        details = state.names.details(city, state.now),
         timeZone = city.timeZone,
         flag = city.flag,
         isCustom = city.isCustom,
