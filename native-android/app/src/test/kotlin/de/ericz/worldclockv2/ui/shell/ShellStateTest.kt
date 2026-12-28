@@ -40,6 +40,17 @@ class ShellStateTest {
         assertEquals("the settings are not concerned", 0, state.settingsRevision)
     }
 
+    @Test
+    fun `favorites saved after the app was left are read at once`() {
+        state.select(Tab.Cities)
+        state.onInactive()
+        state.onFavoritesChanged()
+        assertEquals(1, state.favoritesRevision)
+        state.onActive()
+        state.onFavoritesChanged()
+        assertEquals("back in the app they wait again", 1, state.favoritesRevision)
+    }
+
     /** The widgets show the temperature in the unit that was just chosen. */
     @Test
     fun `leaving the app from the settings counts as leaving them`() {

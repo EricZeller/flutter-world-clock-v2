@@ -222,6 +222,20 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
         }
     }
 
+    /** Version 1.10 and older stored only this one, and the later ones store favorites once they are edited. */
+    @Test
+    fun `without any favorites it shows the single city of older versions`() {
+        appData.edit().putString("flutter.selectedOption", "${tokyo.toJson()}").commit()
+        for (favorites in withoutFavorites) {
+            write("favorites" to favorites)
+            val view = draw()
+            assertEquals("$favorites", listOf("Tokyo"), view.names())
+            assertEquals("$favorites", listOf(tokyo.id), view.uris().map { it!!.getQueryParameter("id") })
+        }
+        appData.edit().putString("flutter.selectedOption", "[").commit()
+        assertEquals("unreadable", listOf("Berlin"), draw().names())
+    }
+
     @Test
     fun `without any favorites it shows Berlin`() {
         for (favorites in withoutFavorites) {

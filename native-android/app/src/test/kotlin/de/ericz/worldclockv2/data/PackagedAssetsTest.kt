@@ -7,9 +7,12 @@ import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.ZoneRules
 import de.ericz.worldclockv2.time.formatTime
+import de.ericz.worldclockv2.time.utcOffset
 import de.ericz.worldclockv2.util.PlaceNames
+import java.time.Duration
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -41,6 +44,15 @@ class PackagedAssetsTest {
             names.map { it.country(munich) },
         )
         assertEquals("Germany", PlaceNames.load(assets, "it", zones).country(munich))
+    }
+
+    /** Up to version 1.4 the app offered Kyiv in this zone as well, and stored it with the city. */
+    @Test
+    fun `Europe-Kyiv is another name of Europe-Kiev`() {
+        for ((now, offset) in listOf("2026-01-15T09:00:00Z" to 2L, "2026-07-01T09:00:00Z" to 3L)) {
+            assertEquals(now, Duration.ofHours(offset), zones.utcOffset("Europe/Kyiv", Instant.parse(now)))
+        }
+        assertFalse("it is not offered twice", "Europe/Kyiv" in zones.names)
     }
 
     @Test

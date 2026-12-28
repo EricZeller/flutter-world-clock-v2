@@ -99,9 +99,10 @@ class TimeZones(data: ByteArray) {
 
     /**
      * An unknown zone falls back to UTC instead of failing, so a single city
-     * can never break the whole screen.
+     * can never break the whole screen. `Europe/Kyiv` is known under its older
+     * name: up to version 1.4 a bundled city had it, which can still be stored.
      */
-    fun find(timeZone: String): ZoneRules = zones[timeZone] ?: run {
+    fun find(timeZone: String): ZoneRules = zones[if (timeZone == "Europe/Kyiv") "Europe/Kiev" else timeZone] ?: run {
         if (timeZone != "UTC" && reportedUnknown.add(timeZone)) {
             Log.w("TimeZones", "Unknown time zone \"$timeZone\", showing UTC instead.")
         }
