@@ -30,7 +30,11 @@ class SunTest {
      * Compares with the times published by the US Naval Observatory,
      * https://aa.usno.navy.mil/data/RS_OneDay
      */
-    private fun assertPublished(timeZone: String, point: LatLng, vararg days: Triple<String, String, String>) {
+    private fun assertPublished(
+        timeZone: String,
+        point: LatLng,
+        vararg days: Triple<String, String, String>,
+    ) {
         for ((date, sunrise, sunset) in days) {
             val times = timesOn(date, point, timeZone)
             for ((time, published) in listOf(times.sunrise!! to sunrise, times.sunset!! to sunset)) {
@@ -98,8 +102,11 @@ class SunTest {
 
     @Test
     fun `near the poles the sun can stay up or down all day`() {
-        assertEquals(SunTimes(null, null, isPolarDay = true), timesOn("2026-06-21", longyearbyen, "Arctic/Longyearbyen"))
-        assertEquals(SunTimes(null, null, isPolarDay = false), timesOn("2026-12-21", longyearbyen, "Arctic/Longyearbyen"))
+        val summer = timesOn("2026-06-21", longyearbyen, "Arctic/Longyearbyen")
+        assertEquals(SunTimes(sunrise = null, sunset = null, isPolarDay = true), summer)
+
+        val winter = timesOn("2026-12-21", longyearbyen, "Arctic/Longyearbyen")
+        assertEquals(SunTimes(sunrise = null, sunset = null, isPolarDay = false), winter)
 
         // McMurdo keeps the time of New Zealand.
         assertTrue(timesOn("2026-12-21", LatLng(-77.85, 166.67), "Pacific/Auckland").isPolarDay)

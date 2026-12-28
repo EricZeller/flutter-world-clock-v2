@@ -106,7 +106,9 @@ class PlaceNamesTest {
     @Test
     fun `finds a city by its names and countries`() {
         val text = german.searchText(munich, winter)
-        for (query in listOf("munich", "München", "muenchen", "germany", "deutschland", "europe/berlin", "+01:00")) {
+        for (query in listOf(
+            "munich", "München", "muenchen", "germany", "deutschland", "europe/berlin", "+01:00",
+        )) {
             assertTrue(query, matchesSearch(text, query))
         }
     }
@@ -131,9 +133,10 @@ class PlaceNamesTest {
         assertTrue(matchesSearch(german.searchText(munich, summer), "+02:00"))
         assertFalse(matchesSearch(german.searchText(munich, summer), "+01:00"))
 
-        val german = german.searchText(city("Zuhause", "Germany", "de.webp", isCustom = true), winter)
-        val withoutFlag = this.german.searchText(city("Zuhause", "Germany", "", isCustom = true), winter)
-        assertTrue(matchesSearch(german, "deutschland"))
-        assertFalse(matchesSearch(withoutFlag, "deutschland"))
+        val withFlag = city("Zuhause", "Germany", "de.webp", isCustom = true)
+        val withoutFlag = city("Zuhause", "Germany", "", isCustom = true)
+        assertEquals(withFlag, withoutFlag)
+        assertTrue(matchesSearch(german.searchText(withFlag, winter), "deutschland"))
+        assertFalse(matchesSearch(german.searchText(withoutFlag, winter), "deutschland"))
     }
 }

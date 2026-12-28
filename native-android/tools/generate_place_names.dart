@@ -40,11 +40,21 @@ void _write(String path, String text) {
 
 /// [sections] as JSON with a line of its own for each name, like cities.json.
 String _json(Map<String, Map<String, Object>> sections) {
-  String object(Iterable<String> entries) => '{\n${entries.join(',\n')}\n}';
-  return object([
-    for (final MapEntry(key: section, value: names) in sections.entries)
-      '"$section":${object([for (final MapEntry(:key, :value) in names.entries) '${jsonEncode(key)}:${jsonEncode(value)}'])}',
-  ]);
+  String object(Map<String, String> entries) => [
+    '{',
+    entries.entries
+        .map((entry) => '${jsonEncode(entry.key)}:${entry.value}')
+        .join(',\n'),
+    '}',
+  ].join('\n');
+  return object(
+    sections.map(
+      (section, names) => MapEntry(
+        section,
+        object(names.map((name, value) => MapEntry(name, jsonEncode(value)))),
+      ),
+    ),
+  );
 }
 
 /// The comment at the top of [source] without the words about the file itself.

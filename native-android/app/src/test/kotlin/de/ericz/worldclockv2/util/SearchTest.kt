@@ -90,8 +90,11 @@ class SearchTest {
 
     @Test
     fun `sorts letters with diacritics with their base`() {
-        val names = listOf("Zypern", "Polen", "Österreich", "Ägypten", "Deutschland").sortedWith(::compareNames)
-        assertEquals(listOf("Ägypten", "Deutschland", "Österreich", "Polen", "Zypern"), names)
+        val names = listOf("Zypern", "Polen", "Österreich", "Ägypten", "Deutschland")
+        assertEquals(
+            listOf("Ägypten", "Deutschland", "Österreich", "Polen", "Zypern"),
+            names.sortedWith(::compareNames),
+        )
         assertNotEquals("names that fold alike still have a fixed order", 0, compareNames("berlin", "Berlin"))
     }
 }

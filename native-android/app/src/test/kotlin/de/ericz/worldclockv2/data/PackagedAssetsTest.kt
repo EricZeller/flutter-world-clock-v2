@@ -46,11 +46,7 @@ class PackagedAssetsTest {
     @Test
     fun `unknown zones fall back to UTC instead of throwing`() {
         assertEquals(ZoneRules.Utc, zones.find("Mars/Olympus_Mons"))
-        assertEquals(
-            "09:00",
-            zones.formatTime(
-                "Mars/Olympus_Mons", Instant.parse("2026-01-01T09:00:00Z"), use24Hour = true, showSeconds = false,
-            ),
-        )
+        val now = Instant.parse("2026-01-01T09:00:00Z")
+        assertEquals("09:00", zones.formatTime("Mars/Olympus_Mons", now, use24Hour = true, showSeconds = false))
     }
 }

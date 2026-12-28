@@ -24,17 +24,22 @@ class DeviceCityTest {
     private val winter = Instant.parse("2026-01-15T12:00:00Z")
     private val summer = Instant.parse("2026-07-15T12:00:00Z")
 
-    private fun city(name: String, timeZone: String, code: String, population: Int = 0, isCapital: Boolean = false) =
-        City(
-            name = name,
-            country = code,
-            timeZone = timeZone,
-            flag = "$code.webp",
-            utc = "",
-            weatherZone = name,
-            population = population,
-            isCapital = isCapital,
-        )
+    private fun city(
+        name: String,
+        timeZone: String,
+        code: String,
+        population: Int = 0,
+        isCapital: Boolean = false,
+    ) = City(
+        name = name,
+        country = code,
+        timeZone = timeZone,
+        flag = "$code.webp",
+        utc = "",
+        weatherZone = name,
+        population = population,
+        isCapital = isCapital,
+    )
 
     private fun find(
         countryCode: String?,
@@ -71,7 +76,8 @@ class DeviceCityTest {
         val berlinTime = offsetsOf("Europe/Berlin")
         assertNull("many countries share the time of Berlin", find("US", berlinTime))
         assertNull(find(null, berlinTime))
-        assertNull("a locale without a country", find("", berlinTime, among = listOf(city("Home", "Europe/Berlin", ""))))
+        val home = city("Home", "Europe/Berlin", "")
+        assertNull("a locale without a country", find("", berlinTime, among = listOf(home)))
         assertEquals("in any case", berlin, find("de", berlinTime))
     }
 
