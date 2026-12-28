@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -33,6 +35,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.keyboard
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.uiTest
 import org.junit.Assert.assertEquals
@@ -40,6 +43,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The sheet moves like the one of Flutter, `BottomSheet` and `ModalBottomSheetRoute` in bottom_sheet.dart. */
 @OptIn(ExperimentalTestApi::class)
@@ -48,12 +53,14 @@ class AppSheetTest {
     private var isOpen by mutableStateOf(true)
     private lateinit var app: TestApp
     private lateinit var back: OnBackPressedDispatcher
+    private var sheetColor = Color.Unspecified
 
     /** A sheet with content that is [contentHeight] high and scrolls if there is no room for it. */
     private fun AndroidComposeUiTest<ComponentActivity>.showSheet(contentHeight: Dp) {
         app = TestApp(this)
-        app.insets = keyboard(height = 0, statusBar = 128)
+        app.insets = keyboard(height = 0, statusBar = 128, navigationBar = 63)
         setAppContent(app) {
+            sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
             if (isOpen) {
                 AppSheet(onDismiss = { isOpen = false }) {
                     back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
@@ -96,6 +103,30 @@ class AppSheetTest {
         showSheet(2000.dp)
         assertNear("upper edge", 48.8.dp, top())
         assertNear("room for the content", 914.dp - 48.8.dp - 48.dp, bounds("content").height)
+    }
+
+    /** The colors at the lower end of the screen, above and behind the navigation bar. */
+    private fun AndroidComposeUiTest<ComponentActivity>.colorsAtTheEnd(name: String): Pair<Color, Color> {
+        val picture = screenshot("sections/$name", onNode(isDialog()))
+        val (above, behind) = listOf(80, 10).map { Color(picture.getPixel(200, picture.height - it)) }
+        return above to behind
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `reaches behind the navigation bar`() = uiTest {
+        showSheet(300.dp)
+        waitForIdle()
+        assertEquals(sheetColor to sheetColor, colorsAtTheEnd("sheet-android-15"))
+    }
+
+    @Test
+    @Config(sdk = [30])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `leaves the navigation bar black before Android 15`() = uiTest {
+        showSheet(300.dp)
+        waitForIdle()
+        assertEquals(sheetColor to Color.Black, colorsAtTheEnd("sheet-android-11"))
     }
 
     @Test
