@@ -128,7 +128,9 @@ class AppMenuTest {
         )
         assertEquals(
             IntOffset(2208, 101),
-            position(IntRect(2464, 93, 2560, 189), IntSize(2560, 1600), IntRect(16, 101, 2544, 1536), IntSize(336, 368)),
+            position(
+                IntRect(2464, 93, 2560, 189), IntSize(2560, 1600), IntRect(16, 101, 2544, 1536), IntSize(336, 368),
+            ),
         )
     }
 

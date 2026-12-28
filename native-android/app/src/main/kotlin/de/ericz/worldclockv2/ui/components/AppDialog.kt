@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.LocalContentColor
@@ -23,11 +24,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -50,7 +58,7 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
     onDismiss = onDismiss,
     title = { Text(title) },
     actions = {
-        ElevatedButton(onClick = withClickSound(onDismiss), contentPadding = buttonPadding()) { Text("OK") }
+        ElevatedButton(onClick = onDismiss, contentPadding = buttonPadding()) { Text("OK") }
     },
     content = if (text.isEmpty()) null else ({ Text(text) }),
     name = title,
@@ -88,16 +96,38 @@ fun AppDialog(
             window.setSystemBarIcons(isDark)
         }
         CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-                    .safeDrawingPadding()
-                    .padding(horizontal = 40.dp, vertical = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) { DialogSurface(title, content, actions) }
+            MenuHost {
+                Barrier(onDismiss)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .padding(horizontal = 40.dp, vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) { DialogSurface(title, content, actions) }
+            }
         }
     }
+}
+
+/** What is beside the dialog. A tap there closes it, which screen readers offer last. */
+@Composable
+private fun Barrier(onDismiss: () -> Unit) {
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val description = stringResource(R.string.dismiss)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { currentOnDismiss() } }
+            .semantics {
+                contentDescription = description
+                traversalIndex = 1f
+                onClick {
+                    currentOnDismiss()
+                    true
+                }
+            },
+    )
 }
 
 private const val SCRIM_ALPHA = 0.54f
@@ -118,9 +148,11 @@ private fun DialogSurface(
             // A tap beside the texts does not close the dialog.
             .pointerInput(Unit) { detectTapGestures {} },
     ) {
+        // Title and buttons keep their height where there is too little, and stick out below then.
+        val fullHeight = Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
         Slot(
             style = typography.headlineSmall,
-            modifier = Modifier.padding(side, side, side, if (content == null) 20.dp else 0.dp),
+            modifier = fullHeight.padding(side, side, side, if (content == null) 20.dp else 0.dp),
             content = title,
         )
         if (content != null) {
@@ -130,7 +162,7 @@ private fun DialogSurface(
                 content = content,
             )
         }
-        Actions(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), actions)
+        Actions(fullHeight.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), actions)
     }
 }
 
@@ -162,6 +194,20 @@ fun buttonPadding(): PaddingValues {
             scale <= 1 -> 24.dp
             scale < 2 -> lerp(24.dp, 12.dp, scale - 1)
             else -> lerp(12.dp, 6.dp, (scale - 2).coerceAtMost(1f))
+        },
+    )
+}
+
+/** The space beside the text of Flutter's text buttons, see [buttonPadding]. */
+@Composable
+@ReadOnlyComposable
+fun textButtonPadding(): PaddingValues {
+    val scale = textScale()
+    return PaddingValues(
+        horizontal = when {
+            scale <= 1 -> 12.dp
+            scale < 2 -> lerp(12.dp, 8.dp, scale - 1)
+            else -> lerp(8.dp, 4.dp, (scale - 2).coerceAtMost(1f))
         },
     )
 }

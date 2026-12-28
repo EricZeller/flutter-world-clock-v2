@@ -1,0 +1,304 @@
+package de.ericz.worldclockv2.ui.components
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.AndroidComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.data.Settings
+import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.screenshot
+import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.theme.WorldClockTheme
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The positions are those in the reference screenshots of the Flutter app. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class TextFieldsTest {
+    private val teal = Settings(useCustomColor = true, colorIndex = 8, customColor = seedColors[8])
+    private val state = TextFieldState()
+
+    private fun AndroidComposeUiTest<ComponentActivity>.showField(
+        width: Dp,
+        field: @Composable (Modifier) -> Unit,
+    ) = setContent {
+        WorldClockTheme(teal) {
+            Box(Modifier.background(MaterialTheme.colorScheme.surface).padding(top = 20.dp)) {
+                field(Modifier.width(width).testTag("field"))
+            }
+        }
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.input() = onNode(hasSetTextAction())
+
+    /** Relative to the field. */
+    private fun AndroidComposeUiTest<ComponentActivity>.assertAt(
+        node: SemanticsNodeInteraction,
+        left: Dp? = null,
+        top: Dp? = null,
+        right: Dp? = null,
+        bottom: Dp? = null,
+    ) {
+        val field = onNodeWithTag("field").getBoundsInRoot()
+        val bounds = node.getBoundsInRoot()
+        fun check(side: String, expected: Dp?, actual: Dp) {
+            if (expected != null) assertEquals(side, expected.value, actual.value, 0.5f)
+        }
+        check("left", left, bounds.left - field.left)
+        check("top", top, bounds.top - field.top)
+        check("right", right, bounds.right - field.left)
+        check("bottom", bottom, bounds.bottom - field.top)
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.part(text: String) =
+        onNodeWithText(text, useUnmergedTree = true)
+
+    @Test
+    fun `the label moves from the place of the text onto the outline`() = uiTest {
+        showField(395.4.dp) { modifier ->
+            AppTextField(
+                state,
+                modifier,
+                label = "Search city",
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), "Search for city") },
+            )
+        }
+        assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
+        assertAt(part("Search city"), left = 52.dp, top = 20.dp, bottom = 36.dp)
+        assertAt(onNodeWithContentDescription("Search for city"), 0.dp, 4.dp, 48.dp, 52.dp)
+        screenshot("dialogs/field_search")
+
+        input().performClick()
+        input().performTextInput("york")
+        assertAt(part("Search city"), left = 16.dp, top = (-5).dp, bottom = 7.dp)
+        screenshot("dialogs/field_search_typed")
+        input().performImeAction()
+        input().assertIsNotFocused()
+        assertAt(part("Search city"), left = 16.dp, top = (-5.5).dp)
+        assertEquals("york", state.text.toString())
+    }
+
+    @Test
+    fun `the texts below an outlined field share its width`() = uiTest {
+        state.edit { append("Mama") }
+        showField(232.dp) { modifier ->
+            AppTextField(
+                state,
+                modifier,
+                hint = "Honolulu",
+                helper = "Leave empty to show Honolulu.",
+                helperMaxLines = 3,
+                maxLength = 40,
+            )
+        }
+        input().performClick()
+        assertAt(input(), 0.dp, 0.dp, 232.dp, 92.dp)
+        assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 92.dp)
+        val counter = onNodeWithContentDescription("36 characters remaining")
+        assertAt(counter, left = 187.dp, top = 60.dp, right = 216.dp)
+        input().assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "Honolulu"))
+        input().assert(SemanticsMatcher.expectValue(SemanticsProperties.MaxTextLength, 40))
+        screenshot("dialogs/field_name")
+    }
+
+    @Test
+    fun `an underlined field has its label above the text`() = uiTest {
+        showField(283.4.dp) { modifier ->
+            Column(modifier) {
+                AppTextField(
+                    state,
+                    border = FieldBorder.Underline,
+                    label = "City name",
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_location_city_rounded), null) },
+                )
+            }
+        }
+        assertAt(input(), 0.dp, 0.dp, 283.4.dp, 56.dp)
+        assertAt(part("City name"), left = 52.dp, top = 20.dp)
+        input().assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "City name"))
+
+        input().performTextInput("Testdorf")
+        waitForIdle()
+        assertAt(part("City name"), left = 52.dp, top = 8.dp, bottom = 20.dp)
+        screenshot("dialogs/field_city")
+    }
+
+    @Test
+    fun `an error takes the place of the helper text`() = uiTest {
+        var error by mutableStateOf<String?>(null)
+        showField(283.4.dp) { modifier ->
+            AppTextField(
+                state,
+                modifier,
+                border = FieldBorder.Underline,
+                label = "IANA time zone",
+                helper = "Spain (mainland)",
+                error = error,
+                verticalPadding = 12.dp,
+                trailingPadding = 4.dp,
+                trailingIcon = {
+                    IconButton(onClick = {}, Modifier.testTag("arrow")) {
+                        Icon(painterResource(R.drawable.ic_arrow_drop_down), null)
+                    }
+                },
+            )
+        }
+        assertAt(input(), 0.dp, 0.dp, 283.4.dp, 84.dp)
+        // The button is 40 dp large, with 4 dp around it for fingers.
+        assertAt(onNodeWithTag("arrow"), left = 235.4.dp, top = 12.dp, right = 275.4.dp, bottom = 52.dp)
+        assertAt(onNodeWithText("Spain (mainland)"), left = 0.dp, top = 68.dp, bottom = 84.dp)
+
+        error = "Not a time zone of this country"
+        waitForIdle()
+        onNodeWithText("Spain (mainland)").assertDoesNotExist()
+        assertAt(onNodeWithText("Not a time zone of this country"), left = 0.dp, top = 68.dp, bottom = 84.dp)
+        input().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Error, "Not a time zone of this country"),
+        )
+        screenshot("dialogs/field_error")
+        error = null
+        waitForIdle()
+        onNodeWithText("Spain (mainland)").assertExists()
+        onNodeWithText("Not a time zone of this country").assertDoesNotExist()
+    }
+
+    @Test
+    fun `takes no more characters than allowed`() = uiTest {
+        showField(232.dp) { AppTextField(state, it, maxLength = 5) }
+        input().performTextInput("Mama🏝️")
+        assertEquals("an emoji is one character", "Mama🏝️", state.text.toString())
+        onNodeWithText("5/5").assertExists()
+        onNodeWithContentDescription("No characters remaining").assertExists()
+
+        input().performTextInput("x")
+        assertEquals("a full field stays", "Mama🏝️", state.text.toString())
+        input().performTextReplacement("")
+        input().performTextReplacement("Honolulu")
+        assertEquals("a longer text is cut off", "Honol", state.text.toString())
+    }
+
+    @Test
+    fun `a text that is too long already is marked`() = uiTest {
+        state.edit { append("Honolulu") }
+        showField(232.dp) { AppTextField(state, it, helper = "Leave empty", maxLength = 5) }
+        onNodeWithText("8/5").assertExists()
+        onNodeWithContentDescription("No characters remaining").assertExists()
+        onNodeWithText("Leave empty").assertDoesNotExist()
+        screenshot("dialogs/field_too_long")
+
+        input().performTextInput("x")
+        assertEquals("Honol", state.text.toString())
+        onNodeWithText("Leave empty").assertExists()
+    }
+
+    @Test
+    fun `done on the keyboard leaves the field`() = uiTest {
+        var done = 0
+        showField(232.dp) { AppTextField(state, it, onDone = { done++ }) }
+        input().performClick()
+        input().assertIsFocused()
+
+        input().performImeAction()
+        input().assertIsNotFocused()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `tells about taps on the field, but not on its icon`() = uiTest {
+        var taps = 0
+        showField(232.dp) { modifier ->
+            AppTextField(
+                state,
+                modifier,
+                helper = "Below",
+                trailingIcon = { IconButton(onClick = {}, Modifier.testTag("icon")) {} },
+                onTap = { taps++ },
+            )
+        }
+        onNodeWithTag("icon").performClick()
+        assertEquals(0, taps)
+        input().assertIsNotFocused()
+
+        input().performTouchInput { click(centerLeft) }
+        assertEquals(1, taps)
+        input().performTouchInput { click(centerLeft) }
+        assertEquals("the second tap of a double tap", 1, taps)
+
+        mainClock.advanceTimeBy(1000)
+        input().performTouchInput { click(bottomLeft.copy(y = bottom - 2)) }
+        assertEquals("the texts below belong to the field", 2, taps)
+
+        mainClock.advanceTimeBy(1000)
+        input().performTouchInput {
+            down(centerLeft)
+            advanceEventTime(1000)
+            up()
+        }
+        assertEquals("a long press", 2, taps)
+    }
+
+    @Test
+    fun `is as wide as its texts need where that is asked for`() = uiTest {
+        state.edit { append("Mama") }
+        setContent {
+            WorldClockTheme(teal) {
+                Box(Modifier.width(IntrinsicSize.Max).testTag("around")) {
+                    val hint = "Petropavlovsk-Kamchatsky"
+                    AppTextField(state, label = "A label that does not count", hint = hint)
+                }
+            }
+        }
+        val hint = part("Petropavlovsk-Kamchatsky")
+        val width = onNodeWithTag("around").getBoundsInRoot().width
+        input().performClick()
+        input().performTextReplacement("")
+        waitForIdle()
+        assertEquals((hint.getBoundsInRoot().width + 32.dp).value, width.value, 1f)
+        assertEquals(56f, onNodeWithTag("around").getBoundsInRoot().height.value, 0.5f)
+    }
+}

@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,10 +25,15 @@ fun ProvideTextScale(maxScale: Float = Float.POSITIVE_INFINITY, content: @Compos
     val density = LocalDensity.current
     val limit = minOf(maxScale, LocalMaxTextScale.current)
     val typography = remember(density, limit) { density.typography(limit) }
-    CompositionLocalProvider(LocalMaxTextScale provides limit) {
-        MaterialTheme(typography = typography) {
-            CompositionLocalProvider(LocalTextStyle provides typography.bodyMedium, content = content)
-        }
+    // MaterialTheme sets its own.
+    val indication = LocalIndication.current
+    MaterialTheme(typography = typography) {
+        CompositionLocalProvider(
+            LocalMaxTextScale provides limit,
+            LocalTextStyle provides typography.bodyMedium,
+            LocalIndication provides indication,
+            content = content,
+        )
     }
 }
 

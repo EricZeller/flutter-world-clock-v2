@@ -42,14 +42,15 @@ import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 /**
- * Flutter's `AppBar` in Material 3 with a centered [title]. Material's own bars in Compose are higher and have
- * their titles and icons elsewhere. It draws behind the status bar and keeps clear of it.
+ * Flutter's `AppBar` in Material 3 with a centered [title]. Material's own bars in Compose are higher and
+ * have their titles and icons elsewhere. It draws behind the status bar and keeps clear of it.
  *
  * @param containerColor `surface` by default, or `surfaceContainer` while content is scrolled under it
  * @param contentColor of the title and all icons. By default they are `onSurface`, and those in [actions]
  * `onSurfaceVariant`.
- * @param isScrolledUnder tints the bar, at once as in Flutter. There it is the vertical scroll area next to the
- * bar that counts, not one inside a pager or another scroll area.
+ * @param isScrolledUnder tints the bar, at once as in Flutter. There all vertical scroll areas of the page
+ * count that are not inside a pager or another one, and the last that moved decides. So the page changes this
+ * only when one scrolls: the bar stays tinted when a scrolled area makes way for another.
  * @param bottom below the title, adds to the height
  */
 @Composable
@@ -65,7 +66,8 @@ fun AppBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val background = if (isScrolledUnder) {
-        colors.surfaceTint.copy(alpha = 0.08f).compositeOver(containerColor.takeOrElse { colors.surfaceContainer })
+        val tint = colors.surfaceTint.copy(alpha = 0.08f)
+        tint.compositeOver(containerColor.takeOrElse { colors.surfaceContainer })
     } else {
         containerColor.takeOrElse { colors.surface }
     }
@@ -80,7 +82,8 @@ fun AppBar(
                 title = {
                     // Large texts would leave too little room for the icons.
                     ProvideTextScale(maxScale = 1.34f) {
-                        CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
+                        val style = MaterialTheme.typography.titleLarge
+                        CompositionLocalProvider(LocalTextStyle provides style) {
                             Box(Modifier.semantics(mergeDescendants = true) { heading() }) { title() }
                         }
                     }
@@ -97,7 +100,7 @@ fun AppBar(
     }
 }
 
-/** Flutter's `NavigationToolbar`: the title is in the middle of the bar unless something beside it is in the way. */
+/** Flutter's `NavigationToolbar`: the title is in the middle of the bar unless an icon is in the way. */
 @Composable
 private fun Toolbar(
     navigationIcon: @Composable () -> Unit,
@@ -162,7 +165,7 @@ fun AppIconButton(
 ) {
     val button = @Composable {
         IconButton(
-            onClick = withClickSound(onClick),
+            onClick = onClick,
             enabled = enabled,
             colors = IconButtonDefaults.iconButtonColors(
                 contentColor = tint,

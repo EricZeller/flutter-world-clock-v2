@@ -2,7 +2,6 @@ package de.ericz.worldclockv2.ui.components
 
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +15,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -53,23 +51,22 @@ class TabRailTest {
     private val taps = mutableListOf<Int>()
     private lateinit var view: View
 
-    private fun AndroidComposeUiTest<ComponentActivity>.show(edges: WindowInsetsCompat = tabletEdges) = setContent {
+    private fun UiTest.show(edges: WindowInsetsCompat = tabletEdges) = setContent {
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) {
             view = LocalView.current
             WorldClockTheme(teal) {
-                Row(
-                    Modifier.testTag("page").fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer),
-                ) {
+                val background = MaterialTheme.colorScheme.primaryContainer
+                Row(Modifier.testTag("page").fillMaxSize().background(background)) {
                     TabRail(selected, { taps += it; selected = it }, appTabs(), Modifier.testTag("rail"))
                 }
             }
         }
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.boundsOf(label: String) =
+    private fun UiTest.boundsOf(label: String) =
         onNodeWithText(label).fetchSemanticsNode().boundsInRoot
 
-    private fun AndroidComposeUiTest<ComponentActivity>.picture(name: String) = screenshot(name, onNodeWithTag("page"))
+    private fun UiTest.picture(name: String) = screenshot(name, onNodeWithTag("page"))
 
     @Test
     fun `is where it is in the Flutter app`() = uiTest(Screen.Tablet) {
@@ -143,6 +140,9 @@ class TabRailTest {
         }
         onNodeWithText("Clocks").assertIsNotSelected()
         onNodeWithText("Cities").assertIsSelected()
+        val cities = view.nodeInfo(onNodeWithText("Cities"))
+        assertTrue(cities.isSelected)
+        assertEquals("the second of the tabs", 1, cities.collectionItemInfo.rowIndex)
     }
 
     @Test

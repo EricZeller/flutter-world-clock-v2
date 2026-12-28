@@ -8,26 +8,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -56,8 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
-import de.ericz.worldclockv2.ui.theme.ProvideTextScale
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 import kotlin.math.ceil
@@ -73,7 +69,7 @@ class MenuItem(val label: String, @DrawableRes val icon: Int? = null, val onClic
 @Composable
 fun MenuButton(
     @DrawableRes icon: Int,
-    description: String?,
+    description: String,
     items: List<MenuItem>,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
@@ -81,9 +77,7 @@ fun MenuButton(
 ) {
     var isOpen by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconButton(onClick = { isOpen = true }) {
-            Icon(painterResource(icon), description, tint = tint)
-        }
+        AppIconButton(icon, description, onClick = { isOpen = true }, tint = tint)
         AppMenu(isOpen, onDismiss = { isOpen = false }, items, labelWeight)
     }
 }
@@ -112,15 +106,14 @@ fun AppMenu(
 
     val density = LocalDensity.current
     val screen = LocalWindowInfo.current.containerSize
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    val space = remember(density, screen, insets) { menuSpace(screen, insets, density) }
+    val space = menuSpace(screen, WindowInsets.systemBars.union(WindowInsets.displayCutout), density)
     Popup(
         popupPositionProvider = remember(screen, space) { MenuPosition(screen, space) },
         onDismissRequest = onDismiss,
         // The page can be used again while the menu fades.
         properties = PopupProperties(focusable = isOpen),
     ) {
-        ProvideTextScale {
+        CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
             MenuSurface(
                 progress = { progress.value },
                 itemCount = items.size,
@@ -130,12 +123,11 @@ fun AppMenu(
                     MenuEntry(
                         item = item,
                         labelWeight = labelWeight,
-                        modifier = Modifier
-                            .graphicsLayer { alpha = itemAlpha(progress.value, index, items.size) }
-                            .clickable(enabled = isOpen, role = Role.Button) {
-                                onDismiss()
-                                item.onClick()
-                            },
+                        onClick = {
+                            onDismiss()
+                            item.onClick()
+                        }.takeIf { isOpen },
+                        modifier = Modifier.graphicsLayer { alpha = itemAlpha(progress.value, index, items.size) },
                     )
                 }
             }
@@ -198,7 +190,7 @@ private fun MenuSurface(
         content = {
             Box(
                 Modifier
-                    .shadow(3.dp, shape)
+                    .flutterShadow(3.dp, shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer, shape),
             )
             Column(
@@ -242,28 +234,25 @@ private fun Modifier.menuWidth(): Modifier = layout { measurable, constraints ->
 }
 
 @Composable
-private fun MenuEntry(item: MenuItem, labelWeight: FontWeight, modifier: Modifier = Modifier) {
-    val hasIcon = item.icon != null
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = if (hasIcon) 56.dp else 48.dp)
-            .padding(horizontal = 12.dp, vertical = if (hasIcon) 8.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (item.icon != null) {
-            Icon(
-                painterResource(item.icon),
-                contentDescription = item.label,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(16.dp))
-        }
-        Text(
-            item.label,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = textStyle(TextRole.LabelLarge, weight = labelWeight),
+private fun MenuEntry(item: MenuItem, labelWeight: FontWeight, onClick: (() -> Unit)?, modifier: Modifier) {
+    val labelStyle = textStyle(TextRole.LabelLarge, weight = labelWeight)
+    if (item.icon != null) {
+        ListTile(
+            title = { Text(item.label) },
+            modifier = modifier,
+            leading = { Icon(painterResource(item.icon), contentDescription = item.label) },
+            onClick = onClick,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            titleStyle = labelStyle,
         )
+    } else {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(item.label, color = MaterialTheme.colorScheme.onSurface, style = labelStyle) }
     }
 }
