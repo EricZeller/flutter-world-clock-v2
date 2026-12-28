@@ -201,6 +201,10 @@ class DropdownButtonTest {
         assertEquals(DropdownMenuPlace(126, 2148, 288), dropdownMenuPlace(621, 126, 2400, 19, 8))
         assertEquals(DropdownMenuPlace(126, 1428, 511), dropdownMenuPlace(644, 126, 1680, 19, 8))
         assertEquals(DropdownMenuPlace(126, 2148, 263), dropdownMenuPlace(892, 126, 2400, 19, 8))
+        // On a small phone with large texts, where the row of the button reaches up behind the app bar.
+        assertEquals(DropdownMenuPlace(126, 1428, 921), dropdownMenuPlace(234, 126, 1680, 19, 8))
+        // Beside the rail.
+        assertEquals(DropdownMenuPlace(126, 2110, 326), dropdownMenuPlace(609, 126, 2362, 19, 8))
     }
 
     @Test

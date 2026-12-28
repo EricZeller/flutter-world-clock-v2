@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.settings
 
+import android.os.Looper
 import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -57,9 +58,12 @@ import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.data.seedColors
 import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.beforeRoundCorner
 import de.ericz.worldclockv2.testing.keyboard
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.uiTest
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -217,6 +221,34 @@ class SettingsPageTest {
             assertEquals(Color(seedColors[flamingo]), colorAt(name + x, middle))
         }
         assertEquals("the app bar", colors.primaryContainer, colorAt(2.dp, 2.dp))
+    }
+
+    @Test
+    fun `a card has round corners, also while it is pressed, and no shadow`() = uiTest {
+        showPage()
+        // The only tile of its card.
+        val tile = onNodeWithText("Widget settings")
+        val card = tile.getBoundsInRoot()
+        val ground = colors.surfaceContainer
+        val flat = picture("settings-card", onRoot())
+        flat.assertCard(card, radius = 12.dp, color = colors.surfaceContainerLow, ground = ground)
+
+        tile.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_000)
+        // Android itself moves the wave, from when it is drawn first, and not with the clock of the test.
+        repeat(30) {
+            onRoot().captureToImage()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+        }
+        val pressed = picture("settings-card-pressed", onRoot())
+        val outside = 12.dp.beforeRoundCorner() - 1.dp
+        val inside = outside + 2.dp
+        pressed.assertColor(ground, card.left + outside, card.top + outside)
+        assertNotEquals(
+            "the wave reaches the corner",
+            flat.colorAt(card.left + inside, card.top + inside),
+            pressed.colorAt(card.left + inside, card.top + inside),
+        )
     }
 
     @Test
