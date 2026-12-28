@@ -573,6 +573,20 @@ class CitiesStateTest {
     }
 
     @Test
+    fun `a custom city that is edited until it equals a favorite updates that one`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(custom("Home"), custom("Office", flag = "jp.webp")))
+        repository.saveFavorites(listOf(custom("Home").withLabel("My Home"), City.Berlin))
+        val state = open(repository)
+        state.saveCustomCity(state.cities.last(), custom("Home", flag = "jp.webp"))
+        assertEquals("in its place", listOf(custom("Home"), City.Berlin), state.favorites)
+        assertEquals("jp.webp", state.favorites.first().flag)
+        assertEquals("with its name", "My Home", state.favorites.first().label)
+        assertEquals(listOf("jp.webp"), repository.loadCustomCities().map { it.flag })
+        assertEquals("My Home", repository.loadFavorites().first().label)
+    }
+
+    @Test
     fun `an edited custom city takes the place of an equal favorite`() = runBlocking {
         val repository = repository(listOf(City.Berlin))
         repository.saveCustomCities(listOf(custom("One"), custom("Two")))

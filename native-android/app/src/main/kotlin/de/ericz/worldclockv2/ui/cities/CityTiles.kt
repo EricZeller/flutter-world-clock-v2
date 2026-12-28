@@ -16,34 +16,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.CheckboxTile
-import de.ericz.worldclockv2.ui.components.Flag
+import de.ericz.worldclockv2.ui.components.CityFlag
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.MenuButton
 import de.ericz.worldclockv2.ui.components.MenuItem
+import de.ericz.worldclockv2.ui.components.Tooltip
 import de.ericz.worldclockv2.ui.components.flutterShadow
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 // The tiles take what they show instead of a city: cities are equal although
 // their names or flags differ, so Compose would leave an edited one as it was.
-
-/** The [flag] of a city, or a star for a custom city without one. */
-@Composable
-private fun CityFlag(flag: String) {
-    if (flag.isEmpty()) {
-        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_star_rounded), contentDescription = null)
-        }
-    } else {
-        Flag(flag)
-    }
-}
 
 @Composable
 private fun CityName(name: String, modifier: Modifier = Modifier) = Text(
@@ -120,35 +110,44 @@ fun FavoriteTile(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     handle: Modifier = Modifier,
-) = ListTile(
-    title = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CityName(name, Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                painterResource(R.drawable.ic_edit_outlined),
-                contentDescription = stringResource(R.string.edit),
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    },
-    modifier = modifier,
-    subtitle = { Text(details) },
-    leading = { CityFlag(flag) },
-    trailing = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIconButton(
-                R.drawable.ic_remove_circle_outline,
-                stringResource(R.string.remove_from_favorites),
-                onRemove,
-            )
-            Icon(
-                painterResource(R.drawable.ic_drag_handle),
-                contentDescription = stringResource(R.string.reorder_city),
-                modifier = handle.padding(8.dp),
-            )
-        }
-    },
-    onClick = onEdit,
-)
+) {
+    val edit = stringResource(R.string.edit)
+    ListTile(
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CityName(name, Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painterResource(R.drawable.ic_edit_outlined),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        // Screen readers say what a tap does where others see the pencil.
+        modifier = modifier.semantics { onClick(label = edit, action = null) },
+        subtitle = { Text(details) },
+        leading = { CityFlag(flag) },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIconButton(
+                    R.drawable.ic_remove_circle_outline,
+                    stringResource(R.string.remove_from_favorites),
+                    onRemove,
+                )
+                Handle(handle)
+            }
+        },
+        onClick = onEdit,
+    )
+}
+
+/** Tells what it is for if it is held without being moved. */
+@Composable
+private fun Handle(modifier: Modifier) {
+    val label = stringResource(R.string.reorder_city)
+    Tooltip(label) {
+        Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = label, modifier.padding(12.dp))
+    }
+}
