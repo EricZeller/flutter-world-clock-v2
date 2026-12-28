@@ -1,0 +1,81 @@
+package de.ericz.worldclockv2.ui.shell
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+enum class Tab { Clocks, Cities, Settings }
+
+/**
+ * Which tab is shown and what the tabs have to know about each other.
+ * [confirmLeaveSettings] tells whether the settings may be left; it asks to
+ * save a changed weather server first.
+ */
+class ShellState(private val confirmLeaveSettings: () -> Boolean) {
+    var selected by mutableStateOf(Tab.Clocks)
+        private set
+
+    /** The tabs opened so far; the others are not built yet. */
+    var opened by mutableStateOf(setOf(Tab.Clocks))
+        private set
+
+    /** Incremented to have the clocks read the favorites again. */
+    var favoritesRevision by mutableIntStateOf(0)
+        private set
+
+    /** Incremented when the settings were left. */
+    var settingsRevision by mutableIntStateOf(0)
+        private set
+
+    /**
+     * Counts the restored backups. The pages start anew with each, so none
+     * keeps cities that are gone.
+     */
+    var restores by mutableIntStateOf(0)
+        private set
+
+    private var favoritesEdited = false
+
+    fun select(tab: Tab) {
+        if (tab == selected) return
+        val leavesSettings = selected == Tab.Settings
+        if (leavesSettings && !confirmLeaveSettings()) return
+        selected = tab
+        opened = opened + tab
+        if (leavesSettings) settingsRevision++
+        if (tab == Tab.Clocks) reloadEditedFavorites()
+    }
+
+    /**
+     * The clocks read the favorites again when they are shown or the app is
+     * left, not with every edit: each time the home screen widgets are synced
+     * as well, which may ask the weather server.
+     */
+    fun reloadEditedFavorites() {
+        if (!favoritesEdited) return
+        favoritesEdited = false
+        favoritesRevision++
+    }
+
+    fun onFavoritesChanged() {
+        favoritesEdited = true
+        // Saving took longer than changing the tab.
+        if (selected == Tab.Clocks) reloadEditedFavorites()
+    }
+
+    fun onRestored() {
+        restores++
+    }
+
+    /**
+     * Shows the clocks for the city of a tapped widget. Returns `false` if
+     * the tap is to be ignored: while a city or name is being entered
+     * ([isModalOpen] in the cities), or a changed server is not saved.
+     */
+    fun openForTap(isModalOpen: Boolean): Boolean {
+        if (selected == Tab.Cities && isModalOpen) return false
+        select(Tab.Clocks)
+        return selected == Tab.Clocks
+    }
+}
