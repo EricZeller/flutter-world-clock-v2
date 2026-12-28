@@ -8,7 +8,7 @@ Compare every release candidate with the last published APK:
 native-android/tools/compare_apks.sh OLD.apk NEW.apk
 ```
 
-Exit code 0 means nothing to complain about, 1 at least one FAIL, 2 no comparison possible.
+Exit code 0 means nothing to complain about, 1 at least one FAIL, 2 no comparison possible. For a build that is not released, such as that of a pull request, `--unreleased` only warns about another certificate and a version code that was not raised.
 
 ## Decisions
 

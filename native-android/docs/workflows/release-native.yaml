@@ -94,8 +94,10 @@ jobs:
           exit 1
 
       # Before anything is published: same signature, no new permission, all
-      # components that placed widgets and shortcuts need.
+      # components that placed widgets and shortcuts need. A build of main has
+      # the version code of the last release until the next one is prepared.
       - name: Compare with the published APK
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
