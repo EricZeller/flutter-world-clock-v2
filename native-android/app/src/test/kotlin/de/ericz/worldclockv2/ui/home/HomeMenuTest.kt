@@ -11,12 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
@@ -81,6 +84,15 @@ class HomeMenuTest {
         openMenu(name = "Menü anzeigen")
         choose("Fehler melden")
         assertOpened("https://github.com/EricZeller/flutter-world-clock-v2/issues")
+    }
+
+    @Test
+    fun `a long press on the button tells what it is for`() = uiTest {
+        setAppContent(TestApp(this)) { HomeMenu {} }
+        onNodeWithContentDescription("Show menu").performTouchInput { longClick() }
+        waitForIdle()
+        onAllNodesWithText("Show menu").assertCountEquals(1)
+        onAllNodesWithText("About").assertCountEquals(0)
     }
 
     @Test

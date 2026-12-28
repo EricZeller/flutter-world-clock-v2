@@ -59,7 +59,7 @@ fun LocalTimeSection(
     val second = rememberSecondTick(clock)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         DeviceClock(second, deviceOffset)
-        if (currentSettings().showMoreInfo) MoreInfo(city, second.rememberMinute(), deviceOffset)
+        if (currentSettings().showMoreInfo) MoreInfo(city, second, deviceOffset)
     }
 }
 
@@ -84,14 +84,16 @@ private fun DeviceClock(second: State<Instant>, deviceOffset: (Instant) -> Durat
 }
 
 @Composable
-private fun MoreInfo(city: City, minute: State<Instant>, deviceOffset: (Instant) -> Duration) {
-    val now by minute
+private fun MoreInfo(city: City, second: State<Instant>, deviceOffset: (Instant) -> Duration) {
+    val now by second.rememberMinute()
+    // Followed on its own, as the device can get another time zone at any second.
+    val offsetHere by remember(second, deviceOffset) { derivedStateOf { deviceOffset(second.value) } }
     val resources = LocalResources.current
     val zones = LocalAppContainer.current.timeZones
     val differenceChange = zones.differenceChangeText(resources, city, now, deviceOffset)
     // Of interest on its own when the clocks here change along.
     val change = differenceChange ?: zones.offsetChangeText(resources, city, now)
-    val facts = zones.facts(resources, currentSettings(), city, now, deviceOffset)
+    val facts = zones.facts(resources, currentSettings(), city, now, offsetHere)
 
     if (change != null) {
         InfoChip(
@@ -152,12 +154,12 @@ private fun TimeZones.facts(
     settings: Settings,
     city: City,
     now: Instant,
-    deviceOffset: (Instant) -> Duration,
+    offsetHere: Duration,
 ): List<Pair<String, String>> = buildList {
     val cityDate = wallClock(city.timeZone, now).toLocalDate()
     fun fact(@StringRes label: Int, value: String) = add(resources.getString(label) to value)
     if (settings.showTimeDiff) {
-        fact(R.string.chip_time_diff, formatOffset(differenceToLocal(city.timeZone, now, deviceOffset)))
+        fact(R.string.chip_time_diff, formatOffset(differenceToLocal(city.timeZone, now) { offsetHere }))
     }
     if (settings.showCalendarWeek) fact(R.string.chip_calendar_week, "${isoWeekNumber(cityDate)}")
     if (settings.showDayOfYear) fact(R.string.chip_day_of_year, "${dayOfYear(cityDate)}")

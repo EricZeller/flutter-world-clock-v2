@@ -63,8 +63,8 @@ import kotlin.math.roundToInt
 class MenuItem(val label: String, @DrawableRes val icon: Int? = null, val onClick: () -> Unit)
 
 /**
- * A button that opens a menu with [items], like Flutter's `PopupMenuButton`. [description] tells what
- * the button is for.
+ * A button that opens a menu with [items], like Flutter's `PopupMenuButton`. Its [description] is for
+ * screen readers and, after a long press, for everyone.
  */
 @Composable
 fun MenuButton(

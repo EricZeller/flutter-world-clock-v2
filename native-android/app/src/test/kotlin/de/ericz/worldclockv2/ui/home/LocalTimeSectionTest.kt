@@ -1,20 +1,38 @@
 package de.ericz.worldclockv2.ui.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.TextLook
+import de.ericz.worldclockv2.testing.assertLooks
 import de.ericz.worldclockv2.testing.offsetsOf
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import java.time.Duration
@@ -23,10 +41,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class LocalTimeSectionTest {
+    private lateinit var colors: ColorScheme
+
     /** The section on a device in Berlin or [deviceZone]. */
     private fun AndroidComposeUiTest<ComponentActivity>.showSection(
         city: City,
@@ -34,7 +55,18 @@ class LocalTimeSectionTest {
         deviceZone: String = "Europe/Berlin",
         preferences: Map<String, Any> = emptyMap(),
     ) = setAppContent(TestApp(this, preferences = preferences)) {
-        LocalTimeSection(city, clock = { Instant.parse(now) }, deviceOffset = offsetsOf(deviceZone))
+        colors = MaterialTheme.colorScheme
+        Box(Modifier.testTag("page").fillMaxSize().background(colors.primaryContainer)) {
+            Box(Modifier.testTag("section")) {
+                LocalTimeSection(city, clock = { Instant.parse(now) }, deviceOffset = offsetsOf(deviceZone))
+            }
+        }
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.assertShowsOnly(time: String) {
+        assertEquals(listOf(listOf(time)), texts())
+        val height = onNodeWithTag("section").getBoundsInRoot().height
+        assertEquals("no divider", onNodeWithText(time).getBoundsInRoot().height, height)
     }
 
     /** The texts of the section from top to bottom, those of a fact together. */
@@ -108,7 +140,7 @@ class LocalTimeSectionTest {
     @Test
     fun `is hidden without the extra info`() = uiTest {
         showSection(City.Berlin, "2026-10-23T12:00:00Z", preferences = mapOf("spMoreInfo" to false))
-        assertEquals(listOf(listOf("Local time: 14:00")), texts())
+        assertShowsOnly("Local time: 14:00")
     }
 
     @Test
@@ -158,7 +190,7 @@ class LocalTimeSectionTest {
             "2026-12-14T12:00:00Z",
             preferences = mapOf("showTimeDiff" to false, "showCalendarWeek" to false),
         )
-        assertEquals(listOf(listOf("Local time: 13:00")), texts())
+        assertShowsOnly("Local time: 13:00")
     }
 
     @Test
@@ -179,6 +211,35 @@ class LocalTimeSectionTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `texts, icon and divider look like in the Flutter app`() = uiTest {
+        showSection(City.Berlin, "2026-10-23T12:00:00Z")
+        val (time, change, week) = listOf("Local time: 14:00", "Clocks change in 2 days: -01:00", "Calendar week")
+        assertLooks(
+            time to TextLook(30f, colors.primary),
+            change to TextLook(14f, colors.onPrimaryContainer, FontWeight.Medium),
+            week to TextLook(16f, colors.onPrimaryContainer),
+            "43" to TextLook(16f, colors.onPrimaryContainer, FontWeight.SemiBold),
+        )
+        val chip = onNodeWithText(change).getBoundsInRoot()
+        assertEquals(12f, (chip.top - onNodeWithText(time).getBoundsInRoot().bottom).value, 0.5f)
+        with(picture("sections/looks-local-time", onNodeWithTag("page"))) {
+            val label = onNodeWithText(change, useUnmergedTree = true).getBoundsInRoot()
+            assertIcon(R.drawable.ic_more_time_rounded, colors.primary, label.squareBefore(18.dp, gap = 8.dp))
+            val facts = onNodeWithText("Time difference").getBoundsInRoot()
+            assertDivider(colors.primary, chip.bottom, facts.top, height = 48.dp, indent = 30.dp)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long announcement wraps and keeps away from the edges`() = uiTest(Screen.Narrow, fontScale = 2f) {
+        showSection(tokyo, "2026-10-23T12:00:00Z")
+        val chip = onNodeWithText("Time difference in 2 days: +08:00").getBoundsInRoot()
+        assertTrue("$chip", chip.left >= 15.9.dp && chip.right <= 304.1.dp && chip.height > 60.dp)
+    }
+
+    @Test
     fun `follows the clock format with its own seconds`() = uiTest {
         showSection(
             City.Berlin,
@@ -186,6 +247,20 @@ class LocalTimeSectionTest {
             preferences = mapOf("use24hr" to false, "showSecondsLocal" to true),
         )
         onNodeWithText("Local time: 05:05:09 PM").assertExists()
+    }
+
+    @Test
+    fun `follows another time zone of the device with the next second`() = uiTest {
+        var deviceZone = "Europe/Berlin"
+        setAppContent(TestApp(this, start = Instant.parse("2026-12-14T12:00:10Z"))) {
+            LocalTimeSection(tokyo, deviceOffset = { offsetsOf(deviceZone)(it) })
+        }
+        assertEquals(listOf("Local time: 13:00", "+08:00"), texts().take(2).map { it.last() })
+
+        deviceZone = "America/New_York"
+        mainClock.advanceTimeBy(1000)
+        waitForIdle()
+        assertEquals(listOf("Local time: 07:00", "+14:00"), texts().take(2).map { it.last() })
     }
 
     /** Working out the next change takes more than a clock, and nothing of it can change within a minute. */
