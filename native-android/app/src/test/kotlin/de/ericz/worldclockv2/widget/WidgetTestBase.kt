@@ -50,8 +50,15 @@ abstract class WidgetTestBase(private val provider: Class<out AppWidgetProvider>
         for (id in ids) shadowOf(manager).bindAppWidgetId(id, ComponentName(context, provider))
     }
 
+    /** Removes the widget with this [id], as Android does: first from its list, then it tells the provider. */
+    protected fun remove(id: Int) {
+        // That it belongs to none cannot be said here.
+        shadowOf(manager).bindAppWidgetId(id, ComponentName(context, "removed"))
+        send(AppWidgetManager.ACTION_APPWIDGET_DELETED) { putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }
+    }
+
     /** Sends [action] as Android does. */
-    protected fun send(action: String, extras: Intent.() -> Unit) =
+    protected fun send(action: String, extras: Intent.() -> Unit = {}) =
         provider.getDeclaredConstructor().newInstance().onReceive(context, Intent(action).apply(extras))
 
     protected fun update(vararg ids: Int) =

@@ -3,6 +3,7 @@ package de.ericz.worldclockv2.widget
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Color
 import de.ericz.worldclockv2.data.Settings
 
 /**
@@ -47,13 +48,29 @@ object WidgetPreferences {
     fun edit(context: Context, change: SharedPreferences.Editor.() -> Unit): Boolean =
         of(context).edit().apply(change).commit()
 
+    // A widget cannot show an error, so whatever is stored has to give a value.
+
+    /** `null` also for a value of another type. */
+    fun SharedPreferences.text(key: String): String? = all[key] as? String
+
+    val SharedPreferences.backgroundColor: Int get() = color(BACKGROUND_COLOR, "#042c4d")
+    val SharedPreferences.primaryColor: Int get() = color(PRIMARY_COLOR, "#ffffff")
+    val SharedPreferences.secondaryColor: Int get() = color(SECONDARY_COLOR, "#0aaea6")
+
+    private fun SharedPreferences.color(key: String, default: String): Int = try {
+        // An empty text is another kind of error.
+        Color.parseColor(text(key)?.ifEmpty { null } ?: default)
+    } catch (_: IllegalArgumentException) {
+        Color.parseColor(default)
+    }
+
     fun SharedPreferences.widgetOpacity(): Float {
         val default = 0.8f
         return when (val value = all[OPACITY]) {
             is Float -> value
             is Long -> value.toFloat()
             is Int -> value.toFloat()
-            is String -> value.toFloatOrNull() ?: default
+            is String -> value.toFloatOrNull()?.takeUnless { it.isNaN() } ?: default
             else -> default
         }.coerceIn(Settings.MIN_WIDGET_OPACITY.toFloat(), 1f)
     }

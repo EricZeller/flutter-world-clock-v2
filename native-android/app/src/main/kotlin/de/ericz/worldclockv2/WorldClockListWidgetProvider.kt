@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.widget.RemoteViews
@@ -16,8 +15,13 @@ import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.util.string
 import de.ericz.worldclockv2.widget.HomeWidgetService
+import de.ericz.worldclockv2.widget.MAX_FONT_SCALE
 import de.ericz.worldclockv2.widget.WidgetIntents
 import de.ericz.worldclockv2.widget.WidgetPreferences
+import de.ericz.worldclockv2.widget.WidgetPreferences.backgroundColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.primaryColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.secondaryColor
+import de.ericz.worldclockv2.widget.WidgetPreferences.text
 import de.ericz.worldclockv2.widget.WidgetPreferences.use24Hour
 import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
 import de.ericz.worldclockv2.widget.clockZone
@@ -42,11 +46,12 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
         val now = Instant.now()
         val zones = TimeZones.of(context.assets)
         val data = WidgetPreferences.of(context)
-        val rows = rows(data.getString("favorites", null)).ifEmpty { storedFavorites(context) }
+        val rows = rows(context)
+        val fontScale = context.resources.configuration.fontScale
         for (appWidgetId in appWidgetIds) {
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             fun views(heightKey: String): RemoteViews {
-                val shown = rows.take(rowsFitting(options.getInt(heightKey)))
+                val shown = rows.take(rowsFitting(options.getInt(heightKey), fontScale))
                 return list(context, data, shown.map { it to zones.clockZone(it.timeZone, now) })
             }
             // The launcher shows the one for its own orientation.
@@ -58,9 +63,25 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
                 )
             )
         }
-        rows.mapNotNull { zones.nextClockChange(it.timeZone, now) }
-            .minOrNull()
-            ?.let { scheduleUpdate(context, appWidgetManager, it) }
+        scheduleNextChange(context, appWidgetManager, rows)
+    }
+
+    /** Has the widgets updated again when the clocks of one of the [rows] change next. */
+    private fun scheduleNextChange(context: Context, appWidgetManager: AppWidgetManager, rows: List<Row>) {
+        val zones = TimeZones.of(context.assets)
+        val next = rows.mapNotNull { zones.nextClockChange(it.timeZone, Instant.now()) }.minOrNull()
+        scheduleUpdate(context, appWidgetManager, next)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        scheduleNextChange(context, AppWidgetManager.getInstance(context), rows(context))
+    }
+
+    /** The last widget was removed. */
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        scheduleUpdate(context, AppWidgetManager.getInstance(context), time = null)
     }
 
     /** A widget that was resized may have room for more or fewer cities. */
@@ -72,6 +93,9 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
     ) {
         onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
     }
+
+    private fun rows(context: Context): List<Row> =
+        rows(WidgetPreferences.of(context).text(WidgetPreferences.FAVORITES)).ifEmpty { storedFavorites(context) }
 
     /**
      * The favorites as HomeWidgetService stores them. Earlier versions gave
@@ -100,8 +124,11 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
     }
 
     // The rows share the height, so without a known one all of them are shown.
-    private fun rowsFitting(height: Int): Int =
-        if (height == 0) MAX_ROWS else (height / ROW_HEIGHT_DP).coerceIn(2, MAX_ROWS)
+    private fun rowsFitting(height: Int, fontScale: Float): Int {
+        if (height == 0) return MAX_ROWS
+        val rowHeight = ROW_HEIGHT_DP * fontScale.coerceIn(0.5f, MAX_FONT_SCALE)
+        return ((height - PADDING_DP) / rowHeight).toInt().coerceIn(2, MAX_ROWS)
+    }
 
     /** The list with [rows], each with the zone for its clocks. */
     private fun list(
@@ -110,11 +137,7 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
         rows: List<Pair<Row, String>>
     ): RemoteViews =
         RemoteViews(context.packageName, R.layout.world_clock_list_widget).apply {
-            setInt(
-                R.id.widget_background_view,
-                "setColorFilter",
-                Color.parseColor(data.getString("bgColor", "#042c4d"))
-            )
+            setInt(R.id.widget_background_view, "setColorFilter", data.backgroundColor)
             setInt(
                 R.id.widget_background_view,
                 "setImageAlpha",
@@ -134,11 +157,10 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
     ): RemoteViews {
         val use24Hour = data.use24Hour()
         val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
-        val primaryColor = Color.parseColor(data.getString("primaryColor", "#FFFFFF"))
-        val secondaryColor = Color.parseColor(data.getString("secondaryColor", "#0aaea6"))
+        val primaryColor = data.primaryColor
         return RemoteViews(context.packageName, R.layout.world_clock_list_widget_row).apply {
             setTextViewText(R.id.widget_row_city, row.name)
-            setTextColor(R.id.widget_row_city, secondaryColor)
+            setTextColor(R.id.widget_row_city, data.secondaryColor)
             setTextColor(R.id.widget_row_day, primaryColor)
             setTextColor(R.id.widget_row_time, primaryColor)
             setCappedTextSize(context, R.id.widget_row_city, 16f)
@@ -157,5 +179,7 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
     private companion object {
         const val MAX_ROWS = HomeWidgetService.MAX_LISTED
         const val ROW_HEIGHT_DP = 34
+        // Above and below the rows, see world_clock_list_widget.xml.
+        const val PADDING_DP = 12
     }
 }
