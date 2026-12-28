@@ -45,8 +45,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isCrunchPngs = false
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
-            vcsInfo.include = false
         }
     }
 
@@ -70,7 +70,14 @@ android {
         includeInBundle = false
     }
 
+    bundle {
+        // Every install from Play has all languages, as with Flutter, so the
+        // app language can be changed offline.
+        language.enableSplit = false
+    }
+
     packaging {
+        jniLibs.keepDebugSymbols += "**/*.so"
         resources.excludes += listOf("META-INF/*.version", "kotlin/**", "DebugProbesKt.bin")
     }
 
