@@ -29,6 +29,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.BackupService
 import de.ericz.worldclockv2.data.BackupServiceTest
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.PrefKeys
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.model.AppBackup
@@ -248,6 +249,30 @@ class BackupTilesTest {
         assertMessage("Import backup", "Could not restore the backup.")
         onNodeWithText("Backup restored").assertDoesNotExist()
         assertEquals(0, restores)
+    }
+
+    @Test
+    fun `the question stays above the pages until everything is stored`() = uiTest {
+        provider.content =
+            backup(Settings(wttrServer = "https://restored.example.org")).toJsonString().encodeToByteArray()
+        val app = showPage()
+        tap("Import backup")
+        answer { choose(file) }
+        val moments = mutableListOf<String>()
+        app.stored.onChange = { keys ->
+            // Storing takes a while, in which the page goes on.
+            mainClock.advanceTimeBy(100)
+            val texts = onAllNodes(hasAnyAncestor(isDialog()) and hasText("server changes", substring = true))
+            for (key in keys) moments += "$key: ${texts.fetchSemanticsNodes().size} question, $restores restores"
+        }
+        onNodeWithText("Restore").performClick()
+        waitForIdle()
+        for (key in listOf(CityRepository.FAVORITES, CityRepository.CUSTOM_CITIES, PrefKeys.WTTR_SERVER)) {
+            val moment = "flutter.$key: 1 question, 0 restores"
+            assertTrue("$moment in $moments", moment in moments)
+        }
+        onNodeWithText("Restore backup?").assertDoesNotExist()
+        assertEquals(1, restores)
     }
 
     @Test

@@ -85,16 +85,10 @@ internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onR
             onNotice(importFailure(e))
             return
         }
-        val isConfirmed = RestoreQuestion(backup).run {
-            question = this
-            try {
-                answer.await()
-            } finally {
-                question = null
-            }
-        }
-        if (!isConfirmed) return
+        val asked = RestoreQuestion(backup)
+        question = asked
         try {
+            if (!asked.answer.await()) return
             backups.restoreBackup(backup)
         } catch (e: CancellationException) {
             throw e
@@ -102,6 +96,9 @@ internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onR
             Log.w(TAG, "Could not restore the backup", e)
             onNotice(Notice(R.string.backup_import, R.string.backup_restore_failed))
             return
+        } finally {
+            // Not before: a city chosen while the backup is stored would bring the old list back.
+            question = null
         }
         onRestored()
     }
@@ -139,9 +136,10 @@ private fun RestoreDialog(backup: AppBackup, onAnswer: (Boolean) -> Unit) {
     val server = backup.settings.wttrServer
     val contents =
         stringResource(R.string.backup_import_confirm_body, backup.favorites.size, backup.customCities.size)
-    // It gets the names of all cities, so it never changes unnoticed.
+    val currentServer = currentSettings().wttrServer
+    // It gets the names of all cities, so it never changes unnoticed. Still said once it is stored.
     val newServer =
-        if (server == currentSettings().wttrServer) null
+        if (remember(backup) { server == currentServer }) null
         else stringResource(R.string.backup_import_server, server)
     val title = stringResource(R.string.backup_import_confirm_title)
     AppDialog(
