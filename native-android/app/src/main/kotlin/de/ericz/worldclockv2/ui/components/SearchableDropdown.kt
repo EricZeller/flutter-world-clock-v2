@@ -54,6 +54,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -171,8 +175,15 @@ private fun Arrow(isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) = Icon
     )
 }
 
-/** The up and down keys are for the menu even if it is closed, so that they do not leave the field. */
+/**
+ * The up and down keys are for the menu even if it is closed, so that they do not leave the field. With
+ * shift or alt the field selects text or moves the caret, but it has no command for them with ctrl.
+ */
 private fun SearchableDropdownState.onKey(event: KeyEvent, isInField: Boolean): Boolean {
+    if (event.key == Key.DirectionDown || event.key == Key.DirectionUp) {
+        if (event.isCtrlPressed || event.isMetaPressed) return true
+        if (event.isShiftPressed || event.isAltPressed) return !isInField
+    }
     val action: () -> Unit = when (event.key) {
         Key.DirectionDown -> ({ move(1) })
         Key.DirectionUp -> ({ move(-1) })
