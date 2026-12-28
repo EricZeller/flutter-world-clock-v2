@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -10,17 +9,17 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +29,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,19 +37,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.ui.pageInsets
+import de.ericz.worldclockv2.ui.theme.easeInCirc
+import de.ericz.worldclockv2.ui.theme.easeInOutQuart
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -82,13 +79,6 @@ class SnackBars internal constructor(private val scope: CoroutineScope) {
 
     /** The share of the time that the shown message takes to come, 1 once it is there; it leaves backwards. */
     internal val arrival: Float get() = progress.value
-    internal var fullHeight by mutableIntStateOf(0)
-
-    /**
-     * How much of the message is seen, in pixels from the bottom of the page; it covers the bottom inset
-     * of the page as well. Buttons that read it for their place move along.
-     */
-    val height: Int get() = (fullHeight * FastOutSlowInEasing.transform(progress.value)).roundToInt()
 
     fun show(text: String, actionLabel: String? = null, onAction: () -> Unit = {}): SnackBar {
         val bar = SnackBar(text, actionLabel, onAction)
@@ -154,28 +144,36 @@ fun rememberSnackBars(): SnackBars {
 }
 
 /**
- * Flutter's `SnackBar` with fixed behavior for the messages in [snackBars]: over the whole width and
- * down to the edge of the screen, with its content above the bottom inset of the page.
+ * Flutter's `SnackBar` with floating behavior for the messages in [snackBars]: a card above the bottom
+ * inset of the page. It appears from its lower edge up, and fades where it is when it leaves.
  */
 @Composable
 fun SnackBarHost(snackBars: SnackBars, modifier: Modifier = Modifier) {
     val bar = snackBars.current ?: return
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clipToBounds()
-            .layout { measurable, constraints ->
-                val content = measurable.measure(constraints)
-                snackBars.fullHeight = content.height
-                layout(content.width, snackBars.height) { content.place(0, 0) }
-            }
-            .semantics {
-                liveRegion = LiveRegionMode.Polite
-                dismiss { snackBars.remove(bar); true }
-            },
-    ) {
-        key(bar) {
-            SnackBarContent(bar, Modifier.swipedAway(snackBars::fullHeight) { snackBars.remove(bar) }) {
+    key(bar) {
+        val seen = remember { Seen() }
+        val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+        Box(
+            modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(pageInsets().only(sides))
+                .clipToBounds()
+                .layout { measurable, constraints ->
+                    val card = measurable.measure(constraints)
+                    seen.height = card.height
+                    if (snackBars.arrival == 1f) seen.isAll = true
+                    val share = if (seen.isAll) 1f else snackBarShare(snackBars.arrival)
+                    val height = (card.height * share).roundToInt()
+                    layout(card.width, height) { card.place(0, height - card.height) }
+                }
+                .graphicsLayer { alpha = snackBarOpacity(snackBars.arrival) }
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    dismiss { snackBars.remove(bar); true }
+                }
+                .swipedAway(seen::height) { snackBars.remove(bar) },
+        ) {
+            SnackBarCard(bar) {
                 bar.onAction()
                 snackBars.close(bar)
             }
@@ -183,62 +181,65 @@ fun SnackBarHost(snackBars: SnackBars, modifier: Modifier = Modifier) {
     }
 }
 
+/** What is known about a message from its layout. */
+private class Seen {
+    var height = 0
+
+    /** It was there once. One that is replaced before that shrinks again the way it grew. */
+    var isAll = false
+}
+
+/** How much of the height of a message is shown on its way in, after this share of the time. */
+internal fun snackBarShare(arrival: Float): Float = easeInOutQuart.transform(arrival)
+
+/** On the way in and, with the time running backwards, on the way out. */
+internal fun snackBarOpacity(arrival: Float): Float =
+    easeInCirc.transform(((arrival - 0.4f) / 0.2f).coerceIn(0f, 1f))
+
+/**
+ * The button stays beside the text. Flutter gives one that takes more than half of the width a line of its
+ * own, which none in the app does.
+ */
 @Composable
-private fun SnackBarContent(bar: SnackBar, modifier: Modifier, onAction: () -> Unit) {
+private fun SnackBarCard(bar: SnackBar, onAction: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(4.dp)
     val label = bar.actionLabel
-    val width = LocalWindowInfo.current.containerDpSize.width - 30.dp
-    val isActionBelow = label != null && isLongLabel(label, width)
-    Column(
-        modifier
-            .background(colors.inverseSurface)
-            .windowInsetsPadding(pageInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(start = 24.dp, end = if (label == null) 24.dp else 0.dp),
+    Row(
+        Modifier
+            .padding(start = 15.dp, top = 5.dp, end = 15.dp, bottom = 10.dp)
+            .fillMaxWidth()
+            .flutterShadow(6.dp, shape)
+            .background(colors.inverseSurface, shape)
+            .padding(start = 16.dp, end = if (label == null) 16.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = bar.text,
-                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-                color = colors.inverseOnSurface,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (label != null && !isActionBelow) SnackBarAction(label, onAction)
-            if (isActionBelow) Spacer(Modifier.width(width * 0.4f))
-        }
-        if (label != null && isActionBelow) {
-            SnackBarAction(label, onAction, Modifier.align(Alignment.End).padding(bottom = 14.dp))
+        Text(
+            text = bar.text,
+            modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+            color = colors.inverseOnSurface,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (label != null) {
+            var isUsed by remember { mutableStateOf(false) }
+            TextButton(
+                onClick = {
+                    if (!isUsed) {
+                        isUsed = true
+                        onAction()
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 8.dp).defaultMinSize(minWidth = 64.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) { Text(label) }
         }
     }
 }
 
-/** Whether a button with this [label] takes more than a quarter of the [width]. */
-@Composable
-private fun isLongLabel(label: String, width: Dp): Boolean {
-    // Flutter measures it without the font size of the system.
-    val density = Density(LocalDensity.current.density)
-    val text = rememberTextMeasurer().measure(label, MaterialTheme.typography.labelLarge, density = density)
-    return with(density) { text.size.width.toDp() + 12.dp } > width * 0.25f
-}
-
-@Composable
-private fun SnackBarAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var isUsed by remember { mutableStateOf(false) }
-    TextButton(
-        onClick = {
-            if (!isUsed) {
-                isUsed = true
-                onClick()
-            }
-        },
-        modifier = modifier.padding(horizontal = 12.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary),
-        contentPadding = PaddingValues(horizontal = 24.dp),
-    ) { Text(label) }
-}
-
 /** Follows the finger down and calls [onSwipedAway] once let go far enough, like Flutter's `Dismissible`. */
 @Composable
-internal fun Modifier.swipedAway(height: () -> Int, onSwipedAway: () -> Unit): Modifier {
+private fun Modifier.swipedAway(height: () -> Int, onSwipedAway: () -> Unit): Modifier {
     var offset by remember { mutableFloatStateOf(0f) }
     val fling = with(LocalDensity.current) { 700.dp.toPx() }
     return draggable(

@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.ui.about
 
 import android.content.Intent
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
@@ -76,8 +75,8 @@ class AboutPageTest {
         setAppContent(app) {
             view = LocalView.current
             colors = MaterialTheme.colorScheme
-            barColor = colors.secondaryContainer.toArgb()
-            tintedBarColor = colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.secondaryContainer).toArgb()
+            barColor = colors.primaryContainer.toArgb()
+            tintedBarColor = colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.primaryContainer).toArgb()
             Box(Modifier.testTag("page")) { AboutPage(onBack = { backs++ }) }
         }
         waitForIdle()
@@ -109,7 +108,7 @@ class AboutPageTest {
         showPage()
         onNodeWithText("Current version: v${BuildConfig.VERSION_NAME}").assertExists()
         assertFalse(BuildConfig.VERSION_NAME.contains('+'))
-        onNodeWithText("World Clock is an Android app", substring = true).assertExists()
+        onNodeWithText("World Clock shows the time and weather of your cities.", substring = true).assertExists()
     }
 
     @Test
@@ -150,7 +149,7 @@ class AboutPageTest {
         val body = TextLook(18f, color)
         fun text(@StringRes id: Int) = checkNotNull(activity).getString(id)
         assertLooks(
-            "About this app" to TextLook(24f, color, FontWeight.Bold),
+            "About" to TextLook(24f, colors.onPrimaryContainer, font = AppFont.Pacifico),
             "World Clock v2" to heading,
             "Current version: v${BuildConfig.VERSION_NAME}" to TextLook(20f, color),
             text(R.string.about_description) to body,
@@ -175,10 +174,10 @@ class AboutPageTest {
     @Test
     fun `the button in the app bar leads back`() = uiTest {
         showPage()
-        onNodeWithContentDescription("OK").performClick()
+        onNodeWithContentDescription("Back").performClick()
         waitForIdle()
         assertEquals(1, backs)
-        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
+        assertEquals("cannot be felt", -1, shadowOf(view).lastHapticFeedbackPerformed())
     }
 
     @Test
@@ -208,8 +207,9 @@ class AboutPageTest {
                 showPage(reference.statusBar)
                 screenshot("sections/about-$name", onNodeWithTag("page"))
                 val actual = elements()
-                // The button is that of every app bar, see AppBarTest, and the version is another one.
-                val (above, below) = reference.elements("about").filter { it.label != "OK" && "1.14.1" !in it.label }
+                // For the title and the button see AppBarTest; the version is another one.
+                val (above, below) = reference.elements("about")
+                    .filter { it.label !in appBar && "1.14.1" !in it.label }
                     .partition { it.label in aboveDescription }
                 val moved = below.firstOrNull()?.let { first ->
                     actual.first { it.label == first.label }.top - first.top
@@ -221,13 +221,8 @@ class AboutPageTest {
         }
     }
 
-    private val aboveDescription = setOf(
-        "About this app",
-        "Über diese App",
-        "À propos de cette application",
-        "World Clock v2",
-        "Horloge Mondiale v2",
-    )
+    private val appBar = setOf("OK", "About this app", "Über diese App", "À propos de cette application")
+    private val aboveDescription = setOf("World Clock v2", "Horloge Mondiale v2")
 
     private val AndroidComposeUiTest<ComponentActivity>.windowHeight: Int
         get() = checkNotNull(activity).window.decorView.height

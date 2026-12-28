@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -94,7 +95,7 @@ class HomeLooksTest : HomePageTesting() {
         showPage(TestApp(this, preferences = favorites(City.Berlin, tokyo)))
         fun iconOf(label: String) =
             onNode(hasContentDescription(label), useUnmergedTree = true).getBoundsInRoot()
-        assertLooks("World Clock v2" to TextLook(22f, colors.onPrimaryContainer))
+        assertLooks("Clocks" to TextLook(24f, colors.onPrimaryContainer, font = AppFont.Pacifico))
         with(picture("home/looks-bar", onRoot())) {
             assertColor(colors.primaryContainer, 2.dp, 2.dp)
             assertColor(colors.primaryContainer, 2.dp, 400.dp)
@@ -113,13 +114,17 @@ class HomeLooksTest : HomePageTesting() {
         tap("Show menu")
         val icons = mapOf(
             "About" to R.drawable.ic_info,
-            "Source Code" to R.drawable.ic_code,
+            "Source code" to R.drawable.ic_code,
             "Report a bug" to R.drawable.ic_bug_report,
         )
         with(picture("home/looks-menu", onNode(isPopup()))) {
             for ((label, icon) in icons) {
-                val bounds = onNode(hasContentDescription(label), useUnmergedTree = true).getBoundsInRoot()
-                assertIcon(icon, colors.onSurfaceVariant, bounds)
+                // It has no name of its own, so the entry is read once.
+                onNodeWithText(label).assertContentDescriptionEquals()
+                val entry = onNodeWithText(label).getBoundsInRoot()
+                val middle = (entry.top + entry.bottom) / 2
+                val place = DpRect(entry.left + 12.dp, middle - 12.dp, entry.left + 36.dp, middle + 12.dp)
+                assertIcon(icon, colors.onSurfaceVariant, place)
             }
         }
     }

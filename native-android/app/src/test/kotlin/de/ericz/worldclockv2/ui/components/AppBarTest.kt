@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -46,6 +47,11 @@ import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalPageInsets
+import de.ericz.worldclockv2.ui.designReference
+import de.ericz.worldclockv2.ui.map.objects
+import de.ericz.worldclockv2.ui.number
+import de.ericz.worldclockv2.ui.text
+import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -67,7 +73,7 @@ class AppBarTest {
     private fun UiTest.show(
         edges: WindowInsetsCompat = phoneEdges,
         hasRail: Boolean = false,
-        bar: @Composable () -> Unit = { PageAppBar(page, isScrolledUnder = isScrolledUnder) { clicks++ } },
+        bar: @Composable () -> Unit = { AppBarOf(page, isScrolledUnder = isScrolledUnder) { clicks++ } },
     ) = setContent {
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) {
             view = LocalView.current
@@ -99,101 +105,86 @@ class AppBarTest {
     fun `titles and icons are where they are in the Flutter app`() = uiTest {
         show()
         onNodeWithContentDescription("Show all cities").assertBounds(11, 139, 137, 265)
-        title().assertTextEquals("World Clock v2").assertBounds(350, 165, 730, 238)
+        title().assertTextEquals("Clocks").assertBounds(453, 162, 627, 241)
         onNodeWithContentDescription("Show menu").assertBounds(954, 139, 1080, 265)
         picture("app_bar_home")
 
+        show(BarPage.Map)
+        title().assertTextEquals("Map").assertBounds(472, 162, 608, 241)
+        onNodeWithContentDescription("Reset map view").assertBounds(828, 139, 954, 265)
+        onNodeWithContentDescription("Add custom city").assertBounds(954, 139, 1080, 265)
+
         show(BarPage.Cities)
-        title().assertTextEquals("Manage cities").assertBounds(355, 162, 725, 241)
-        onNodeWithContentDescription("Sort the list").assertBounds(954, 139, 1080, 265)
+        title().assertTextEquals("Cities").assertBounds(466, 162, 614, 241)
+        onNodeWithContentDescription("Sort by").assertBounds(828, 139, 954, 265)
+        onNodeWithContentDescription("Add custom city").assertBounds(954, 139, 1080, 265)
         picture("app_bar_cities")
 
         show(BarPage.Settings)
         title().assertTextEquals("Settings").assertBounds(434, 162, 646, 241)
 
         show(BarPage.About)
-        onNodeWithContentDescription("OK").assertBounds(11, 139, 137, 265)
-        title().assertTextEquals("About this app").assertBounds(321, 162, 759, 241)
-        picture("app_bar_about")
+        onNodeWithContentDescription("Back").assertBounds(11, 139, 137, 265)
+        title().assertTextEquals("About").assertBounds(459, 162, 621, 241)
 
         show(BarPage.WidgetSettings)
         onNodeWithContentDescription("Back").assertBounds(11, 139, 137, 265)
-        title().assertTextEquals("Widget Settings").assertBounds(336, 165, 744, 238)
+        title().assertTextEquals("Widget settings").assertBounds(331, 162, 749, 241)
+        picture("app_bar_widget_settings")
     }
 
     @Test
-    fun `titles and icons are where they are in the Flutter app on a narrow phone`() = uiTest(Screen.Narrow) {
+    fun `large texts grow by a third and give way to the icons`() = uiTest(Screen.Narrow, fontScale = 2f) {
         show(narrowEdges)
         onNodeWithContentDescription("Show all cities").assertBounds(11, 101, 137, 227)
-        title().assertBounds(230, 127, 610, 200)
+        title().assertBounds(304, 110, 536, 217)
         onNodeWithContentDescription("Show menu").assertBounds(714, 101, 840, 227)
-
+        show(BarPage.Map)
+        title().assertBounds(329, 110, 511, 217)
         show(BarPage.Cities)
-        title().assertBounds(235, 124, 605, 203)
+        title().assertBounds(320, 110, 520, 217)
         show(BarPage.Settings)
-        title().assertBounds(314, 124, 526, 203)
+        title().assertBounds(278, 110, 562, 217)
         show(BarPage.About)
-        title().assertBounds(201, 124, 639, 203)
-        show(BarPage.WidgetSettings)
-        title().assertBounds(216, 127, 624, 200)
+        title().assertBounds(311, 110, 529, 217)
     }
 
     @Test
-    fun `titles and icons are where they are in the Flutter app on a tablet`() = uiTest(Screen.Tablet) {
-        show(tabletEdges, hasRail = true)
-        title().assertBounds(1216, 113, 1506, 169)
-        onNodeWithContentDescription("Show menu").assertBounds(2464, 93, 2560, 189)
-
-        show(BarPage.Cities)
-        title().assertBounds(1220, 111, 1502, 171)
-        onNodeWithContentDescription("Sort the list").assertBounds(2464, 93, 2560, 189)
-        show(BarPage.Settings)
-        title().assertBounds(1280, 111, 1442, 171)
-        show(BarPage.About)
-        onNodeWithContentDescription("OK").assertBounds(8, 93, 104, 189)
-        title().assertBounds(1113, 111, 1447, 171)
-        show(BarPage.WidgetSettings)
-        title().assertBounds(1125, 113, 1435, 169)
-    }
-
-    @Test
-    fun `large texts grow by a third and give way to the icons`() = uiTest(language = "de", fontScale = 2f) {
-        show()
-        title().assertBounds(286, 153, 794, 250)
-        onNodeWithContentDescription("Menü anzeigen").assertBounds(954, 139, 1080, 265)
-        show(BarPage.Cities)
-        title().assertBounds(235, 148, 845, 255)
-        picture("app_bar_cities_font2")
-        show(BarPage.Settings)
-        title().assertBounds(303, 148, 777, 255)
-        show(BarPage.About)
-        title().assertBounds(232, 148, 848, 255)
-        show(BarPage.WidgetSettings)
-        // In the middle it would touch the icon.
-        title().assertBounds(189, 153, 926, 250)
-        picture("app_bar_widget_settings_font2")
-    }
-
-    @Test
-    fun `a title that is too long ends before the icons`() = uiTest(Screen.Narrow) {
-        page = BarPage.WidgetSettings
-        show(screenEdges()) {
-            AppBar(
-                title = { AppBarTitle("The longest title that anybody could think of") },
-                navigationIcon = { AppIconButton(R.drawable.ic_arrow_back, "Back", {}) },
-                actions = { repeat(2) { AppIconButton(R.drawable.ic_sort, "Sort $it", {}) } },
-            )
+    fun `titles in all languages are where they are in the Flutter app`() {
+        val cases = designReference("calmer_design").getValue("titles").objects
+        for ((device, titles) in cases.groupBy { it.text("screen") to it.number("scale") }) {
+            val (screen, scale) = device
+            var case by mutableStateOf(titles.first())
+            layoutTest(Screen.valueOf(screen), fontScale = scale) {
+                show(screenEdges()) {
+                    PageAppBar(
+                        title = case.text("title"),
+                        navigationIcon = { if (case.number("leading") > 0) BackButton {} },
+                        actions = {
+                            repeat(case.number("actions").toInt()) {
+                                AppIconButton(R.drawable.ic_sort, "Sort $it", {})
+                            }
+                        },
+                    )
+                }
+                val differences = LayoutDifferences(this)
+                for (next in titles) {
+                    case = next
+                    waitForIdle()
+                    val title = case.text("title")
+                    title().assertTextEquals(title)
+                    differences.check("$title on $screen x$scale", title(), case.getValue("bounds"))
+                }
+                differences.assertNone()
+            }
         }
-        title().assertBounds(left = 189, top = 37, right = 840 - 252 - 42, bottom = 110)
-        onNodeWithContentDescription("Sort 0").assertBounds(588, 11, 714, 137)
-        picture("app_bar_long")
     }
 
     @Test
     fun `a title beside many icons moves away from them`() = uiTest(Screen.Narrow) {
         show(screenEdges()) {
-            AppBar(
-                title = { AppBarTitle("Settings") },
+            PageAppBar(
+                title = "Settings",
                 actions = { repeat(3) { AppIconButton(R.drawable.ic_sort, "Sort $it", {}) } },
             )
         }
@@ -202,14 +193,12 @@ class AppBarTest {
 
     @Test
     fun `scrolling content below the bar tints it at once`() = uiTest {
-        page = BarPage.About
         show()
         mainClock.autoAdvance = false
-        assertColors("ffcce8e2", "ffbcded8", "app_bar_about_scrolled")
-        runOnIdle { page = BarPage.Settings }
-        assertColors("ff9ef2e4", "ff92e7da", "app_bar_settings_scrolled")
-        runOnIdle { page = BarPage.WidgetSettings }
-        assertColors("fff4fbf8", "ffd7e5e2", "app_bar_widget_settings_scrolled")
+        for (next in listOf(BarPage.Settings, BarPage.About)) {
+            runOnIdle { page = next }
+            assertColors("ff9ef2e4", "ff92e7da", "app_bar_${next.name}_scrolled")
+        }
     }
 
     private fun UiTest.assertColors(atRest: String, scrolled: String, name: String) {
@@ -227,35 +216,29 @@ class AppBarTest {
     }
 
     @Test
-    fun `icons and title have the colors of the Flutter app`() = uiTest {
-        val colors = mutableMapOf<String, Color>()
-        var foreground by mutableStateOf(Color.Unspecified)
+    fun `icons and title have the color for the background`() = uiTest {
+        val found = mutableSetOf<Color>()
+        lateinit var colors: ColorScheme
         show {
-            AppBar(
-                title = { colors["title"] = LocalContentColor.current },
-                contentColor = foreground,
-                navigationIcon = { colors["navigation"] = LocalContentColor.current },
-                actions = { colors["actions"] = LocalContentColor.current },
+            colors = MaterialTheme.colorScheme
+            PageAppBar(
+                title = "Settings",
+                navigationIcon = { found += LocalContentColor.current },
+                actions = { found += LocalContentColor.current },
             )
-            colors["onSurface"] = MaterialTheme.colorScheme.onSurface
-            colors["onSurfaceVariant"] = MaterialTheme.colorScheme.onSurfaceVariant
         }
-        waitForIdle()
-        assertEquals(colors["onSurface"], colors["title"])
-        assertEquals(colors["onSurface"], colors["navigation"])
-        assertEquals(colors["onSurfaceVariant"], colors["actions"])
-
-        foreground = Color.Red
-        waitForIdle()
-        assertEquals(List(3) { Color.Red }, listOf("title", "navigation", "actions").map(colors::get))
+        val title = onNodeWithText("Settings", useUnmergedTree = true).fetchSemanticsNode()
+        val style = title.textLayout().layoutInput.style
+        assertEquals(setOf(colors.onPrimaryContainer), found + style.color)
+        assertEquals(AppFont.Pacifico.family, style.fontFamily)
     }
 
     @Test
     fun `the bar keeps clear of a cutout and has room below the title`() = uiTest(Screen.Landscape) {
         show(screenEdges(statusBar = 63, cutout = 128)) {
-            AppBar(
-                title = { AppBarTitle("Settings") },
-                navigationIcon = { AppIconButton(R.drawable.ic_arrow_back, "Back", {}) },
+            PageAppBar(
+                title = "Settings",
+                navigationIcon = { BackButton {} },
                 bottom = { Spacer(Modifier.testTag("bottom").fillMaxWidth().height(4.dp)) },
             )
         }
@@ -269,7 +252,7 @@ class AppBarTest {
     fun `the bar goes by what its page has to keep clear of`() = uiTest {
         show {
             CompositionLocalProvider(LocalPageInsets provides WindowInsets(top = 50, bottom = 300)) {
-                PageAppBar(BarPage.Home)
+                AppBarOf(BarPage.Home)
             }
         }
         onNodeWithContentDescription("Show menu").assertBounds(954, 61, 1080, 187)
@@ -292,11 +275,18 @@ class AppBarTest {
 
     @Test
     fun `an icon button without a tooltip only has its label`() = uiTest {
+        show { AppIconButton(R.drawable.ic_sort, "Sort", { clicks++ }, tooltip = null) }
+        onNodeWithContentDescription("Sort").performTouchInput { longClick() }
+        onNodeWithText("Sort").assertDoesNotExist()
+        assertEquals("however long the press is", 1, clicks)
+    }
+
+    @Test
+    fun `the back button has the name that Flutter gives it`() = uiTest(language = "de") {
         page = BarPage.About
         show()
-        onNodeWithContentDescription("OK").performTouchInput { longClick() }
-        onNodeWithText("OK").assertDoesNotExist()
-        assertEquals("however long the press is", 1, clicks)
+        onNodeWithContentDescription("Zurück").performClick()
+        assertEquals(1, clicks)
     }
 
     @Test

@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,11 +28,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -98,6 +105,42 @@ class TextFieldsTest {
     private fun AndroidComposeUiTest<ComponentActivity>.part(text: String) =
         onNodeWithText(text, useUnmergedTree = true)
 
+    /** Where a picture of the Flutter app has it, in pixels. */
+    @Test
+    fun `the number of results is at the end of the line and read as the state of the field`() = uiTest {
+        var results by mutableIntStateOf(11)
+        setContent {
+            WorldClockTheme(Settings()) { Box(Modifier.testTag("field")) { SearchField(state, results) } }
+        }
+        input().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        onAllNodesWithContentDescription("Search", substring = true).assertCountEquals(0)
+
+        input().performTextInput("york")
+        input().assert(hasStateDescription("11 results"))
+        val picture = screenshot("dialogs/field_results", onNodeWithTag("field"))
+        val dark = (picture.width / 2 until picture.width - 30).filter { x ->
+            (60 until 120).any { y -> Color(picture.getPixel(x, y)).luminance() < 0.4f }
+        }
+        // The text ends 16 dp before the field does.
+        assertEquals(849f, dark.first().toFloat(), 8f)
+        assertEquals(1017f, dark.last().toFloat(), 8f)
+
+        results = 1
+        input().assert(hasStateDescription("1 result"))
+        results = 0
+        input().assert(hasStateDescription("0 results"))
+    }
+
+    @Test
+    fun `no results are more than one in every language`() {
+        val texts = mapOf("fr" to "0 résultats", "pt" to "0 resultados", "de" to "0 Treffer")
+        state.setTextAndPlaceCursorAtEnd("nowhere")
+        for ((language, text) in texts) uiTest(language = language) {
+            setContent { WorldClockTheme(Settings()) { SearchField(state, results = 0) } }
+            input().assert(hasStateDescription(text))
+        }
+    }
+
     @Test
     fun `the label moves from the place of the text onto the outline`() = uiTest {
         showField(395.4.dp) { modifier ->
@@ -105,12 +148,12 @@ class TextFieldsTest {
                 state,
                 modifier,
                 label = "Search city",
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), "Search for city") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), "Search city or country") },
             )
         }
         assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
         assertAt(part("Search city"), left = 52.dp, top = 20.dp, bottom = 36.dp)
-        assertAt(onNodeWithContentDescription("Search for city"), 0.dp, 4.dp, 48.dp, 52.dp)
+        assertAt(onNodeWithContentDescription("Search city or country"), 0.dp, 4.dp, 48.dp, 52.dp)
         screenshot("dialogs/field_search")
 
         input().performClick()

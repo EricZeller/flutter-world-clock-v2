@@ -78,7 +78,7 @@ class HomeMenuTest {
     @Test
     fun `opens the source code`() = uiTest {
         openMenu()
-        choose("Source Code")
+        choose("Source code")
         assertOpened("https://github.com/EricZeller/flutter-world-clock-v2")
     }
 
@@ -93,7 +93,7 @@ class HomeMenuTest {
     fun `tells which link no app can open`() = uiTest {
         openMenu()
         shadowOf(activity!!.application).checkActivities(true)
-        choose("Source Code")
+        choose("Source code")
         assertEquals(listOf("https://github.com/EricZeller/flutter-world-clock-v2"), failedLinks)
     }
 

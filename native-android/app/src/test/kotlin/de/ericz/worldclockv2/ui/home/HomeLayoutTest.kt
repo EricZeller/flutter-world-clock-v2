@@ -162,7 +162,7 @@ class HomeLayoutTest {
     @Test
     fun `phone`() = page("en-light", second = 6, top = 128, bottom = 262) {
         assertAt(hasContentDescription("Show all cities") and hasClickAction(), 11, 139, 137, 265, false)
-        assertAt(hasText("World Clock v2"), 350, 165, 730, 238)
+        assertAt(hasText("Clocks"), 453, 162, 627, 241)
         assertAt(hasText("Berlin"), 343, 380, 737, 587)
         assertAt(hasText("Germany, UTC+01:00"), 265, 666, 815, 734)
         assertAt(hasText("07:33:06"), 107, 742, 973, 1042)
@@ -194,7 +194,7 @@ class HomeLayoutTest {
     @Test
     fun `phone with the font twice as big`() =
         page("de-font2", second = 7, top = 128, bottom = 276, language = "de", fontScale = 2f) {
-            assertAt(hasText("World Clock v2"), 286, 153, 794, 250)
+            assertAt(hasText("Uhren"), 425, 148, 655, 255)
             assertAt(hasText("Berlin"), 325, 380, 755, 606)
             assertAt(hasText("Deutschland, UTC+01:00"), 43, 685, 1037, 797)
             assertAt(hasText("07:33:07"), 105, 800, 975, 1110)
@@ -231,7 +231,7 @@ class HomeLayoutTest {
     @Test
     fun `narrow phone, where the clock shrinks`() =
         page("en-320", second = 7, top = 90, bottom = 262, Screen.Narrow) {
-            assertAt(hasText("World Clock v2"), 230, 127, 610, 200)
+            assertAt(hasText("Clocks"), 333, 124, 507, 203)
             assertAt(hasText("Berlin"), 223, 342, 617, 549)
             assertAt(hasText("Germany, UTC+01:00"), 145, 628, 695, 696)
             assertAt(hasText("07:33:07"), 0, 705, 840, 1002)
@@ -249,7 +249,7 @@ class HomeLayoutTest {
     @Test
     fun `phone in landscape, dark and German`() =
         page("de-land-dark", 8, top = 63, bottom = 63, Screen.Landscape, "de", isDark = true, start = 97.dp) {
-            assertAt(hasText("World Clock v2"), 1138, 100, 1517, 173)
+            assertAt(hasText("Uhren"), 1242, 97, 1413, 176)
             assertAt(hasContentDescription("Menü anzeigen") and hasClickAction(), 2274, 74, 2400, 200, false)
             // Flutter counts the space around the row to it.
             assertAt(hasText("Berlin") and isSelectable(), 255 + 21, 231 + 5, 1147 - 21, 423 - 5, false)
@@ -264,7 +264,7 @@ class HomeLayoutTest {
     @Test
     fun `tablet`() = page("en-tablet", second = 6, top = 85, bottom = 121, Screen.Tablet, start = 81.dp) {
         fun row(city: String) = hasText(city) and isSelectable()
-        assertAt(hasText("World Clock v2"), 1216, 113, 1506, 169)
+        assertAt(hasText("Clocks"), 1295, 111, 1427, 171)
         assertAt(row("Berlin"), 162 + 16, 213 + 4, 842 - 16, 359 - 4, useUnmergedTree = false)
         assertAt(row("Mama"), 162 + 16, 359 + 4, 842 - 16, 545 - 4, useUnmergedTree = false)
         assertAt(row("Bergdorf"), 162 + 16, 983 + 4, 842 - 16, 1129 - 4, useUnmergedTree = false)
@@ -275,7 +275,7 @@ class HomeLayoutTest {
     fun `tablet, dark and German`() = page(
         "de-tablet-dark", 13, top = 85, bottom = 121, Screen.Tablet, "de", isDark = true, start = 97.dp, index = 1,
     ) {
-        assertAt(hasText("World Clock v2"), 1233, 113, 1522, 169)
+        assertAt(hasText("Uhren"), 1312, 111, 1443, 171)
         assertAt(
             hasText("Mama") and isSelectable(), 194 + 16, 359 + 4, 874 - 16, 505 - 4, useUnmergedTree = false,
         )

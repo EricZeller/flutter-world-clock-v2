@@ -48,6 +48,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.red
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.Screen
@@ -57,6 +58,8 @@ import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.designReference
 import de.ericz.worldclockv2.ui.map.objects
 import de.ericz.worldclockv2.ui.number
+import de.ericz.worldclockv2.ui.shell.appTabs
+import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import de.ericz.worldclockv2.ui.theme.mix
 import kotlin.math.abs
@@ -131,7 +134,7 @@ class LensTabBarTest {
                         chosen += it
                         if (!isRefused) selected = it
                     },
-                    items = fourTabs(names),
+                    items = appTabs().zip(names) { tab, name -> tab.copy(label = name) },
                     lens = lens,
                 )
             }
@@ -406,5 +409,58 @@ class LensTabBarTest {
         val center = (tab(1).left + 95 * density.density).toInt()
         assertEquals("no shadow at rest", surface, atRest.getPixel(center, below))
         assertNotEquals("a shadow once lifted", surface, lifted.getPixel(center, below))
+    }
+
+    /** The numbers are from a picture of the Flutter app, in pixels from the first tab. */
+    @Test
+    fun `shapes, border and shadow are those of the Flutter app`() = uiTest {
+        show()
+        val picture = picture("lens_shapes")
+        val tab = tab(0)
+        val (top, bottom) = listOf(tab.top.toInt(), tab.bottom.toInt())
+        fun firstX(y: Int, isPart: (String) -> Boolean) =
+            (0 until picture.width).first { isPart(picture.getPixel(it, y).toHexString()) }.toFloat()
+
+        // The page is green, the bar and its border are nearly grey.
+        fun isGrey(color: String): Boolean {
+            val channels = color.drop(2).chunked(2).map { it.hexToInt() }
+            return channels.max() - channels.min() < 16
+        }
+        for ((row, x) in listOf(-12 to 111, -6 to 97, 0 to 87, 20 to 68, 40 to 57, 68 to 52)) {
+            assertEquals("the round end of the bar, row $row", x.toFloat(), firstX(top + row, ::isGrey), 2f)
+        }
+        for ((row, x) in listOf(4 to 122, 8 to 110, 16 to 92, 28 to 85, 44 to 75, 63 to 71)) {
+            val start = firstX(top + row) { colorDifference(it, "ffcce8e2") <= 6 }
+            assertEquals("the round corner of the lens, row $row", x.toFloat(), start, 3f)
+        }
+        val downwards = mapOf(
+            8 to "ffe3eae7", 14 to "ffd1d9d7",
+            17 to "ff95e5d7", 20 to "ff96e6d9", 23 to "ff98e8db", 26 to "ff99ebdd",
+            29 to "ff9beddf", 32 to "ff9cefe1", 35 to "ff9df0e3", 38 to "ff9ef1e3",
+        )
+        for ((row, color) in downwards) {
+            val actual = picture.getPixel(560, bottom + row).toHexString()
+            assertTrue("bar, border and shadow, row $row: $actual", colorDifference(actual, color) <= 2)
+        }
+        val icon = (tab.left.toInt() until tab.right.toInt()).filter { picture.getPixel(it, top + 45).red < 0x90 }
+        assertEquals("the left of the clock", 162f, icon.first().toFloat(), 2f)
+        assertEquals("the right of the clock", 209f, icon.last().toFloat(), 2f)
+    }
+
+    @Test
+    fun `a pressed tab is grey between its round ends, but not below the lens`() = uiTest {
+        show()
+        val pressed = designReference("navigation").getValue("pressed").jsonObject
+        fun press(index: Int): List<String> {
+            val besideTheText = tab(index).centerLeft + Offset(14 * density.density, 0f)
+            val spots = listOf(besideTheText, tab(index).topLeft + Offset(5f, 5f))
+            return pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), spots)
+        }
+        val (map, corner) = press(1)
+        val expected = pressed.getValue("bar").text
+        // The grey of the theme is a little lighter than what stays in Flutter.
+        assertTrue("$map instead of $expected", colorDifference(map, expected) <= 6)
+        assertEquals("ffe3eae7", corner)
+        assertEquals(pressed.getValue("selected in the bar").text, press(0).first())
     }
 }

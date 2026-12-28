@@ -21,24 +21,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
-import de.ericz.worldclockv2.ui.components.AppIconButton
+import de.ericz.worldclockv2.ui.components.BackButton
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.pageInsets
 
 /** The city of a home screen widget that is no favorite, opened by a tap on the widget. */
 @Composable
 fun WidgetCityPage(city: City, onBack: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     var isScrolledUnder by remember { mutableStateOf(false) }
     var forecast by remember { mutableStateOf<OpenForecast?>(null) }
-    Column(Modifier.fillMaxSize().background(colors.primaryContainer)) {
-        AppBar(
-            title = { AppBarTitle(stringResource(R.string.app_title)) },
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer)) {
+        PageAppBar(
+            title = stringResource(R.string.nav_clocks),
             isScrolledUnder = isScrolledUnder,
-            navigationIcon = { AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onBack) },
+            navigationIcon = { BackButton(onBack) },
         )
         Box(
             Modifier

@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.sizeIn
@@ -80,6 +81,7 @@ import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.maxTextLength
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -107,6 +109,7 @@ enum class FieldBorder { Outline, Underline }
  * What is typed is in [state]: read `state.text`, or collect it with `snapshotFlow`. "Done" on the
  * keyboard leaves the field and calls [onDone].
  *
+ * @param suffix at the end of the line, about what is typed there. Screen readers hear it as the state of the field.
  * @param labelMaxLines a label of more than one line is not cut off with an ellipsis
  * @param verticalPadding above and below the text of a field with [FieldBorder.Underline]
  * @param trailingPadding around the [trailingIcon], which is a button of 48 dp
@@ -124,6 +127,7 @@ fun AppTextField(
     helper: String? = null,
     error: String? = null,
     maxLength: Int? = null,
+    suffix: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
@@ -156,6 +160,7 @@ fun AppTextField(
                 .semantics {
                     if (description.isNotEmpty()) hintText = description
                     if (error != null) error(error)
+                    if (suffix != null) stateDescription = suffix
                     semantics()
                 },
             enabled = enabled,
@@ -190,7 +195,12 @@ fun AppTextField(
                     counter = maxLength?.let {
                         { Counter(countCharacters(state.text), it, isFocused, look.counter) }
                     },
-                    input = { Input(isFocused, input) },
+                    input = {
+                        Row {
+                            Input(isFocused, Modifier.weight(1f), input)
+                            if (suffix != null) Suffix(suffix, look.helper)
+                        }
+                    },
                 )
             },
         )
@@ -390,7 +400,7 @@ private fun Hint(text: String, color: Color, isShown: Boolean) = Text(
 
 /** Stays in view when the field is entered and while the keyboard opens. */
 @Composable
-private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
+private fun Input(isFocused: Boolean, modifier: Modifier, input: @Composable () -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
@@ -403,8 +413,18 @@ private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
             requester.bringIntoView()
         }
     }
-    Box(Modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
+    Box(modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
 }
+
+@Composable
+private fun Suffix(text: String, color: Color) = Text(
+    text = text,
+    modifier = Modifier.clearAndSetSemantics {},
+    color = color,
+    softWrap = false,
+    maxLines = 1,
+    style = MaterialTheme.typography.bodyLarge,
+)
 
 /** The [error] slides in over the [helper] text and fades out when that returns. */
 @Composable

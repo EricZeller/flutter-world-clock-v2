@@ -15,12 +15,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -99,9 +101,9 @@ class WidgetCityPickerPageTest {
         // Berlin is a favorite and one of all cities.
         onAllNodesWithText("Deutschland, UTC+02:00").assertCountEquals(2)
 
-        onNodeWithText("Stadt oder Land suchen (2 gefunden)").assertExists()
-        onNode(hasSetTextAction()).performTextInput("deutschland")
-        onNodeWithText("Stadt oder Land suchen (1 gefunden)").assertExists()
+        val field = onNode(hasSetTextAction() and hasText("Stadt oder Land suchen"))
+        field.performTextInput("deutschland")
+        onNode(hasSetTextAction()).assert(hasStateDescription("1 Treffer"))
         onNodeWithText("Berlin").assertIsDisplayed()
         onNodeWithText("Tokio").assertDoesNotExist()
         onNodeWithText("Deine Städte").assertDoesNotExist()

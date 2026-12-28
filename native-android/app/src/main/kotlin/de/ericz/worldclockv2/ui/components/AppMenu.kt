@@ -9,11 +9,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +42,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -52,15 +57,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
-import de.ericz.worldclockv2.ui.theme.TextRole
-import de.ericz.worldclockv2.ui.theme.textStyle
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** An entry of an [AppMenu]. One with an [icon] is as high as a list tile, one without is lower. */
-class MenuItem(val label: String, @DrawableRes val icon: Int? = null, val onClick: () -> Unit)
+/**
+ * An entry of an [AppMenu]. One with an [icon] or a place for a check mark is as high as a list tile, others are
+ * lower.
+ *
+ * @param isChecked whether it has a check mark, `null` for an entry that never gets one
+ * @param isEnabled `false` for a title above the entries
+ */
+class MenuItem(
+    val label: String,
+    @DrawableRes val icon: Int? = null,
+    val isChecked: Boolean? = null,
+    val isEnabled: Boolean = true,
+    val onClick: () -> Unit = {},
+)
 
 /**
  * A button that opens a menu with [items], like Flutter's `PopupMenuButton`. Its [description] is for
@@ -73,12 +89,11 @@ fun MenuButton(
     items: List<MenuItem>,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
-    labelWeight: FontWeight = TextRole.LabelLarge.weight,
 ) {
     var isOpen by remember { mutableStateOf(false) }
     Box(modifier) {
         AppIconButton(icon, description, onClick = { isOpen = true }, tint = tint)
-        AppMenu(isOpen, onDismiss = { isOpen = false }, items, labelWeight)
+        AppMenu(isOpen, onDismiss = { isOpen = false }, items)
     }
 }
 
@@ -87,12 +102,7 @@ fun MenuButton(
  * for Compose opens below it, is only as wide as its texts and grows in another way.
  */
 @Composable
-fun AppMenu(
-    isOpen: Boolean,
-    onDismiss: () -> Unit,
-    items: List<MenuItem>,
-    labelWeight: FontWeight = TextRole.LabelLarge.weight,
-) {
+fun AppMenu(isOpen: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(isOpen) {
         if (isOpen) {
@@ -122,11 +132,10 @@ fun AppMenu(
                 items.forEachIndexed { index, item ->
                     MenuEntry(
                         item = item,
-                        labelWeight = labelWeight,
                         onClick = {
                             onDismiss()
                             item.onClick()
-                        }.takeIf { isOpen },
+                        }.takeIf { isOpen && item.isEnabled },
                         modifier = Modifier.graphicsLayer { alpha = itemAlpha(progress.value, index, items.size) },
                     )
                 }
@@ -234,18 +243,28 @@ private fun Modifier.menuWidth(): Modifier = layout { measurable, constraints ->
 }
 
 @Composable
-private fun MenuEntry(item: MenuItem, labelWeight: FontWeight, onClick: (() -> Unit)?, modifier: Modifier) {
-    val labelStyle = textStyle(TextRole.LabelLarge, weight = labelWeight)
-    if (item.icon != null) {
+private fun MenuEntry(item: MenuItem, onClick: (() -> Unit)?, modifier: Modifier) {
+    val labelStyle = MaterialTheme.typography.labelLarge
+    if (item.icon != null || item.isChecked != null) {
         ListTile(
             title = { Text(item.label) },
-            modifier = modifier,
-            leading = { Icon(painterResource(item.icon), contentDescription = item.label) },
+            modifier = modifier.semantics {
+                if (item.isChecked != null) {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(item.isChecked)
+                }
+            },
+            leading = {
+                val icon = item.icon ?: R.drawable.ic_done.takeIf { item.isChecked == true }
+                if (icon == null) Spacer(Modifier.size(24.dp))
+                else Icon(painterResource(icon), contentDescription = null)
+            },
             onClick = onClick,
             contentPadding = PaddingValues(horizontal = 12.dp),
             titleStyle = labelStyle,
         )
     } else {
+        val color = MaterialTheme.colorScheme.onSurface
         Box(
             modifier
                 .fillMaxWidth()
@@ -253,6 +272,6 @@ private fun MenuEntry(item: MenuItem, labelWeight: FontWeight, onClick: (() -> U
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
-        ) { Text(item.label, color = MaterialTheme.colorScheme.onSurface, style = labelStyle) }
+        ) { Text(item.label, color = if (item.isEnabled) color else color.copy(alpha = 0.38f), style = labelStyle) }
     }
 }

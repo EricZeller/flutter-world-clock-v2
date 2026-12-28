@@ -45,6 +45,7 @@ import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.designReference
 import de.ericz.worldclockv2.ui.number
+import de.ericz.worldclockv2.ui.shell.appTabs
 import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import kotlinx.serialization.json.JsonElement
@@ -81,6 +82,9 @@ class NavigationReferenceTest {
     fun `everything is where it is in the Flutter app in landscape`() = compare(Screen.Landscape)
 
     @Test
+    fun `everything is where it is in the Flutter app on a small tablet`() = compare(Screen.Medium)
+
+    @Test
     fun `everything is where it is in the Flutter app on a tablet`() = compare(Screen.Tablet)
 
     private fun compare(screen: Screen) {
@@ -97,7 +101,7 @@ class NavigationReferenceTest {
                         DeviceConfigurationOverride.FontScale(case.getValue("scale").number)
                     DeviceConfigurationOverride(device) {
                         WorldClockTheme(teal) {
-                            Shell(hasRail = screen == Screen.Landscape || screen == Screen.Tablet)
+                            Shell(hasRail = screen != Screen.Phone && screen != Screen.Narrow)
                         }
                     }
                 }
@@ -120,13 +124,14 @@ class NavigationReferenceTest {
             Screen.Phone -> phoneEdges
             Screen.Narrow -> narrowEdges
             Screen.Landscape -> landscapeEdges
+            Screen.Medium -> mediumEdges
             Screen.Tablet -> tabletEdges
         }
 
     /** The pages of the app with nothing but their bars. */
     @Composable
     private fun Shell(hasRail: Boolean) = Box(Modifier.fillMaxSize()) {
-        val bar = @Composable { PageAppBar(page, Modifier.testTag("bar"), isScrolledUnder) }
+        val bar = @Composable { AppBarOf(page, Modifier.testTag("bar"), isScrolledUnder) }
         when {
             !page.isTab -> bar()
             hasRail -> Row {
@@ -141,7 +146,7 @@ class NavigationReferenceTest {
             }
             else -> {
                 bar()
-                FloatingTabBar(page.ordinal, {}, appTabs(), Modifier.align(Alignment.BottomCenter))
+                LensTabBar(page.ordinal, {}, appTabs(), Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -159,9 +164,12 @@ class NavigationReferenceTest {
             val isText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
             val labels = onAllNodes(isText and hasAnyAncestor(isSelectable()), useUnmergedTree = true)
             result += differences(onAllNodes(isSelectable()), case, "tabs")
-            result += differences(labels, case, "labels")
+            // The labels in the bar are compared in LensTabBarTest.
             val rail = onAllNodes(hasTestTag("rail")).fetchSemanticsNodes().singleOrNull()
-            result += rail?.differenceTo(case.getValue("area").rect, "rail")
+            if (rail != null) {
+                result += differences(labels, case, "labels")
+                result += rail.differenceTo(case.getValue("area").rect, "rail")
+            }
         }
         return result.filterNotNull()
     }

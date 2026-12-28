@@ -36,6 +36,7 @@ import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.designReference
+import de.ericz.worldclockv2.ui.shell.appTabs
 import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import kotlinx.serialization.json.jsonObject
@@ -78,8 +79,9 @@ class TabRailTest {
     fun `is where it is in the Flutter app`() = uiTest(Screen.Tablet) {
         show()
         onNodeWithText("Clocks").assertBounds(0, 101, 160, 229)
-        onNodeWithText("Cities").assertBounds(0, 229, 160, 357)
-        onNodeWithText("Settings").assertBounds(0, 357, 160, 485)
+        onNodeWithText("Map").assertBounds(0, 229, 160, 357)
+        onNodeWithText("Cities").assertBounds(0, 357, 160, 485)
+        onNodeWithText("Settings").assertBounds(0, 485, 160, 613)
         onNodeWithTag("rail").assertBounds(0, 0, 160, 1600)
         val picture = picture("tab_rail")
         assertEquals("ffcce8e2", picture.getPixel(40, 133).toHexString())
@@ -89,7 +91,7 @@ class TabRailTest {
     @Test
     fun `is as wide as the longest label with large texts`() =
         uiTest(Screen.Tablet, language = "de", isDark = true, fontScale = 2f) {
-            selected = 2
+            selected = 3
             show()
             val settings = boundsOf("Einstellungen")
             assertTrue("$settings", settings.width > 160)
@@ -101,7 +103,7 @@ class TabRailTest {
 
     @Test
     fun `fits above the keyboard of a landscape phone`() = uiTest(Screen.Landscape) {
-        // 63 + 21 px above the tabs, 3 x 168 px for them, but only 1079 - 63 - 21 - 700 px left.
+        // 63 + 21 px above the tabs, 4 x 168 px for them, but only 1079 - 63 - 21 - 700 px left.
         show(screenEdges(statusBar = 63, navigationBar = 63, keyboard = 700))
         val keyboard = view.height - 700
         val settings = onNodeWithText("Settings")
@@ -110,8 +112,16 @@ class TabRailTest {
         assertEquals(168f, boundsOf("Settings").height, 1f)
         assertTrue(boundsOf("Settings").bottom <= keyboard)
         settings.performClick()
-        assertEquals(listOf(2), taps)
+        assertEquals(listOf(3), taps)
         picture("tab_rail_keyboard")
+    }
+
+    @Test
+    fun `fits on a phone in landscape`() = uiTest(Screen.Landscape) {
+        show(screenEdges(statusBar = 63, navigationBar = 63))
+        val settings = boundsOf("Settings")
+        assertTrue("$settings", settings.bottom <= view.height - 63)
+        assertEquals(168f, settings.height, 1f)
     }
 
     @Test
@@ -131,31 +141,31 @@ class TabRailTest {
             onNodeWithText("Cities").performClick()
             assertEquals(HapticFeedbackConstants.CLOCK_TICK, shadowOf(view).lastHapticFeedbackPerformed())
         }
-        assertEquals(listOf(1, 1), taps)
+        assertEquals(listOf(2, 2), taps)
     }
 
     @Test
     fun `screen readers hear each tab once and whether it is selected`() = uiTest(Screen.Tablet) {
         selected = 1
         show()
-        onAllNodes(isSelectable()).assertCountEquals(3)
-        for (label in listOf("Clocks", "Cities", "Settings")) {
+        onAllNodes(isSelectable()).assertCountEquals(4)
+        for (label in listOf("Clocks", "Map", "Cities", "Settings")) {
             onNodeWithText(label)
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
                 .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         }
         onNodeWithText("Clocks").assertIsNotSelected()
-        onNodeWithText("Cities").assertIsSelected()
-        val cities = view.nodeInfo(onNodeWithText("Cities"))
-        assertTrue(cities.isSelected)
-        assertEquals("the second of the tabs", 1, cities.collectionItemInfo.rowIndex)
+        onNodeWithText("Map").assertIsSelected()
+        val map = view.nodeInfo(onNodeWithText("Map"))
+        assertTrue(map.isSelected)
+        assertEquals("the second of the tabs", 1, map.collectionItemInfo.rowIndex)
     }
 
     @Test
     fun `the indicator changes frame by frame as in the Flutter app`() = uiTest(Screen.Tablet) {
         show()
         assertFrames("rail", change = { selected = 1 }) {
-            onNodeWithTag("page").colorsAt(indicator("Cities") + indicator("Clocks"))
+            onNodeWithTag("page").colorsAt(indicator("Map") + indicator("Clocks"))
         }
     }
 
@@ -169,7 +179,7 @@ class TabRailTest {
     fun `only the label of the selected tab is bold and dark`() = uiTest(Screen.Tablet) {
         selected = 1
         show()
-        assertText("Cities", FontWeight.Bold, colors.onSurface)
+        assertText("Map", FontWeight.Bold, colors.onSurface)
         assertText("Clocks", FontWeight.Medium, colors.onSurfaceVariant)
         assertText("Settings", FontWeight.Medium, colors.onSurfaceVariant)
     }

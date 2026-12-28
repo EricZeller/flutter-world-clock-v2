@@ -80,21 +80,47 @@ class LocalTimeSectionTest {
     fun `announces a daylight saving time change`() = uiTest {
         showSection(City.Berlin, "2026-10-23T12:00:00Z")
         onNode(
-            hasText("Clocks change in 2 days: -01:00") and
+            hasText("Clocks go back 1 h in 2 days") and
                 hasStateDescription("Daylight saving time change in this city"),
         ).assertExists()
     }
 
     @Test
+    fun `says in which direction and by how much the clocks change`() {
+        // By half an hour on Lord Howe Island.
+        val island = City("Lord Howe", "Australia", "Australia/Lord_Howe", "au.webp", "+10:30", "Lord Howe")
+        for ((city, now, text) in listOf(
+            Triple(City.Berlin, "2027-03-26T12:00:00Z", "Clocks go forward 1 h in 2 days"),
+            Triple(City.Berlin, "2027-03-27T12:00:00Z", "Clocks go forward 1 h tomorrow"),
+            Triple(island, "2027-04-01T12:00:00Z", "Clocks go back 30 min in 2 days"),
+        )) uiTest {
+            showSection(city, now)
+            onNodeWithText(text).assertExists()
+        }
+        uiTest(language = "de") {
+            showSection(City.Berlin, "2027-03-27T23:30:00Z")
+            onNodeWithText("Heute wird die Uhr um 1 h vorgestellt").assertExists()
+        }
+    }
+
+    @Test
     fun `says tomorrow`() = uiTest {
         showSection(City.Berlin, "2026-10-24T12:00:00Z")
-        onNodeWithText("Clocks change tomorrow: -01:00").assertExists()
+        onNodeWithText("Clocks go back 1 h tomorrow").assertExists()
     }
 
     @Test
     fun `says today, once it is the day on the device`() = uiTest {
         showSection(City.Berlin, "2026-10-24T23:00:00Z")
-        onNodeWithText("Clocks change today: -01:00").assertExists()
+        onNodeWithText("Clocks go back 1 h today").assertExists()
+    }
+
+    /** Those here are put back from 00:00 to 23:00, so for an hour the change is yesterday by their date. */
+    @Test
+    fun `says today in the night in which the clocks here are put back`() = uiTest {
+        val havana = City("Havana", "Cuba", "America/Havana", "cu.webp", "-05:00", "Havana")
+        showSection(havana, "2026-11-01T04:30:00Z", deviceZone = "America/Havana")
+        onNodeWithText("Clocks go back 1 h today").assertExists()
     }
 
     @Test
@@ -102,7 +128,7 @@ class LocalTimeSectionTest {
         // Friday evening in London, Saturday in Athens; the clocks change on Sunday in both.
         val athens = City("Athens", "Greece", "Europe/Athens", "gr.webp", "+03:00", "Athens")
         showSection(athens, "2026-10-23T22:00:00Z", deviceZone = "Europe/London")
-        onNodeWithText("Clocks change in 2 days: -01:00").assertExists()
+        onNodeWithText("Clocks go back 1 h in 2 days").assertExists()
     }
 
     @Test
@@ -110,7 +136,7 @@ class LocalTimeSectionTest {
         val preferences = mapOf("showTimeDiff" to false)
         uiTest {
             showSection(City.Berlin, "2026-10-23T12:00:00Z", deviceZone = "Asia/Tokyo", preferences)
-            onNodeWithText("Clocks change in 2 days: -01:00").assertExists()
+            onNodeWithText("Clocks go back 1 h in 2 days").assertExists()
         }
         uiTest {
             showSection(tokyo, "2026-10-23T12:00:00Z", preferences = preferences)
@@ -152,7 +178,7 @@ class LocalTimeSectionTest {
     fun `announces only one of both changes`() = uiTest {
         showSection(City.Berlin, "2026-10-23T12:00:00Z", deviceZone = "Asia/Tokyo")
         onNodeWithText("Time difference in 2 days: -08:00").assertExists()
-        onAllNodesWithText("Clocks change", substring = true).assertCountEquals(0)
+        onAllNodesWithText("Clocks go", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -246,7 +272,7 @@ class LocalTimeSectionTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `texts, icon and divider look like in the Flutter app`() = uiTest {
         showSection(City.Berlin, "2026-10-23T12:00:00Z")
-        val (time, change, week) = listOf("Local time: 14:00", "Clocks change in 2 days: -01:00", "Calendar week")
+        val (time, change, week) = listOf("Local time: 14:00", "Clocks go back 1 h in 2 days", "Calendar week")
         assertLooks(
             time to TextLook(30f, colors.primary),
             change to TextLook(14f, colors.onPrimaryContainer, FontWeight.Medium),

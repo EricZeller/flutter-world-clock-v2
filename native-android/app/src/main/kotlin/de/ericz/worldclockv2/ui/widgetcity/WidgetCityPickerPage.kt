@@ -38,14 +38,12 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.LocalPlaceNames
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
-import de.ericz.worldclockv2.ui.components.AppTextField
 import de.ericz.worldclockv2.ui.components.Flag
 import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.PageAppBar
+import de.ericz.worldclockv2.ui.components.SearchField
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.pageInsets
-import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.LocalWidgetColors
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -103,7 +101,6 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         }
     }
 
-    val colors = MaterialTheme.colorScheme
     val list = rememberLazyListState()
     val search = rememberTextFieldState()
     val query = search.text.toString()
@@ -118,24 +115,13 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
             onClick = { choose(city) },
         )
     }
-    Column(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
-        AppBar(
-            title = {
-                AppBarTitle(stringResource(R.string.widget_city), fontSize = 24f, font = AppFont.Pacifico)
-            },
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        PageAppBar(
+            title = stringResource(R.string.widget_city),
             isScrolledUnder = list.canScrollBackward,
             bottom = { if (isSaving) SavingBar() },
         )
-        AppTextField(
-            state = search,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp),
-            label = stringResource(R.string.search_hint, results.size),
-            leadingIcon = {
-                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_city))
-            },
-        )
+        SearchField(search, results.size)
         LazyColumn(
             modifier = Modifier.weight(1f),
             state = list,

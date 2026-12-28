@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +58,7 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
     onDismiss = onDismiss,
     title = { Text(title) },
     actions = {
-        ElevatedButton(onClick = onDismiss, contentPadding = buttonPadding()) { Text("OK") }
+        Button(onClick = onDismiss, contentPadding = buttonPadding()) { Text(stringResource(R.string.ok)) }
     },
     content = if (text.isEmpty()) null else ({ Text(text) }),
     name = title,

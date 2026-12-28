@@ -37,10 +37,9 @@ import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.LocalPageActive
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
@@ -104,10 +103,8 @@ fun HomePage(
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(colors.primaryContainer)) {
-            AppBar(
-                title = { AppBarTitle(stringResource(R.string.app_title)) },
-                containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
+            PageAppBar(
+                title = stringResource(R.string.nav_clocks),
                 isScrolledUnder = isScrolledUnder,
                 navigationIcon = {
                     if (!isSplit) {

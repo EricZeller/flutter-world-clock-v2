@@ -31,12 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.BuildConfig
 import de.ericz.worldclockv2.R
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
-import de.ericz.worldclockv2.ui.components.AppIconButton
+import de.ericz.worldclockv2.ui.components.BackButton
 import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SnackBarHost
-import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.openInBrowser
 import de.ericz.worldclockv2.ui.theme.AppFont
@@ -48,35 +46,16 @@ import de.ericz.worldclockv2.ui.theme.textStyle
 @Composable
 fun AboutPage(onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
     val scroll = rememberScrollState()
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
     val snackBars = rememberSnackBars()
     val resources = LocalResources.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(colors.secondaryContainer)) {
-            AppBar(
-                title = {
-                    AppBarTitle(
-                        stringResource(R.string.about_this_app),
-                        color = colors.onSecondaryContainer,
-                        fontSize = 24f,
-                        weight = FontWeight.Bold,
-                    )
-                },
-                containerColor = colors.secondaryContainer,
+            PageAppBar(
+                title = stringResource(R.string.about_this_app),
                 isScrolledUnder = isScrolled,
-                navigationIcon = {
-                    AppIconButton(
-                        icon = R.drawable.ic_arrow_back,
-                        label = stringResource(R.string.ok),
-                        onClick = {
-                            haptics.lightImpact()
-                            onBack()
-                        },
-                        tooltip = null,
-                    )
-                },
+                navigationIcon = { BackButton(onBack) },
             )
             CompositionLocalProvider(LocalContentColor provides colors.onSecondaryContainer) {
                 Column(Modifier.verticalScroll(scroll).padding(16.dp)) {

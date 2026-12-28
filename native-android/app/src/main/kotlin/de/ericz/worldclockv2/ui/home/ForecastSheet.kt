@@ -165,10 +165,8 @@ private fun Details(city: City, current: CurrentWeather, today: DailyForecast?, 
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         InfoChip(
-            label = stringResource(
-                R.string.feels_like,
+            label = stringResource(R.string.feels_like) + " " +
                 formatTemperature(current.feelsLike(fahrenheit), fahrenheit),
-            ),
             icon = R.drawable.ic_thermostat_rounded,
         )
         InfoChip(
@@ -183,7 +181,7 @@ private fun Details(city: City, current: CurrentWeather, today: DailyForecast?, 
         )
         if (current.uvIndex != null) {
             InfoChip(
-                label = uvIndexText(LocalResources.current, current.uvIndex),
+                label = "UV " + uvIndexText(LocalResources.current, current.uvIndex),
                 icon = R.drawable.ic_wb_sunny_rounded,
                 tooltip = stringResource(R.string.uv_index),
             )
@@ -256,7 +254,7 @@ private fun DayTile(day: DailyForecast, today: LocalDate, isNight: Boolean) {
                         SmallFact(
                             icon = R.drawable.ic_wb_sunny_rounded,
                             text = "UV ${day.uvIndex}",
-                            description = uvIndexText(LocalResources.current, day.uvIndex),
+                            description = "UV " + uvIndexText(LocalResources.current, day.uvIndex),
                             role = TextRole.LabelSmall,
                         )
                     }

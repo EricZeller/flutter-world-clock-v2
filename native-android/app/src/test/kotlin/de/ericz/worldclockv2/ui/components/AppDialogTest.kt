@@ -86,6 +86,13 @@ class AppDialogTest {
     }
 
     @Test
+    fun `the button is in the language of the app`() = uiTest(language = "es") {
+        show("URL guardada", "")
+        onNodeWithText("Aceptar").performClick()
+        assertEquals(1, dismissals)
+    }
+
+    @Test
     fun `is laid out as in the Flutter app`() {
         val screens = mapOf(320f to Screen.Narrow, 411f to Screen.Phone, 1280f to Screen.Tablet)
         for (dialog in componentReference("dialogs")) {

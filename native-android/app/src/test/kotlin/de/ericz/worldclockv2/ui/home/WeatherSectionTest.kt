@@ -217,7 +217,7 @@ class WeatherSectionTest {
         uiTest(language = "de") {
             val app = TestApp(this, start = Instant.parse("2026-10-05T10:00:00Z"))
             showWeather(report(), failure = WeatherFailure.Server, app = app)
-            onNodeWithText("Zuletzt aktualisiert 3. Okt., 12:20").assertExists()
+            onNodeWithText("Zuletzt aktualisiert: 3. Okt., 12:20").assertExists()
         }
     }
 

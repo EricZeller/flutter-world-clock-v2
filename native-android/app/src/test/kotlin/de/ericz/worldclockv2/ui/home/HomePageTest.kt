@@ -16,9 +16,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -54,8 +54,8 @@ import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.WorldClockApp
 import java.time.Duration
-import java.time.LocalDate
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -120,7 +120,7 @@ class HomePageTest : HomePageTesting() {
                 HomePage(app.taps, 0, 0, onShowWidgetCity = {}, onShowAbout = {})
             }
         }
-        onNodeWithText("World Clock v2").assertIsDisplayed()
+        onNodeWithText("Clocks").assertIsDisplayed()
         assertEquals(0, count(hasText("Berlin")) + count(hasText("Tokyo")) + count(positionOfCity))
         assertEquals(0, app.widgets.updates)
         assertEquals(emptyList<String>(), app.paths)
@@ -724,9 +724,9 @@ class HomePageTest : HomePageTesting() {
         tap("Show menu")
         onNode(hasText("About") and hasClickAction()).performClick()
         waitForIdle()
-        onNodeWithText("About this app").assertIsDisplayed()
+        onNodeWithText("About").assertIsDisplayed()
         tap("OK")
-        onNodeWithText("About this app").assertDoesNotExist()
+        onNodeWithText("About").assertDoesNotExist()
         assertShown("Germany, UTC+02:00")
     }
 
@@ -743,7 +743,7 @@ class HomePageTest : HomePageTesting() {
     fun `the icons in the menu repeat its texts for screen readers`() = uiTest {
         show(TestApp(this))
         tap("Show menu")
-        for (entry in listOf("About", "Source Code", "Report a bug")) {
+        for (entry in listOf("About", "Source code", "Report a bug")) {
             onNode(hasText(entry) and hasContentDescription(entry) and hasClickAction()).assertIsDisplayed()
         }
     }
