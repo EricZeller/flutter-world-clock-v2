@@ -740,9 +740,16 @@ Iterable<(String, String)> _backupSources() sync* {
       'https://weather.example.org', 'http://weather.example.org', 'not-a-valid-url', //
       'https://wttr.in/', 'https://wttr.in\n', 'https://localhost', 1, null, //
       'https://wttr.in:8443', 'http://192.168.1.10:8002', 'https://wttr.in:', //
-      'https://wttr.in:123456', 'https://wttr.in:8443/', ' https://wttr.in',
+      'https://wttr.in:123456', 'https://wttr.in:8443/', ' https://wttr.in', //
+      'https://wttr:8002', 'https://[::1]:8002', 'http://[2001:db8::1]', 'https://wttr.in:0', //
+      'https://wttr.in:65535', 'https://wttr.in:65536', 'https://user@wttr.in', //
+      'https://999.1.1.1', 'HTTPS://WTTR.IN', 'https://-bad.example.org', 'https://wttr.in?x',
     ])
       ('server $server', (json, data) => data['settings']['wttrServer'] = server),
+    ('a server with 2048 characters', (json, data) =>
+        data['settings']['wttrServer'] = 'https://${'a' * 2036}.org'),
+    ('a server with 2049 characters', (json, data) =>
+        data['settings']['wttrServer'] = 'https://${'a' * 2037}.org'),
     for (final opacity in [0, 0.0, 0.05, 0.1, 0.11, 1, 5.0, -0.1, '0.5', null])
       ('opacity $opacity', (json, data) => data['settings']['widget']['opacity'] = opacity),
     for (final layout in ['compact', 'detailed', 'huge', 'Compact', 1, null])
@@ -760,8 +767,10 @@ Iterable<(String, String)> _backupSources() sync* {
   ]) {
     yield (name, edited(edit));
   }
-  yield ('an infinite opacity', edited((json, data) => data['settings']['widget']['opacity'] = 0.25)
-      .replaceFirst('"opacity":0.25', '"opacity":1e999'));
+  for (final opacity in ['1e999', '-1e999']) {
+    yield ('an opacity of $opacity', edited((json, data) => data['settings']['widget']['opacity'] = 0.25)
+        .replaceFirst('"opacity":0.25', '"opacity":$opacity'));
+  }
   yield ('an infinite latitude', edited((json, data) => data['favorites'] = [city({'latitude': 0.25})])
       .replaceFirst('"latitude":0.25', '"latitude":1e999'));
 }
@@ -907,7 +916,17 @@ Iterable<(String, String?, String)> _answers() sync* {
     ('area is empty', '{$current,"nearest_area":[]}'),
     ('area is null', '{$current,"nearest_area":[null]}'),
     ('area is a text', '{$current,"nearest_area":["x"]}'),
+    ('area is a number', '{$current,"nearest_area":[5]}'),
+    ('area is a list', '{$current,"nearest_area":[[{"latitude":"52.5","longitude":"13"}]]}'),
     ('area is an object', '{$current,"nearest_area":{}}'),
+    for (final (latitude, longitude) in [
+      ('90', '-180'), ('-90', '180'), ('90.0001', '0'), ('-91', '13.4'), ('52.5', '180.5'), //
+      ('52.5', '-181'), ('NaN', '13.4'), ('Infinity', '13.4'), ('52.5', '-Infinity'), //
+      ('1e999', '13.4'), ('52.5d', '13.4'), ('0x10', '13.4'), ('5.25e1', '+13.4'), //
+      ('\n52.5', '13.4\t'), ('52,5', '13.4'), ('.5', '5.'), (52, true), (-0.0, 0),
+    ])
+      ('at ${jsonEncode(latitude)}, ${jsonEncode(longitude)}',
+          at(jsonEncode({'latitude': latitude, 'longitude': longitude, 'areaName': [{'value': 'A'}]}))),
     ('area without a longitude', '{$current,"nearest_area":[{"latitude":"52.5"}]}'),
     ('area with numbers', '{$current,"nearest_area":[{"latitude":52.5,"longitude":-0.0004}]}'),
     ('area with spaces', '{$current,"nearest_area":[{"latitude":" 52.5 ","longitude":"13"}]}'),

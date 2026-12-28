@@ -108,8 +108,10 @@ class CityTest {
     fun `a blank name of the user is none`() {
         for (blank in listOf("", " ", "\n\t ")) {
             assertNull(City.fromJson(berlin("label" to JsonPrimitive(blank))).label)
+            assertNull(City.Berlin.withLabel("Oma").withLabel(blank).label)
         }
         assertEquals(" Oma ", City.fromJson(berlin("label" to JsonPrimitive(" Oma "))).label)
+        assertEquals(" Oma ", City.Berlin.withLabel(" Oma ").label)
     }
 
     @Test

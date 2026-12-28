@@ -111,7 +111,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         assertEquals("hh:mm a", others.find<TextClock>(R.id.widget_time_compact).format24Hour)
 
         val own = draw(12)
-        assertEquals("Tante", own.city())
+        assertEquals("Adelaide", own.city())
         assertEquals("Australia/Adelaide", own.zone())
     }
 
@@ -177,7 +177,6 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
                 assertEquals("$stored", format, view.find<TextClock>(id).format12Hour)
                 assertEquals("$stored", format, view.find<TextClock>(id).format24Hour)
             }
-            assertEquals("EEE, d. MMM", view.find<TextClock>(R.id.widget_date).format24Hour)
             assertEquals(if (use24Hour) 25f else 19f, view.find<TextView>(R.id.widget_time_compact).textSize)
             // Newer versions shrink the time themselves.
             val time = view.find<TextView>(R.id.widget_time)
@@ -215,23 +214,51 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
     }
 
     @Test
-    fun `unreadable colors fall back to those of the first start`() {
-        for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
-            write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
-            write("widgetOpacity" to "0.5", key to "blueish")
-            val view = draw()
-            assertEquals(key, "#ff042c4d" to 204, view.background())
-            for (id in clocks + R.id.widget_weather_icon) {
-                assertEquals(key, "#ffffffff", hex(view.find<TextView>(id).currentTextColor))
+    fun `an unreadable color falls back to that of the first start, the rest stays`() {
+        for (unreadable in listOf<Any>("blueish", "", " ", "#12", "#", 5L)) {
+            for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
+                write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
+                write("widgetOpacity" to "0.5", key to unreadable)
+                val view = draw()
+                val background = if (key == "bgColor") "#ff042c4d" else "#ff112233"
+                assertEquals("$key $unreadable", background to 128, view.background())
+                val primary = if (key == "primaryColor") "#ffffffff" else "#ff445566"
+                for (id in clocks + R.id.widget_weather_icon) {
+                    assertEquals("$key $unreadable", primary, hex(view.find<TextView>(id).currentTextColor))
+                }
             }
         }
+    }
+
+    /** Reading them as texts would end the update with an error. */
+    @Test
+    fun `values of another type count as missing`() {
+        val keys = listOf(
+            "city", "weather", "timeZone", "widgetLayout", "bgColor", "primaryColor", "secondaryColor", "use24hr",
+        )
+        for (value in listOf(5L, 1, 0.5f, true)) {
+            write(*keys.map { it to value }.toTypedArray())
+            val view = draw()
+            assertEquals("Berlin", view.city())
+            assertEquals("Europe/Berlin", view.zone())
+            assertNull(view.shownWeather())
+            assertEquals(View.VISIBLE, view.find<View>(R.id.widget_detailed_layout).visibility)
+            assertEquals("#ff042c4d" to 204, view.background())
+            assertEquals("HH:mm", view.find<TextClock>(R.id.widget_time).format12Hour)
+        }
+        write("city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather())
+        write("city_7" to 5L, "timeZone_7" to true, "weather_7" to 1)
+        val view = draw()
+        assertEquals("Tokyo", view.city())
+        assertEquals("Asia/Tokyo", view.zone())
+        assertEquals("☀️ 20°", view.shownWeather())
     }
 
     @Test
     fun `reads the opacity in every form it was stored in`() {
         for ((stored, alpha) in listOf(
-            "0.35" to 89, "1.0" to 255, "0.0004" to 26, "0.0" to 26, "7" to 255, "half" to 204, "" to 204,
-            0.5f to 128, 1 to 255, 0L to 26, true to 204, null to 204,
+            "0.35" to 89, "1.0" to 255, "0.0004" to 26, "0.0" to 26, "7" to 255, "half" to 204, "" to 204, "NaN" to 204,
+            0.5f to 128, Float.NaN to 204, 1 to 255, 0L to 26, true to 204, null to 204,
             // A double as older versions of the plugin stored it.
             java.lang.Double.doubleToRawLongBits(0.5) to 255,
         )) {
@@ -264,8 +291,29 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             write("timeZone" to zone)
             assertEquals(LogicData.timeZones.clockZone(zone, now), draw().zone())
         }
-        write("timeZone" to "Asia/Calcutta")
-        assertEquals("the app takes a zone it does not know for UTC", "GMT+00:00", draw().zone())
+        // The app takes a zone it does not know for UTC, whether the phone knows it or not.
+        for (zone in listOf("Asia/Calcutta", "Mars/Olympus_Mons")) {
+            write("timeZone" to zone)
+            assertEquals("GMT+00:00", draw().zone())
+        }
+        write("timeZone" to "UTC")
+        assertEquals("UTC", draw().zone())
+    }
+
+    /** Robolectric knows it only for newer versions of Android. */
+    @Test
+    @Config(sdk = [35])
+    fun `the date is in the order of the language`() {
+        // The last one is that of all other tests.
+        for ((language, format) in listOf(
+            "de" to "EEE, d. MMM", "fr" to "EEE d MMM", "pt-rBR" to "EEE, d 'de' MMM", "ja" to "M月d日(EEE)",
+            "en-rUS" to "EEE, MMM d",
+        )) {
+            RuntimeEnvironment.setQualifiers("+$language")
+            val date = draw().find<TextClock>(R.id.widget_date)
+            assertEquals(format, date.format12Hour)
+            assertEquals(format, date.format24Hour)
+        }
     }
 
     @Test
@@ -285,6 +333,49 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
     private fun nextClockChange(zone: String) = LogicData.timeZones.nextClockChange(zone, now)!!.toEpochMilli()
 
     private fun alarmTime(): Long = alarms.scheduledAlarms.single().getTriggerAtMs()
+
+    /** With a city of its own a widget says nothing about it. */
+    @Test
+    fun `the first favorite counts for the alarm only if a widget shows it`() {
+        write(
+            "city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(age = hours(1)),
+            "city_7" to "Osaka", "timeZone_7" to "Asia/Tokyo", "weather_7" to weather(),
+        )
+        draw(7)
+        assertEquals((now + hours(1, 30)).toEpochMilli(), alarmTime())
+        draw(8)
+        assertEquals((now + hours(0, 30)).toEpochMilli(), alarmTime())
+    }
+
+    @Test
+    fun `a removed widget is no reason for an alarm, and without any there is none`() {
+        write(
+            "city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(),
+            "city_7" to "Osaka", "timeZone_7" to "Asia/Tokyo", "weather_7" to weather(age = hours(1)),
+        )
+        place(7, 8)
+        update(7, 8)
+        assertEquals((now + hours(0, 30)).toEpochMilli(), alarmTime())
+        remove(7)
+        assertEquals((now + hours(1, 30)).toEpochMilli(), alarmTime())
+        remove(8)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `an alarm is gone once the last widget is or nothing changes any more`() {
+        write("timeZone" to "Asia/Tokyo", "weather" to weather())
+        draw()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        send(AppWidgetManager.ACTION_APPWIDGET_DISABLED)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+
+        draw()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        write("weather" to weather(age = hours(8)))
+        draw()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
 
     // The weather over time. In Tokyo, where the clocks never change.
 
@@ -309,6 +400,31 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
     fun `the first weather also counts before its time, in case the clock was set back`() {
         write("weather" to weather(age = hours(-5)))
         assertEquals("☀️ 20°", draw().shownWeather())
+    }
+
+    /** Such as "Loading..." if the app was ended meanwhile. */
+    @Test
+    fun `what counts only for a short time is gone afterwards`() {
+        fun loading(age: Duration) = HomeWidgetService.encodeWeather(
+            listOf(WidgetWeather(now - age, "🛰️", "", "Loading...", until = now - age + Duration.ofMinutes(2))),
+        )
+        write("timeZone" to "Asia/Tokyo", "weather" to loading(age = Duration.ZERO))
+        assertEquals("🛰️", draw().shownWeather())
+        assertEquals((now + Duration.ofMinutes(2)).toEpochMilli(), alarmTime())
+        write("weather" to loading(age = Duration.ofMinutes(3)))
+        assertNull(draw().shownWeather())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `there can be no weather between two parts`() {
+        val parts = listOf(
+            WidgetWeather(now - hours(2), "☀️", "20°", "", until = now - hours(1)),
+            WidgetWeather(now + hours(1), "☁️", "19°", ""),
+        )
+        write("timeZone" to "Asia/Tokyo", "weather" to HomeWidgetService.encodeWeather(parts))
+        assertNull(draw().shownWeather())
+        assertEquals((now + hours(1)).toEpochMilli(), alarmTime())
     }
 
     @Test
@@ -385,6 +501,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         for (stored in listOf(
             "☀️ Sunny +20°C", "", "[", "{}", "[]", "[1]", """[{"from": 1}]""", "null",
             """[{"from": "soon", "icon": "☀️", "temperature": "20°", "text": ""}]""",
+            """[{"from": 9000000000000, "until": "soon", "icon": "☀️", "temperature": "20°", "text": ""}]""",
         )) {
             write("weather" to stored, "timeZone" to "Asia/Tokyo")
             assertNull(stored, draw().shownWeather())
@@ -495,11 +612,16 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
 
     @Test
     fun `broken widget cities of the app do not stop the restore`() {
-        write("city_1" to "Paris")
-        appData.edit().putString("flutter.widgetCities", "[broken").commit()
-        restore(old = intArrayOf(1), new = intArrayOf(5))
-        assertEquals("[broken", appData.getString("flutter.widgetCities", null))
-        assertEquals("Paris", shadowOf(manager).getViewFor(5).city())
+        for (broken in listOf<Any>("[broken", 5L)) {
+            write("city_1" to "Paris", "city_5" to null)
+            val edit = appData.edit()
+            if (broken is Long) edit.putLong("flutter.widgetCities", broken)
+            else edit.putString("flutter.widgetCities", "$broken")
+            edit.commit()
+            restore(old = intArrayOf(1), new = intArrayOf(5))
+            assertEquals(broken, appData.all["flutter.widgetCities"])
+            assertEquals("Paris", shadowOf(manager).getViewFor(5).city())
+        }
     }
 
     @Test

@@ -71,16 +71,18 @@ fun searchTextOf(parts: Iterable<String>): String {
     return if (german == folded) folded else "$folded $german"
 }
 
+private val betweenWords = Regex("[,()-]")
+
 /**
- * `New-York`, `Berlin, Germany` and `Washington, D.C.` are searched as they are
- * spoken. Sorting does not leave these out.
+ * `New-York`, `Berlin, Germany`, `Washington, D.C.` and `(USA)` are searched as
+ * they are spoken. Sorting does not leave these out.
  */
-private fun withoutPunctuation(text: String): String =
-    text.replace(',', ' ').replace('-', ' ').replace(".", "")
+private fun withoutPunctuation(text: String): String = text.replace(betweenWords, " ").replace(".", "")
 
 /**
  * What is typed instead of a name, and the name it stands for. Such a short
- * word only counts as a whole: `usa` is also in Jerusalem.
+ * word only counts at the start of a word: `usa` is in Jerusalem and `uk` in
+ * Bukavu, while `st` still finds Stockholm and `uk` finds Ukraine.
  */
 private val abbreviations = mapOf(
     "usa" to "united states",
@@ -100,7 +102,8 @@ class SearchQuery(text: String) {
      */
     fun matches(searchText: String): Boolean = words.all { word ->
         val name = abbreviations[word]
-        if (name == null) word in searchText else name in searchText || " $word " in " $searchText "
+        if (name == null) word in searchText
+        else name in searchText || searchText.startsWith(word) || " $word" in searchText
     }
 }
 

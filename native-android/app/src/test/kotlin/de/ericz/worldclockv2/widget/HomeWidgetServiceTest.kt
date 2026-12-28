@@ -77,6 +77,19 @@ class HomeWidgetServiceTest {
         assertEquals(custom, cityOfRow(custom))
     }
 
+    // Port of "uses current favorite label and strips stale label from non-favorites".
+    @Test
+    fun `the city of a widget has its present name as a favorite, or none`() = runBlocking {
+        app.cities.saveFavorites(listOf(tokyo.withLabel("Home"), City.Berlin))
+        app.cities.saveWidgetCity(42, tokyo.withLabel("Old"))
+        app.cities.saveWidgetCity(43, newYork.withLabel("Stale"))
+        suspend fun cityOf(widgetId: Int) = app.homeWidgets.cityOfTap(WidgetIntents.widgetUri(widgetId), app.cities)
+        assertEquals(tokyo, cityOf(42))
+        assertEquals("Home", cityOf(42).label)
+        assertEquals(newYork, cityOf(43))
+        assertNull(cityOf(43).label)
+    }
+
     @Test
     fun `finds the widgets of both kinds`() {
         assertEquals(emptyList<Int>(), app.homeWidgets.installedWidgetIds())
