@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.theme.TextRole
+import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
 import java.util.Locale
 import kotlinx.coroutines.flow.collectLatest
@@ -108,6 +109,7 @@ enum class FieldBorder { Outline, Underline }
  * @param verticalPadding above and below the text of a field with [FieldBorder.Underline]
  * @param trailingPadding around the [trailingIcon], which is a button of 48 dp
  * @param focusedErrorWidth of the line while the field is used and has an [error]
+ * @param semantics what screen readers get to know besides the texts
  * @param onTap called for each tap on the field, but not for one on the [trailingIcon]
  */
 @Composable
@@ -129,6 +131,7 @@ fun AppTextField(
     verticalPadding: Dp = 8.dp,
     trailingPadding: Dp = 0.dp,
     focusedErrorWidth: Dp = 2.dp,
+    semantics: SemanticsPropertyReceiver.() -> Unit = {},
     onTap: (() -> Unit)? = null,
     onDone: () -> Unit = {},
 ) {
@@ -151,6 +154,7 @@ fun AppTextField(
                 .semantics {
                     if (description.isNotEmpty()) hintText = description
                     if (error != null) error(error)
+                    semantics()
                 },
             enabled = enabled,
             inputTransformation = remember(maxLength) { maxLength?.let(::MaxLength) },
@@ -172,7 +176,10 @@ fun AppTextField(
                     verticalPadding = verticalPadding,
                     leading = leadingIcon?.let { { LeadingIcon(look.leadingIcon, it) } },
                     label = label?.let {
-                        { Label(it, labelMaxLines, look.label, isFocused || state.text.isNotEmpty(), shownError) }
+                        {
+                            val isAbove = isFocused || state.text.isNotEmpty()
+                            Label(it, labelMaxLines, look.label, isAbove, shownError)
+                        }
                     },
                     hint = hint?.let {
                         { Hint(it, look.helper, state.text.isEmpty() && (label == null || isFocused)) }
@@ -290,9 +297,13 @@ private fun FieldDecoration(
     }
     Layout(
         // In the order of FieldSlot.
-        contents = listOf(line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below, counter ?: nothing),
+        contents = listOf(
+            line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below, counter ?: nothing,
+        ),
         measurePolicy =
-            TextFieldLayout(border, verticalPadding, trailingWidth, look.lineWidth, labelShare, labelWidth),
+            TextFieldLayout(
+                border, verticalPadding, scaledWithText(16f), trailingWidth, look.lineWidth, labelShare, labelWidth,
+            ),
     )
 }
 
@@ -375,7 +386,8 @@ private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
     LaunchedEffect(isFocused, keyboard, density) {
-        if (isFocused) snapshotFlow { keyboard.getBottom(density) }.collectLatest { requester.bringIntoView() }
+        if (!isFocused) return@LaunchedEffect
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest { requester.bringIntoView() }
     }
     Box(Modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
 }
@@ -479,7 +491,8 @@ private class CaretMarginNode : Modifier.Node(), BringIntoViewModifierNode {
             if (caret == null || !isAttached || !childCoordinates.isAttached) {
                 null
             } else {
-                val child = requireLayoutCoordinates().localBoundingBoxOf(childCoordinates, clipBounds = false)
+                val coordinates = requireLayoutCoordinates()
+                val child = coordinates.localBoundingBoxOf(childCoordinates, clipBounds = false)
                 val density = requireDensity().density
                 val bounds = caret.translate(child.topLeft)
                 bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
