@@ -59,14 +59,22 @@ class FlutterResourcesTest {
             val copy = native.resolve("res").resolve(file)
             copy.isFile && copy.readBytes().contentEquals(resources.resolve(file).readBytes())
         }
-        assertEquals(listOf(File("xml/world_clock_widget_info.xml")), changed)
+        val info = File("xml/world_clock_widget_info.xml")
+        val splashes = listOf(File("values-v31/styles.xml"), File("values-night-v31/styles.xml"))
+        assertEquals((splashes + info).toSet(), changed.toSet())
         // The Flutter app needs a second activity to choose the city of a widget, as one that is open
         // already would not notice.
-        val info = resources.resolve(changed.single()).readText()
         assertEquals(
-            info.replace("worldclockv2.WidgetConfigureActivity", "worldclockv2.MainActivity"),
-            native.resolve("res").resolve(changed.single()).readText(),
+            resources.resolve(info).readText()
+                .replace("worldclockv2.WidgetConfigureActivity", "worldclockv2.MainActivity"),
+            native.resolve("res").resolve(info).readText(),
         )
+        // The splash has the colors of the app here, see SplashTest.
+        val ofSplash = Regex("windowSplashScreen|splashContent|windowLightStatusBar")
+        for (file in splashes) {
+            fun rest(folder: File) = folder.resolve(file).readLines().filterNot(ofSplash::containsMatchIn)
+            assertEquals("$file", rest(resources), rest(native.resolve("res")))
+        }
     }
 
     @Test

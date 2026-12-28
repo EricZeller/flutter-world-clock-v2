@@ -26,6 +26,7 @@ They are committed. After a change of the source, run from the root of the repos
 | Dart package `intl` | `dart run native-android/tools/generate_date_names.dart` | `util/DateNamesData.kt` |
 | `lib/widgets/world_map/land_mask.dart` | `dart run native-android/tools/generate_land_mask.dart` | `assets/data/land_mask.bin` |
 | Icons used in `lib/` | `python3 native-android/tools/generate_icons.py` (needs fonttools) | `res/drawable/ic_*.xml` |
+| `seedColors` in `data/Settings.kt` and `reference/colors.json` | `python3 native-android/tools/generate_splash.py` | `res/values*/splash*.xml`, the splash screens in the colors of the app |
 | The Dart code itself | `TZ=Europe/Berlin flutter test native-android/tools/reference` | `app/src/test/resources/reference/`, the values the Kotlin tests compare with; also after a change of `assets/data` |
 
 ## Changing over from Flutter

@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/generate_splash.py. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The icon and the name of the app on the splash screen. -->
+    <attr name="splashContent" format="color" />
+
+    <!-- Three for each color, that of the device first and then those of the settings: in the mode of the
+         system, light and dark. -->
+    <array name="splash_themes">
+        <item>@style/LaunchTheme</item>
+        <item>@style/Splash.Device.Light</item>
+        <item>@style/Splash.Device.Dark</item>
+        <item>@style/Splash.F44336</item>
+        <item>@style/Splash.F44336.Light</item>
+        <item>@style/Splash.F44336.Dark</item>
+        <item>@style/Splash.E91E63</item>
+        <item>@style/Splash.E91E63.Light</item>
+        <item>@style/Splash.E91E63.Dark</item>
+        <item>@style/Splash.9C27B0</item>
+        <item>@style/Splash.9C27B0.Light</item>
+        <item>@style/Splash.9C27B0.Dark</item>
+        <item>@style/Splash.673AB7</item>
+        <item>@style/Splash.673AB7.Light</item>
+        <item>@style/Splash.673AB7.Dark</item>
+        <item>@style/Splash.3F51B5</item>
+        <item>@style/Splash.3F51B5.Light</item>
+        <item>@style/Splash.3F51B5.Dark</item>
+        <item>@style/Splash.2196F3</item>
+        <item>@style/Splash.2196F3.Light</item>
+        <item>@style/Splash.2196F3.Dark</item>
+        <item>@style/Splash.03A9F4</item>
+        <item>@style/Splash.03A9F4.Light</item>
+        <item>@style/Splash.03A9F4.Dark</item>
+        <item>@style/Splash.00BCD4</item>
+        <item>@style/Splash.00BCD4.Light</item>
+        <item>@style/Splash.00BCD4.Dark</item>
+        <item>@style/Splash.009688</item>
+        <item>@style/Splash.009688.Light</item>
+        <item>@style/Splash.009688.Dark</item>
+        <item>@style/Splash.4CAF50</item>
+        <item>@style/Splash.4CAF50.Light</item>
+        <item>@style/Splash.4CAF50.Dark</item>
+        <item>@style/Splash.8BC34A</item>
+        <item>@style/Splash.8BC34A.Light</item>
+        <item>@style/Splash.8BC34A.Dark</item>
+        <item>@style/Splash.CDDC39</item>
+        <item>@style/Splash.CDDC39.Light</item>
+        <item>@style/Splash.CDDC39.Dark</item>
+        <item>@style/Splash.FFEB3B</item>
+        <item>@style/Splash.FFEB3B.Light</item>
+        <item>@style/Splash.FFEB3B.Dark</item>
+        <item>@style/Splash.FFC107</item>
+        <item>@style/Splash.FFC107.Light</item>
+        <item>@style/Splash.FFC107.Dark</item>
+        <item>@style/Splash.FF9800</item>
+        <item>@style/Splash.FF9800.Light</item>
+        <item>@style/Splash.FF9800.Dark</item>
+        <item>@style/Splash.FF5722</item>
+        <item>@style/Splash.FF5722.Light</item>
+        <item>@style/Splash.FF5722.Dark</item>
+        <item>@style/Splash.795548</item>
+        <item>@style/Splash.795548.Light</item>
+        <item>@style/Splash.795548.Dark</item>
+        <item>@style/Splash.9E9E9E</item>
+        <item>@style/Splash.9E9E9E.Light</item>
+        <item>@style/Splash.9E9E9E.Dark</item>
+        <item>@style/Splash.607D8B</item>
+        <item>@style/Splash.607D8B.Light</item>
+        <item>@style/Splash.607D8B.Dark</item>
+    </array>
+
+    <style name="Splash.Device.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@android:color/system_accent1_100</item>
+        <item name="splashContent" tools:targetApi="s">@android:color/system_accent1_900</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.Device.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@android:color/system_accent1_700</item>
+        <item name="splashContent" tools:targetApi="s">@android:color/system_accent1_100</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.F44336" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_f44336</item>
+        <item name="splashContent">@color/splash_f44336_content</item>
+    </style>
+
+    <style name="Splash.F44336.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_f44336_light</item>
+        <item name="splashContent">@color/splash_f44336_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.F44336.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_f44336_dark</item>
+        <item name="splashContent">@color/splash_f44336_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.E91E63" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_e91e63</item>
+        <item name="splashContent">@color/splash_e91e63_content</item>
+    </style>
+
+    <style name="Splash.E91E63.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_e91e63_light</item>
+        <item name="splashContent">@color/splash_e91e63_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.E91E63.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_e91e63_dark</item>
+        <item name="splashContent">@color/splash_e91e63_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.9C27B0" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9c27b0</item>
+        <item name="splashContent">@color/splash_9c27b0_content</item>
+    </style>
+
+    <style name="Splash.9C27B0.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9c27b0_light</item>
+        <item name="splashContent">@color/splash_9c27b0_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.9C27B0.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9c27b0_dark</item>
+        <item name="splashContent">@color/splash_9c27b0_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.673AB7" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_673ab7</item>
+        <item name="splashContent">@color/splash_673ab7_content</item>
+    </style>
+
+    <style name="Splash.673AB7.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_673ab7_light</item>
+        <item name="splashContent">@color/splash_673ab7_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.673AB7.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_673ab7_dark</item>
+        <item name="splashContent">@color/splash_673ab7_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.3F51B5" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_3f51b5</item>
+        <item name="splashContent">@color/splash_3f51b5_content</item>
+    </style>
+
+    <style name="Splash.3F51B5.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_3f51b5_light</item>
+        <item name="splashContent">@color/splash_3f51b5_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.3F51B5.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_3f51b5_dark</item>
+        <item name="splashContent">@color/splash_3f51b5_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.2196F3" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_2196f3</item>
+        <item name="splashContent">@color/splash_2196f3_content</item>
+    </style>
+
+    <style name="Splash.2196F3.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_2196f3_light</item>
+        <item name="splashContent">@color/splash_2196f3_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.2196F3.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_2196f3_dark</item>
+        <item name="splashContent">@color/splash_2196f3_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.03A9F4" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_03a9f4</item>
+        <item name="splashContent">@color/splash_03a9f4_content</item>
+    </style>
+
+    <style name="Splash.03A9F4.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_03a9f4_light</item>
+        <item name="splashContent">@color/splash_03a9f4_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.03A9F4.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_03a9f4_dark</item>
+        <item name="splashContent">@color/splash_03a9f4_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.00BCD4" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_00bcd4</item>
+        <item name="splashContent">@color/splash_00bcd4_content</item>
+    </style>
+
+    <style name="Splash.00BCD4.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_00bcd4_light</item>
+        <item name="splashContent">@color/splash_00bcd4_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.00BCD4.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_00bcd4_dark</item>
+        <item name="splashContent">@color/splash_00bcd4_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.009688" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_009688</item>
+        <item name="splashContent">@color/splash_009688_content</item>
+    </style>
+
+    <style name="Splash.009688.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_009688_light</item>
+        <item name="splashContent">@color/splash_009688_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.009688.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_009688_dark</item>
+        <item name="splashContent">@color/splash_009688_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.4CAF50" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_4caf50</item>
+        <item name="splashContent">@color/splash_4caf50_content</item>
+    </style>
+
+    <style name="Splash.4CAF50.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_4caf50_light</item>
+        <item name="splashContent">@color/splash_4caf50_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.4CAF50.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_4caf50_dark</item>
+        <item name="splashContent">@color/splash_4caf50_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.8BC34A" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_8bc34a</item>
+        <item name="splashContent">@color/splash_8bc34a_content</item>
+    </style>
+
+    <style name="Splash.8BC34A.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_8bc34a_light</item>
+        <item name="splashContent">@color/splash_8bc34a_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.8BC34A.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_8bc34a_dark</item>
+        <item name="splashContent">@color/splash_8bc34a_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.CDDC39" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_cddc39</item>
+        <item name="splashContent">@color/splash_cddc39_content</item>
+    </style>
+
+    <style name="Splash.CDDC39.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_cddc39_light</item>
+        <item name="splashContent">@color/splash_cddc39_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.CDDC39.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_cddc39_dark</item>
+        <item name="splashContent">@color/splash_cddc39_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.FFEB3B" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffeb3b</item>
+        <item name="splashContent">@color/splash_ffeb3b_content</item>
+    </style>
+
+    <style name="Splash.FFEB3B.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffeb3b_light</item>
+        <item name="splashContent">@color/splash_ffeb3b_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.FFEB3B.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffeb3b_dark</item>
+        <item name="splashContent">@color/splash_ffeb3b_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.FFC107" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffc107</item>
+        <item name="splashContent">@color/splash_ffc107_content</item>
+    </style>
+
+    <style name="Splash.FFC107.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffc107_light</item>
+        <item name="splashContent">@color/splash_ffc107_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.FFC107.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ffc107_dark</item>
+        <item name="splashContent">@color/splash_ffc107_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.FF9800" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff9800</item>
+        <item name="splashContent">@color/splash_ff9800_content</item>
+    </style>
+
+    <style name="Splash.FF9800.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff9800_light</item>
+        <item name="splashContent">@color/splash_ff9800_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.FF9800.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff9800_dark</item>
+        <item name="splashContent">@color/splash_ff9800_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.FF5722" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff5722</item>
+        <item name="splashContent">@color/splash_ff5722_content</item>
+    </style>
+
+    <style name="Splash.FF5722.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff5722_light</item>
+        <item name="splashContent">@color/splash_ff5722_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.FF5722.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_ff5722_dark</item>
+        <item name="splashContent">@color/splash_ff5722_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.795548" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_795548</item>
+        <item name="splashContent">@color/splash_795548_content</item>
+    </style>
+
+    <style name="Splash.795548.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_795548_light</item>
+        <item name="splashContent">@color/splash_795548_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.795548.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_795548_dark</item>
+        <item name="splashContent">@color/splash_795548_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.9E9E9E" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9e9e9e</item>
+        <item name="splashContent">@color/splash_9e9e9e_content</item>
+    </style>
+
+    <style name="Splash.9E9E9E.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9e9e9e_light</item>
+        <item name="splashContent">@color/splash_9e9e9e_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.9E9E9E.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_9e9e9e_dark</item>
+        <item name="splashContent">@color/splash_9e9e9e_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Splash.607D8B" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_607d8b</item>
+        <item name="splashContent">@color/splash_607d8b_content</item>
+    </style>
+
+    <style name="Splash.607D8B.Light" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_607d8b_light</item>
+        <item name="splashContent">@color/splash_607d8b_light_content</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Splash.607D8B.Dark" parent="LaunchTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_607d8b_dark</item>
+        <item name="splashContent">@color/splash_607d8b_dark_content</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

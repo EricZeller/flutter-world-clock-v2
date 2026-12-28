@@ -1,0 +1,87 @@
+package de.ericz.worldclockv2.ui.theme
+
+import android.app.Application
+import android.content.res.Resources
+import android.content.res.TypedArray
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.res.use
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.data.Settings
+import de.ericz.worldclockv2.data.ThemeMode
+import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.ui.theme.color.seedColorScheme
+import de.ericz.worldclockv2.ui.theme.color.systemColorScheme
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [31, 35])
+class SplashTest {
+    private val resources get() = ApplicationProvider.getApplicationContext<Application>().resources
+
+    private fun Settings.splash(): Resources.Theme =
+        resources.newTheme().also { it.applyStyle(splashTheme(resources, this), true) }
+
+    private fun <T> Resources.Theme.read(attribute: Int, value: TypedArray.() -> T): T =
+        obtainStyledAttributes(intArrayOf(attribute)).use(value)
+
+    /** The one that most opaque pixels of this [drawable] have. */
+    private fun Resources.Theme.colorOf(drawable: Int): Int {
+        val image = checkNotNull(resources.getDrawable(drawable, this))
+        val bitmap = Bitmap.createBitmap(image.intrinsicWidth, image.intrinsicHeight, Bitmap.Config.ARGB_8888)
+        image.setBounds(0, 0, bitmap.width, bitmap.height)
+        image.draw(Canvas(bitmap))
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        return pixels.filter { it ushr 24 == 0xFF }.groupingBy { it }.eachCount().maxBy { it.value }.key
+    }
+
+    @Test
+    fun `has the colors of the clocks page for each color and mode of the settings`() {
+        for (night in listOf("notnight", "night")) {
+            RuntimeEnvironment.setQualifiers("+$night")
+            for (mode in ThemeMode.entries) for (seed in listOf(null) + seedColors) {
+                val settings = Settings(themeMode = mode, useCustomColor = seed != null)
+                    .let { if (seed == null) it else it.copy(customColor = seed) }
+                val isDark = mode == ThemeMode.Dark || mode == ThemeMode.System && night == "night"
+                val colors =
+                    if (seed != null) seedColorScheme(seed, isDark)
+                    else systemColorScheme(isDark) { resources.getColor(it, null) }
+                val splash = settings.splash()
+                val case = "$settings on a device in $night"
+                val background = splash.read(android.R.attr.windowSplashScreenBackground) { getColor(0, 0) }
+                val content = colors.onPrimaryContainer.toArgb()
+                assertEquals(case, colors.primaryContainer.toArgb(), background)
+                assertEquals(case, !isDark, splash.read(android.R.attr.windowLightStatusBar) { getBoolean(0, isDark) })
+                assertEquals(case, content, splash.colorOf(R.drawable.splash_icon))
+                assertEquals(case, content, splash.colorOf(R.drawable.splash_branding))
+            }
+        }
+    }
+
+    @Test
+    fun `shows the icon and the name in these colors`() {
+        val splash = Settings().splash()
+        for ((attribute, drawable) in listOf(
+            android.R.attr.windowSplashScreenAnimatedIcon to R.drawable.splash_icon,
+            android.R.attr.windowSplashScreenBrandingImage to R.drawable.splash_branding,
+        )) {
+            assertEquals(drawable, splash.read(attribute) { getResourceId(0, 0) })
+        }
+    }
+
+    @Test
+    fun `has the color of the device for a color that cannot be chosen any more`() {
+        val old = Settings(themeMode = ThemeMode.Dark, useCustomColor = true, customColor = 0xFF123456.toInt())
+        assertEquals(splashTheme(resources, Settings(themeMode = ThemeMode.Dark)), splashTheme(resources, old))
+    }
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/generate_splash.py. -->
+<resources>
+    <color name="splash_f44336">@color/splash_f44336_dark</color>
+    <color name="splash_f44336_content">@color/splash_f44336_dark_content</color>
+    <color name="splash_e91e63">@color/splash_e91e63_dark</color>
+    <color name="splash_e91e63_content">@color/splash_e91e63_dark_content</color>
+    <color name="splash_9c27b0">@color/splash_9c27b0_dark</color>
+    <color name="splash_9c27b0_content">@color/splash_9c27b0_dark_content</color>
+    <color name="splash_673ab7">@color/splash_673ab7_dark</color>
+    <color name="splash_673ab7_content">@color/splash_673ab7_dark_content</color>
+    <color name="splash_3f51b5">@color/splash_3f51b5_dark</color>
+    <color name="splash_3f51b5_content">@color/splash_3f51b5_dark_content</color>
+    <color name="splash_2196f3">@color/splash_2196f3_dark</color>
+    <color name="splash_2196f3_content">@color/splash_2196f3_dark_content</color>
+    <color name="splash_03a9f4">@color/splash_03a9f4_dark</color>
+    <color name="splash_03a9f4_content">@color/splash_03a9f4_dark_content</color>
+    <color name="splash_00bcd4">@color/splash_00bcd4_dark</color>
+    <color name="splash_00bcd4_content">@color/splash_00bcd4_dark_content</color>
+    <color name="splash_009688">@color/splash_009688_dark</color>
+    <color name="splash_009688_content">@color/splash_009688_dark_content</color>
+    <color name="splash_4caf50">@color/splash_4caf50_dark</color>
+    <color name="splash_4caf50_content">@color/splash_4caf50_dark_content</color>
+    <color name="splash_8bc34a">@color/splash_8bc34a_dark</color>
+    <color name="splash_8bc34a_content">@color/splash_8bc34a_dark_content</color>
+    <color name="splash_cddc39">@color/splash_cddc39_dark</color>
+    <color name="splash_cddc39_content">@color/splash_cddc39_dark_content</color>
+    <color name="splash_ffeb3b">@color/splash_ffeb3b_dark</color>
+    <color name="splash_ffeb3b_content">@color/splash_ffeb3b_dark_content</color>
+    <color name="splash_ffc107">@color/splash_ffc107_dark</color>
+    <color name="splash_ffc107_content">@color/splash_ffc107_dark_content</color>
+    <color name="splash_ff9800">@color/splash_ff9800_dark</color>
+    <color name="splash_ff9800_content">@color/splash_ff9800_dark_content</color>
+    <color name="splash_ff5722">@color/splash_ff5722_dark</color>
+    <color name="splash_ff5722_content">@color/splash_ff5722_dark_content</color>
+    <color name="splash_795548">@color/splash_795548_dark</color>
+    <color name="splash_795548_content">@color/splash_795548_dark_content</color>
+    <color name="splash_9e9e9e">@color/splash_9e9e9e_dark</color>
+    <color name="splash_9e9e9e_content">@color/splash_9e9e9e_dark_content</color>
+    <color name="splash_607d8b">@color/splash_607d8b_dark</color>
+    <color name="splash_607d8b_content">@color/splash_607d8b_dark_content</color>
+</resources>
