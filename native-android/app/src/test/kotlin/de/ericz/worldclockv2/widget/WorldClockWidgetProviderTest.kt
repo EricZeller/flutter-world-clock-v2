@@ -291,7 +291,11 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         assertEquals(nextClockChange("America/New_York"), alarmTime())
         write("weather_7" to weather())
         update(7)
-        assertEquals("the weather changes first", (now + hours(1, 30)).toEpochMilli(), alarmTime())
+        assertEquals(
+            "or when the weather does, if that is earlier",
+            minOf((now + hours(1, 30)).toEpochMilli(), nextClockChange("America/New_York")),
+            alarmTime(),
+        )
     }
 
     private fun nextClockChange(zone: String) = LogicData.timeZones.nextClockChange(zone, now)!!.toEpochMilli()
