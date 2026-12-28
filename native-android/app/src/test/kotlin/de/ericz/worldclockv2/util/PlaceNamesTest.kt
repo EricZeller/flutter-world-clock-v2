@@ -124,6 +124,15 @@ class PlaceNamesTest {
         assertTrue(matchesSearch(german.searchText(custom), "deutschland"))
     }
 
+    /** Brüssel is the name that is shown, but none of the other names. */
+    @Test
+    fun `finds Brüssel by the spelling Bruessel`() {
+        val text = german.searchText(city("Brussels", "Belgium", "be.webp"))
+        for (query in listOf("Bruessel", "Brüssel", "Brussel", "Brussels")) {
+            assertTrue(query, matchesSearch(text, query))
+        }
+    }
+
     /** The search texts are kept, but cities that count as equal can differ in it. */
     @Test
     fun `a city is found by its new flag`() {

@@ -2,7 +2,6 @@ package de.ericz.worldclockv2.util
 
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.utcOffset
-import java.time.Duration
 import java.time.Instant
 
 enum class CitySort { City, Country, Utc, Continent }
@@ -49,28 +48,10 @@ fun filterCities(
     now: Instant,
 ): List<City> {
     if (query.isBlank()) return cities.toList()
-    val match = offsetInQuery.find(query)
-    val offset = match?.let(::offsetOf)
-    val search = SearchQuery(if (match == null) query else query.replaceRange(match.range, " "))
+    val offset = offsetQueryOf(query)
+    val search = SearchQuery(offset?.rest ?: query)
     return cities.filter { city ->
-        (offset == null || names.zones.utcOffset(city.timeZone, now) == offset) &&
+        (offset == null || names.zones.utcOffset(city.timeZone, now) == offset.offset) &&
             search.matches(names.searchText(city))
     }
-}
-
-/** Spelled out like the digits: `\s` and `\d` stand for more characters on Android than in the tests. */
-private const val SPACE = """[\s\p{Z}]"""
-
-private val offsetInQuery = Regex(
-    """(?<=^|$SPACE)(?:(?:utc|gmt)$SPACE*)?([+\-\u2212])([0-9]{1,2})(?::?([0-9]{2}))?(?=$SPACE|$)""" +
-        """|(?<=^|$SPACE)(?:utc|gmt)(?=$SPACE|$)""",
-    RegexOption.IGNORE_CASE,
-)
-
-/** The offset in a [match] of [offsetInQuery]; UTC alone is none. */
-private fun offsetOf(match: MatchResult): Duration {
-    val (sign, hours, minutes) = match.destructured
-    val offset = Duration.ofHours(hours.ifEmpty { "0" }.toLong())
-        .plusMinutes(minutes.ifEmpty { "0" }.toLong())
-    return if (sign.isEmpty() || sign == "+") offset else offset.negated()
 }
