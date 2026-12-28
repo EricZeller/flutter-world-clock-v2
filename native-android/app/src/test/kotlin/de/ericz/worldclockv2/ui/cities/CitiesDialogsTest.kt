@@ -198,12 +198,12 @@ class CitiesDialogsTest {
         assertEquals(28.1 to -15.4, city.latitude to city.longitude)
     }
 
-    /** Opens the dialog of the only custom city and confirms it. Its button says "Add" here as well. */
+    /** Opens the dialog of the only custom city and confirms it. */
     private fun PageTest.editCustomCity() {
         onNodeWithContentDescription("Show menu").performClick()
         waitForIdle()
         click("Edit")
-        click("Add")
+        click("Save")
     }
 
     @Test

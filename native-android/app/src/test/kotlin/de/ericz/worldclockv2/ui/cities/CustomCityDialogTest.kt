@@ -2,6 +2,9 @@ package de.ericz.worldclockv2.ui.cities
 
 import android.graphics.Bitmap
 import android.view.KeyEvent
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,17 +28,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.CountryZone
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalPlaceNames
+import de.ericz.worldclockv2.ui.theme.ThemeExtras
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -59,9 +68,11 @@ class CustomCityDialogTest {
         cities: List<City> = LogicData.cities,
         countryZones: Map<String, List<CountryZone>> = allCountryZones,
         app: TestApp = TestApp(this),
+        onContent: @Composable () -> Unit = {},
     ): DialogResult<City> {
         val result = DialogResult<City>()
         setAppContent(app) {
+            onContent()
             CompositionLocalProvider(LocalPlaceNames provides LogicData.placeNames(language)) {
                 if (!result.isClosed) {
                     CustomCityDialog(cities, countryZones, editing, result::close, { result.close() })
@@ -105,6 +116,45 @@ class CustomCityDialogTest {
     }
 
     @Test
+    fun `the icons and corners are those of the Flutter app`() {
+        for (editing in listOf(null, custom(country = "Japan", flag = "jp.webp"))) uiTest {
+            lateinit var colors: ColorScheme
+            var iconColor = Color.Unspecified
+            showDialog(editing) {
+                colors = MaterialTheme.colorScheme
+                iconColor = ThemeExtras.iconColor
+            }
+            val picture = picture("dialogs/custom_${editing?.name ?: "new"}", onNode(isDialog()))
+            val (icon, text) =
+                if (editing == null) R.drawable.ic_add_location_alt_outlined to "Add custom city"
+                else R.drawable.ic_edit_location_alt_outlined to "Edit custom city"
+            val title = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            picture.assertIcon(icon, iconColor, at = title.squareBefore(24.dp, gap = 12.dp))
+
+            fun assertFieldIcon(field: DialogField, icon: Int, color: Color, height: Dp) {
+                val bounds = field(field).getUnclippedBoundsInRoot()
+                // In the middle of 48 dp at the start of the box, which the text below is not a part of.
+                val (left, top) = bounds.left + 12.dp to bounds.top + (height - 24.dp) / 2
+                picture.assertIcon(icon, color, DpRect(left, top, left + 24.dp, top + 24.dp))
+            }
+            val usual = colors.onSurfaceVariant
+            val disabled = colors.onSurface.copy(alpha = 0.38f)
+            assertFieldIcon(DialogField.Name, R.drawable.ic_location_city_rounded, usual, 56.dp)
+            // The flag of the country is in its place otherwise.
+            if (editing == null) {
+                assertFieldIcon(DialogField.Country, R.drawable.ic_public_rounded, usual, 64.dp)
+            }
+            val zoneColor = if (editing == null) disabled else usual
+            assertFieldIcon(DialogField.TimeZone, R.drawable.ic_schedule_rounded, zoneColor, 64.dp)
+
+            val field = field(DialogField.Name).getUnclippedBoundsInRoot()
+            val bottom = onNodeWithText("Cancel").getUnclippedBoundsInRoot().bottom + 28.dp
+            val card = DpRect(field.left - 24.dp, title.top - 24.dp, field.right + 24.dp, bottom)
+            picture.assertCard(card, radius = 28.dp, colors.surfaceContainerHigh, ground = Color.Black)
+        }
+    }
+
+    @Test
     fun `what does not fit is marked until it is fixed`() = uiTest {
         val editing = custom(country = "Germany", flag = "jp.webp", timeZone = "America/New_York")
         val result = showDialog(editing, fewCities, emptyMap())
@@ -113,13 +163,13 @@ class CustomCityDialogTest {
         assertEquals("America/New York", typedText(DialogField.TimeZone))
         assertEquals("Not a time zone of this country", errorOf(DialogField.TimeZone))
         onNodeWithText("Not a time zone of this country").assertExists()
-        onNodeWithText("Add").assertIsNotEnabled()
+        onNodeWithText("Save").assertIsNotEnabled()
 
         tap(field(DialogField.TimeZone))
         assertEquals(listOf("Asia/Tokyo"), menuEntries())
         pick("Asia/Tokyo")
         onNodeWithText("Not a time zone of this country").assertDoesNotExist()
-        onNodeWithText("Add").performClick()
+        onNodeWithText("Save").performClick()
         waitForIdle()
         assertEquals("Japan" to "Asia/Tokyo", result.value?.let { it.country to it.timeZone })
     }
@@ -132,12 +182,12 @@ class CustomCityDialogTest {
         assertEquals("Pick a country from the list", errorOf(DialogField.Country))
         assertEquals("Asia/Tokyo", typedText(DialogField.TimeZone))
         field(DialogField.TimeZone).assertIsNotEnabled()
-        onNodeWithText("Add").assertIsNotEnabled()
+        onNodeWithText("Save").assertIsNotEnabled()
 
         find(DialogField.Country, "jap", "Japan")
         assertNull(errorOf(DialogField.Country))
         assertEquals("Asia/Tokyo", typedText(DialogField.TimeZone))
-        onNodeWithText("Add").assertIsEnabled()
+        onNodeWithText("Save").assertIsEnabled()
     }
 
     @Test
