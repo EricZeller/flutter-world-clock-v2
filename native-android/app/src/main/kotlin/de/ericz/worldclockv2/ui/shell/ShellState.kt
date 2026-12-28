@@ -24,7 +24,7 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
     var favoritesRevision by mutableIntStateOf(0)
         private set
 
-    /** Incremented when the settings were left. */
+    /** Incremented when the settings were left, also for another app. */
     var settingsRevision by mutableIntStateOf(0)
         private set
 
@@ -48,11 +48,20 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
     }
 
     /**
+     * The app is left. The home screen widgets show the favorites as well, and
+     * the temperature in the unit that was just chosen.
+     */
+    fun onInactive() {
+        reloadEditedFavorites()
+        if (selected == Tab.Settings) settingsRevision++
+    }
+
+    /**
      * The clocks read the favorites again when they are shown or the app is
      * left, not with every edit: each time the home screen widgets are synced
      * as well, which may ask the weather server.
      */
-    fun reloadEditedFavorites() {
+    private fun reloadEditedFavorites() {
         if (!favoritesEdited) return
         favoritesEdited = false
         favoritesRevision++
@@ -69,12 +78,15 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
     }
 
     /**
-     * Shows the clocks for the city of a tapped widget. Returns `false` if
-     * the tap is to be ignored: while a city or name is being entered
-     * ([isModalOpen] in the cities), or a changed server is not saved.
+     * Shows the clocks for the city of a tapped widget, once [closeAll] has
+     * closed what is open above the tabs. Returns `false` if the tap is to be
+     * ignored: a city or name that is being entered in the cities
+     * ([isEntryOpen]) is not thrown away, and the settings stay while a changed
+     * server is not saved.
      */
-    fun openForTap(isModalOpen: Boolean): Boolean {
-        if (selected == Tab.Cities && isModalOpen) return false
+    fun openForTap(isEntryOpen: Boolean, closeAll: () -> Unit): Boolean {
+        if (selected == Tab.Cities && isEntryOpen) return false
+        closeAll()
         select(Tab.Clocks)
         return selected == Tab.Clocks
     }

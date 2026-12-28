@@ -79,11 +79,11 @@ private fun Navigation(taps: MutableStateFlow<Uri?>) {
     LaunchedEffect(taps) {
         taps.filterNotNull().collect { uri ->
             taps.value = null
-            if (shell.openForTap(modals.isAnyOpen)) {
+            val isAccepted = shell.openForTap(modals.isEntryOpen) {
                 modals.dismissAll()
                 page = null
-                acceptedTaps.value = uri
             }
+            if (isAccepted) acceptedTaps.value = uri
         }
     }
     CompositionLocalProvider(LocalModals provides modals) {

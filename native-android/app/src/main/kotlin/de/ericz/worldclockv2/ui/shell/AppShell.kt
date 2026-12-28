@@ -65,8 +65,7 @@ fun AppShell(
     onShowWidgetSettings: () -> Unit,
     onShowWidgetCity: (City) -> Unit,
 ) {
-    // The home screen widgets show the favorites as well.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.reloadEditedFavorites() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.onInactive() }
     BackHandler(enabled = state.selected != Tab.Clocks) { state.select(Tab.Clocks) }
 
     val focusManager = LocalFocusManager.current
