@@ -1,8 +1,9 @@
 package de.ericz.worldclockv2.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import de.ericz.worldclockv2.DataReference
-import de.ericz.worldclockv2.FakePreferences
+import de.ericz.worldclockv2.testing.DataReference
+import de.ericz.worldclockv2.testing.FakePreferences
+import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.string
 import java.time.Duration
@@ -52,7 +53,7 @@ class WeatherServiceTest {
         LocalDateTime.of(2026, 10, 3, hour, minute).atZone(ZoneId.systemDefault()).toInstant()
 
     private fun TestScope.serviceFor(http: HttpClient) =
-        http.service(prefs, backgroundScope, StandardTestDispatcher(testScheduler), { now })
+        WeatherService(prefs, backgroundScope, StandardTestDispatcher(testScheduler), http) { now }
 
     private fun request(zone: String = "Berlin", lang: String? = null, server: String = SERVER) =
         WeatherRequest(server, zone, lang)
@@ -384,7 +385,7 @@ class WeatherServiceTest {
         val wttr = FakeWttr()
         // Runs everything at once, like the main thread of the app does.
         val immediate = UnconfinedTestDispatcher(testScheduler)
-        val service = wttr.service(prefs, CoroutineScope(immediate), immediate) { now }
+        val service = WeatherService(prefs, CoroutineScope(immediate), immediate, wttr) { now }
         repeat(3) { assertTrue(service.refresh(request()).isFresh) }
         assertEquals(3, wttr.requests.size)
     }
@@ -547,7 +548,7 @@ class WeatherServiceTest {
                 canceled = true
             }
         }
-        val service = hanging.service(prefs, scope, StandardTestDispatcher(testScheduler)) { now }
+        val service = WeatherService(prefs, scope, StandardTestDispatcher(testScheduler), hanging) { now }
         val caller = launch { service.refresh(request()) }
         runCurrent()
         scope.cancel()
