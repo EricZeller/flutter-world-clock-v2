@@ -10,8 +10,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.AppFont
 
 /** The colors of the markers and their labels. */
 data class MarkerColors(val marker: Color, val labelBackground: Color, val label: Color)
@@ -135,8 +136,8 @@ class MapLabels(
 
 /**
  * Lays out each name once. The labels do not follow the text size of the
- * device and have the font of the system instead of the app's, both as in the
- * Flutter app: a painter there knows neither unless it is told.
+ * device, as in the Flutter app: a painter there does not know it unless it is
+ * told.
  */
 class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
     private val density = Density(density.density, fontScale = 1f)
@@ -158,14 +159,12 @@ class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
 
     private companion object {
         val plainStyle = TextStyle(
-            fontFamily = FontFamily.SansSerif,
+            fontFamily = AppFont.RedHatDisplay.family,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
+            // Places letters between pixels like Flutter, not at whole ones.
+            textMotion = TextMotion.Animated,
         )
-        val selectedStyle = TextStyle(
-            fontFamily = FontFamily.SansSerif,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        val selectedStyle = plainStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }

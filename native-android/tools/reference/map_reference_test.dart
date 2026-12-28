@@ -19,6 +19,7 @@ import 'package:world_clock_v2/widgets/world_map/world_map_data.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
 
 import '../../../test/helpers/time_zones.dart';
+import 'design.dart' show loadFonts;
 
 const folder = 'native-android/app/src/test/resources/reference';
 
@@ -32,7 +33,11 @@ final bundledCities = [
 ];
 
 void main() {
-  setUpAll(initializeAppTimeZones);
+  setUpAll(() {
+    initializeAppTimeZones();
+    // Before the first label, as the painter keeps them all.
+    return loadFonts();
+  });
 
   test('geometry', () {
     write('map_geometry', {
@@ -219,6 +224,26 @@ void main() {
         // At the right edge, where the name is on the left.
         _paintedMarkers(1.0, 1.0, -1600.0, 0.0, 'Funafuti'),
       ],
+    });
+  });
+
+  test('labels', () {
+    write('map_labels', {
+      'bubbles': {
+        for (final name in const [
+          'Berlin',
+          'New York',
+          'Reykjavik',
+          'São Paulo',
+          'Ürümqi',
+          'Frankfurt am Main',
+          'The house by the lake behind the mountains',
+        ])
+          name: [
+            _bubbleOf(name, isSelected: false),
+            _bubbleOf(name, isSelected: true),
+          ],
+      },
     });
   });
 
@@ -751,6 +776,7 @@ class Sketch implements Canvas {
   /// with their color, their end beside the marker, which does not depend on
   /// the font, and the radius of their corners.
   final shapes = <(Color, Offset, double)>[];
+  final bubbles = <Size>[];
   Offset _origin = Offset.zero;
   double _scale = 1;
 
@@ -763,11 +789,14 @@ class Sketch implements Canvas {
       shapes.add((paint.color, c, radius));
 
   @override
-  void drawRRect(RRect rrect, Paint paint) => shapes.add((
-    paint.color,
-    _origin + Offset(rrect.left > 0 ? rrect.left : rrect.right, rrect.center.dy) * _scale,
-    rrect.tlRadiusX * _scale,
-  ));
+  void drawRRect(RRect rrect, Paint paint) {
+    bubbles.add(rrect.outerRect.size);
+    shapes.add((
+      paint.color,
+      _origin + Offset(rrect.left > 0 ? rrect.left : rrect.right, rrect.center.dy) * _scale,
+      rrect.tlRadiusX * _scale,
+    ));
+  }
 
   @override
   void translate(double dx, double dy) => _origin = Offset(dx, dy);
@@ -906,6 +935,31 @@ Map<String, Object?> _paintedMarkers(
           ],
     ],
   };
+}
+
+/// The width and height of the bubble behind [name] on screen.
+List<double> _bubbleOf(String name, {required bool isSelected}) {
+  final sketch = Sketch();
+  final city = City(
+    name: name,
+    country: '',
+    timeZone: 'Europe/Berlin',
+    flag: '',
+    utc: '',
+    weatherZone: '',
+  );
+  MarkerPainter(
+    cities: [city],
+    selectedCities: {if (isSelected) city},
+    nameOf: (city) => city.name,
+    language: 'en',
+    scale: 5,
+    markerColor: markerColor,
+    labelBackground: labelBackground,
+    labelColor: labelColor,
+  ).paint(sketch, const Size(2000, 800));
+  final Size(:width, :height) = sketch.bubbles.single;
+  return [double.parse(width.toStringAsFixed(3)), height];
 }
 
 bool _isOnScreen(Offset place) =>

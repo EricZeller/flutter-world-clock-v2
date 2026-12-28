@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.AppFont
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -39,14 +42,16 @@ class MapLabelsTest {
     }
 
     @Test
-    fun `labels are as big as in the system font of the Flutter app`() {
-        // Roboto as Flutter lays it out: 55.7 x 15 and 46.9 x 13 logical pixels.
-        val selected = layouts().of("New York", isSelected = true)
-        assertEquals(55.7f, selected.size.width / 2f, 0.6f)
-        assertEquals(15f, selected.size.height / 2f, 0.6f)
-        val plain = layouts().of("New York", isSelected = false)
-        assertEquals(46.9f, plain.size.width / 2f, 0.6f)
-        assertEquals(13f, plain.size.height / 2f, 0.6f)
+    fun `labels are as big as in the Flutter app`() {
+        val layouts = layouts()
+        for ((name, bubbles) in mapReference("map_labels").getValue("bubbles").jsonObject) {
+            for ((isSelected, bubble) in listOf(false, true).zip(bubbles.jsonArray)) {
+                val (width, height) = bubble.doubles()
+                val label = layouts.of(name, isSelected).size
+                assertEquals(name, width, label.width / 2.0 + 10, 0.6)
+                assertEquals(name, height, label.height / 2.0 + 4, 0.6)
+            }
+        }
     }
 
     @Test
@@ -55,6 +60,8 @@ class MapLabelsTest {
         assertEquals(11.sp to FontWeight.Medium, plain.fontSize to plain.fontWeight)
         val selected = layouts().of("Berlin", isSelected = true).layoutInput.style
         assertEquals(13.sp to FontWeight.Bold, selected.fontSize to selected.fontWeight)
+        assertEquals(AppFont.RedHatDisplay.family, plain.fontFamily)
+        assertEquals(AppFont.RedHatDisplay.family, selected.fontFamily)
     }
 
     /** The label of the only city, which is selected, on a screen of 400 x 800 with the map as in [viewer]. */
