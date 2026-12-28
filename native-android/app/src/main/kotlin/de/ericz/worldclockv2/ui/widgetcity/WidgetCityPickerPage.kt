@@ -85,9 +85,6 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         current = own ?: shown.first()
     }
 
-    fun sync(download: Boolean) =
-        container.homeWidgetSync.sync(resources, names::name, widgetColors, download)
-
     fun choose(city: City) {
         if (isSaving) return
         haptics.lightImpact()
@@ -97,10 +94,11 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         val saving = container.scope.launch { container.cities.saveWidgetCity(widgetId, city) }
         scope.launch {
             saving.join()
-            // First from the cache, so the widget shows the chosen city even if the download below is
-            // cut short when the configuration ends.
-            sync(download = false).join()
-            withTimeoutOrNull(downloadLimit) { sync(download = true).join() }
+            // Shows the chosen city at once and its weather when it is there. If that takes too long,
+            // the widget no longer says that it is loading, but still gets it.
+            val sync = container.homeWidgetSync.sync(resources, names::name, widgetColors)
+            val isDone = withTimeoutOrNull(downloadLimit) { sync.join() } != null
+            if (!isDone) container.homeWidgetSync.stopLoading().join()
             onDone()
         }
     }

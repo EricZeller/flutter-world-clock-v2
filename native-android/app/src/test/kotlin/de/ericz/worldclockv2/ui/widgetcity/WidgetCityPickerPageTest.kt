@@ -115,6 +115,7 @@ class WidgetCityPickerPageTest {
             name = "Zell", country = "", timeZone = "Europe/Berlin", flag = "", utc = "+02:00",
             weatherZone = "Zell", isCustom = true,
         )
+        // Versions up to 1.14 could store a city twice, which is loaded once.
         val twice = JsonArray(listOf(village.toJson(), village.toJson())).toString()
         showPicker(
             TestApp(
@@ -125,7 +126,7 @@ class WidgetCityPickerPageTest {
         )
         val names = onAllNodes(hasText("UTC", substring = true)).fetchSemanticsNodes()
             .map { it.config[SemanticsProperties.Text].first().text }
-        assertEquals(listOf("Berlin", "Zell", "Zell", "Berlin", "New York", "Tokyo"), names)
+        assertEquals(listOf("Berlin", "Zell", "Berlin", "New York", "Tokyo"), names)
     }
 
     @Test
@@ -140,7 +141,7 @@ class WidgetCityPickerPageTest {
         assertTrue(app.storedWidgetCities.contains("\"$widget\":"))
         assertEquals("Tokyo", app.widgets.current["city_$widget"])
         assertEquals("Berlin", app.widgets.current["city"])
-        assertEquals("first from the cache, then with the weather", 2, app.widgets.updates)
+        assertEquals("at once, and again with the weather", 2, app.widgets.updates)
     }
 
     @Test
@@ -154,7 +155,7 @@ class WidgetCityPickerPageTest {
         mainClock.advanceTimeBy(200)
         // The widget shows the chosen city right away.
         assertEquals("Tokyo", app.widgets.current["city_$widget"])
-        assertTrue(app.widgets.current["weather_$widget"].toString().contains("🛰️ Loading..."))
+        assertTrue(app.widgets.current["weather_$widget"].toString().contains("Loading..."))
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         // It is 4 dp high below the app bar and moves the page down.
         onNode(hasSetTextAction()).assertTopPositionInRootIsEqualTo(56.dp + 4.dp + 8.dp)
@@ -168,11 +169,12 @@ class WidgetCityPickerPageTest {
         mainClock.advanceTimeBy(500)
         assertTrue(isDone)
         assertEquals("Tokyo", app.widgets.current["city_$widget"])
+        assertEquals("nobody waits any longer", "[]", app.widgets.current["weather_$widget"])
 
         // The weather still reaches the widget.
         wttr.hold?.complete(Unit)
         mainClock.advanceTimeBy(500)
-        assertEquals(false, app.widgets.current["weather_$widget"].toString().contains("Loading"))
+        assertTrue(app.widgets.current["weather_$widget"].toString().contains("Cloudy +20°C"))
     }
 
     @Test
