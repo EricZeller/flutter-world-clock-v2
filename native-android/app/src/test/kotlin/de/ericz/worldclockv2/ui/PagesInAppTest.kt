@@ -11,7 +11,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -31,7 +33,9 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.shell.openTab
+import de.ericz.worldclockv2.widget.WidgetIntents
 import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,5 +104,32 @@ class PagesInAppTest {
         assertFalse(keyboard.isSoftInputVisible)
         goBack()
         server.assertIsNotFocused()
+    }
+
+    @Test
+    fun `a screen reader is told the title of a page that opens`() = uiTest {
+        val app = startApp()
+        fun assertAnnounced() {
+            val title = onNode(isHeading and hasAnyAncestor(hasPaneTitle)).fetchSemanticsNode()
+            assertEquals(
+                title.config[SemanticsProperties.Text].single().text,
+                onNode(hasPaneTitle).fetchSemanticsNode().config[SemanticsProperties.PaneTitle],
+            )
+            goBack()
+            onNode(hasPaneTitle).assertDoesNotExist()
+        }
+
+        onNodeWithContentDescription(text(R.string.show_menu)).performClick()
+        onNodeWithText(text(R.string.about)).performClick()
+        waitForIdle()
+        assertAnnounced()
+
+        app.taps.value = WidgetIntents.widgetUri(widgetOfNewYork)
+        waitForIdle()
+        assertAnnounced()
+
+        openTab("Settings")
+        openWidgetSettings()
+        assertAnnounced()
     }
 }
