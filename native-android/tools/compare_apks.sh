@@ -331,11 +331,16 @@ compare_lists "queries" query \
 
 grep ' (guarded by ' "$tmp/new.exported" | grep -vE 'BIND_(ACCESSIBILITY_SERVICE|VPN_SERVICE|INPUT_METHOD)\)$' |
   comm -13 "$tmp/old.exported" - >"$tmp/guarded" || true
-comm -13 "$tmp/old.exported" "$tmp/new.exported" | comm -23 - "$tmp/guarded" >"$tmp/open"
+echo "$KEPT_COMPONENTS" | sort | comm -12 - "$tmp/new.exported" | comm -13 "$tmp/old.exported" - >"$tmp/widgets"
+comm -13 "$tmp/old.exported" "$tmp/new.exported" | comm -23 - "$tmp/guarded" | comm -23 - "$tmp/widgets" >"$tmp/open"
 comm -23 "$tmp/old.exported" "$tmp/new.exported" >"$tmp/removed"
 if [ -s "$tmp/open" ]; then
   report FAIL "exported components" "added: every app can start them, or IzzyOnDroid screens their type"
   show_list + "$tmp/open"
+fi
+if [ -s "$tmp/widgets" ]; then
+  report info "exported components" "added: Android has to reach the activity and the widgets of the app"
+  show_list + "$tmp/widgets"
 fi
 if [ -s "$tmp/guarded" ]; then
   report warn "exported components" "added: a permission guards them, usually from an AndroidX library"
@@ -345,7 +350,7 @@ if [ -s "$tmp/removed" ]; then
   report info "exported components" "removed: fine unless listed as kept component"
   show_list - "$tmp/removed"
 fi
-if [ ! -s "$tmp/open" ] && [ ! -s "$tmp/guarded" ] && [ ! -s "$tmp/removed" ]; then
+if [ ! -s "$tmp/open" ] && [ ! -s "$tmp/widgets" ] && [ ! -s "$tmp/guarded" ] && [ ! -s "$tmp/removed" ]; then
   report ok "exported components" "unchanged ($(grep -c . "$tmp/new.exported" || true))"
 fi
 
