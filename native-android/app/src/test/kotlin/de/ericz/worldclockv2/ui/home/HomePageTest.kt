@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
@@ -476,6 +477,32 @@ class HomePageTest : HomePageTesting() {
         assertPosition(5, 5)
         // The next start opens the same city.
         assertEquals(4L, app.storedIndex)
+    }
+
+    // The Dart test does it with the mouse as well, which is for the desktop.
+    @Test
+    fun `the dots change the city as well`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo, newYork, index = 1))
+        show(app)
+        val content = activity!!.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        val view = shadowOf(content.getChildAt(0))
+        fun tapAt(fromMiddle: Int) {
+            onNode(positionOfCity).performTouchInput { click(Offset(centerX + fromMiddle.dp.toPx(), centerY)) }
+            waitForIdle()
+        }
+        // The dots take 16, 26 and 16 dp, the wide one is that of the shown city.
+        tapAt(-21)
+        assertShown("Berlin", "Germany, UTC+02:00")
+        assertPosition(1, 3)
+        assertEquals(0L, app.storedIndex)
+        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, view.lastHapticFeedbackPerformed())
+
+        tapAt(21)
+        assertPosition(3, 3)
+        assertEquals(2L, app.storedIndex)
+        // Compose also takes a finger beside a small target for one on it.
+        tapAt(-31)
+        assertPosition(1, 3)
     }
 
     @Test

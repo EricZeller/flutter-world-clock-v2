@@ -141,7 +141,7 @@ class HomeLooksTest : HomePageTesting() {
     @Test
     fun `the dots have the size and color of the Flutter app and change within 200 ms`() = uiTest {
         var index by mutableIntStateOf(0)
-        showInColor { PageDots(count = 3, index = index) }
+        showInColor { PageDots(count = 3, index = index, onSelected = {}) }
         assertEquals("height", 8f, onNode(positionOfCity).getBoundsInRoot().height.value, 0.5f)
         val pixel = density.density
         fun assertDots(active: Int) {
@@ -151,7 +151,7 @@ class HomeLooksTest : HomePageTesting() {
             dots.forEachIndexed { number, dot ->
                 val isActive = number == active
                 assertEquals("width of dot $number", if (isActive) 18f else 8f, dot.count() / pixel, 0.5f)
-                val color = colors.primary.copy(alpha = if (isActive) 1f else 0.35f)
+                val color = colors.primary.copy(alpha = if (isActive) 1f else 0.5f)
                 val middle = Color(shown.getPixel((dot.first + dot.last) / 2, (4 * pixel).toInt()))
                 assertTrue("dot $number is $middle", isSame(color.compositeOver(colors.primaryContainer), middle))
             }
@@ -177,7 +177,7 @@ class HomeLooksTest : HomePageTesting() {
 
     @Test
     fun `the position in place of the dots is a label in the middle`() = uiTest {
-        showInColor { PageDots(count = 40, index = 2) }
+        showInColor { PageDots(count = 40, index = 2, onSelected = {}) }
         assertLooks("3 / 40" to TextLook(14f, colors.primary, FontWeight.Medium))
         val text = onNodeWithText("3 / 40", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(onRoot().getBoundsInRoot().right.value, (text.left + text.right).value, 1f)

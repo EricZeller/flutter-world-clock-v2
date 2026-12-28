@@ -141,6 +141,7 @@ fun HomePage(
                         isOverview = isOverview,
                         bottomInset = bottomInset,
                         overviewPadding = if (isCompact) bottomInset + 32.dp else 96.dp,
+                        onDotTapped = onTap,
                         onSelected = { index ->
                             onTap(index)
                             container.settings.setHomeOverview(false)
@@ -256,6 +257,7 @@ private fun SingleView(
     isOverview: Boolean,
     bottomInset: Dp,
     overviewPadding: Dp,
+    onDotTapped: (Int) -> Unit,
     onSelected: (Int) -> Unit,
     onWeatherUpdated: () -> Unit,
     onShowForecast: (OpenForecast) -> Unit,
@@ -305,6 +307,7 @@ private fun SingleView(
             PageDots(
                 count = favorites.size,
                 index = state.index,
+                onSelected = onDotTapped,
                 modifier = Modifier.padding(top = 12.dp, bottom = bottomInset + 16.dp),
             )
         }
