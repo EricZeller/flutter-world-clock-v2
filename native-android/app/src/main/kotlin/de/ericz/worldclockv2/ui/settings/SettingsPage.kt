@@ -5,13 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +37,7 @@ import de.ericz.worldclockv2.ui.components.SettingsCard
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
+import de.ericz.worldclockv2.ui.isKeyboardOpen
 import de.ericz.worldclockv2.ui.pageInsets
 
 /** The tab with the settings. [onRestored] is called after a backup replaced the cities and settings. */
@@ -77,11 +75,10 @@ fun SettingsPage(state: SettingsPageState, onShowWidgetSettings: () -> Unit, onR
 }
 
 /** The [cards] below each other, in the middle of a wide screen. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Cards(scroll: ScrollState, modifier: Modifier, cards: @Composable () -> Unit) {
     val bottom = pageInsets().only(WindowInsetsSides.Bottom)
-    val isKeyboardOpen = WindowInsets.isImeVisible
+    val isKeyboardOpen = isKeyboardOpen()
     Column(
         modifier
             .fillMaxWidth()
