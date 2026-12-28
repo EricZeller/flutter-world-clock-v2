@@ -70,6 +70,7 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.res.pluralStringResource
@@ -96,6 +97,7 @@ import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
 import java.util.Locale
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
 
 /** Where an [AppTextField] has its line. */
 enum class FieldBorder { Outline, Underline }
@@ -149,6 +151,7 @@ fun AppTextField(
     val shownError = error ?: "".takeIf { isTooLong }
     val look = fieldLook(enabled, isFocused, isHovered, isError = shownError != null, focusedErrorWidth)
     val focusManager = LocalFocusManager.current
+    val keyboard = rememberKeyboardUse(isFocused)
     val description = listOfNotNull(label, hint.takeIf { label == null || isFocused }).joinToString(", ")
 
     val field = @Composable {
@@ -163,11 +166,12 @@ fun AppTextField(
                     semantics()
                 },
             enabled = enabled,
+            readOnly = keyboard.isWindowLeft,
             inputTransformation = remember(maxLength) {
                 if (maxLength == null) NoLineBreaks else NoLineBreaks.then(MaxLength(maxLength))
             },
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = look.text),
-            keyboardOptions = doneAction.merge(keyboardOptions),
+            keyboardOptions = doneAction.merge(keyboardOptions).copy(showKeyboardOnFocus = keyboard.opensWithFocus),
             onKeyboardAction = {
                 focusManager.clearFocus()
                 onDone()
@@ -224,6 +228,33 @@ fun AppTextField(
 }
 
 private val doneAction = KeyboardOptions(imeAction = ImeAction.Done)
+
+/** When a field may open the keyboard. */
+private class KeyboardUse {
+    var isWindowLeft by mutableStateOf(false)
+    var opensWithFocus by mutableStateOf(true)
+}
+
+/**
+ * Whoever returns to the app finds the field still in use, but the keyboard closed until a tap, as in
+ * Flutter. Compose opens it again, even if it was closed before. So the field gives it up when the window is
+ * left, and does not ask for it again as long as it [isFocused].
+ */
+@Composable
+private fun rememberKeyboardUse(isFocused: Boolean): KeyboardUse {
+    val use = remember { KeyboardUse() }
+    val window = LocalWindowInfo.current
+    val currentIsFocused by rememberUpdatedState(isFocused)
+    LaunchedEffect(window) {
+        // The window of a new dialog gets the focus after its field.
+        snapshotFlow { window.isWindowFocused }.dropWhile { !it }.collect { isWindowFocused ->
+            use.isWindowLeft = !isWindowFocused
+            if (!isWindowFocused && currentIsFocused) use.opensWithFocus = false
+        }
+    }
+    LaunchedEffect(isFocused) { if (!isFocused) use.opensWithFocus = true }
+    return use
+}
 
 private const val CHANGE_MILLIS = 167
 
