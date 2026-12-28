@@ -5,10 +5,16 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,9 +32,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -288,6 +297,68 @@ class WidgetSettingsPageTest {
         waitForIdle()
         assertEquals("${app.opacity}", app.widgets.current["widgetOpacity"])
         assertEquals(1, app.widgets.updates)
+    }
+
+    @Test
+    fun `the arrow keys move the slider by 5 percent`() = uiTest {
+        val app = showPage(mapOf(PrefKeys.WIDGET_OPACITY to FlutterPreferences.DOUBLE_PREFIX + "0.55"))
+        slider.requestFocus()
+        fun press(key: Key) {
+            slider.performKeyInput { pressKey(key) }
+            waitForIdle()
+        }
+        for ((presses, key) in listOf(Key.DirectionRight, Key.DirectionUp).withIndex()) {
+            press(key)
+            assertEquals("$key", 0.55 + 0.045 * (presses + 1), app.opacity, 0.001)
+            assertEquals("${app.opacity}", app.widgets.current["widgetOpacity"])
+            assertEquals(presses + 1, app.widgets.updates)
+        }
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown)
+        assertEquals(0.55, app.opacity, 0.001)
+
+        // The widgets wait until a key that is held is let go.
+        val updates = app.widgets.updates
+        slider.performKeyInput {
+            keyDown(Key.DirectionRight)
+            advanceEventTime(3000)
+        }
+        waitForIdle()
+        assertEquals("not beyond the end", 1.0, app.opacity, 0.0)
+        assertEquals(updates, app.widgets.updates)
+        slider.performKeyInput { keyUp(Key.DirectionRight) }
+        waitForIdle()
+        assertEquals(updates + 1, app.widgets.updates)
+    }
+
+    @Test
+    fun `the slider shows that the keyboard moves it`() = uiTest {
+        lateinit var focus: FocusManager
+        lateinit var input: InputModeManager
+        val middle = mapOf(PrefKeys.WIDGET_OPACITY to FlutterPreferences.DOUBLE_PREFIX + "0.55")
+        setAppContent(TestApp(this, preferences = middle)) {
+            focus = LocalFocusManager.current
+            input = LocalInputModeManager.current
+            colors = MaterialTheme.colorScheme
+            WidgetSettingsPage(onBack = {})
+        }
+        // The thumb is in the middle, with a radius of 10 dp and that of the halo of 24 dp.
+        fun besideThumb() = with(density) {
+            val picture = slider.captureToImage().toPixelMap()
+            picture[picture.width / 2, picture.height / 2 - 18.dp.roundToPx()]
+        }
+        val before = besideThumb()
+        slider.requestFocus()
+        waitForIdle()
+        assertEquals("a finger needs no such hint", before, besideThumb())
+        runOnUiThread { input.requestInputMode(InputMode.Keyboard) }
+        waitForIdle()
+        assertNear(colors.primary.copy(alpha = 0.1f).compositeOver(before), besideThumb())
+        assertTrue("$before", before != besideThumb())
+
+        runOnUiThread { focus.clearFocus() }
+        waitForIdle()
+        assertEquals(before, besideThumb())
     }
 
     @Test
