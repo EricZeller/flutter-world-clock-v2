@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +47,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -422,11 +424,15 @@ private fun TextBelow(helper: String?, helperMaxLines: Int, helperColor: Color, 
     if (error != null) lastError.value = error
     val isErrorShown = error != null || helper != null && errorShare > 0f
     if (helper == null && !isErrorShown) return
-    // Read on its own, not as a part of the field.
     Box(
-        Modifier.semantics(mergeDescendants = true) {
-            if (error != null) liveRegion = LiveRegionMode.Polite
-        },
+        Modifier
+            // Where a dialog has too little room, its last line is cut off instead of left out.
+            .clipToBounds()
+            .wrapContentHeight(Alignment.Top, unbounded = true)
+            // Read on its own, not as a part of the field.
+            .semantics(mergeDescendants = true) {
+                if (error != null) liveRegion = LiveRegionMode.Polite
+            },
     ) {
         if (helper != null && errorShare < 1f) {
             Text(
