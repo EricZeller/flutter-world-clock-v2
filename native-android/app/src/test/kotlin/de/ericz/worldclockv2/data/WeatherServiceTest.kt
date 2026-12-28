@@ -4,8 +4,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.DataReference
 import de.ericz.worldclockv2.testing.FakePreferences
 import de.ericz.worldclockv2.testing.FakeWttr
+import de.ericz.worldclockv2.testing.withDeviceZone
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.string
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -29,6 +32,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -348,6 +352,43 @@ class WeatherServiceTest {
         assertEquals(expected, written)
     }
 
+    /** Those of older versions have the time of the device without its offset. */
+    @Test
+    fun `the cache compares when reports were fetched, however that is written`() = runTest {
+        withDeviceZone("Asia/Tokyo") {
+            val service = serviceFor(FakeWttr())
+            service.refresh(request())
+            val report = cache().values.single().jsonObject
+            fun fetchedAt(time: String) = JsonObject(report + ("fetchedAt" to JsonPrimitive(time)))
+
+            // 9:00 in UTC, then 10:00, but the text of the first is greater.
+            val old = "2026-10-03T18:00:00.000"
+            val new = "2026-10-03T10:00:00.000Z"
+            store.values["flutter.weatherCache"] = JsonObject(
+                mapOf(
+                    request(lang = "es").cacheKey to fetchedAt("yesterday"),
+                    request(lang = "de").cacheKey to fetchedAt(old),
+                    request(lang = "fr").cacheKey to fetchedAt(new),
+                    request(lang = "pt").cacheKey to JsonPrimitive(1),
+                ),
+            ).toString()
+            val offline = serviceFor(FakeWttr(offline = true))
+            assertEquals(Instant.parse(new), offline.refresh(request()).report!!.fetchedAt)
+
+            // With the next report two too many: the unreadable time and the old one go.
+            val others = (2..<WeatherService.MAX_CACHED_LOCATIONS).associate { "City $it" to fetchedAt(new) }
+            store.values["flutter.weatherCache"] = JsonObject(
+                mapOf("new" to fetchedAt(new), "old" to fetchedAt(old), "broken" to fetchedAt("yesterday")) + others,
+            ).toString()
+            now = Instant.parse("2026-10-03T11:00:00Z")
+            service.refresh(request())
+            assertEquals(WeatherService.MAX_CACHED_LOCATIONS, cache().size)
+            assertFalse("broken" in cache())
+            assertFalse("old" in cache())
+            assertTrue("new" in cache())
+        }
+    }
+
     // sharing
 
     @Test
@@ -411,7 +452,51 @@ class WeatherServiceTest {
         assertEquals(2, wttr.requests.size)
     }
 
+    @Test
+    fun `current() does not take a report from the future for a recent one`() = runTest {
+        val wttr = FakeWttr()
+        val service = serviceFor(wttr)
+        service.refresh(request())
+        now -= Duration.ofHours(1)
+        service.current(request())
+        assertEquals("the clock was set back since", 2, wttr.requests.size)
+    }
+
     // after an error of the server
+
+    /** It may still work on the answer, so asking again at once makes it worse. */
+    @Test
+    fun `a server that is too slow is not asked again for two minutes either`() = runTest {
+        var asked = 0
+        for (slow in listOf(
+            HttpClient { asked++; awaitCancellation() },
+            // The connection has the same limit of its own.
+            HttpClient { asked++; throw SocketTimeoutException("Read timed out") },
+        )) {
+            asked = 0
+            val service = serviceFor(slow)
+            val failure = service.current(request())
+            assertEquals("it still counts as no connection", WeatherResult(null, WeatherFailure.Network), failure)
+            assertEquals(failure, service.recentServerFailure(request()))
+            now += Duration.ofSeconds(119)
+            assertEquals(failure, service.current(request()))
+            assertEquals(1, asked)
+            now += Duration.ofSeconds(1)
+            service.current(request())
+            assertEquals(2, asked)
+        }
+    }
+
+    @Test
+    fun `an error from the future does not keep the server from being asked`() = runTest {
+        val wttr = FakeWttr(status = 503)
+        val service = serviceFor(wttr)
+        service.current(request())
+        now -= Duration.ofMinutes(5)
+        assertNull("the clock was set back since", service.recentServerFailure(request()))
+        service.current(request())
+        assertEquals(2, wttr.requests.size)
+    }
 
     @Test
     fun `after an error of the server current() waits before it asks again`() = runTest {
@@ -466,6 +551,10 @@ class WeatherServiceTest {
         service.current(request())
         wttr.offline = false
         assertTrue(service.current(request()).isFresh)
+
+        val refused = serviceFor { throw ConnectException("Connection refused") }
+        refused.current(request("Tokyo"))
+        assertNull(refused.recentServerFailure(request("Tokyo")))
     }
 
     @Test

@@ -36,7 +36,7 @@ fun offsetsOf(timeZone: String): (Instant) -> Duration =
     { instant -> LogicData.timeZones.utcOffset(timeZone, instant) }
 
 /** Runs [block] on a device in the zone [id] of Java. */
-fun <T> withDeviceZone(id: String, block: () -> T): T {
+inline fun <T> withDeviceZone(id: String, block: () -> T): T {
     val before = TimeZone.getDefault()
     TimeZone.setDefault(TimeZone.getTimeZone(id))
     try {
