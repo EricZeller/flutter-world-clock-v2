@@ -1,10 +1,12 @@
 package de.ericz.worldclockv2.ui.widgetcity
 
+import android.content.SharedPreferences
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +22,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
@@ -32,17 +36,24 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.AppContainer
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakePreferences
 import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.squareAfter
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.widget.WidgetColors
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -203,5 +214,67 @@ class WidgetCityPickerPageTest {
         mainClock.advanceTimeBy(6_000)
         assertEquals(false, isDone)
         assertTrue(app.storedWidgetCities.contains("Tokyo"))
+    }
+
+    @Test
+    fun `favorites are shown and found by a name of the user's own`() = uiTest {
+        showPicker(TestApp(this, preferences = favorites(City.Berlin, tokyo.withLabel("Mama"))))
+        onAllNodesWithText("Mama").assertCountEquals(2)
+        onAllNodesWithText("Tokyo, Japan, UTC+09:00").assertCountEquals(2)
+
+        onNode(hasSetTextAction()).performTextInput("mama")
+        onNode(hasSetTextAction()).assert(hasStateDescription("1 result"))
+        onNode(hasText("Mama") and hasClickAction()).assertIsDisplayed()
+        onNodeWithText("Berlin").assertDoesNotExist()
+    }
+
+    /** In the Flutter app that makes sure that the other two are not outdated. */
+    @Test
+    fun `the cities of the widgets are read before all others`() = uiTest {
+        val reads = mutableListOf<String>()
+        val container = AppContainer(
+            context = checkNotNull(activity).applicationContext,
+            http = FakeWttr(),
+            preferences = NotedPreferences(FakePreferences(), reads),
+            storage = Dispatchers.Unconfined,
+            files = Dispatchers.Unconfined,
+        )
+        setAppContent(TestApp(this)) {
+            CompositionLocalProvider(LocalAppContainer provides container) {
+                WidgetCityPickerPage(widgetId = 5, onDone = {})
+            }
+        }
+        waitForIdle()
+        val keys = listOf(CityRepository.WIDGET_CITIES, CityRepository.CUSTOM_CITIES, CityRepository.FAVORITES)
+        assertEquals(keys, reads.map { it.removePrefix("flutter.") }.filter { it in keys }.distinct())
+    }
+
+    /** Writes the keys of all values that are read to [reads]. */
+    private class NotedPreferences(
+        private val stored: SharedPreferences,
+        private val reads: MutableList<String>,
+    ) : SharedPreferences by stored {
+        override fun getAll(): Map<String, *> {
+            val all: Map<String, *> = stored.all
+            return object : Map<String, Any?> by all {
+                override fun get(key: String): Any? {
+                    reads += key
+                    return all[key]
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a city whose flag the app does not have has a star`() = uiTest {
+        val atlantis = City(
+            name = "Atlantis", country = "Ocean", timeZone = "Europe/Berlin", flag = "does_not_exist.webp",
+            utc = "+01:00", weatherZone = "Atlantis", isCustom = true,
+        )
+        showPicker(TestApp(this, cities = listOf(City.Berlin, atlantis)))
+        val tile = onNodeWithText("Atlantis").getUnclippedBoundsInRoot()
+        // In the middle of the 40 dp that a flag takes, which start 16 dp from the edge.
+        val star = tile.copy(right = tile.left).squareAfter(24.dp, gap = (16 + 8).dp)
+        picture("picker-star", onRoot()).assertIcon(R.drawable.ic_star_rounded, colors.onSurfaceVariant, star)
     }
 }
