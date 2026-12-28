@@ -17,7 +17,10 @@ import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.R
 import kotlin.math.roundToInt
 
-/** A font of the app and how far it reaches above and below the baseline, as a multiple of the font size. */
+/**
+ * A font of the app and how far it reaches above and below the baseline, as a multiple of the font
+ * size.
+ */
 enum class AppFont(val family: FontFamily, val ascent: Float, val descent: Float) {
     /** The weights 500 and 600 of the font look the same. */
     RedHatDisplay(
@@ -36,16 +39,20 @@ enum class AppFont(val family: FontFamily, val ascent: Float, val descent: Float
 }
 
 /**
- * The text styles of Flutter's Material 3 theme, with the [height] of a line as a multiple of the font size.
+ * The text styles of Flutter's Material 3 theme, with the [height] of a line as a multiple of the
+ * font size.
  *
- * A `TextStyle(fontSize: 20)` in Flutter changes only the size and keeps the rest of the style around it,
- * such as its letter spacing and line height. That style depends on the place, and is the role to give
- * [textStyle] for a text there:
+ * A `TextStyle(fontSize: 20)` in Flutter changes only the size and keeps the rest of the style
+ * around it, such as its letter spacing and line height. That style depends on the place, and is
+ * the role to give [textStyle] for a text there:
  *
- * - page, card, sheet, content of a dialog or snack bar, subtitle of a list tile: [BodyMedium], see [bodyText]
+ * - page, card, sheet, content of a dialog or snack bar, subtitle of a list tile: [BodyMedium], see
+ *   [bodyText]
  * - title of an app bar: [TitleLarge]; of a dialog: [HeadlineSmall]
- * - title of a list tile: [BodyLarge], in a popup menu [LabelLarge]; leading and trailing text: [LabelSmall]
- * - buttons and items of a popup menu: [LabelLarge]; dropdown buttons and their items: [TitleMedium]
+ * - title of a list tile: [BodyLarge], in a popup menu [LabelLarge]; leading and trailing text:
+ *   [LabelSmall]
+ * - buttons and items of a popup menu: [LabelLarge]; dropdown buttons and their items:
+ *   [TitleMedium]
  */
 enum class TextRole(
     val fontSize: Float,
@@ -80,7 +87,9 @@ fun bodyText(
     letterSpacing: Float = TextRole.BodyMedium.letterSpacing,
 ): TextStyle = textStyle(TextRole.BodyMedium, fontSize, weight, font, letterSpacing = letterSpacing)
 
-/** A `TextStyle` without a color that Flutter merges into the style of its place, see [TextRole]. */
+/**
+ * A `TextStyle` without a color that Flutter merges into the style of its place, see [TextRole].
+ */
 @Composable
 @ReadOnlyComposable
 fun textStyle(
@@ -93,10 +102,10 @@ fun textStyle(
 ): TextStyle = LocalDensity.current.textStyle(role, fontSize, weight, font, height, letterSpacing)
 
 /**
- * The style laid out as in Flutter. There the font size of the system scales only the letters, not the space
- * between them, and each line and its baseline are at whole dp: the height is spread evenly above and below
- * the letters. Compose instead rounds to pixels, and gives a line less height than the font asks for only if
- * its first and last line are trimmed.
+ * The style laid out as in Flutter. There the font size of the system scales only the letters, not
+ * the space between them, and each line and its baseline are at whole dp: the height is spread
+ * evenly above and below the letters. Compose instead rounds to pixels, and gives a line less
+ * height than the font asks for only if its first and last line are trimmed.
  */
 fun Density.textStyle(
     role: TextRole,
