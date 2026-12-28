@@ -9,15 +9,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:world_clock_v2/models/backup.dart';
+import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
+import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
 import 'package:world_clock_v2/utils/weather_symbols.dart';
 
 import '../../../test/helpers/fake_wttr.dart';
+import '../../../test/helpers/home_widget_recorder.dart';
+import '../../../test/helpers/test_app.dart';
+import '../../../test/helpers/time_zones.dart';
 
 const _folder = 'native-android/app/src/test/resources/reference';
 
@@ -66,6 +73,39 @@ void main() {
               'lang': lang,
               'url': '${WeatherService.buildUri('https://wttr.in', zone, lang: lang)}',
             },
+      ],
+    });
+  });
+
+  test('backups', () {
+    File('$_folder/data_backup_flutter.json')
+        .writeAsStringSync(_backup(appVersion: '1.15.0').toJsonString());
+    _write('data_backup', {
+      'cases': [
+        for (final (name, source) in _backupSources())
+          {'name': name, 'source': source, ..._restored(source)},
+      ],
+    });
+  });
+
+  // The native app wrote this file from the same values, see BackupTest.kt.
+  test('a backup of the native app is read and written alike', () {
+    final source = utf8.decode(
+      File('$_folder/data_backup_native.json').readAsBytesSync(),
+    );
+    final backup = AppBackup.fromJsonString(source);
+    expect(jsonEncode(backup.toJson()), jsonEncode(_backup(appVersion: '2.0.0').toJson()));
+    expect(backup.toJsonString(), source);
+    expect(backup.favorites, _backup(appVersion: '').favorites);
+    expect(backup.favorites[2].label, 'Oma "Lotti"\n👵🏽');
+    expect(backup.settings.themeMode, ThemeMode.dark);
+  });
+
+  testWidgets('widgets', (tester) async {
+    initializeAppTimeZones();
+    _write('data_widgets', {
+      'syncs': [
+        for (final sync in _widgetSyncs) await _syncWidgets(tester, sync),
       ],
     });
   });
@@ -229,6 +269,384 @@ const _zones = [
   '"quoted"', r'back\slash', 'a|b', '<x>', '[y]', '{z}', '^`', ' leading',
   'tab\there', '~moon', ':help', '@github', 'e\u0301',
 ];
+
+typedef _WidgetSync = ({
+  String name,
+  String language,
+
+  /// The first day of the forecast.
+  String day,
+
+  /// When the weather is downloaded, in UTC.
+  String now,
+
+  /// Names of bundled cities, with a name of the user after a colon.
+  List<String> favorites,
+  Map<int, String> widgets,
+  bool fahrenheit,
+});
+
+const _widgetSyncs = <_WidgetSync>[
+  (
+    name: 'favorites and widgets with their own city',
+    language: 'en',
+    day: '2026-10-03',
+    now: '2026-10-03T15:20:00.123Z',
+    favorites: ['New York', 'Munich', 'Tokyo:Oma "Lotti"', 'Kathmandu', 'Sydney', 'Cairo', 'Berlin'],
+    widgets: {7: 'Tokyo', 12: 'Adelaide:Tante'},
+    fahrenheit: false,
+  ),
+  (
+    name: 'German while the clocks are set back',
+    language: 'de',
+    day: '2026-10-24',
+    now: '2026-10-24T21:59:59.999Z',
+    favorites: ['Munich', 'Rome'],
+    widgets: {7: 'London'},
+    fahrenheit: false,
+  ),
+  (
+    name: 'French while the clocks are set ahead',
+    language: 'fr',
+    day: '2026-03-28',
+    now: '2026-03-28T05:00:00Z',
+    favorites: ['Brussels'],
+    widgets: {7: 'New York'},
+    fahrenheit: true,
+  ),
+  (
+    name: 'Spanish while New York sets its clocks back',
+    language: 'es',
+    day: '2026-10-31',
+    now: '2026-10-31T12:00:00Z',
+    favorites: ['New York'],
+    widgets: {},
+    fahrenheit: true,
+  ),
+  (
+    name: 'Portuguese with a forecast that is over',
+    language: 'pt',
+    day: '2026-01-01',
+    now: '2026-01-09T12:00:00Z',
+    favorites: ['Lisbon'],
+    widgets: {7: 'Auckland'},
+    fahrenheit: false,
+  ),
+];
+
+/// What the app hands to the home screen widgets.
+Future<Map<String, Object?>> _syncWidgets(WidgetTester tester, _WidgetSync sync) async {
+  final bundled = [
+    for (final city in jsonDecode(File('assets/data/cities.json').readAsStringSync()) as List)
+      City.fromJson(city),
+  ];
+  final repository = FakeCityRepository(bundled);
+  final widgets = HomeWidgetRecorder.install()
+    ..installedWidgetIds = [5, ...sync.widgets.keys];
+  SharedPreferences.setMockInitialValues({});
+  City city(String text) {
+    final [name, ...label] = text.split(':');
+    final city = bundled.firstWhere((city) => city.name == name);
+    return label.isEmpty ? city : city.withLabel(label.single);
+  }
+
+  await repository.saveFavorites(sync.favorites.map(city).toList());
+  for (final MapEntry(:key, :value) in sync.widgets.entries) {
+    await repository.saveWidgetCity(key, city(value));
+  }
+  final settings = await loadSettings();
+  await settings.setUseFahrenheit(sync.fahrenheit);
+  await settings.setWidgetOpacity(0.35);
+  await settings.setWidgetLayout('compact');
+  await settings.setUse24hr(false);
+
+  final answer = _edited((json) {
+    for (final (index, day) in (json['weather'] as List).indexed) {
+      day['date'] = DateTime.parse('${sync.day}T00:00:00Z')
+          .add(Duration(days: index))
+          .toIso8601String()
+          .substring(0, 10);
+    }
+  });
+  late int background, primary, secondary;
+  await pumpPage(
+    tester,
+    Builder(
+      key: UniqueKey(),
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        background = colors.primaryContainer.toARGB32();
+        primary = colors.onPrimaryContainer.toARGB32();
+        secondary = colors.primary.toARGB32();
+        return TextButton(
+          onPressed: () => HomeWidgetSync(
+            cities: repository,
+            weather: WeatherService(
+              clock: () => DateTime.parse(sync.now),
+              client: MockClient((_) async => http.Response.bytes(utf8.encode(answer), 200)),
+            ),
+          ).sync(context, settings),
+          child: const Text('sync'),
+        );
+      },
+    ),
+    settings: settings,
+    cities: repository,
+    locale: Locale(sync.language),
+  );
+  await tester.tap(find.text('sync'));
+  await tester.pump(const Duration(seconds: 2));
+  return {
+    'name': sync.name,
+    'language': sync.language,
+    'day': sync.day,
+    'now': sync.now,
+    'favorites': sync.favorites,
+    'widgets': {
+      for (final MapEntry(:key, :value) in sync.widgets.entries) '$key': value,
+    },
+    'fahrenheit': sync.fahrenheit,
+    'colors': [background, primary, secondary],
+    'written': widgets.current,
+  };
+}
+
+/// A backup with everything that is written in a way of its own: texts with
+/// quotation marks, line breaks and symbols, numbers with an exponent in
+/// Kotlin, missing values and a time with microseconds.
+AppBackup _backup({required String appVersion}) {
+  const village = City(
+    name: r'Dörfchen / "Süd" \ 1',
+    country: '',
+    timeZone: 'Europe/London',
+    flag: '',
+    utc: '+01:00',
+    weatherZone: 'Dörfchen',
+    latitude: 51.4778,
+    longitude: -0.0005,
+    isCustom: true,
+  );
+  const tokyo = City(
+    name: 'Tokyo',
+    country: 'Japan',
+    timeZone: 'Asia/Tokyo',
+    flag: 'jp.webp',
+    utc: '+09:00',
+    weatherZone: '35.69,139.69',
+    latitude: 35.6895,
+    longitude: 139.0,
+    population: 9733276,
+    isCapital: true,
+  );
+  const paris = City(
+    name: 'Paris',
+    country: 'France',
+    timeZone: 'Europe/Paris',
+    flag: 'fr.webp',
+    utc: '+02:00',
+    weatherZone: '48.86,2.35',
+    latitude: 48.85341,
+    longitude: 2.3488,
+  );
+  return AppBackup(
+    appVersion: appVersion,
+    exportedAt: DateTime.utc(2026, 12, 14, 10, 30, 5, 6, 7),
+    favorites: [City.berlin, tokyo, paris.withLabel('Oma "Lotti"\n👵🏽'), village],
+    currentCityIndex: 1,
+    customCities: const [village],
+    settings: const BackupSettings(
+      themeMode: ThemeMode.dark,
+      useCustomColor: true,
+      colorIndex: 2,
+      use24hr: false,
+      showSeconds: false,
+      showSecondsLocal: true,
+      showMoreInfo: false,
+      showSunTimes: false,
+      showMoonPhase: false,
+      showTimeDiff: false,
+      showCalendarWeek: false,
+      showUtcOffset: true,
+      showIanaZone: true,
+      showDayOfYear: true,
+      showCoordinates: true,
+      useFahrenheit: true,
+      homeOverview: true,
+      wttrServer: 'https://weather.example.org',
+      widgetOpacity: 0.0004,
+      widgetLayout: 'compact',
+    ),
+  );
+}
+
+/// What becomes of the text of a backup file: the backup as it would be
+/// written again, or the error.
+Map<String, Object?> _restored(String source) {
+  try {
+    return {'backup': jsonEncode(AppBackup.fromJsonString(source).toJson())};
+  } on BackupException catch (e) {
+    return {
+      'error': e.error.name,
+      if (e.schemaVersion case final version?) 'schemaVersion': version,
+    };
+  }
+}
+
+/// Name and text of files that a user could choose.
+Iterable<(String, String)> _backupSources() sync* {
+  String edited(void Function(Map<String, dynamic> json, Map<String, dynamic> data) edit) {
+    final backup = AppBackup(
+      appVersion: '1.14.0',
+      exportedAt: DateTime.utc(2026, 12, 14, 10, 30),
+      favorites: const [City.berlin],
+      currentCityIndex: 0,
+      customCities: const [],
+      settings: const BackupSettings(),
+    );
+    final json = jsonDecode(jsonEncode(backup.toJson())) as Map<String, dynamic>;
+    edit(json, json['data'] as Map<String, dynamic>);
+    return jsonEncode(json);
+  }
+
+  yield ('everything', _backup(appVersion: '1.15.0').toJsonString());
+  for (final (name, source) in [
+    ('empty', ''), ('no JSON', '{broken'), ('a list', '[1, 2, 3]'), ('a text', '"backup"'), //
+    ('null', 'null'), ('an empty object', '{}'), ('a word that is no JSON', '{"format": backup}'),
+    ('a line break in a text', '{"format": "de.ericz.worldclockv2.backup\n"}'),
+  ]) {
+    yield (name, source);
+  }
+
+  Map<String, dynamic> city(Map<String, Object?> changes) =>
+      {...City.berlin.toJson(), ...changes};
+  for (final (name, edit) in <(String, void Function(Map<String, dynamic>, Map<String, dynamic>))>[
+    ('unchanged', (json, data) {}),
+    ('another format', (json, data) => json['format'] = 'other.app'),
+    ('a format as a number', (json, data) => json['format'] = 1),
+    ('no format', (json, data) => json.remove('format')),
+    ('version 0', (json, data) => json['schemaVersion'] = 0),
+    ('version -1', (json, data) => json['schemaVersion'] = -1),
+    ('version 1.0', (json, data) => json['schemaVersion'] = 1.0),
+    ('version as a text', (json, data) => json['schemaVersion'] = '1'),
+    ('no version', (json, data) => json.remove('schemaVersion')),
+    ('version 2', (json, data) => json['schemaVersion'] = 2),
+    ('version 99 without data', (json, data) => json
+      ..['schemaVersion'] = 99
+      ..remove('data')),
+    ('a huge version', (json, data) => json['schemaVersion'] = 9007199254740993),
+    ('no data', (json, data) => json.remove('data')),
+    ('data as a list', (json, data) => json['data'] = <Object?>[]),
+    ('no app version', (json, data) => json.remove('appVersion')),
+    ('app version as a number', (json, data) => json['appVersion'] = 2),
+    ('no time', (json, data) => json.remove('exportedAt')),
+    ('an unreadable time', (json, data) => json['exportedAt'] = 'yesterday'),
+    ('a time as a number', (json, data) => json['exportedAt'] = 1790000000),
+    ('a time with an offset', (json, data) => json['exportedAt'] = '2026-12-14T10:30:00.5+02:00'),
+    ('unknown keys', (json, data) {
+      json['futureRootField'] = {'enabled': true};
+      data['groups'] = ['Work', 'Family'];
+      data['settings']['analogClock'] = true;
+      data['favorites'][0]['altitude'] = 34;
+    }),
+    ('only favorites', (json, data) => data
+      ..remove('currentCityIndex')
+      ..remove('customCities')
+      ..remove('settings')),
+    ('nulls', (json, data) => data
+      ..['currentCityIndex'] = null
+      ..['customCities'] = null
+      ..['settings'] = null),
+    ('no favorites', (json, data) => data.remove('favorites')),
+    ('favorites are null', (json, data) => data['favorites'] = null),
+    ('favorites are empty', (json, data) => data['favorites'] = <Object?>[]),
+    ('favorites are an object', (json, data) => data['favorites'] = <String, Object?>{}),
+    ('a favorite is a text', (json, data) => data['favorites'] = ['Berlin']),
+    ('a favorite is null', (json, data) => data['favorites'] = [null]),
+    ('custom cities are a text', (json, data) => data['customCities'] = 'none'),
+    ('a custom city is a number', (json, data) => data['customCities'] = [1]),
+    ('settings are a list', (json, data) => data['settings'] = <Object?>[]),
+    ('settings are empty', (json, data) => data['settings'] = <String, Object?>{}),
+    ('an index too high', (json, data) => data['currentCityIndex'] = 99),
+    ('an index too low', (json, data) => data['currentCityIndex'] = -1),
+    ('a huge index', (json, data) => data['currentCityIndex'] = 9007199254740993),
+    ('an index as a double', (json, data) => data
+      ..['favorites'] = [city({}), city({'name': 'Potsdam'})]
+      ..['currentCityIndex'] = 1.0),
+    ('the second city', (json, data) => data
+      ..['favorites'] = [city({}), city({'name': 'Potsdam'})]
+      ..['currentCityIndex'] = 1),
+    ('duplicates', (json, data) => data
+      ..['favorites'] = [
+        city({'flag': 'de.png'}),
+        city({'label': 'Oma'}),
+        city({'name': 'Potsdam'}),
+      ]
+      ..['currentCityIndex'] = 2),
+    ('custom favorites missing from the custom cities', (json, data) => data
+      ..['favorites'] = [
+        city({}),
+        city({'name': 'A', 'isCustom': true}),
+        city({'name': 'B', 'isCustom': true}),
+      ]
+      ..['customCities'] = [
+        city({'name': 'B', 'isCustom': true, 'utc': '+05:00'}),
+        city({'name': 'C'}),
+      ]),
+    ('a custom city as the only favorite', (json, data) =>
+        data['favorites'] = [city({'name': 'A', 'isCustom': true})]),
+    ('an unknown time zone', (json, data) => data['favorites'] = [city({'timeZone': 'Europe/Kyiv'})]),
+    for (final field in ['name', 'country', 'timeZone', 'flag', 'utc', 'weatherZone']) ...[
+      ('an empty $field', (json, data) => data['favorites'] = [city({field: ''})]),
+      ('no $field', (json, data) => data['favorites'][0].remove(field)),
+      ('$field as a number', (json, data) => data['favorites'] = [city({field: 1})]),
+    ],
+    for (final flag in ['../secret.webp', 'sub/de.webp', r'sub\de.webp', '..', 'de.png', '.png', 'DE.PNG'])
+      ('flag $flag', (json, data) => data['favorites'] = [city({'flag': flag})]),
+    for (final (latitude, longitude) in [
+      (90, 180), (-90.0, -180.0), (90.0001, 0), (-91, 13.4), (52.5, 180.5), (52.5, -181), //
+      ('52', 13), (null, 200), (52.5, null), (0, -0.0004), (true, 1),
+    ])
+      ('at $latitude, $longitude', (json, data) =>
+          data['favorites'] = [city({'latitude': latitude, 'longitude': longitude})]),
+    ('a population with a fraction', (json, data) => data['favorites'] = [city({'population': 12.7})]),
+    ('a population as a text', (json, data) => data['favorites'] = [city({'population': '12'})]),
+    ('capital and custom as texts', (json, data) =>
+        data['favorites'] = [city({'capital': 'true', 'isCustom': 1})]),
+    ('a label', (json, data) => data['favorites'] = [city({'label': 'Oma'})]),
+    ('an empty label', (json, data) => data['favorites'] = [city({'label': ''})]),
+    ('a label as a number', (json, data) => data['favorites'] = [city({'label': 1})]),
+    ('a label that is null', (json, data) => data['favorites'] = [city({'label': null})]),
+    for (final theme in ['dark', 'LIGHT', 'System', 'unknown', '', 1, null])
+      ('theme $theme', (json, data) => data['settings']['themeMode'] = theme),
+    for (final index in [0, 18, 19, -1, 4.0, '4', null])
+      ('color $index', (json, data) => data['settings']['colorIndex'] = index),
+    for (final server in [
+      'https://weather.example.org', 'http://weather.example.org', 'not-a-valid-url', //
+      'https://wttr.in/', 'https://wttr.in\n', 'https://localhost', 1, null,
+    ])
+      ('server $server', (json, data) => data['settings']['wttrServer'] = server),
+    for (final opacity in [0, 0.0, 0.05, 1, 5.0, -0.1, '0.5', null])
+      ('opacity $opacity', (json, data) => data['settings']['widget']['opacity'] = opacity),
+    for (final layout in ['compact', 'detailed', 'huge', 'Compact', 1, null])
+      ('layout $layout', (json, data) => data['settings']['widget']['layout'] = layout),
+    ('widget as a text', (json, data) => data['settings']['widget'] = 'compact'),
+    ('no widget', (json, data) => data['settings'].remove('widget')),
+    ('switches of another type', (json, data) => (data['settings'] as Map<String, dynamic>).addAll({
+          'use24hr': 'false', 'showSeconds': 0, 'showSecondsLocal': 'true', 'showMoreInfo': null, //
+          'useCustomColor': 1, 'homeOverview': 'yes', 'useFahrenheit': 1.0,
+        })),
+    ('all switches turned', (json, data) {
+      final settings = data['settings'] as Map<String, dynamic>;
+      settings.updateAll((key, value) => value is bool ? !value : value);
+    }),
+  ]) {
+    yield (name, edited(edit));
+  }
+  yield ('an infinite opacity', edited((json, data) => data['settings']['widget']['opacity'] = 0.25)
+      .replaceFirst('"opacity":0.25', '"opacity":1e999'));
+  yield ('an infinite latitude', edited((json, data) => data['favorites'] = [city({'latitude': 0.25})])
+      .replaceFirst('"latitude":0.25', '"latitude":1e999'));
+}
 
 /// The text of the weather cache after each of three downloads.
 Future<List<String>> _storedCaches() async {
