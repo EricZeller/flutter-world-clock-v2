@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.scaledWithText
@@ -475,7 +476,10 @@ private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
     }
 }
 
-/** Keeps a bit above the caret and its handle below it in view as well. */
+/**
+ * Keeps a bit above the caret and its handle below it in view as well. When the field gets the focus,
+ * Compose asks for all of it, but Flutter only for the text, which [Input] does.
+ */
 private data object CaretMargin : ModifierNodeElement<CaretMarginNode>() {
     override fun create() = CaretMarginNode()
     override fun update(node: CaretMarginNode) = Unit
@@ -488,15 +492,13 @@ private class CaretMarginNode : Modifier.Node(), BringIntoViewModifierNode {
     override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) =
         bringIntoView {
             val caret = boundsProvider()
-            if (caret == null || !isAttached || !childCoordinates.isAttached) {
-                null
-            } else {
-                val coordinates = requireLayoutCoordinates()
-                val child = coordinates.localBoundingBoxOf(childCoordinates, clipBounds = false)
-                val density = requireDensity().density
-                val bounds = caret.translate(child.topLeft)
-                bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
-            }
+            if (caret == null || !isAttached || !childCoordinates.isAttached) return@bringIntoView null
+            val field = requireLayoutCoordinates()
+            if (caret.size == field.size.toSize()) return@bringIntoView null
+            val child = field.localBoundingBoxOf(childCoordinates, clipBounds = false)
+            val density = requireDensity().density
+            val bounds = caret.translate(child.topLeft)
+            bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
         }
 }
 
