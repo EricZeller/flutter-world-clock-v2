@@ -224,6 +224,7 @@ class HomePageTest : HomePageTesting() {
     fun `uses Fahrenheit and 12h times when configured`() = uiTest {
         show(TestApp(this, preferences = mapOf("useFahrenheit" to true, "use24hr" to false)))
         assertShown("☁️ Cloudy +68°F", "12:20:30 PM")
+        assertEquals("the small PM is read with the time", 0, onAllNodes(hasText("PM")).fetchSemanticsNodes().size)
         assertEquals(1, count(textLike("""\d\d:\d\d AM – \d\d:\d\d PM""")))
     }
 
@@ -291,7 +292,7 @@ class HomePageTest : HomePageTesting() {
         show(TestApp(this, preferences = favorites(city)))
         val name = onNodeWithText("Großmutter in Kalifornien").getBoundsInRoot()
         val screen = onRoot().getBoundsInRoot().width
-        assertEquals("as wide as the page without its padding", screen.value - 16, name.width.value, 1f)
+        assertEquals("as wide as the page without its padding", screen.value - 32, name.width.value, 1f)
         assertTrue("${name.height} instead of 79 dp", name.height < 60.dp)
     }
 
@@ -312,7 +313,8 @@ class HomePageTest : HomePageTesting() {
                 val texts = onAllNodes(textLike(".*"), useUnmergedTree = true)
                 texts.fetchSemanticsNodes().filterIndexed { index, _ -> texts[index].isDisplayed() }
                     .associate { it.config[SemanticsProperties.Text].first().text to it.boundsInRoot.left }
-                    .filterKeys { !it.contains(Regex("""\d\d:\d\d:\d\d""")) }
+                    .mapKeys { (text) -> text.replace(Regex("""(?<=\d\d:\d\d):\d\d"""), "") }
+                    .filterKeys { "Local time" !in it }
             }
             assertTrue("${places.first().keys}", places.first().size >= 5 && city in places.first())
             assertEquals(places.take(1), places.distinct())
@@ -443,7 +445,7 @@ class HomePageTest : HomePageTesting() {
         assertEquals(
             "the time when the overview was opened, and that in the overview",
             listOf(20, 22),
-            onAllNodes(textLike("""12:\d\d:\d\d"""), useUnmergedTree = true).fetchSemanticsNodes()
+            onAllNodes(textLike("""12:\d\d(:\d\d)?"""), useUnmergedTree = true).fetchSemanticsNodes()
                 .map { it.config[SemanticsProperties.Text].first().text }
                 .map { it.substring(3, 5).toInt() }.sorted(),
         )
@@ -534,6 +536,21 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
+    fun `the dots can be hit from 16 dp above to 16 dp below them`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo))
+        show(app)
+        val dots = onNode(positionOfCity)
+        assertEquals(40f, dots.getBoundsInRoot().height.value, 0.5f)
+        // The dots take 26 and 16 dp, or the other way round.
+        dots.performTouchInput { click(Offset(centerX + 13.dp.toPx(), 1.dp.toPx())) }
+        waitForIdle()
+        assertPosition(2, 2)
+        dots.performTouchInput { click(Offset(centerX - 13.dp.toPx(), height - 1.dp.toPx())) }
+        waitForIdle()
+        assertPosition(1, 2)
+    }
+
+    @Test
     fun `shows the position as text when the dots do not fit`() {
         // Room for 33 dots.
         for (count in listOf(40, 34, 33, 30)) uiTest {
@@ -600,7 +617,7 @@ class HomePageTest : HomePageTesting() {
         assertEquals("in the list and on the page", 2, count(hasText("Berlin")))
         val row = onNode(hasText("Berlin") and isSelectable()).assertIsSelected().getBoundsInRoot()
         val page = onNodeWithText("Germany, UTC+02:00").getBoundsInRoot()
-        assertTrue("$row $page", row.right <= 340.dp && page.left > 341.dp)
+        assertTrue("$row $page", row.right <= 400.dp && page.left > 401.dp)
 
         onNode(hasText("Tokyo") and isSelectable()).performClick()
         assertShown("Japan, UTC+09:00")

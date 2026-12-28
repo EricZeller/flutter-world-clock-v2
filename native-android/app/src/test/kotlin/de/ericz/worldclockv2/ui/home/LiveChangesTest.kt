@@ -58,9 +58,7 @@ class LiveChangesTest : HomePageTesting() {
         val settings = app.container.settings
         check(old = sunTimes) { settings.setShowSunTimes(false) }
         check(old = hasText("Last quarter · 53%")) { settings.setShowMoonPhase(false) }
-        check(textLike("""\d\d:\d\d:\d\d"""), textLike("""\d\d:\d\d:\d\d PM""")) {
-            settings.setUse24Hour(false)
-        }
+        check(new = textLike("""\d\d:\d\d:\d\d PM""")) { settings.setUse24Hour(false) }
         check(textLike("""\d\d:\d\d:\d\d PM"""), textLike("""\d\d:\d\d PM""")) {
             settings.setShowSeconds(false)
         }

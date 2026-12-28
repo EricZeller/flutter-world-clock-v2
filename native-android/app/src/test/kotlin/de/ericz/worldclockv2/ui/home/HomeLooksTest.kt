@@ -140,30 +140,50 @@ class HomeLooksTest : HomePageTesting() {
             "12:20:30" to TextLook(80f, colors.onPrimaryContainer),
         )
         val details = layoutsOf("Germany, UTC+02:00").single().layoutInput.style
-        assertEquals("between its letters", 2f, details.letterSpacing.value, 0.01f)
+        assertEquals("between its letters", 1f, details.letterSpacing.value, 0.01f)
+    }
+
+    @Test
+    fun `AM and PM are small`() = uiTest {
+        showPage(TestApp(this, preferences = mapOf("use24hr" to false)))
+        assertLooks(
+            "12:20:30" to TextLook(80f, colors.onPrimaryContainer),
+            "PM" to TextLook(28f, colors.onPrimaryContainer),
+        )
+    }
+
+    @Test
+    fun `the name is smaller in a low window`() {
+        for ((height, size) in listOf(480 to 55f, 479 to 40f)) uiTest {
+            val app = TestApp(this)
+            app.size = DpSize(411.dp, height.dp)
+            showPage(app)
+            assertLooks("Berlin" to TextLook(size, colors.onPrimaryContainer, font = AppFont.Pacifico))
+        }
     }
 
     @Test
     fun `the dots have the size and color of the Flutter app and change within 200 ms`() = uiTest {
         var index by mutableIntStateOf(0)
         showInColor { PageDots(count = 3, index = index, onSelected = {}) }
-        assertEquals("height", 8f, onNode(positionOfCity).getBoundsInRoot().height.value, 0.5f)
+        assertEquals("height", 40f, onNode(positionOfCity).getBoundsInRoot().height.value, 0.5f)
         val pixel = density.density
         fun assertDots(active: Int) {
             val shown = screenshot("home/looks-dots")
-            val dots = shown.marks(4.dp, pixel)
+            val dots = shown.marks(20.dp, pixel)
             assertEquals("$dots", 3, dots.size)
             dots.forEachIndexed { number, dot ->
                 val isActive = number == active
                 assertEquals("width of dot $number", if (isActive) 18f else 8f, dot.count() / pixel, 0.5f)
                 val color = colors.primary.copy(alpha = if (isActive) 1f else 0.5f)
-                val middle = Color(shown.getPixel((dot.first + dot.last) / 2, (4 * pixel).toInt()))
+                val middle = Color(shown.getPixel((dot.first + dot.last) / 2, (20 * pixel).toInt()))
                 assertTrue("dot $number is $middle", isSame(color.compositeOver(colors.primaryContainer), middle))
             }
             // With a radius of 4 dp both ends are about 2.5 dp shorter in the first row of pixels.
-            for ((dot, top) in dots.zip(shown.marks(0.dp, pixel))) {
+            for ((dot, top) in dots.zip(shown.marks(16.2.dp, pixel))) {
                 assertEquals("round ends", dot.count() / pixel - 2 * 2.5f, top.count() / pixel, 0.8f)
             }
+            assertEquals("above and below", 0, shown.marks(15.dp, pixel).size + shown.marks(25.dp, pixel).size)
             for ((dot, next) in dots.zipWithNext()) {
                 assertEquals("between the dots", 8f, (next.first - dot.last - 1) / pixel, 0.5f)
             }
@@ -178,7 +198,7 @@ class HomeLooksTest : HomePageTesting() {
         }
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(100)
-        val (before, after) = screenshot("home/looks-dots-halfway").marks(4.dp, pixel).map { it.count() / pixel }
+        val (before, after) = screenshot("home/looks-dots-halfway").marks(20.dp, pixel).map { it.count() / pixel }
         assertTrue("$before and $after dp halfway", before in 10f..16f && after in 10f..16f)
         mainClock.advanceTimeBy(130)
         assertDots(active = 1)
@@ -190,6 +210,9 @@ class HomeLooksTest : HomePageTesting() {
         assertLooks("3 / 40" to TextLook(14f, colors.primary, FontWeight.Medium))
         val text = onNodeWithText("3 / 40", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(onRoot().getBoundsInRoot().right.value, (text.left + text.right).value, 1f)
+        val strip = onNode(positionOfCity).getBoundsInRoot()
+        assertEquals("above it", 12f, (text.top - strip.top).value, 0.5f)
+        assertEquals("below it", 12f, (strip.bottom - text.bottom).value, 0.5f)
     }
 
     // The overview
@@ -209,7 +232,7 @@ class HomeLooksTest : HomePageTesting() {
         assertLooks(
             "Berlin" to TextLook(20f, colors.onPrimaryContainer, FontWeight.Bold),
             "Today · +02:00" to TextLook(14f, colors.onPrimaryContainer),
-            "14:00:00" to TextLook(24f, colors.onPrimaryContainer),
+            "14:00" to TextLook(24f, colors.onPrimaryContainer),
         )
         val name = layoutsOf("Berlin").single().layoutInput
         assertEquals("in one line", 1 to TextOverflow.Ellipsis, name.maxLines to name.overflow)
@@ -220,12 +243,12 @@ class HomeLooksTest : HomePageTesting() {
         val pixel = density.density
         val row = rowOf("Berlin")
         assertEquals("above the name", 10f, (bounds("Berlin").top - row.top).value, 0.5f)
-        assertEquals("beside the time", 16f, (row.right - bounds("14:00:00").right).value, 0.5f)
+        assertEquals("beside the time", 16f, (row.right - bounds("14:00").right).value, 0.5f)
         val flag = screenshot("home/looks-row").marks((row.top + row.bottom) / 2, pixel).first()
         assertEquals("left of the flag", 16f, flag.first / pixel, 0.5f)
         assertEquals("width of the flag", 40f, flag.count() / pixel, 0.5f)
         with(picture("home/looks-row", onRoot())) {
-            val sun = bounds("14:00:00").squareBefore(20.dp, gap = 8.dp)
+            val sun = bounds("14:00").squareBefore(20.dp, gap = 8.dp)
             assertIcon(R.drawable.ic_light_mode_outlined, colors.onPrimaryContainer, sun)
             // In the middle of the 40 dp for the flag.
             assertIcon(R.drawable.ic_star_rounded, iconColor, rowOf("Somewhere").squareAt(24.dp, size = 24.dp))
@@ -254,9 +277,9 @@ class HomeLooksTest : HomePageTesting() {
         val (shown, other) = listOf("Berlin", "Tokyo").map { city ->
             onNode(hasText(city) and isSelectable()).getBoundsInRoot()
         }
-        assertEquals("8 dp beside it", listOf(8f, 332f), listOf(shown.left.value, shown.right.value))
+        assertEquals("8 dp beside it", listOf(8f, 392f), listOf(shown.left.value, shown.right.value))
         assertEquals("twice 2 dp between the rows", 4f, (other.top - shown.bottom).value, 0.5f)
-        val (name, time) = listOf("Tokyo", "19:20:30").map { text ->
+        val (name, time) = listOf("Tokyo", "19:20").map { text ->
             onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
         }
         assertEquals("12 dp, the flag and 16 dp", 12f + 40 + 16, (name.left - other.left).value, 0.5f)
@@ -266,11 +289,11 @@ class HomeLooksTest : HomePageTesting() {
             assertCard(shown, radius = 16.dp, colors.primary, ground = colors.primaryContainer)
             assertColor(colors.primaryContainer, other.left + 6.dp, other.top + 6.dp)
             val line = colors.outlineVariant.copy(alpha = 0.4f).compositeOver(colors.primaryContainer)
-            assertColor(colors.primaryContainer, 339.5.dp, 500.dp)
-            assertColor(line, 340.5.dp, 500.dp)
-            assertColor(colors.primaryContainer, 341.5.dp, 500.dp)
+            assertColor(colors.primaryContainer, 399.5.dp, 500.dp)
+            assertColor(line, 400.5.dp, 500.dp)
+            assertColor(colors.primaryContainer, 401.5.dp, 500.dp)
         }
-        assertPageHas600Dp(center = (341f + 1280f) / 2)
+        assertPageHas600Dp(center = (401f + 1280f) / 2)
     }
 
     @Test
