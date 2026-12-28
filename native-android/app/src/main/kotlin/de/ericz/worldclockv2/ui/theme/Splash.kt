@@ -13,6 +13,7 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.ui.theme.color.hasSystemColors
 
 /**
  * Android draws the splash before the app runs. So the app tells it in advance to have the color of the clocks
@@ -44,6 +45,7 @@ fun SplashColors(settings: Settings) {
 /** One of the themes in splash.xml. For a color that cannot be chosen any more it is that of the device. */
 @StyleRes
 internal fun splashTheme(resources: Resources, settings: Settings): Int {
-    val color = if (settings.useCustomColor) seedColors.indexOf(settings.customColor) + 1 else 0
+    val hasStoredColor = settings.useCustomColor || !hasSystemColors()
+    val color = if (hasStoredColor) seedColors.indexOf(settings.customColor) + 1 else 0
     return resources.obtainTypedArray(R.array.splash_themes).use { it.getResourceId(color, 0) }
 }
