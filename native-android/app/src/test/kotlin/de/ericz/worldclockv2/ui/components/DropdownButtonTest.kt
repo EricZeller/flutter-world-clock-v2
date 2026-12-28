@@ -22,6 +22,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +37,7 @@ import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.cities.pressBack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -108,8 +110,8 @@ class DropdownButtonTest {
         val page = screenshot("dropdown_closed")
         button("System").performClick()
         waitForIdle()
-        // Compose keeps a popup that is placed nowhere transparent, although tests can use it.
-        val menu = screenshot("dropdown_open", onNode(isPopup()))
+        // A window can be transparent although tests can use it.
+        val menu = screenshot("dropdown_open", onNode(isDialog()))
         val selected = item("System").fetchSemanticsNode().boundsInRoot
         val x = selected.right.toInt() - 9
         val y = selected.center.y.toInt()
@@ -123,7 +125,8 @@ class DropdownButtonTest {
         val before = button("Light").getBoundsInRoot()
         button("Light").performClick()
         val inMenu = onNode(hasText("Light") and hasAnyAncestor(isPopup()), useUnmergedTree = true)
-        assertEquals("the window of the menu begins where that of the app does", before, inMenu.getBoundsInRoot())
+        // The window of the menu begins where that of the app does.
+        assertEquals(before, inMenu.getBoundsInRoot())
     }
 
     @Test
@@ -142,7 +145,25 @@ class DropdownButtonTest {
         item("System").performTouchInput { click(Offset(centerX, -4f)) }
         item("System").assertExists()
 
-        onNode(isRoot() and hasAnyDescendant(isPopup())).performTouchInput { click(bottomLeft + Offset(1f, -1f)) }
+        onNode(isRoot() and hasAnyDescendant(isPopup()))
+            .performTouchInput { click(bottomLeft + Offset(1f, -1f)) }
+        assertClosed()
+        assertEquals(emptyList<String>(), chosen)
+    }
+
+    @Test
+    fun `the beginning of a back gesture does not close the menu`() = uiTest {
+        showTile()
+        button("System").performClick()
+        val window = onNode(isRoot() and hasAnyDescendant(isPopup()))
+        // Android takes the touch over once it is a gesture.
+        window.performTouchInput {
+            down(centerLeft)
+            cancel()
+        }
+        waitForIdle()
+        item("System").assertExists()
+        pressBack()
         assertClosed()
         assertEquals(emptyList<String>(), chosen)
     }
@@ -175,10 +196,11 @@ class DropdownButtonTest {
     /** The places of the menus on the reference screenshots of the Flutter app. */
     @Test
     fun `the menu is where Flutter has it`() = with(Density(2.625f)) {
-        assertEquals("three items", DropdownMenuPlace(307, 420, 0), dropdownMenuPlace(328, 126, 2400, 3, 0))
-        assertEquals("scrolled to the end", DropdownMenuPlace(126, 2148, 288), dropdownMenuPlace(621, 126, 2400, 19, 8))
-        assertEquals("on a small phone", DropdownMenuPlace(126, 1428, 511), dropdownMenuPlace(644, 126, 1680, 19, 8))
-        assertEquals("with large texts", DropdownMenuPlace(126, 2148, 263), dropdownMenuPlace(892, 126, 2400, 19, 8))
+        assertEquals(DropdownMenuPlace(307, 420, 0), dropdownMenuPlace(328, 126, 2400, 3, 0))
+        // Scrolled to the end, on a small phone and with large texts.
+        assertEquals(DropdownMenuPlace(126, 2148, 288), dropdownMenuPlace(621, 126, 2400, 19, 8))
+        assertEquals(DropdownMenuPlace(126, 1428, 511), dropdownMenuPlace(644, 126, 1680, 19, 8))
+        assertEquals(DropdownMenuPlace(126, 2148, 263), dropdownMenuPlace(892, 126, 2400, 19, 8))
     }
 
     @Test
