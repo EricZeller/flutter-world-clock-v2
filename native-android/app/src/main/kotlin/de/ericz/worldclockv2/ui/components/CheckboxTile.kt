@@ -92,7 +92,7 @@ private fun Checkbox(value: Boolean, onChange: (Boolean) -> Unit, modifier: Modi
                 drawCheckbox(
                     progress = (if (value) EaseIn else EaseOut).transform(progress.value),
                     fill = colors.primary,
-                    mark = colors.onPrimary,
+                    mark = if (value) colors.onPrimary else Color.Transparent,
                     border = if (isPressed) colors.onSurface else colors.onSurfaceVariant,
                 )
             },
