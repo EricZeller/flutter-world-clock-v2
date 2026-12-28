@@ -260,7 +260,10 @@ class CitiesStateTest {
         assertEquals(
             listOf(
                 "favorites", "favorite Berlin|Germany|Europe/Berlin|false",
-                "cities", "city 1 Berlin|Germany|Europe/Berlin|false", "city 1 Tokyo|Japan|Asia/Tokyo|false", "end",
+                "cities",
+                "city 1 Berlin|Germany|Europe/Berlin|false",
+                "city 1 Tokyo|Japan|Asia/Tokyo|false",
+                "end",
             ),
             state.rows.map { it.key },
         )
@@ -277,7 +280,8 @@ class CitiesStateTest {
             JsonArray(listOf(custom(country = "Atlantis").toJson())).toString(),
         )
         val state = open(repository(listOf(City.Berlin, tokyo, munich)), "de")
-        assertEquals("the custom city as entered", listOf("Zuhause", "Berlin", "München", "Tokio"), state.listed())
+        val names = listOf("Zuhause", "Berlin", "München", "Tokio")
+        assertEquals("the custom city as entered", names, state.listed())
 
         fun found(text: String): List<String> {
             query = text
@@ -304,6 +308,23 @@ class CitiesStateTest {
         state.sortBy(CitySort.Continent)
         assertEquals(listOf("Zuhause", "New York", "Tokyo", "Berlin", "Munich"), state.listed())
         assertEquals(listOf(tokyo, City.Berlin), state.favorites)
+    }
+
+    @Test
+    fun `the offsets follow daylight saving time`() = runBlocking {
+        val lagos = City("Lagos", "Nigeria", "Africa/Lagos", "ng.webp", "+01:00", "Lagos")
+        now = Instant.parse("2026-03-29T00:30:00Z")
+        val state = open(City.Berlin, lagos)
+        state.sortBy(CitySort.Utc)
+        query = "utc+01:00"
+        assertEquals("both are in winter", listOf("Berlin", "Lagos"), state.listed())
+
+        now = Instant.parse("2026-03-29T01:30:00Z")
+        state.updateOffsets()
+        assertEquals(now, state.now)
+        assertEquals(listOf("Lagos"), state.listed())
+        query = ""
+        assertEquals("Berlin is further east by the clock", listOf("Lagos", "Berlin"), state.listed())
     }
 
     @Test
@@ -387,7 +408,8 @@ class CitiesStateTest {
         assertNull(state.dialog)
 
         state.editFavorite(state.favorites[1]) { true }
-        assertSame("the city of the list", state.cities.last(), (state.dialog as CitiesDialog.CustomCity).editing)
+        val editing = (state.dialog as CitiesDialog.CustomCity).editing
+        assertSame("the city of the list", state.cities.last(), editing)
 
         state.editFavorite(state.favorites[2]) { true }
         assertEquals("not in the list anymore", "Gone", (state.dialog as CitiesDialog.Rename).city.name)
@@ -505,7 +527,8 @@ class CitiesStateTest {
         assertEquals(listOf(City.Berlin), state.favorites)
         assertEquals(emptyList<City>(), repository.loadCustomCities())
         assertEquals(listOf(City.Berlin), repository.loadFavorites())
-        assertEquals("widget 7 falls back to the first favorite", mapOf(9 to tokyo), repository.loadWidgetCities())
+        val widgetCities = repository.loadWidgetCities()
+        assertEquals("widget 7 falls back to the first favorite", mapOf(9 to tokyo), widgetCities)
     }
 
     @Test

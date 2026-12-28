@@ -8,23 +8,27 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.offsetsOf
@@ -33,6 +37,7 @@ import de.ericz.worldclockv2.ui.map.MapSize
 import de.ericz.worldclockv2.ui.map.MapViewer
 import de.ericz.worldclockv2.ui.map.cityPosition
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.serialization.json.JsonArray
 
 @OptIn(ExperimentalTestApi::class)
 internal typealias PageTest = AndroidComposeUiTest<ComponentActivity>
@@ -41,6 +46,10 @@ internal typealias PageTest = AndroidComposeUiTest<ComponentActivity>
 internal val manyCities = listOf(City.Berlin) + (1..30).map {
     City("City ${"$it".padStart(2, '0')}", "Country", "Europe/Berlin", "", "+02:00", "City $it")
 }
+
+/** The preferences of a user with these custom cities. */
+internal fun customCities(vararg cities: City): Map<String, Any> =
+    mapOf(CityRepository.CUSTOM_CITIES to JsonArray(cities.map(City::toJson)).toString())
 
 /** Shows the page on a device in the time zone [deviceZone], by default one without any of the cities. */
 @OptIn(ExperimentalTestApi::class)
@@ -66,7 +75,8 @@ internal fun PageTest.favoriteNames(): List<String> =
 
 /** The entry of [name] in the list of all cities. */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.cityTile(name: String): SemanticsNodeInteraction = onNode(hasText(name) and isToggleable())
+internal fun PageTest.cityTile(name: String): SemanticsNodeInteraction =
+    onNode(hasText(name) and isToggleable())
 
 /** The names in the list of all cities, as far as it is in sight. */
 @OptIn(ExperimentalTestApi::class)
@@ -81,12 +91,22 @@ internal fun PageTest.isFavorite(name: String): Boolean =
 
 internal fun SemanticsNodeInteraction.top(): Dp = getUnclippedBoundsInRoot().top
 
+/** The page of a hidden tab stays composed, but has no place, so no finger and no screen reader gets there. */
+internal val isPlaced = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.list(): SemanticsNodeInteraction = onNode(hasScrollToIndexAction())
+internal fun PageTest.list(): SemanticsNodeInteraction = onNode(hasScrollToIndexAction() and isPlaced)
 
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.scrollList(distance: Dp) {
-    list().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, with(density) { distance.toPx() }) }
+    val pixels = with(density) { distance.toPx() }
+    list().performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> check(scrollBy(0f, pixels)) }
+    waitForIdle()
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.search(text: String) {
+    onNode(hasSetTextAction()).performTextReplacement(text)
     waitForIdle()
 }
 
@@ -99,14 +119,17 @@ internal fun PageTest.handle(index: Int): SemanticsNodeInteraction =
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.window(): SemanticsNodeInteraction = onAllNodes(isRoot()).onLast()
 
-/** Taps on [city] on the map, which is centered on [center] and covers the page below its app bar. */
+/**
+ * Taps on [city] on the map, which is centered on [center] and covers the page below its app bar. Returns
+ * where that is.
+ */
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.tapOnMap(
     city: City,
     center: City,
     left: Dp = 0.dp,
     sortLabel: String = "Sort the list",
-) {
+): Offset {
     val page = window().getUnclippedBoundsInRoot()
     val bar = onNodeWithContentDescription(sortLabel).getUnclippedBoundsInRoot()
     val map = DpRect(left, bar.top + bar.height / 2 + 28.dp, page.width, page.height)
@@ -115,6 +138,8 @@ internal fun PageTest.tapOnMap(
     val place = viewer.projection.project(cityPosition(city))
     val x = map.left + (viewer.x + place.x).toFloat().dp
     val y = map.top + (viewer.y + place.y).toFloat().dp
-    window().performTouchInput { click(Offset(x.toPx(), y.toPx())) }
+    val marker = with(density) { Offset(x.toPx(), y.toPx()) }
+    window().performTouchInput { click(marker) }
     waitForIdle()
+    return marker
 }
