@@ -34,6 +34,11 @@ class MainActivity : ComponentActivity() {
      * Android recreates this activity with the intent it was started with. A
      * tap on a widget counts only once, so the app then opens the city shown
      * last instead of the one tapped back then.
+     *
+     * If a widget started the app, the launcher does not recognize it below a
+     * web page or a file dialog and starts it again on top. That one ends at
+     * once, which shows the app as it was: each instance has its own lists of
+     * cities, and the first would overwrite what the second one stored.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.NormalTheme)
@@ -41,6 +46,10 @@ class MainActivity : ComponentActivity() {
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (isRecreated && WidgetIntents.tappedUri(intent) != null) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
+        if (!isTaskRoot && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            finish()
+            return
+        }
         drawBehindSystemBars()
         // The list of recent apps has always used this name, the launcher the full one.
         @Suppress("DEPRECATION")
