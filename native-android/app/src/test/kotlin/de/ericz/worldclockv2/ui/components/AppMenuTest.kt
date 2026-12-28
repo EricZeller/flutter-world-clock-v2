@@ -10,21 +10,27 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import de.ericz.worldclockv2.ui.cities.pressBack
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
@@ -61,6 +67,8 @@ class AppMenuTest {
         }
     }
 
+    private fun AndroidComposeUiTest<ComponentActivity>.menuTop() = onNode(isPopup()).getBoundsInRoot().top
+
     private fun assertNear(expected: Dp, actual: Dp) = assertEquals(expected.value, actual.value, 0.5f)
 
     @Test
@@ -82,6 +90,34 @@ class AppMenuTest {
         onAllNodesWithText("Edit").assertCountEquals(0)
     }
 
+    /** A back gesture begins with a touch beside the menu, which must still be there when it ends. */
+    @Test
+    fun `only a finished tap beside the menu closes it, or back`() = uiTest {
+        showButton(item("Edit"), item("Delete"))
+        fun open() {
+            onNodeWithContentDescription("Show menu").performClick()
+            waitForIdle()
+        }
+        fun window() = onNode(isRoot() and hasAnyDescendant(isPopup()))
+        open()
+        window().performTouchInput { down(centerLeft) }
+        waitForIdle()
+        onNodeWithText("Edit").assertIsDisplayed()
+        window().performTouchInput { cancel() }
+        waitForIdle()
+        onNodeWithText("Edit").assertIsDisplayed()
+        window().performTouchInput { click(centerLeft) }
+        waitForIdle()
+        onAllNodesWithText("Edit").assertCountEquals(0)
+
+        open()
+        pressBack()
+        waitForIdle()
+        onAllNodesWithText("Edit").assertCountEquals(0)
+        assertEquals(false, activity!!.isFinishing)
+        assertEquals(emptyList<String>(), chosen)
+    }
+
     @Test
     fun `is as wide as in Flutter, in steps of 56 dp`() = uiTest {
         showButton(
@@ -95,7 +131,7 @@ class AppMenuTest {
         val bounds = onNode(entries).getBoundsInRoot()
         assertNear(168.dp, bounds.width)
         assertNear(56.dp, bounds.height)
-        assertNear(64.dp, bounds.top)
+        assertNear(64.dp, bounds.top - menuTop())
         screenshot("sections/menu", onNode(isPopup()))
     }
 
@@ -107,14 +143,14 @@ class AppMenuTest {
         val bounds = onNode(hasText("Delete") and hasClickAction()).getBoundsInRoot()
         assertNear(112.dp, bounds.width)
         assertNear(48.dp, bounds.height)
-        assertNear(56.dp, bounds.top)
+        assertNear(56.dp, bounds.top - menuTop())
     }
 
     /** The bounds are those of the Flutter app in pixels, on a phone, a narrow phone and a tablet. */
     @Test
     fun `opens over its button, 8 dp inside of the safe area`() {
         fun position(button: IntRect, screen: IntSize, space: IntRect, menu: IntSize) =
-            MenuPosition(screen, space).calculatePosition(button, screen, LayoutDirection.Ltr, menu)
+            menuPosition(button, screen, space, menu)
 
         assertEquals(
             IntOffset(618, 149),
@@ -141,8 +177,7 @@ class AppMenuTest {
     @Test
     fun `opens towards the middle and stays above the lower edge`() {
         val space = IntRect(20, 20, 980, 1980)
-        fun position(button: IntRect) = MenuPosition(IntSize(1000, 2000), space)
-            .calculatePosition(button, IntSize(1000, 2000), LayoutDirection.Ltr, IntSize(300, 400))
+        fun position(button: IntRect) = menuPosition(button, IntSize(1000, 2000), space, IntSize(300, 400))
 
         assertEquals("from the left", IntOffset(100, 500), position(IntRect(100, 500, 200, 600)))
         assertEquals("from the right", IntOffset(500, 500), position(IntRect(700, 500, 800, 600)))
