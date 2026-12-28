@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -44,6 +45,38 @@ class CityTimeTest {
     @Test
     fun `respects daylight saving time`() {
         assertEquals("09:05", time("Europe/Berlin", winter, use24Hour = true, showSeconds = false))
+    }
+
+    /** Android would write `a. m.` in Spanish and other digits in Arabic. */
+    @Test
+    fun `clocks, offsets and coordinates are the same in every language of the device`() {
+        val before = Locale.getDefault()
+        try {
+            for (language in listOf("en", "de", "es", "fr", "pt", "ar-EG", "fa")) {
+                Locale.setDefault(Locale.forLanguageTag(language))
+                val hasOtherDigits = language == "ar-EG" || language == "fa"
+                assertEquals("$language is in use", hasOtherDigits, "%d".format(9) != "9")
+                assertEquals(
+                    language,
+                    listOf(
+                        "09:05", "09:05:09 AM", "08:34 AM", "21:34", "9 PM",
+                        "UTC+05:30", "33.87° S, 151.21° E", "15. Jan.",
+                    ),
+                    listOf(
+                        time("Europe/Berlin", winter, use24Hour = true, showSeconds = false),
+                        time("Europe/Berlin", winter, use24Hour = false, showSeconds = true),
+                        time("America/New_York", summer, use24Hour = false, showSeconds = false),
+                        formatHour(zones.wallClock("Asia/Tokyo", summer), use24Hour = true),
+                        formatHour(zones.wallClock("Asia/Tokyo", summer), use24Hour = false),
+                        zones.liveUtcOffset("Asia/Kolkata", winter),
+                        formatCoordinates(-33.8688, 151.2093),
+                        DateNames.of("de").monthAndDay(LocalDate.of(2026, 1, 15)),
+                    ),
+                )
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     // differenceToLocal
@@ -152,6 +185,16 @@ class CityTimeTest {
     fun `returns the local wall-clock time of the zone`() {
         assertEquals(LocalDateTime.parse("2026-07-01T21:34:56"), zones.wallClock("Asia/Tokyo", summer))
         assertEquals(LocalDateTime.parse("2026-01-15T03:05:09"), zones.wallClock("America/New_York", winter))
+    }
+
+    @Test
+    fun `wall clocks show a time that the clocks of the device skip`() {
+        // The clocks in Berlin go from 02:00 to 03:00 that day.
+        withDeviceZone("Europe/Berlin") {
+            val now = Instant.parse("2026-03-28T17:30:00Z")
+            assertEquals(LocalDateTime.parse("2026-03-29T02:30:00"), zones.wallClock("Asia/Tokyo", now))
+            assertEquals("02:30", time("Asia/Tokyo", now, use24Hour = true, showSeconds = false))
+        }
     }
 
     @Test
