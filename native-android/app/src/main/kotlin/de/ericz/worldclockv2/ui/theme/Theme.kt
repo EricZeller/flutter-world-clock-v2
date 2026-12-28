@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.ui.theme
 
 import android.os.Build
+import android.view.View
 import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.LocalIndication
@@ -83,6 +84,16 @@ fun Window.setSystemBarIcons(isDark: Boolean) {
     // Before Android 15 the bar is black, see MainActivity.
     val hasBlackBar = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
     bars.isAppearanceLightNavigationBars = !isDark && !hasBlackBar
+}
+
+/**
+ * Before Android 9 a window gives the focus to its first text field when it opens, and again whenever a
+ * field has lost it, so the keyboard would open by itself and stay after "Done". The view around the
+ * content takes that focus instead.
+ */
+fun Window.keepFocusFromFields() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return
+    findViewById<View>(android.R.id.content).isFocusableInTouchMode = true
 }
 
 private val LocalIsDark = staticCompositionLocalOf { false }

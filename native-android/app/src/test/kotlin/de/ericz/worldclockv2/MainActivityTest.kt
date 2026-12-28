@@ -12,12 +12,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
@@ -172,6 +176,22 @@ class MainActivityTest {
     @Test
     @Config(application = Application::class)
     fun `opens while Android backs up the app`() = start(Intent(Intent.ACTION_MAIN)) { assertPosition(2) }
+
+    /** Before Android 9 a window looks for something that can take the focus, which would open the keyboard. */
+    @Test
+    @Config(sdk = [24, 28, 35])
+    fun `no text field has the focus by itself`() {
+        val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
+        start(configure) {
+            val search = compose.onNode(hasSetTextAction())
+            search.assertIsNotFocused()
+            search.performClick()
+            search.assertIsFocused()
+            search.performImeAction()
+            search.assertIsNotFocused()
+        }
+    }
 
     @Test
     fun `without the ID of a widget the configuration opens the app`() =

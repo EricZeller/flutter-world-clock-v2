@@ -49,6 +49,7 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
 import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import de.ericz.worldclockv2.ui.theme.keepFocusFromFields
 import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 
@@ -92,6 +93,7 @@ fun AppDialog(
         SideEffect {
             window.setWindowAnimations(R.style.DialogAnimation)
             window.setSystemBarIcons(isDark)
+            window.keepFocusFromFields()
         }
         CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
             MenuHost {

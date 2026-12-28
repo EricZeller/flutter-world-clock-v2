@@ -12,6 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.ericz.worldclockv2.ui.WorldClockApp
+import de.ericz.worldclockv2.ui.theme.keepFocusFromFields
 import de.ericz.worldclockv2.widget.WidgetIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
         // The list of recent apps has always used this name, the launcher the full one.
         @Suppress("DEPRECATION")
         setTaskDescription(ActivityManager.TaskDescription("World clock"))
+
+        window.keepFocusFromFields()
 
         taps.value = WidgetIntents.tappedUri(intent)
         val configuredWidgetId = WidgetIntents.configuredWidgetId(intent)

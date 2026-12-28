@@ -223,6 +223,22 @@ class TextFieldsTest {
     }
 
     @Test
+    fun `drops the line breaks of a pasted text, which would not be seen`() = uiTest {
+        showField(232.dp) { AppTextField(state, it) }
+        input().performTextInput("\nPort\n of Spain\n")
+        assertEquals("Port of Spain", state.text.toString())
+        input().performTextInput("!")
+        assertEquals("Port of Spain!", state.text.toString())
+    }
+
+    @Test
+    fun `line breaks do not count as characters`() = uiTest {
+        showField(232.dp) { AppTextField(state, it, maxLength = 4) }
+        input().performTextInput("\nMama\n")
+        assertEquals("Mama", state.text.toString())
+    }
+
+    @Test
     fun `a text that is too long already is marked`() = uiTest {
         state.edit { append("Honolulu") }
         showField(232.dp) { AppTextField(state, it, helper = "Leave empty", maxLength = 5) }

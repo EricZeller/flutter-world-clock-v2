@@ -73,6 +73,9 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - A backup, a cached report or an answer whose JSON is nested deeper than a few hundred levels counts as broken; Dart reads it. No real file is nested like that.
 - The plugin of the Flutter app refuses to store a text that starts with one of its marks for doubles, lists and big integers; the native app stores it, and it counts as missing when it is read. The app has no such text to store.
 
+- On Android 7 to 14 in landscape the window counts as wider than in the Flutter app, which did not reach behind a cutout there, nor behind a navigation bar at the side before Android 10. Phones whose width is just below 600 or 840 dp without that part show the rail or the list beside the city, as every phone does from Android 15 on.
+- A mouse over a button shows no tooltip. A tap on an open tooltip does nothing; in the Flutter app it closes it and reaches what is below.
+
 ### Screen readers
 
 - The Flutter map is one element without a name, and a tap on it counts for the middle of the whole map: at zoom 1 it always taps Ouagadougou. The native map has no element.
@@ -85,6 +88,8 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - A word that is longer than its line starts on a line of its own, as everywhere on Android; Flutter starts it behind the word before. This needs a narrow phone with very large fonts. Titles of list tiles and names of cities break after a hyphen, as in the Flutter app; in other texts, such as the German sort menu with large letters, a word with a hyphen moves to the next line as a whole.
 - On a screen 320 dp wide with a text scale of 1.3, the French "Aujourd'hui" in the forecast takes two lines instead of three.
 - What is pressed has the grey of the splash of the Flutter app, which lays a second grey over it while the finger stays; in the light theme that is about 8 of 255 darker. Holding the switch of a setting highlights the whole tile only in the Flutter app. On the rail the wave in the primary color stays as long as the finger, in the Flutter app 0.6 seconds.
+- Before Android 12 the end of a list glows, as everywhere on those versions; the Flutter app stretches it on all.
+- Before Android 15 the menus for theme and color are laid out without the navigation bar and a cutout at the side: in landscape beside a cutout they open a little too far to the left (calculated, not seen).
 - The indicator of pull to refresh is that of Material for Compose with the colors and the movement of Flutter: 40 instead of 41 dp, and its arrow is drawn a little differently.
 
 ## App start, theme and colors
