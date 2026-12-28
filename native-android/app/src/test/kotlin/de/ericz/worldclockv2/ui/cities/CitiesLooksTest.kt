@@ -119,7 +119,8 @@ class CitiesLooksTest {
         val pixels = IntArray(size * size).also { getPixels(it, 0, size, left, top, size, size) }
         val corner = Color(pixels[0]).luminance()
         val distances = pixels.map { abs(Color(it).luminance() - corner) }
-        return distances.map { it > distances.max() / 2 }
+        val half = distances.max() / 2
+        return distances.map { it > half }
     }
 
     /** The icons of the app that fit best to what [picture] shows at this [place]. */
@@ -135,7 +136,8 @@ class CitiesLooksTest {
             drawable.draw(Canvas(drawn))
             icon.name to shape.zip(drawn.shape(0, 0, size)).count { (there, here) -> there == here }
         }
-        return scores.filterValues { it == scores.values.max() }.keys.toList()
+        val best = scores.values.max()
+        return scores.filterValues { it == best }.keys.toList()
     }
 
     private fun PageTest.assertIcons(picture: Bitmap, vararg expected: Pair<String, String>) {
