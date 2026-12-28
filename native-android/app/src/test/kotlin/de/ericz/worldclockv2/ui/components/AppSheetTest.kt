@@ -137,6 +137,16 @@ class AppSheetTest {
     }
 
     @Test
+    fun `closes sooner when it is not fully open yet`() = uiTest {
+        mainClock.autoAdvance = false
+        showSheet(300.dp)
+        mainClock.advanceTimeBy(125)
+        runOnUiThread { back.onBackPressed() }
+        mainClock.advanceTimeBy(150)
+        assertFalse(isOpen)
+    }
+
+    @Test
     fun `a tap beside it closes it, one on it does not`() = uiTest {
         showSheet(300.dp)
         touch { down(Offset(centerX, height - 100f)); up() }
