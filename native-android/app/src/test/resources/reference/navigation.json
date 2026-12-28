@@ -24,5 +24,14 @@
   "colors": {
     "dark": {"Home":["ff005048","ff005048"],"Cities":["ff005048","ff0a5a52"],"Settings":["ff005048","ff0a5a52"],"About":["ff334b47","ff395651"],"WidgetSettings":["ff0e1513","ff222f2d"],"Overview":["ff005048","ff0a5a52"],"HomeAfterOverview":["ff0a5a52"]},
     "light": {"Home":["ff9ef2e4","ff9ef2e4"],"Cities":["ff9ef2e4","ff92e7da"],"Settings":["ff9ef2e4","ff92e7da"],"About":["ffcce8e2","ffbcded8"],"WidgetSettings":["fff4fbf8","ffd7e5e2"],"Overview":["ff9ef2e4","ff92e7da"],"HomeAfterOverview":["ff92e7da"]}
+  },
+  "frames": {
+    "bar": [["ffe3eae7","ffcce8e2"],["ffbdc4c1","ffafc3be"],["ffa9b2af","ffa4b2ae"],["ffa4afac","ffa6b0ad"],["ffa6b5b1","ffaeb6b3"],["ffacbeba","ffb8bfbc"],["ffb3c7c3","ffc2c9c6"],["ffb9d0cb","ffcbd2cf"],["ffbfd7d2","ffd2d9d6"],["ffc3ddd7","ffd8dfdc"],["ffc7e1dc","ffdde3e0"],["ffc9e5df","ffe0e7e4"],["ffcbe7e1","ffe2e9e6"],["ffcce8e2","ffe3eae7"],["ffcce8e2","ffe3eae7"],["ffcce8e2","ffe3eae7"]],
+    "rail": [["ffeff5f2","ffeff5f2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffeff5f2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffeff5f2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffcce8e2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffcce8e2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffcce8e2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffcce8e2","ffcce8e2","ffcce8e2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"],["ffcce8e2","ffcce8e2","ffeff5f2","ffeff5f2"]]
+  },
+  "pressed": {
+    "bar": "ffd3d8d6",
+    "selected in the bar": "ffcce8e2",
+    "rail": "ffdbdedc"
   }
 }
