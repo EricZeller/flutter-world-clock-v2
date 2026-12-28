@@ -46,6 +46,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.red
@@ -256,6 +257,7 @@ class LensTabBarTest {
             mainClock.advanceTimeBy(1000)
             assertEquals("$name ends on the selected tab", selected.toFloat(), lens.position, 0.001f)
             assertEquals("$name ends on the bar", 0f, lens.lift, 0f)
+            onNodeWithText(names[selected]).assertIsSelected()
         }
         val expectedFelt = play.getValue("felt").ints
         if (felt != expectedFelt) found += "$name: felt at $felt instead of $expectedFelt"
@@ -278,12 +280,31 @@ class LensTabBarTest {
         touch { down(center); moveTo(center + Offset(step, 0f), 0) }
         for (tenths in 1..10) {
             touch { moveTo(center + Offset(step * (1 + tenths), 0f), 0) }
+            mainClock.advanceTimeByFrame()
             assertEquals(tenths / 10f, lens.position, 0.001f)
             assertEquals(1 - tenths / 10f, lens.coverOf(0), 0.001f)
             assertEquals(tenths / 10f, lens.coverOf(1), 0.001f)
             assertEquals(0f, lens.coverOf(2), 0f)
+            for (index in 0..1) assertFace(index, lens.coverOf(index))
         }
         touch { up() }
+    }
+
+    /** Checks the weight of the name and, in a picture, the icon of one of the first two tabs, which are round. */
+    private fun UiTest.assertFace(index: Int, cover: Float) {
+        val name = onAllNodesWithText(names[index], useUnmergedTree = true).fetchSemanticsNodes().last()
+        val isSelected = cover >= 0.5f
+        val weight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+        assertEquals("${names[index]} at $cover", weight, name.textLayout().layoutInput.style.fontWeight)
+
+        // On the ring of the icon, and within it, where only the selected one is filled.
+        val icon = tab(index).topCenter + Offset(0f, 17 * density.density)
+        val (ring, inside) = onNodeWithTag("page").colorsAt(
+            listOf(8.4f, 5f).map { icon - Offset(it * density.density, 0f) },
+        )
+        val color = mix(colors.onSurfaceVariant, colors.onSecondaryContainer, cover).toArgb().toHexString()
+        assertTrue("${names[index]} at $cover: $ring instead of $color", colorDifference(ring, color) <= 2)
+        assertEquals("${names[index]} at $cover: $inside", isSelected, colorDifference(inside, color) <= 2)
     }
 
     @Test
