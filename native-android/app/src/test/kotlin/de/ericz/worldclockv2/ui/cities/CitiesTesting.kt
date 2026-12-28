@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -78,11 +79,12 @@ internal fun PageTest.favoriteNames(): List<String> =
 internal fun PageTest.cityTile(name: String): SemanticsNodeInteraction =
     onNode(hasText(name) and isToggleable())
 
-/** The names in the list of all cities, as far as it is in sight. */
+/** The names in the list of all cities, as far as it is in sight. The settings have check boxes as well. */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.listedNames(): List<String> = onAllNodes(isToggleable()).fetchSemanticsNodes()
-    .sortedBy { it.boundsInRoot.top }
-    .map { it.texts.first() }
+internal fun PageTest.listedNames(): List<String> =
+    onAllNodes(isToggleable() and hasAnyAncestor(hasScrollToIndexAction())).fetchSemanticsNodes()
+        .sortedBy { it.boundsInRoot.top }
+        .map { it.texts.first() }
 
 /** Whether the check box of [name] in the list of all cities is set. */
 @OptIn(ExperimentalTestApi::class)
