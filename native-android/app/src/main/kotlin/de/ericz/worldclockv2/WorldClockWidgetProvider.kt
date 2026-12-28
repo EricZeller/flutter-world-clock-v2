@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
@@ -25,10 +26,12 @@ import de.ericz.worldclockv2.widget.WidgetPreferences.secondaryColor
 import de.ericz.worldclockv2.widget.WidgetPreferences.text
 import de.ericz.worldclockv2.widget.WidgetPreferences.use24Hour
 import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
+import de.ericz.worldclockv2.widget.WidgetTexts
 import de.ericz.worldclockv2.widget.clockZone
 import de.ericz.worldclockv2.widget.nextClockChange
 import de.ericz.worldclockv2.widget.scheduleUpdate
 import de.ericz.worldclockv2.widget.setCappedTextSize
+import de.ericz.worldclockv2.widget.widgetFontScale
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -42,24 +45,32 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         val data = dataOf(context)
         val zones = TimeZones.of(context.assets)
         val now = System.currentTimeMillis()
+        val use24Hour = data.use24Hour()
+        val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
+        // In the order of the language: "Thu, Dec 24" or "Do., 24. Dez.".
+        val dateFormat = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
+        val isCompact = data.text(WidgetPreferences.LAYOUT) == "compact"
+        val widthForAll =
+            if (isCompact) widthForName(context, timeFormat, use24Hour)
+            else widthForDate(context, dateFormat, timeFormat, use24Hour)
+        val widthForWeather = if (isCompact) widthForAll else widthForWeather(context)
         for (appWidgetId in appWidgetIds) {
             val shown = ShownCity(data, appWidgetId)
-            val views = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
+            // All layouts share one bitmap to keep the update small.
+            val cityBitmap = createPacificoText(context, shown.name, data.secondaryColor)
+            // Without room for the name beside the time, the compact widget has
+            // them one above the other, like the detailed one.
+            fun views(room: Room) = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
                 val city = shown.name
                 val weather = shown.weather.at(now)
                 val timeZone = zones.clockZone(shown.timeZone, Instant.ofEpochMilli(now))
-
-                // Settings
-                val widgetLayout = data.text(WidgetPreferences.LAYOUT)
-                val use24Hour = data.use24Hour()
-
-                // Colors
                 val primaryColor = data.primaryColor
 
                 setViewVisibility(
                     R.id.widget_weather_icon,
-                    if (weather == null) View.GONE else View.VISIBLE
+                    if (weather != null && room.forWeather) View.VISIBLE else View.GONE
                 )
+                setViewVisibility(R.id.widget_date, if (room.forAll) View.VISIBLE else View.GONE)
                 setTextViewText(R.id.widget_weather_icon, weather?.short)
                 // Screen readers read the city image, the full weather text and
                 // then the time and date of the TextClocks.
@@ -68,7 +79,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 setContentDescription(R.id.widget_weather_icon, weather?.text)
 
                 // Apply layout logic
-                if (widgetLayout == "compact") {
+                if (isCompact && room.forAll) {
                     setViewVisibility(R.id.widget_detailed_layout, View.GONE)
                     setViewVisibility(R.id.widget_compact_layout, View.VISIBLE)
                 } else {
@@ -79,8 +90,6 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 // Apply colors and transparency
                 setInt(R.id.widget_background_view, "setColorFilter", data.backgroundColor)
                 setInt(R.id.widget_background_view, "setImageAlpha", (data.widgetOpacity() * 255).roundToInt())
-                // Both layouts share one bitmap to keep the update small.
-                val cityBitmap = createPacificoText(context, city, data.secondaryColor)
                 setImageViewBitmap(R.id.widget_city, cityBitmap)
                 setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
                 setTextColor(R.id.widget_time, primaryColor)
@@ -93,14 +102,11 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 setString(R.id.widget_time_compact, "setTimeZone", timeZone)
                 setString(R.id.widget_date, "setTimeZone", timeZone)
 
-                // In the order of the language: "Thu, Dec 24" or "Do., 24. Dez.".
-                val dateFormat = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
                 setCharSequence(R.id.widget_date, "setFormat12Hour", dateFormat)
                 setCharSequence(R.id.widget_date, "setFormat24Hour", dateFormat)
 
                 // TextClock otherwise follows the device's 12/24-hour setting.
                 // Set both formats so the app's setting is authoritative.
-                val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
                 setCharSequence(R.id.widget_time, "setFormat12Hour", timeFormat)
                 setCharSequence(R.id.widget_time, "setFormat24Hour", timeFormat)
                 setCharSequence(R.id.widget_time_compact, "setFormat12Hour", timeFormat)
@@ -109,13 +115,13 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 // smaller fixed size for the longer 12-hour format. The size is
                 // always set, since an update may reuse the existing views.
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                    setCappedTextSize(context, R.id.widget_time, if (use24Hour) 32f else 22f)
+                    setCappedTextSize(context, R.id.widget_time, fixedTimeSize(use24Hour))
                 }
-                setCappedTextSize(context, R.id.widget_weather_icon, 16f)
-                setCappedTextSize(context, R.id.widget_date, 12f)
+                setCappedTextSize(context, R.id.widget_weather_icon, WEATHER_SIZE)
+                setCappedTextSize(context, R.id.widget_date, DATE_SIZE)
                 // The compact time sits next to the city name, so the longer
                 // 12-hour format is drawn smaller on every Android version.
-                setCappedTextSize(context, R.id.widget_time_compact, if (use24Hour) 25f else 19f)
+                setCappedTextSize(context, R.id.widget_time_compact, compactTimeSize(use24Hour))
 
                 // A tap opens the city in the app, see HomeWidgetService.
                 setOnClickPendingIntent(
@@ -123,10 +129,75 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                     WidgetIntents.launch(context, WidgetIntents.widgetUri(appWidgetId))
                 )
             }
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            // Not every launcher tells the size.
+            fun size(key: String) = options.getInt(key).takeUnless { it == 0 } ?: Int.MAX_VALUE
+            fun roomIn(width: Int, height: Int): Room {
+                // Two lines in a low widget would be smaller than one.
+                val isLow = isCompact && height < HEIGHT_FOR_TWO_LINES_DP
+                return Room(forAll = width >= widthForAll || isLow, forWeather = width >= widthForWeather || isLow)
+            }
+            val inPortrait = roomIn(
+                size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                size(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            )
+            val inLandscape = roomIn(
+                size(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+                size(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            )
+            appWidgetManager.updateAppWidget(
+                appWidgetId,
+                if (inPortrait == inLandscape) views(inPortrait)
+                // The launcher shows the one for its own orientation.
+                else RemoteViews(/* landscape = */ views(inLandscape), /* portrait = */ views(inPortrait))
+            )
         }
         scheduleNextChange(context, appWidgetManager, now)
     }
+
+    /** What a widget is large enough for. */
+    private data class Room(val forAll: Boolean, val forWeather: Boolean)
+
+    /** A widget that was resized may have room for more or less. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    /** From which width on, in dp, the compact widget has the name beside the time. */
+    private fun widthForName(context: Context, timeFormat: String, use24Hour: Boolean): Float =
+        PADDING_DP + MIN_NAME_DP + 12 + WidgetTexts(context)
+            .width(timeFormat, compactTimeSize(use24Hour) * context.widgetFontScale, isBold = true)
+
+    /**
+     * From which width on, in dp, the detailed widget has the date beside the
+     * time. The time shrinks for it, but not below the size of the weather.
+     */
+    private fun widthForDate(
+        context: Context,
+        dateFormat: String,
+        timeFormat: String,
+        use24Hour: Boolean
+    ): Float {
+        val texts = WidgetTexts(context)
+        val leastTimeSize =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) fixedTimeSize(use24Hour) else WEATHER_SIZE
+        return PADDING_DP + texts.width(timeFormat, leastTimeSize * context.widgetFontScale, isBold = true) +
+            8 + texts.width(dateFormat, DATE_SIZE * context.widgetFontScale)
+    }
+
+    /** From which width on, in dp, the detailed widget has the weather beside the name. */
+    private fun widthForWeather(context: Context): Float =
+        PADDING_DP + SMALL_NAME_DP + 8 + WEATHER_DP * context.widgetFontScale
+
+    /** Of the time in the detailed layout before Android 8, which cannot shrink it. */
+    private fun fixedTimeSize(use24Hour: Boolean): Float = if (use24Hour) 32f else 22f
+
+    private fun compactTimeSize(use24Hour: Boolean): Float = if (use24Hour) 25f else 19f
 
     private fun dataOf(context: Context): SharedPreferences {
         val data = WidgetPreferences.of(context)
@@ -340,5 +411,16 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         // Keep in sync with WidgetWeather in the app.
         const val LAST_PART_MILLIS = 3 * 60 * 60 * 1000L
         const val MAX_BITMAP_WIDTH = 1200f
+        const val WEATHER_SIZE = 16f
+        const val DATE_SIZE = 12f
+        // At both sides together, see world_clock_widget.xml.
+        const val PADDING_DP = 36
+        // Enough for a short name; longer ones are drawn smaller.
+        const val MIN_NAME_DP = 48
+        const val HEIGHT_FOR_TWO_LINES_DP = 64
+        // Beside the weather, which is worth a small name.
+        const val SMALL_NAME_DP = 36
+        // For "☀️ 20°".
+        const val WEATHER_DP = 52
     }
 }

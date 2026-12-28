@@ -84,11 +84,9 @@ fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidg
     }
 }
 
-/**
- * Sets a text size that grows with the font size of the phone, but only as far
- * as the widget has room for.
- */
-fun RemoteViews.setCappedTextSize(context: Context, viewId: Int, size: Float) {
-    val scale = context.resources.configuration.fontScale.coerceAtMost(MAX_FONT_SCALE)
-    setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_DIP, size * scale)
-}
+/** The font size of the phone, but only as far as the widgets have room for it. */
+val Context.widgetFontScale: Float get() = resources.configuration.fontScale.coerceAtMost(MAX_FONT_SCALE)
+
+/** Sets a text size that grows with the [widgetFontScale]. */
+fun RemoteViews.setCappedTextSize(context: Context, viewId: Int, size: Float) =
+    setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_DIP, size * context.widgetFontScale)
