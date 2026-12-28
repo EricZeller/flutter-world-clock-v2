@@ -24,5 +24,7 @@ private fun Context.open(intent: Intent) {
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         Log.e("OpenLink", "No app opens ${intent.data}", e)
+    } catch (e: SecurityException) {
+        Log.e("OpenLink", "Not allowed to open ${intent.data}", e)
     }
 }
