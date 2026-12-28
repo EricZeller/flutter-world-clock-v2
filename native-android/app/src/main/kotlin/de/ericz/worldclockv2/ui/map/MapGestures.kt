@@ -24,6 +24,7 @@ class MapGestures(
 
     /** The first finger as long as it may become a tap. */
     private var tap: Tap? = null
+    private var hasLeftTap = false
     private var state = State.Idle
 
     /** The middle of the fingers and their mean distance to it. */
@@ -41,6 +42,7 @@ class MapGestures(
     fun down(id: Long, position: MapPoint, time: Long, isMouse: Boolean = false) {
         if (pointers.isEmpty()) {
             state = State.Undecided
+            hasLeftTap = false
             tap = Tap(id, position, MapPoint(viewer.x, viewer.y), viewer.scale)
         }
         pointers[id] = Pointer(position, isMouse)
@@ -56,6 +58,15 @@ class MapGestures(
         val pointer = pointers[id] ?: return
         pointer.speed.add(time, position)
         moveTo(id, pointer, position, time)
+    }
+
+    /**
+     * To be called after the fingers that moved at the same time. A gesture
+     * that begins because the first of them left its tap does so from the
+     * middle of where all of them are by then.
+     */
+    fun settle() {
+        if (state == State.Undecided && hasLeftTap) decideForMoving()
     }
 
     fun up(id: Long, position: MapPoint, time: Long, isCanceled: Boolean = false) {
@@ -88,7 +99,8 @@ class MapGestures(
                     decideForMoving()
                     update(time)
                 } else if (tap != null && tap.id == id && position.distanceTo(tap.start) > touchSlop) {
-                    decideForMoving()
+                    this.tap = null
+                    hasLeftTap = true
                 }
             }
             State.Idle -> {}
