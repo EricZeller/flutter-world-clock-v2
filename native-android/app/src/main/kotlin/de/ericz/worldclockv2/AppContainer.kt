@@ -11,9 +11,11 @@ import de.ericz.worldclockv2.data.SettingsStore
 import de.ericz.worldclockv2.data.UrlConnectionClient
 import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.time.TimeZones
+import de.ericz.worldclockv2.util.PlaceNames
 import de.ericz.worldclockv2.widget.HomeWidgetService
 import de.ericz.worldclockv2.widget.HomeWidgetSync
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +30,7 @@ class WorldClockApplication : Application() {
  * what lies outside of it: the server, the time or the bundled cities.
  */
 class AppContainer(
-    context: Context,
+    private val context: Context,
     http: HttpClient = UrlConnectionClient(),
     val clock: () -> Instant = Instant::now,
     /** Reads the bundled files with cities and countries, see [CityRepository]. */
@@ -54,4 +56,10 @@ class AppContainer(
         flutterPreferences, cities, settings, homeWidgets, context.contentResolver,
         BuildConfig.VERSION_NAME, storage, files, clock,
     )
+
+    private val placeNames = ConcurrentHashMap<String, PlaceNames>()
+
+    /** The names of cities and countries in [language], loaded once. */
+    fun placeNames(language: String): PlaceNames =
+        placeNames.getOrPut(language) { PlaceNames.load(context.assets, language, timeZones) }
 }
