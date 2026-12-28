@@ -70,6 +70,15 @@ android {
         includeInBundle = false
     }
 
+    splits {
+        abi {
+            // The published APK is for arm64 only: -Parm64Only. Bundles ignore this.
+            isEnable = providers.gradleProperty("arm64Only").isPresent
+            reset()
+            include("arm64-v8a")
+        }
+    }
+
     bundle {
         // Every install from Play has all languages, as with Flutter, so the
         // app language can be changed offline.
