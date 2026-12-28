@@ -31,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.keyboard
@@ -582,6 +583,29 @@ class CitiesPageTest {
         waitForIdle()
         onNodeWithContentDescription("Show list").performClick()
         onNode(hasSetTextAction() and hasText("Tok")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the list keeps its place when the map comes beside it or in its place`() = uiTest(Screen.Tablet) {
+        val app = TestApp(this, cities = manyCities)
+        // On this screen both sizes have the same density.
+        app.size = DpSize(480.dp, 800.dp)
+        showCities(app)
+        scrollList(500.dp)
+        val first = listedNames()[1]
+        val top = cityTile(first).top().value
+        fun assertPlace(layout: String) {
+            waitForIdle()
+            assertEquals("$first $layout", top, cityTile(first).top().value, 1f)
+        }
+        app.size = DpSize(1280.dp, 800.dp)
+        assertPlace("beside the map")
+        app.size = DpSize(480.dp, 800.dp)
+        assertPlace("without the map")
+        onNodeWithContentDescription("Show map").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("Show list").performClick()
+        assertPlace("in place of the map")
     }
 
     @Test

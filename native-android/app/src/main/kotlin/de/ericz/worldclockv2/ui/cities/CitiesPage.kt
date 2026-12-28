@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
@@ -112,6 +113,8 @@ fun CitiesPage(
     val colors = MaterialTheme.colorScheme
     val isExpanded = LocalWindowInfo.current.containerDpSize.width >= splitBreakpoint
     var isScrolledUnder by remember { mutableStateOf(false) }
+    // Kept while the map takes the place of the list, and when it comes beside it.
+    val position = remember { ListPosition(LazyListState()) }
     PageLayout(
         appBar = {
             AppBar(
@@ -124,11 +127,12 @@ fun CitiesPage(
                 actions = { SortMenu(onSelected = { scope.launch { state.sortBy(it) } }) },
             )
         },
-        // Each place has a list of its own, which starts at the top.
         body = {
             when {
                 isExpanded -> Row {
-                    CityListPane(state, search, onScroll = { isScrolledUnder = it }, Modifier.width(380.dp))
+                    CityListPane(
+                        state, search, position, onScroll = { isScrolledUnder = it }, Modifier.width(380.dp),
+                    )
                     Spacer(
                         Modifier
                             .width(1.dp)
@@ -138,7 +142,7 @@ fun CitiesPage(
                     CityMap(state, Modifier.weight(1f))
                 }
                 state.isMapShown -> CityMap(state)
-                else -> CityListPane(state, search, onScroll = { isScrolledUnder = it })
+                else -> CityListPane(state, search, position, onScroll = { isScrolledUnder = it })
             }
         },
         message = { SnackBarHost(snackBars) },
@@ -195,6 +199,7 @@ private fun rememberScreen(snackBars: SnackBars, onFavoritesChanged: () -> Unit)
 private fun CityListPane(
     state: CitiesState,
     search: TextFieldState,
+    position: ListPosition,
     onScroll: (isScrolledUnder: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -208,7 +213,7 @@ private fun CityListPane(
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
-        CityList(state, onScroll, Modifier.weight(1f))
+        CityList(state, position, onScroll, Modifier.weight(1f))
     }
 }
 
