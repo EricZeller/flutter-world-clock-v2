@@ -381,7 +381,7 @@ class CustomCityDialogTest {
     }
 
     @Test
-    fun `the up and down keys select text with shift and leave the menu alone with ctrl`() = uiTest {
+    fun `the up and down keys only go through the menu without another key`() = uiTest {
         showDialog()
         find(DialogField.Country, "germ", "Germany")
         tap(field(DialogField.Country))
@@ -391,18 +391,17 @@ class CustomCityDialogTest {
             field(DialogField.Country).assertIsFocused()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, expected))
         }
-        val country = field(DialogField.Country).fetchSemanticsNode()
-        val before = country.config[SemanticsProperties.TextSelectionRange]
-        for (key in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
-            for (ctrl in listOf(KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)) {
-                press(key, ctrl)
-                assertSelected(before)
-            }
+        for (other in listOf(KeyEvent.META_ALT_ON, KeyEvent.META_CTRL_ON)) {
+            press(KeyEvent.KEYCODE_DPAD_UP, other)
+            assertSelected(TextRange(0))
+            press(KeyEvent.KEYCODE_DPAD_DOWN, other)
+            assertSelected(TextRange(7))
         }
-        press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_ALT_ON)
-        assertSelected(TextRange(7))
-        press(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.META_SHIFT_ON)
-        assertSelected(TextRange(7, 0))
+        for (other in listOf(KeyEvent.META_SHIFT_ON, KeyEvent.META_SHIFT_ON or KeyEvent.META_CTRL_ON)) {
+            press(KeyEvent.KEYCODE_DPAD_UP, other)
+            assertSelected(TextRange(7, 0))
+            press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_CTRL_ON)
+        }
         menu().assertExists()
     }
 
