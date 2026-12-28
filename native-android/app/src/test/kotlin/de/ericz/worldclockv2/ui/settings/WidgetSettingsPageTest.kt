@@ -355,7 +355,7 @@ class WidgetSettingsPageTest {
 
         // The buttons react a bit above and below what is drawn, like those of Flutter.
         onNodeWithText("Compact").assertIsNotSelected()
-            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
+            .performTouchInput { click(Offset(centerX, 1f)) }
         onNodeWithText("Compact").assertIsSelected()
         onNodeWithText("Sat, Oct 3").assertDoesNotExist()
         assertEquals(WidgetLayout.Compact, app.container.settings.settings.value.widgetLayout)

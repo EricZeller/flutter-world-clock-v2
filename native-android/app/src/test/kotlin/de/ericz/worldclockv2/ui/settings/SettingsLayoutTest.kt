@@ -275,9 +275,9 @@ class SettingsLayoutTest {
         waitForIdle()
         shown("07:36").assertAt(481, 534, 746, 668)
         shown("Layout").assertAt(42, 1156, 281, 1266)
-        // Around higher buttons, Flutter lets touch 4 dp more above and below.
-        shown("Detailed").assertAt(42, 1298 + 10, 420, 1498 - 10)
-        shown("Compact").assertAt(420, 1298 + 10, 798, 1498 - 10)
+        // One of the two needs two lines.
+        shown("Detailed").assertAt(42, 1298, 420, 1498)
+        shown("Compact").assertAt(420, 1298, 798, 1498)
     }
 
     @Test
