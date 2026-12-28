@@ -12,6 +12,7 @@ internal val dateNames = mapOf(
             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ),
         monthAndDay = { day, month -> "$month $day" },
+        weekdayMonthAndDay = { weekday, day, month -> "$weekday, $month $day" },
     ),
     "de" to DateNames(
         weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
@@ -21,6 +22,7 @@ internal val dateNames = mapOf(
             "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.",
         ),
         monthAndDay = { day, month -> "$day. $month" },
+        weekdayMonthAndDay = { weekday, day, month -> "$weekday, $day. $month" },
     ),
     "es" to DateNames(
         weekdays = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
@@ -30,6 +32,7 @@ internal val dateNames = mapOf(
             "jul", "ago", "sept", "oct", "nov", "dic",
         ),
         monthAndDay = { day, month -> "$day $month" },
+        weekdayMonthAndDay = { weekday, day, month -> "$weekday, $day $month" },
     ),
     "fr" to DateNames(
         weekdays = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
@@ -39,6 +42,7 @@ internal val dateNames = mapOf(
             "juil.", "août", "sept.", "oct.", "nov.", "déc.",
         ),
         monthAndDay = { day, month -> "$day $month" },
+        weekdayMonthAndDay = { weekday, day, month -> "$weekday $day $month" },
     ),
     "pt" to DateNames(
         weekdays = listOf("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"),
@@ -48,5 +52,6 @@ internal val dateNames = mapOf(
             "jul.", "ago.", "set.", "out.", "nov.", "dez.",
         ),
         monthAndDay = { day, month -> "$day de $month" },
+        weekdayMonthAndDay = { weekday, day, month -> "$weekday, $day de $month" },
     ),
 )

@@ -22,6 +22,8 @@ from fontTools.ttLib import TTFont
 # Shown by widgets of Flutter itself: dropdowns, the layout buttons of the
 # widget settings and back buttons.
 FROM_FLUTTER = {"arrow_back", "arrow_drop_down", "arrow_drop_up", "check"}
+# Drawn by these widgets of Flutter, if the app uses them.
+BY_WIDGET = {"CheckedPopupMenuItem": "done"}
 SIZE = 24
 
 root = Path(__file__).resolve().parents[2]
@@ -31,7 +33,9 @@ if not (flutter / "packages").is_dir():
 
 names = set(FROM_FLUTTER)
 for file in (root / "lib").rglob("*.dart"):
-    names |= set(re.findall(r"\bIcons\.(\w+)", file.read_text()))
+    source = file.read_text()
+    names |= set(re.findall(r"\bIcons\.(\w+)", source))
+    names |= {icon for widget, icon in BY_WIDGET.items() if f"{widget}(" in source}
 
 code_points = {
     name: int(code, 16)

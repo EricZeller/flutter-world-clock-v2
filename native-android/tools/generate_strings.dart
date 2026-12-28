@@ -5,7 +5,8 @@
 //
 // `appTitle` becomes `app_title`. Placeholders are passed as text in the
 // order the English message names them, plurals become <plurals> whose
-// number is the first argument. Texts in `overrides` differ on purpose,
+// number is the first argument. A select becomes one text per case, such as
+// `offset_change_today_forward`. Texts in `overrides` differ on purpose,
 // because the ARB files also belong to the desktop apps built with Flutter.
 //
 // Some labels do not come from the app but from Flutter's own translations;
@@ -16,7 +17,8 @@ import 'dart:isolate';
 
 const languages = ['en', 'de', 'es', 'fr', 'pt'];
 
-/// Parts of a text that are only true for the Flutter apps.
+/// Parts of a text that are only true for the Flutter apps, as long as it names
+/// Flutter.
 const overrides = {
   'aboutDescription': {
     'en': ('is a Flutter app', 'is an Android app'),
@@ -50,6 +52,8 @@ final _placeholder = RegExp(r'\{(\w+)\}');
 final _plural = RegExp(
   r'^\{(\w+), plural, =1\{((?:[^{}]|\{\w+\})*)\} other\{((?:[^{}]|\{\w+\})*)\}\}$',
 );
+final _select = RegExp(r'^\{\w+, select, (.*)\}$');
+final _case = RegExp(r'(\w+)\{((?:[^{}]|\{\w+\})*)\}');
 
 Future<void> main() async {
   final localizations = await Isolate.resolvePackageUri(
@@ -137,18 +141,28 @@ String _resource(String key, String text, String english, String language) {
     ].join('\n');
   }
   var translated = text;
-  if (overrides[key]?[language] case (final from, final to)?) {
+  if (overrides[key]?[language] case (final from, final to)?
+      when text.contains('Flutter')) {
     if (from.allMatches(translated).length != 1) {
       stderr.writeln('$key ($language) does not contain "$from" once');
       exit(1);
     }
     translated = translated.replaceFirst(from, to);
   }
-  final arguments = [
+  // Each once: the cases of a select repeat them.
+  final arguments = {
     for (final match in _placeholder.allMatches(english)) match.group(1)!,
-  ];
-  return '    <string name="$name">'
-      '${_escape(_numbered(translated, arguments))}</string>';
+  }.toList();
+  String string(String name, String text) =>
+      '    <string name="$name">'
+      '${_escape(_numbered(text, arguments))}</string>';
+  if (_select.firstMatch(text)?.group(1) case final cases?) {
+    return [
+      for (final match in _case.allMatches(cases))
+        string('${name}_${match.group(1)}', match.group(2)!),
+    ].join('\n');
+  }
+  return string(name, translated);
 }
 
 /// `chipIanaZone` as Android names resources: `chip_iana_zone`.
@@ -157,12 +171,19 @@ String resourceName(String key) => key
     .toLowerCase();
 
 String _numbered(String text, List<String> arguments) {
-  if (arguments.isEmpty) return text;
-  return text.replaceAll('%', '%%').replaceAllMapped(_placeholder, (match) {
-    final index = arguments.indexOf(match.group(1)!);
-    if (index < 0) throw FormatException('Unknown ${match.group(0)}', text);
-    return '%${index + 1}\$s';
-  });
+  final numbered = arguments.isEmpty
+      ? text
+      : text.replaceAll('%', '%%').replaceAllMapped(_placeholder, (match) {
+          final index = arguments.indexOf(match.group(1)!);
+          if (index < 0) {
+            throw FormatException('Unknown ${match.group(0)}', text);
+          }
+          return '%${index + 1}\$s';
+        });
+  if (numbered.contains(RegExp('[{}]'))) {
+    throw FormatException('A form this script does not know', text);
+  }
+  return numbered;
 }
 
 String _escape(String text) {
@@ -172,6 +193,8 @@ String _escape(String text) {
       .replaceAll('"', r'\"')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
-      .replaceAll('\n', r'\n');
+      .replaceAll('\n', r'\n')
+      // Seen in a review, unlike the space itself.
+      .replaceAll('\u00A0', r'\u00A0');
   return RegExp('^[@?]').hasMatch(escaped) ? '\\$escaped' : escaped;
 }
