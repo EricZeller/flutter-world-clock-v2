@@ -12,11 +12,14 @@ cd "$(dirname "$0")/../.."
 
 readonly GRADLE=native-android/app/build.gradle.kts
 
-# The version in a build.gradle.kts, e.g. 2.0.0+42.
+# The version in a build.gradle.kts, e.g. 2.0.0+42, whatever spaces, comments and
+# line ends are around it.
 version() {
-  local file
-  file=$(cat)
-  echo "$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' <<< "$file")+$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' <<< "$file")"
+  local file name code
+  file=$(tr -d '\r')
+  name=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' <<< "$file" | head -n 1)
+  code=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([^[:space:]/]*\).*/\1/p' <<< "$file" | head -n 1)
+  echo "$name+$code"
 }
 
 new=$(version < "$GRADLE")
@@ -24,7 +27,7 @@ if git cat-file -e "$1:$GRADLE" 2> /dev/null; then
   old=$(git show "$1:$GRADLE" | version)
 else
   # Before the first native version there is only that of the Flutter app.
-  old=$(git show "$1:pubspec.yaml" | sed -n 's/^version: *//p')
+  old=$(git show "$1:pubspec.yaml" | tr -d '\r' | sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' | head -n 1)
 fi
 if [ "$new" = "$old" ]; then
   echo "The version is still $old."
@@ -37,11 +40,18 @@ fail() {
   failed=1
 }
 
-code=${new#*+}
 if ! [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\+[0-9]+$ ]]; then
   fail "The version $new does not look like 2.0.0+42."
-elif [ "$code" -le "${old#*+}" ]; then
-  fail "The version code $code must be higher than ${old#*+}, Play takes each only once."
+  exit 1
+fi
+code=${new#*+}
+old_code=${old#*+}
+if ! [[ $old_code =~ ^[0-9]+$ ]]; then
+  fail "The version $old of $1 has no number as its code."
+  exit 1
+fi
+if [ "$code" -le "$old_code" ]; then
+  fail "The version code $code must be higher than $old_code, Play takes each only once."
 fi
 
 for folder in fastlane/metadata/android/*/; do
