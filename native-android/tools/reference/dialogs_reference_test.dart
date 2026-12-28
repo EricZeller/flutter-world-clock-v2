@@ -522,8 +522,8 @@ const editingLayouts = [
 
 const nameLayouts = [
   ('phone', 'en', 1.0), ('phone', 'de', 2.0), ('narrow', 'fr', 1.3), //
-  ('narrow', 'en', 1.0), ('medium', 'en', 1.0), ('landscape', 'en', 1.0), //
-  ('tablet', 'de', 1.0),
+  ('narrow', 'en', 1.0), ('narrow', 'en', 2.0), ('medium', 'en', 1.0), //
+  ('landscape', 'en', 1.0), ('tablet', 'de', 1.0),
 ];
 
 /// The rectangles of what is shown, in dp: left, top, right and bottom.
