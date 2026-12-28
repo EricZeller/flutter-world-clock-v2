@@ -85,8 +85,8 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         current = own ?: shown.first()
     }
 
-    fun sync(download: Boolean) =
-        container.homeWidgetSync.sync(resources, names::name, widgetColors, download)
+    fun sync(download: Boolean, isUrgent: Boolean = false) =
+        container.homeWidgetSync.sync(resources, names::name, widgetColors, download, isUrgent)
 
     fun choose(city: City) {
         if (isSaving) return
@@ -98,8 +98,8 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         scope.launch {
             saving.join()
             // First from the cache, so the widget shows the chosen city even if the download below is
-            // cut short when the configuration ends.
-            sync(download = false).join()
+            // cut short when the configuration ends. The app itself may still wait for a server.
+            sync(download = false, isUrgent = true).join()
             withTimeoutOrNull(downloadLimit) { sync(download = true).join() }
             onDone()
         }

@@ -127,6 +127,16 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `of the positions of the slider only the last one is stored`() = runTest {
+        val settings = load()
+        val writes = listOf(0.2, 0.3, 0.4).map(settings::setWidgetOpacity)
+        assertEquals(0.4, settings.settings.value.widgetOpacity, 0.0)
+        runCurrent()
+        assertEquals(listOf(true, true, false), writes.map { it.isCancelled })
+        assertEquals("${double}0.4", store.values["flutter.widgetOpacity"])
+    }
+
+    @Test
     fun `stores each choice under the name it has in the Flutter app`() = runTest {
         val settings = load()
         for ((mode, name) in listOf(

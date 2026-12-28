@@ -43,6 +43,9 @@ class HomeWidgetSync(
     // Syncs run one after another, so an older one never overwrites a newer.
     private val lock = Mutex()
 
+    /** Those running or waiting. Only used on the main thread, like [sync]. */
+    private val unfinished = mutableSetOf<Job>()
+
     /** What depends on the language of the app. */
     private class Texts(
         val name: (City) -> String,
@@ -56,13 +59,15 @@ class HomeWidgetSync(
      * Reads the texts of [resources] right away; the work itself runs after
      * any sync that is still in progress. [names] gives the name a city is
      * shown with. Without [download] only cached weather is used, which never
-     * waits for the network.
+     * waits for the network. One that [isUrgent] ends those before it, which
+     * may still wait for a download, as it writes all that they would.
      */
     fun sync(
         resources: Resources,
         names: (City) -> String,
         colors: WidgetColors,
         download: Boolean = true,
+        isUrgent: Boolean = false,
     ): Job {
         val texts = Texts(
             name = names,
@@ -72,7 +77,8 @@ class HomeWidgetSync(
                 weatherStatusText(resources, failure = it, isLoading = false)
             },
         )
-        return scope.launch {
+        if (isUrgent) unfinished.toList().forEach(Job::cancel)
+        val job = scope.launch {
             lock.withLock {
                 try {
                     sync(texts, colors, download)
@@ -83,6 +89,9 @@ class HomeWidgetSync(
                 }
             }
         }
+        unfinished += job
+        job.invokeOnCompletion { unfinished -= job }
+        return job
     }
 
     private suspend fun sync(texts: Texts, colors: WidgetColors, download: Boolean) {

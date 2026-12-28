@@ -24,6 +24,11 @@ class MainActivity : ComponentActivity() {
     /** What the home screen widget opens that was tapped, until the app shows it. */
     private val taps = MutableStateFlow<Uri?>(null)
 
+    /** While Android backs up the app, its process has no [WorldClockApplication]. */
+    private val container by lazy {
+        (application as? WorldClockApplication)?.container ?: AppContainer(applicationContext)
+    }
+
     /**
      * Android recreates this activity with the intent it was started with. A
      * tap on a widget counts only once, so the app then opens the city shown
@@ -46,7 +51,7 @@ class MainActivity : ComponentActivity() {
         if (configuredWidgetId != null) setResult(RESULT_CANCELED)
         setContent {
             WorldClockApp(
-                container = (application as WorldClockApplication).container,
+                container = container,
                 taps = taps,
                 configuredWidgetId = configuredWidgetId,
                 onWidgetConfigured = {

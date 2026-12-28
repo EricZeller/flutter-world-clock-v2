@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2
 
 import android.app.Activity
+import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -166,6 +167,11 @@ class MainActivityTest {
             )
         }
     }
+
+    /** Its process then has no application class of the app. */
+    @Test
+    @Config(application = Application::class)
+    fun `opens while Android backs up the app`() = start(Intent(Intent.ACTION_MAIN)) { assertPosition(2) }
 
     @Test
     fun `without the ID of a widget the configuration opens the app`() =
