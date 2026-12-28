@@ -7,20 +7,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -28,9 +20,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import de.ericz.worldclockv2.data.PrefKeys
-import de.ericz.worldclockv2.data.seedColors
-import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
@@ -40,7 +29,6 @@ import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.WorldClockApp
-import de.ericz.worldclockv2.ui.components.assertBounds
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -53,38 +41,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The page has its rows, buttons and messages where the Flutter app has them. The numbers are the
- * bounds in pixels that a screen reader got from the Flutter app on an emulator, with these cities.
+ * What [CitiesPlacesTest] does not compare: devices without a picture of the present Flutter app, and what
+ * is drawn. The numbers are bounds in pixels that a screen reader got from that app on an emulator.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CitiesLayoutTest {
-    private val bergdorf = City(
-        name = "Bergdorf",
-        country = "Australia",
-        timeZone = "Australia/Eucla",
-        flag = "au.webp",
-        utc = "+08:45",
-        weatherZone = "Bergdorf, Australia",
-        latitude = -31.7167,
-        longitude = 128.8667,
-        isCustom = true,
-    )
-    private val stored = favorites(
-        LogicData.city("Berlin"),
-        LogicData.city("Honolulu").withLabel("Mama"),
-        LogicData.city("Havana"),
-        LogicData.city("Kathmandu"),
-        LogicData.city("Reykjavik"),
-        bergdorf,
-    ) + customCities(bergdorf) + mapOf(
-        PrefKeys.USE_CUSTOM_COLOR to true,
-        PrefKeys.COLOR_INDEX to 8L,
-        PrefKeys.CUSTOM_COLOR to (seedColors[8].toLong() and 0xffffffffL),
-    )
-
     private fun PageTest.showCities(
         tab: String,
         statusBar: Int,
@@ -94,7 +58,7 @@ class CitiesLayoutTest {
         val app = TestApp(
             this,
             cities = LogicData.cities,
-            preferences = stored,
+            preferences = userOfPictures,
             start = Instant.parse("2026-12-28T$time:00Z"),
         )
         app.insets = keyboard(height = 0, statusBar, navigationBar)
@@ -145,56 +109,6 @@ class CitiesLayoutTest {
         onNode(hasText(name) and hasContentDescription(handle))
 
     @Test
-    fun `on a phone`() = uiTest {
-        showCities("Cities", statusBar = 128, navigationBar = 63)
-        val picture = picture("cities-en-light-07")
-        title().assertTextEquals("Cities").assertAt(466, 162, 614, 241)
-        onNodeWithContentDescription("Sort by").assertBounds(828, 139, 954, 265)
-        onNodeWithContentDescription("Add custom city").assertBounds(954, 139, 1080, 265)
-        onAllNodesWithContentDescription("Back").assertCountEquals(0)
-        // The red of the German flag, which is 40 dp wide.
-        val red = listOf(40, 43, 145, 149).map { picture.getPixel(it, 643) == 0xFFDD0000.toInt() }
-        assertEquals(listOf(false, true, true, false), red)
-        onNode(hasSetTextAction()).assertAt(21, 296, 1059, 443)
-        onNodeWithText("Your cities").assertAt(42, 485, 1038, 538)
-        favorite("Berlin").assertRowAt(548, 737)
-        favorite("Mama").assertRowAt(737, 963)
-        favorite("Havana").assertRowAt(963, 1152)
-        favorite("Kathmandu").assertRowAt(1152, 1341)
-        favorite("Reykjavik").assertRowAt(1341, 1530)
-        favorite("Bergdorf").assertRowAt(1530, 1719)
-        onNodeWithText("All cities").assertAt(42, 1761, 1038, 1813)
-        cityTile("Bergdorf").assertRowAt(1824, 2050)
-        cityTile("Aba").assertRowAt(2050, 2275)
-    }
-
-    @Test
-    fun `while searching on a phone`() = uiTest {
-        val app = showCities("Cities", statusBar = 128, navigationBar = 63)
-        onNode(hasSetTextAction()).performClick()
-        onNode(hasSetTextAction()).performTextInput("york")
-        app.insets = keyboard(height = 2400 - 1517, statusBar = 128, navigationBar = 63)
-        waitForIdle()
-        picture("cities-en-light-08")
-        onNode(hasSetTextAction()).assert(hasStateDescription("11 results")).assertAt(21, 296, 1059, 443)
-        cityTile("Atlanta").assertRowAt(443, 669)
-        cityTile("Baltimore").assertRowAt(669, 895)
-        cityTile("Boston").assertRowAt(895, 1120)
-        cityTile("Charlotte").assertRowAt(1120, 1346)
-        cityTile("Columbus").assertAt(0, null, 1080, 1517)
-    }
-
-    @Test
-    fun `in the dark in German`() = uiTest(language = "de", isDark = true) {
-        showCities("Städte", statusBar = 128, navigationBar = 63)
-        picture("cities-de-dark-07")
-        title().assertTextEquals("Städte").assertAt(450, 162, 630, 241)
-        favorite("Mama", "Zum Sortieren ziehen").assertRowAt(737, 963)
-        favorite("Havanna", "Zum Sortieren ziehen").assertRowAt(963, 1152)
-        cityTile("Bergdorf").assertRowAt(1824, 2050)
-    }
-
-    @Test
     fun `with large letters`() = uiTest(language = "de", fontScale = 2f) {
         val app = showCities("Städte", statusBar = 128, navigationBar = 63)
         picture("cities-de-font2-07")
@@ -220,10 +134,11 @@ class CitiesLayoutTest {
         picture("cities-en-320-07")
         title().assertAt(346, 124, 494, 203)
         onNode(hasSetTextAction()).assertAt(21, 258, 819, 405)
+        // As high as in a test of the Flutter app, of which there is no picture on this device.
         favorite("Berlin").assertRowAt(510, 736)
-        favorite("Mama").assertRowAt(736, 962)
-        favorite("Havana").assertRowAt(962, 1151)
-        favorite("Kathmandu").assertRowAt(1151, 1455)
+        favorite("Mama").assertRowAt(736, 1014)
+        favorite("Havana").assertRowAt(1014, 1240)
+        favorite("Kathmandu").assertRowAt(1240, 1545)
         favorite("Reykjavik").assertAt(0, null, 840, 1680)
 
         onNode(hasSetTextAction()).performClick()
@@ -233,74 +148,6 @@ class CitiesLayoutTest {
         picture("cities-en-320-08")
         cityTile("Atlanta").assertRowAt(405, 683)
         cityTile("Baltimore").assertAt(0, null, 840, 937)
-    }
-
-    @Test
-    fun `beside the map on a tablet`() = uiTest(Screen.Tablet) {
-        showCities("Cities", statusBar = 85, navigationBar = 120)
-        val picture = picture("cities-en-tablet-07")
-        // The line between the list and the map.
-        for ((x, red) in listOf(921 to 0xE9, 922 to 0xD8, 923 to 0xD8, 924 to 0xE9)) {
-            assertEquals("at $x", red.toFloat(), Color.red(picture.getPixel(x, 700)).toFloat(), 1f)
-        }
-        title().assertAt(1305, 111, 1417, 171)
-        onNodeWithContentDescription("Sort by").assertBounds(2368, 93, 2464, 189)
-        onNodeWithContentDescription("Add custom city").assertBounds(2464, 93, 2560, 189)
-        onNode(hasSetTextAction()).assertAt(178, 213, 906, 325)
-        onNodeWithText("Your cities").assertAt(194, 357, 890, 397)
-        favorite("Berlin").assertRowAt(405, 549)
-        favorite("Mama").assertRowAt(549, 721)
-        favorite("Bergdorf").assertRowAt(1153, 1297)
-        onNodeWithText("All cities").assertAt(194, 1329, 890, 1369)
-        cityTile("Bergdorf").assertRowAt(1377, 1549)
-    }
-
-    /** What is in the open menu, which is a window of its own. */
-    private fun PageTest.assertEntry(label: String, left: Int, top: Int, right: Int, bottom: Int) {
-        val node = onNode(hasText(label) and hasAnyAncestor(isPopup())).fetchSemanticsNode()
-        assertEquals("height of $label", (bottom - top).toFloat(), node.boundsInRoot.height, 2f)
-        assertEquals("top of $label", top.toFloat(), node.positionOnScreen.y, 4f)
-        assertEquals("left of $label", left.toFloat(), node.positionOnScreen.x, 4f)
-        assertEquals("width of $label", (right - left).toFloat(), node.boundsInRoot.width, 2f)
-    }
-
-    @Test
-    fun `the menu with the orders`() = uiTest {
-        showCities("Cities", statusBar = 128, navigationBar = 63)
-        onNodeWithContentDescription("Sort by").performClick()
-        waitForIdle()
-        screenshot("cities-en-light-09", onNode(isPopup()))
-        assertEntry("Sort by", 513, 170, 954, 296)
-        assertEntry("City", 513, 296, 954, 443)
-        assertEntry("Country", 513, 443, 954, 590)
-        assertEntry("UTC offset", 513, 590, 954, 737)
-        assertEntry("Continent", 513, 737, 954, 884)
-    }
-
-    @Test
-    fun `the menu with the orders in large letters`() = uiTest(Screen.Narrow, fontScale = 2f) {
-        showCities("Cities", statusBar = 90, navigationBar = 63)
-        onNodeWithContentDescription("Sort by").performClick()
-        waitForIdle()
-        screenshot("cities-en-320-font2-09", onNode(isPopup()))
-        assertEntry("Sort by", 126, 132, 714, 258)
-        assertEntry("City", 126, 258, 714, 405)
-        assertEntry("Country", 126, 405, 714, 552)
-        assertEntry("UTC offset", 126, 552, 714, 699)
-        assertEntry("Continent", 126, 699, 714, 846)
-    }
-
-    /** There is no picture of the Flutter app in this position. */
-    @Test
-    fun `beside the map on a phone in landscape`() = uiTest(Screen.Landscape) {
-        val app = showCities("Cities", statusBar = 63, navigationBar = 63)
-        picture("cities-en-land-07")
-        onNode(hasSetTextAction()).performClick()
-        onNode(hasSetTextAction()).performTextInput("york")
-        app.insets = keyboard(height = 560, statusBar = 63, navigationBar = 63)
-        waitForIdle()
-        picture("cities-en-land-08")
-        cityTile("Atlanta").assertExists()
     }
 
     /** Whether the blue of the American flag is seen 12 pixels above the middle of its row. */

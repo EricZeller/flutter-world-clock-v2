@@ -32,8 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.PrefKeys
+import de.ericz.worldclockv2.data.seedColors
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.offsetsOf
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.ui.map.MapSize
@@ -53,6 +57,32 @@ internal val manyCities = listOf(City.Berlin) + (1..30).map {
 /** The preferences of a user with these custom cities. */
 internal fun customCities(vararg cities: City): Map<String, Any> =
     mapOf(CityRepository.CUSTOM_CITIES to JsonArray(cities.map(City::toJson)).toString())
+
+private val bergdorf = City(
+    name = "Bergdorf",
+    country = "Australia",
+    timeZone = "Australia/Eucla",
+    flag = "au.webp",
+    utc = "+08:45",
+    weatherZone = "Bergdorf, Australia",
+    latitude = -31.7167,
+    longitude = 128.8667,
+    isCustom = true,
+)
+
+/** The cities and colors of the user whose Flutter app the reference pictures show. */
+internal val userOfPictures: Map<String, Any> = favorites(
+    LogicData.city("Berlin"),
+    LogicData.city("Honolulu").withLabel("Mama"),
+    LogicData.city("Havana"),
+    LogicData.city("Kathmandu"),
+    LogicData.city("Reykjavik"),
+    bergdorf,
+) + customCities(bergdorf) + mapOf(
+    PrefKeys.USE_CUSTOM_COLOR to true,
+    PrefKeys.COLOR_INDEX to 8L,
+    PrefKeys.CUSTOM_COLOR to (seedColors[8].toLong() and 0xffffffffL),
+)
 
 /** Shows the page on a device in the time zone [deviceZone], by default one without any of the cities. */
 @OptIn(ExperimentalTestApi::class)

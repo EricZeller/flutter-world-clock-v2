@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isToggleable
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.CityRepository
@@ -250,6 +252,42 @@ class CitiesPageTest {
         }
         for (label in listOf("Add custom city", "Sort by", "Show menu", "Remove")) assertTells(label)
         assertEquals("nothing else happened", listOf("Berlin"), favoriteNames())
+    }
+
+    @Test
+    fun `the handle can be touched on 48 dp and tells what it is for when it is held`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo))
+        showCities(app)
+        val icon = handle(1).getUnclippedBoundsInRoot()
+        assertEquals("its icon is in the middle of them", 24f, icon.width.value, 0.5f)
+        fun dragFrom(corner: Offset) = handle(1).performTouchInput {
+            down(center + corner)
+            repeat(10) { moveBy(Offset(0f, -9.dp.toPx())) }
+            up()
+        }
+        val far = with(density) { 23.dp.toPx() }
+        for (corner in listOf(Offset(-far, -far), Offset(far, -far), Offset(-far, far), Offset(far, far))) {
+            val before = favoriteNames()
+            dragFrom(corner)
+            waitForIdle()
+            assertEquals("$corner", before.reversed(), favoriteNames())
+        }
+
+        // Held in place it only tells what it is for, also if it is moved afterwards.
+        handle(1).performTouchInput {
+            down(center)
+            advanceEventTime(600)
+            move()
+        }
+        onNodeWithText("Drag to reorder").assertIsDisplayed()
+        handle(1).performTouchInput {
+            repeat(10) { moveBy(Offset(0f, -9.dp.toPx())) }
+            up()
+        }
+        mainClock.advanceTimeBy(2_000)
+        onAllNodesWithText("Drag to reorder").assertCountEquals(0)
+        assertEquals(listOf("Berlin", "Tokyo"), favoriteNames())
+        onAllNodes(isDialog()).assertCountEquals(0)
     }
 
     // The place of a tapped city
@@ -577,6 +615,17 @@ class CitiesPageTest {
     // The layout
 
     @Test
+    fun `the map is beside the list from 840 dp on, else there is none`() = uiTest {
+        val app = TestApp(this)
+        app.size = DpSize(839.dp, 900.dp)
+        showCities(app)
+        assertEquals(839f, list().getUnclippedBoundsInRoot().width.value, 0.5f)
+        app.size = DpSize(840.dp, 900.dp)
+        waitForIdle()
+        assertEquals(380f, list().getUnclippedBoundsInRoot().width.value, 0.5f)
+    }
+
+    @Test
     fun `the search stays when the layout changes`() = uiTest {
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo, newYork))
         app.size = DpSize(480.dp, 840.dp)
@@ -681,7 +730,8 @@ class CitiesPageTest {
 
         assertEquals(listOf("Tokyo", "Japan, UTC+09:00"), favorite(0).texts)
         val labels = favorite(0).config[SemanticsProperties.ContentDescription]
-        assertEquals(listOf("Edit", "Drag to reorder"), labels)
+        assertEquals(listOf("Drag to reorder"), labels)
+        assertEquals("what a tap does", "Edit", favorite(0).config[SemanticsActions.OnClick].label)
         assertEquals(
             listOf("Tokyo", "Japan, UTC+09:00 \nAsia/Tokyo"),
             cityTile("Tokyo").fetchSemanticsNode().texts,
