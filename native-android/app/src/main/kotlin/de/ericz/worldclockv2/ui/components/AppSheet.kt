@@ -235,7 +235,8 @@ private class SheetMotion(private val scope: CoroutineScope, private val onClose
 
     fun open() = move(1f, tween(OPENING_MILLIS, easing = LinearEasing))
 
-    fun close() = leave(0f, tween(CLOSING_MILLIS, easing = LinearEasing))
+    /** Takes less time if the sheet is not fully open yet. */
+    fun close() = leave(0f, tween((CLOSING_MILLIS * progress).roundToInt(), easing = LinearEasing))
 
     fun drag(distance: Float) {
         if (isClosing || height == 0) return

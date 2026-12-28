@@ -191,7 +191,8 @@ class LocalTimeSectionTest {
     /** Working out the next change takes more than a clock, and nothing of it can change within a minute. */
     @Test
     fun `ticks every second, the rest every minute`() = uiTest {
-        val app = TestApp(this, preferences = mapOf("showSecondsLocal" to true), start = Instant.parse("2026-10-25T00:58:58Z"))
+        val start = Instant.parse("2026-10-25T00:58:58Z")
+        val app = TestApp(this, preferences = mapOf("showSecondsLocal" to true), start = start)
         val asked = mutableListOf<Duration>()
         setAppContent(app) {
             LocalTimeSection(

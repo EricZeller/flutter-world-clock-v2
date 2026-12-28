@@ -53,7 +53,8 @@ class SectionsReference(name: String) {
 
     companion object {
         private val all = DataReference.load("sections_bounds")
-        private val berlinAndReport = Json.parseToJsonElement(resourceText("/fixtures/reference_berlin.json")).jsonObject
+        private val berlinAndReport =
+            Json.parseToJsonElement(resourceText("/fixtures/reference_berlin.json")).jsonObject
 
         val berlin = City.fromJson(berlinAndReport.getValue("city"))
 
