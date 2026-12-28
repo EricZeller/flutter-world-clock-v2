@@ -8,6 +8,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /** An answer to a GET request; [location] tells where a redirect leads. */
 class HttpResponse(val status: Int, val body: ByteArray = ByteArray(0), val location: String? = null)
@@ -26,7 +27,8 @@ class UrlConnectionClient(private val timeoutMillis: Int = WeatherService.TIMEOU
     private val io = Dispatchers.IO.asExecutor()
 
     override suspend fun get(url: URL): HttpResponse {
-        val connection = url.openConnection() as HttpURLConnection
+        // The first one of a process sets up TLS, which takes time.
+        val connection = withContext(Dispatchers.IO) { url.openConnection() as HttpURLConnection }
         connection.instanceFollowRedirects = false
         // Android's own user agent names the model and the build of the phone.
         connection.setRequestProperty("User-Agent", USER_AGENT)
