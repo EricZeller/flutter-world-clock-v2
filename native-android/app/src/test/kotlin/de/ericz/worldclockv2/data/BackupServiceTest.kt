@@ -277,26 +277,43 @@ class BackupServiceTest {
         val app = App()
         app.cities.saveCustomCities(listOf(custom))
         app.cities.saveFavorites(listOf(custom, City.Berlin))
+        app.cities.saveCurrentIndex(1)
         for (failing in listOf(CityRepository.FAVORITES, CityRepository.CUSTOM_CITIES, CityRepository.SELECTED_CITY)) {
             store.failing = "flutter.$failing"
             assertThrows(failing, IOException::class.java) { runBlocking { app.backups.restoreBackup(backup()) } }
             assertEquals(listOf(custom, City.Berlin), app.cities.loadFavorites())
             assertEquals(custom, app.cities.loadSelectedCity())
             assertEquals(listOf(custom), app.cities.loadCustomCities())
+            assertEquals(1, app.cities.loadCurrentIndex())
         }
     }
 
     @Test
-    fun `fails when a setting could not be stored`() = runBlocking {
+    fun `fails when a setting could not be stored and leaves everything as it was`() = runBlocking {
         val app = App()
+        app.settings.setThemeMode(ThemeMode.Light)
+        app.settings.setUseFahrenheit(true)
+        app.settings.setWidgetLayout(WidgetLayout.Compact)
+        app.cities.saveCustomCities(listOf(custom))
+        app.cities.saveFavorites(listOf(custom, City.Berlin))
+        app.cities.saveCurrentIndex(1)
+        app.cities.saveWidgetCity(7, custom)
+        val before = app.settings.settings.value
+        val file = backup(settings = Settings(themeMode = ThemeMode.Dark, use24Hour = false))
         for (failing in listOf(
             CityRepository.CURRENT_INDEX, PrefKeys.THEME_MODE, PrefKeys.USE_FAHRENHEIT, PrefKeys.WIDGET_LAYOUT,
         )) {
-            app.cities.saveFavorites(listOf(custom))
             store.failing = "flutter.$failing"
-            assertThrows(failing, IOException::class.java) { runBlocking { app.backups.restoreBackup(backup()) } }
-            assertEquals("the cities come first and stay", listOf(City.Berlin), app.cities.loadFavorites())
+            assertThrows(failing, IOException::class.java) { runBlocking { app.backups.restoreBackup(file) } }
+            for (shown in listOf(app, App())) {
+                assertEquals(failing, before, shown.settings.settings.value)
+                assertEquals(failing, listOf(custom, City.Berlin), shown.cities.loadFavorites())
+                assertEquals(failing, listOf(custom), shown.cities.loadCustomCities())
+                assertEquals(failing, 1, shown.cities.loadCurrentIndex())
+                assertEquals(failing, mapOf(7 to custom), shown.cities.loadWidgetCities())
+            }
         }
+        assertTrue("the widgets are not told of anything", WidgetPreferences.of(context).all.isEmpty())
     }
 
     @Test
@@ -347,6 +364,14 @@ class BackupServiceTest {
         assertThrows(IOException::class.java) { runBlocking { export { throw IOException("full") } } }
         assertFalse(app.backups.takeInterruptedExport())
         assertNull(store.values["flutter.backupExportPending"])
+    }
+
+    @Test
+    fun `a mark of another type is none`() = runBlocking {
+        for (mark in listOf<Any>("true", 1L)) {
+            store.values["flutter.backupExportPending"] = mark
+            assertFalse("$mark", App().backups.takeInterruptedExport())
+        }
     }
 
     // What is exported
