@@ -4,9 +4,11 @@
 //   dart run native-android/tools/generate_strings.dart
 //
 // `appTitle` becomes `app_title`. Placeholders are passed as text in the
-// order the English message names them, plurals become <plurals> whose
-// number is the first argument. A select becomes one text per case, such as
-// `offset_change_today_forward`.
+// order the English message names them. A plural becomes two texts, such as
+// `forecast_one` and `forecast_other`, whose number is the first argument:
+// Android would choose the form of a <plurals> by the language of the device,
+// which need not be one of the app. A select becomes one text per case, such
+// as `offset_change_today_forward`.
 //
 // Some labels do not come from the app but from Flutter's own translations;
 // they go to framework_strings.xml.
@@ -28,9 +30,6 @@ const frameworkMessages = {
   'reorder_down': 'reorderItemDown',
   'reorder_to_end': 'reorderItemToEnd',
 };
-
-/// Spanish, French and Portuguese have a plural form of their own for millions.
-const _hasMany = ['es', 'fr', 'pt'];
 
 final _placeholder = RegExp(r'\{(\w+)\}');
 final _plural = RegExp(
@@ -64,7 +63,7 @@ Future<void> main() async {
       '    <!-- The language of these texts, by which dates and places are named. -->',
       '    <string name="language">$language</string>',
       for (final key in english.keys)
-        _resource(key, messages[key]!, english[key]!, language),
+        _resource(key, messages[key]!, english[key]!),
       '</resources>',
     ];
     file.parent.createSync(recursive: true);
@@ -96,23 +95,8 @@ Map<String, String> _messages(String path) {
   };
 }
 
-String _resource(String key, String text, String english, String language) {
+String _resource(String key, String text, String english) {
   final name = resourceName(key);
-  final plural = _plural.firstMatch(text);
-  if (plural != null) {
-    final arguments = [plural.group(1)!];
-    String item(String quantity, String text) =>
-        '        <item quantity="$quantity">${_escape(_numbered(text, arguments))}</item>';
-    return [
-      '    <plurals name="$name">',
-      // French and Portuguese use this form for 0 as well, so the number has
-      // to be an argument instead of the 1 of the message.
-      item('one', plural.group(2)!.replaceFirst('1', '{${arguments.single}}')),
-      if (_hasMany.contains(language)) item('many', plural.group(3)!),
-      item('other', plural.group(3)!),
-      '    </plurals>',
-    ].join('\n');
-  }
   // Each once: the cases of a select repeat them.
   final arguments = {
     for (final match in _placeholder.allMatches(english)) match.group(1)!,
@@ -120,6 +104,14 @@ String _resource(String key, String text, String english, String language) {
   String string(String name, String text) =>
       '    <string name="$name">'
       '${_escape(_numbered(text, arguments))}</string>';
+  if (_plural.firstMatch(text) case final plural?) {
+    // Some messages have a 1 in place of the number.
+    final one = plural.group(2)!.replaceFirst('1', '{${plural.group(1)}}');
+    return [
+      string('${name}_one', one),
+      string('${name}_other', plural.group(3)!),
+    ].join('\n');
+  }
   if (_select.firstMatch(text)?.group(1) case final cases?) {
     return [
       for (final match in _case.allMatches(cases))

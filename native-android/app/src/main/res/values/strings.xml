@@ -59,10 +59,8 @@
     <string name="sort_by_country">Country</string>
     <string name="sort_by_utc">UTC offset</string>
     <string name="sort_by_continent">Continent</string>
-    <plurals name="search_hint">
-        <item quantity="one">%1$s result</item>
-        <item quantity="other">%1$s results</item>
-    </plurals>
+    <string name="search_hint_one">%1$s result</string>
+    <string name="search_hint_other">%1$s results</string>
     <string name="add_custom_city">Add custom city</string>
     <string name="city_name">City name</string>
     <string name="country">Country</string>
@@ -92,10 +90,8 @@
     <string name="sunset">Sunset</string>
     <string name="polar_day">Polar day</string>
     <string name="polar_night">Polar night</string>
-    <plurals name="forecast">
-        <item quantity="one">%1$s-day forecast</item>
-        <item quantity="other">%1$s-day forecast</item>
-    </plurals>
+    <string name="forecast_one">%1$s-day forecast</string>
+    <string name="forecast_other">%1$s-day forecast</string>
     <string name="next_hours">Next hours</string>
     <string name="today">Today</string>
     <string name="tomorrow">Tomorrow</string>

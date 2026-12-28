@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -126,7 +125,8 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
         }
         if (days.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text(pluralStringResource(R.plurals.forecast, days.size, "${days.size}"), style = typography.titleMedium)
+            val title = if (days.size == 1) R.string.forecast_one else R.string.forecast_other
+            Text(stringResource(title, "${days.size}"), style = typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))) {
                 for (day in days) {
