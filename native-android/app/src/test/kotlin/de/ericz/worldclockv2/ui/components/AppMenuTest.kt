@@ -123,7 +123,7 @@ class AppMenuTest {
     }
 
     @Test
-    fun `screen readers read all entries before the way out`() = uiTest {
+    fun `the way out comes after the entries in the order that Compose tells screen readers`() = uiTest {
         showButton(item("About"), item("Source Code"), item("Report a bug"))
         val order = readingOrder(
             window = { onNode(isRoot() and hasAnyDescendant(isPopup())) },
