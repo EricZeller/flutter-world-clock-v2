@@ -108,8 +108,8 @@ class MapPageTest {
     }
 
     @Test
-    fun `a city of the user's own is added as a favorite`() = uiTest {
-        val app = TestApp(this, cities = listOf(City.Berlin, tokyo))
+    fun `a city of the user's own is added as a favorite, without a message or moving the map`() = uiTest {
+        val app = TestApp(this, cities = listOf(City.Berlin, cairo))
         showMap(app)
         onNodeWithContentDescription("Add custom city").performClick()
         waitForIdle()
@@ -124,6 +124,10 @@ class MapPageTest {
         assertEquals(listOf("Berlin", "Cabin"), app.container.cities.loadFavorites().map { it.name })
         assertEquals(listOf("Cabin"), app.container.cities.loadCustomCities().map { it.name })
         assertEquals(1, changes)
+
+        onAllNodes(hasText("Cabin", substring = true)).assertCountEquals(0)
+        tapOnMap(cairo, center = City.Berlin)
+        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
     }
 
     @Test
