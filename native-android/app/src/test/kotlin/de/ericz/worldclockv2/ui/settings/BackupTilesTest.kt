@@ -11,6 +11,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.StateRestorationTester
@@ -24,15 +25,19 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.BackupService
 import de.ericz.worldclockv2.data.BackupServiceTest
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.PrefKeys
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.model.AppBackup
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.setAppContent
@@ -249,6 +254,46 @@ class BackupTilesTest {
         onNodeWithText("Backup restored").assertDoesNotExist()
         assertEquals(0, restores)
     }
+
+    @Test
+    fun `the question stays above the pages until everything is stored`() = uiTest {
+        provider.content =
+            backup(Settings(wttrServer = "https://restored.example.org")).toJsonString().encodeToByteArray()
+        val app = showPage()
+        tap("Import backup")
+        answer { choose(file) }
+        val moments = mutableListOf<String>()
+        app.stored.onChange = { keys ->
+            // Storing takes a while, in which the page goes on.
+            mainClock.advanceTimeBy(100)
+            val texts = onAllNodes(hasAnyAncestor(isDialog()) and hasText("server changes", substring = true))
+            for (key in keys) moments += "$key: ${texts.fetchSemanticsNodes().size} question, $restores restores"
+        }
+        onNodeWithText("Restore").performClick()
+        waitForIdle()
+        for (key in listOf(CityRepository.FAVORITES, CityRepository.CUSTOM_CITIES, PrefKeys.WTTR_SERVER)) {
+            val moment = "flutter.$key: 1 question, 0 restores"
+            assertTrue("$moment in $moments", moment in moments)
+        }
+        onNodeWithText("Restore backup?").assertDoesNotExist()
+        assertEquals(1, restores)
+    }
+
+    @Test
+    fun `the whole question can be read on a small screen with large letters`() =
+        uiTest(Screen.Narrow, fontScale = 2f) {
+            provider.content =
+                backup(Settings(wttrServer = "https://restored.example.org")).toJsonString().encodeToByteArray()
+            showPage()
+            tap("Import backup")
+            answer { choose(file) }
+            val text = onNodeWithText("The wttr.in server changes", substring = true)
+            fun range() = text.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            assertTrue("${range().maxValue()}", range().maxValue() > 0)
+            repeat(10) { text.performTouchInput { swipeUp() } }
+            waitForIdle()
+            assertEquals("at the end", range().maxValue(), range().value(), 0f)
+        }
 
     @Test
     fun `shows an error dialog for an unsupported backup schema version`() = uiTest {

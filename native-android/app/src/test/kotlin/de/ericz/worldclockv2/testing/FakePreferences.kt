@@ -12,6 +12,9 @@ class FakePreferences(vararg values: Pair<String, Any>) : SharedPreferences {
     /** The key whose changes do not reach the disk. */
     var failing: String? = null
 
+    /** Called with the keys once their changes are stored. */
+    var onChange: ((keys: Set<String>) -> Unit)? = null
+
     override fun getAll(): Map<String, *> = values.toMap()
 
     override fun getString(key: String, default: String?) = values[key] as String? ?: default
@@ -63,6 +66,7 @@ class FakePreferences(vararg values: Pair<String, Any>) : SharedPreferences {
             for ((key, value) in changes) {
                 if (value == null) values.remove(key) else values[key] = value
             }
+            onChange?.invoke(changes.keys)
             return failing !in changes
         }
 

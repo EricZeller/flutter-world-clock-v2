@@ -1,5 +1,10 @@
 package de.ericz.worldclockv2.ui.map
 
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.MotionEvent.PointerCoords
+import android.view.MotionEvent.PointerProperties
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -84,6 +90,7 @@ class WorldMapTest {
                 },
             ) {
                 MaterialTheme {
+                    view = LocalView.current
                     Box(Modifier.requiredSize(size).noteScrolling()) {
                         WorldMap(
                             state = state,
@@ -102,6 +109,8 @@ class WorldMapTest {
         }
         compose.waitForIdle()
     }
+
+    private lateinit var view: View
 
     /** How far a touchpad scrolls to the right, by the events of Compose. */
     private var scrolled = 0f
@@ -319,6 +328,91 @@ class WorldMapTest {
         map.performMouseInput { click(placeOf(City.Berlin)) }
         compose.waitForIdle()
         assertEquals(listOf(City.Berlin), tapped)
+    }
+
+    /**
+     * What Android sends for two fingers on a touchpad until it cancels them, such as for a finger on
+     * the screen. The [axis] moves by [step] each time.
+     */
+    private fun cancelTouchpad(classification: Int, axis: Int, step: Float) {
+        val fingers = if (classification == MotionEvent.CLASSIFICATION_PINCH) 2 else 1
+        val start = 1000L
+        fun send(time: Long, action: Int, count: Int = fingers, value: Float = 0f) {
+            val properties = Array(count) { finger ->
+                PointerProperties().apply {
+                    id = finger
+                    toolType = MotionEvent.TOOL_TYPE_FINGER
+                }
+            }
+            val coordinates = Array(count) { finger ->
+                PointerCoords().apply {
+                    x = 200f + 50 * finger
+                    y = 400f
+                    pressure = 1f
+                    if (finger == 0) setAxisValue(axis, value)
+                }
+            }
+            val event = MotionEvent.obtain(
+                start, start + time, action, count, properties, coordinates, 0, 0, 1f, 1f, 7, 0,
+                InputDevice.SOURCE_MOUSE, 0, 0, classification,
+            )
+            checkNotNull(event)
+            compose.runOnUiThread {
+                if (action == MotionEvent.ACTION_HOVER_MOVE) view.dispatchGenericMotionEvent(event)
+                else view.dispatchTouchEvent(event)
+            }
+        }
+        val still = if (axis == MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR) 1f else 0f
+        // Compose takes a pinch for one of a touchpad only where it knows the cursor.
+        send(0, MotionEvent.ACTION_HOVER_MOVE, count = 1)
+        send(0, MotionEvent.ACTION_DOWN, count = 1, value = still)
+        if (fingers == 2) {
+            send(0, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), value = still)
+        }
+        for (move in 1L..6) send(10 * move, MotionEvent.ACTION_MOVE, value = step)
+        send(70, MotionEvent.ACTION_CANCEL, value = still)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `fingers count in the pixels of the display, also of another one`() {
+        showMap()
+        touch { click(placeOf(City.Berlin)) }
+        change {
+            size = DpSize(200.dp, 400.dp)
+            pixelRatio = 2f
+        }
+        touch { click(placeOf(City.Berlin) * 2f) }
+        assertEquals(listOf(City.Berlin, City.Berlin), tapped)
+    }
+
+    @Test
+    fun `a gesture on the touchpad that Android cancels leaves no finger on the map`() {
+        showMap()
+        fun assertTapReaches(city: City) {
+            tapped.clear()
+            // The map has moved on after the gesture.
+            change { viewer.zoomTo(1.0, 0.0, 0.0) }
+            change { viewer.zoomTo(1.0, 200.0 - placeOf(city).x, 0.0) }
+            touch { click(placeOf(city)) }
+            assertEquals(listOf(city), tapped)
+        }
+
+        val start = viewer.x
+        cancelTouchpad(MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE, MotionEvent.AXIS_GESTURE_SCROLL_X_DISTANCE, 20f)
+        assertTrue("the map has moved", abs(viewer.x - start) > 50)
+        assertFalse("and rests again", viewer.isMoving)
+        touch { swipe(Offset(200f, 400f), Offset(260f, 500f)) }
+        assertEquals("one finger does not zoom", 1.0, viewer.scale, 0.0)
+        assertTapReaches(City.Berlin)
+
+        cancelTouchpad(MotionEvent.CLASSIFICATION_PINCH, MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR, 1.1f)
+        val scale = viewer.scale
+        assertTrue("$scale", scale > 1.2)
+        assertFalse(viewer.isMoving)
+        touch { swipe(Offset(200f, 400f), Offset(260f, 500f)) }
+        assertEquals(scale, viewer.scale, 0.0)
+        assertTapReaches(City.Berlin)
     }
 
     @Test

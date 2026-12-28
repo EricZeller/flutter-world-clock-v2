@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -34,8 +35,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -50,6 +59,9 @@ private const val MAX_OPACITY = 1.0
 
 /** A finger that has not begun to scroll the page by then is meant for the slider. */
 private const val MILLIS_UNTIL_NO_SCROLLING = 100L
+
+/** How far an arrow key moves the slider, as a share of its length. */
+private const val KEY_STEP = 0.05f
 
 /** With the halo around it. */
 private val thumbSize = 48.dp
@@ -69,9 +81,11 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
     val interactions = remember { MutableInteractionSource() }
     val isPressed by interactions.collectIsPressedAsState()
     val isDragged by interactions.collectIsDraggedAsState()
+    val isFocused by interactions.collectIsFocusedAsState()
     val isHeld = isPressed || isDragged
+    val isActive = isHeld || isFocused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val held by animateFloatAsState(
-        targetValue = if (isHeld) 1f else 0f,
+        targetValue = if (isActive) 1f else 0f,
         animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
         label = "held",
     )
@@ -98,12 +112,26 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
     }
     // If that finger then scrolls the page after all, Compose does not report an end.
     LaunchedEffect(isHeld) { if (!isHeld && isUnfinished) finish() }
+    fun onKey(event: KeyEvent): Boolean {
+        val step = when (event.key) {
+            Key.DirectionRight, Key.DirectionUp -> KEY_STEP
+            Key.DirectionLeft, Key.DirectionDown -> -KEY_STEP
+            else -> return false
+        }
+        when (event.type) {
+            KeyEventType.KeyDown -> moveTo((state.value + step).coerceIn(0f, 1f))
+            // Nothing is unfinished if the key only brought the focus here.
+            KeyEventType.KeyUp -> if (isUnfinished) finish()
+        }
+        return true
+    }
     val percent = "${(position * 100).roundToInt()}%"
     Slider(
         state = state,
         onValueChange = moveTo,
         modifier = Modifier
             .onSizeChanged { width = it.width }
+            .onPreviewKeyEvent(::onKey)
             .semantics { stateDescription = percent },
         onValueChangeFinished = finish,
         interactionSource = interactions,
@@ -111,7 +139,7 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
             // The line leaves room for the halo at both ends.
             Box(
                 Modifier.size(thumbSize).drawBehind {
-                    if (isHeld) drawCircle(colors.primary.copy(alpha = 0.1f), radius = size.width / 2 * held)
+                    if (isActive) drawCircle(colors.primary.copy(alpha = 0.1f), radius = size.width / 2 * held)
                 },
                 contentAlignment = Alignment.Center,
             ) {
