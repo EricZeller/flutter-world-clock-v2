@@ -30,11 +30,17 @@ They are committed. After a change of the source, run from the root of the repos
 
 ## Changing over from Flutter
 
-1. Add `fastlane/metadata/android/<language>/changelogs/42.txt` and update `distribution/whatsnew` in all five languages. Mention that weather servers need `https://` now.
+1. Add `fastlane/metadata/android/<language>/changelogs/42.txt` with at most 500 bytes and the same texts in `distribution/whatsnew`, in all five languages. Mention that weather servers need `https://` now. `tools/check_release.sh origin/main` tells what is missing; the draft of the CI runs it for every pull request.
 2. Copy the drafts to `.github/workflows/`. Remove the Android steps of `ci.yml` and the whole `release-apk.yaml`; `release-desktop.yaml` stays, since Linux, macOS and Windows are still built with Flutter.
-3. Decide where the version lives. The native app has its own in `app/build.gradle.kts` (`versionCode`, `versionName`), the desktop apps theirs in `pubspec.yaml`. One release tag for both only works if both name the same version.
+3. Decide where the version lives. The native app has its own in `app/build.gradle.kts` (`versionCode`, `versionName`), the desktop apps theirs in `pubspec.yaml`. One release tag for both only works if both name the same version. `tool/check_release.sh` in `ci.yml` asks for release notes for the version code in `pubspec.yaml` as well, so with another version for the desktop apps that step has to go. If a Flutter version is released before the native one, it takes the version code 42 and the native app needs a higher one.
 4. Compare the signed APK with the published one: `tools/compare_apks.sh`.
 5. Release to the internal testing track of Google Play first, and update a real installation from Play there. Play and GitHub sign with different keys, so test both ways of updating.
 6. Tell IzzyOnDroid about the new build steps before the tag is pushed.
 
-A user cannot go back to the Flutter version without uninstalling, because its version code is lower. The data stays readable for it.
+## Pre-releases
+
+They stay on GitHub: `release-native.yaml` uploads only other releases to Google Play, as its last step, since a version code cannot be used twice. A pre-release that is turned into a release later does not reach Google Play either, because GitHub starts the workflow only when it is published for the first time. Publish a new release for that.
+
+## Going back
+
+A user cannot go back to the Flutter version without uninstalling, because its version code is lower. The data stays readable for it, except for the weather that was loaded last: 1.14.1 drops it and loads it again.
