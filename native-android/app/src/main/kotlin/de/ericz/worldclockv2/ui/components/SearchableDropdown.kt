@@ -186,10 +186,10 @@ private fun SearchableDropdownState.onKey(event: KeyEvent, isInField: Boolean): 
 }
 
 /**
- * Has the focus after a tap on the arrow, so that the keys work and no keyboard comes up. The tab key
- * passes it by.
+ * Takes the focus where nothing on the screen shows it, so that the keys work and no keyboard comes up:
+ * after a tap on the arrow and for a page that opens. The tab key passes it by.
  */
-private class KeyTarget {
+internal class KeyTarget {
     val requester = FocusRequester()
     var hasFocus = false
     var isRequested = false
@@ -201,7 +201,7 @@ private class KeyTarget {
     }
 }
 
-private fun Modifier.takeKeys(target: KeyTarget): Modifier = this
+internal fun Modifier.takeKeys(target: KeyTarget): Modifier = this
     .focusRequester(target.requester)
     .onFocusChanged { target.hasFocus = it.isFocused }
     .focusProperties { canFocus = target.isRequested || target.hasFocus }
