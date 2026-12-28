@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
@@ -41,6 +42,10 @@ import de.ericz.worldclockv2.ui.cities.isPlaced
 import de.ericz.worldclockv2.ui.shell.openTab
 import de.ericz.worldclockv2.ui.shell.tab
 import de.ericz.worldclockv2.widget.WidgetIntents
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,12 +71,14 @@ class PagesInAppTest {
     /** The app with Berlin and Tokyo as favorites and a widget for New York. */
     private fun PagesTest.startApp(
         size: DpSize = DpSize(480.dp, 840.dp),
+        hasSlowStorage: Boolean = false,
     ): TestApp {
         val app = TestApp(
             this,
             cities = listOf(City.Berlin, tokyo, newYork),
             preferences = favorites(City.Berlin, tokyo) +
                 (CityRepository.WIDGET_CITIES to JsonObject(mapOf("$widgetOfNewYork" to newYork.toJson())).toString()),
+            hasSlowStorage = hasSlowStorage,
         )
         app.size = size
         setContent {
@@ -164,5 +171,21 @@ class PagesInAppTest {
         openTab("Clocks")
         openTab("Cities")
         search.assertIsNotFocused()
+    }
+
+    @Test
+    fun `of two quick taps on widgets the last one counts`() = uiTest {
+        val app = startApp(hasSlowStorage = true)
+        // The second one comes while the city of the first is still looked up, a step later each time.
+        for (steps in 0..20) {
+            CoroutineScope(StandardTestDispatcher(mainClock.scheduler)).launch {
+                app.taps.value = WidgetIntents.widgetUri(widgetOfNewYork)
+                repeat(steps) { yield() }
+                app.taps.value = WidgetIntents.favoriteUri(1)
+            }
+            waitForIdle()
+            onNodeWithContentDescription(text(R.string.back)).assertDoesNotExist()
+            onNodeWithContentDescription("City 2 of 2").assertIsDisplayed()
+        }
     }
 }

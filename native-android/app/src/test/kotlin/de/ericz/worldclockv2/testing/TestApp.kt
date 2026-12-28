@@ -45,6 +45,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.JsonArray
 import org.robolectric.Shadows.shadowOf
@@ -70,7 +71,9 @@ val newYork = City(
  * The services of the app for one test: a small list of cities, a server and
  * preferences in memory, and the virtual time of the test. [preferences] are
  * the values as the app stores them, by [FlutterPreferences] key without
- * prefix; see [favorites] for the cities.
+ * prefix; see [favorites] for the cities. Everything is read and written at
+ * once, or with [hasSlowStorage] in a moment in which others go on, as on a
+ * device.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class TestApp(
@@ -80,9 +83,11 @@ class TestApp(
     val wttr: FakeWttr = FakeWttr(),
     preferences: Map<String, Any> = emptyMap(),
     private val start: Instant = Instant.parse("2026-10-03T10:20:30Z"),
+    hasSlowStorage: Boolean = false,
 ) {
     private val scheduler = test.mainClock.scheduler
     private val dispatcher = UnconfinedTestDispatcher(scheduler)
+    private val storage = if (hasSlowStorage) StandardTestDispatcher(scheduler) else dispatcher
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     /** Moves along with the clock of the test, plus what is set here. */
@@ -105,8 +110,8 @@ class TestApp(
         },
         preferences = stored,
         scope = CoroutineScope(SupervisorJob() + dispatcher),
-        storage = dispatcher,
-        files = dispatcher,
+        storage = storage,
+        files = storage,
     )
     val widgets = WidgetRecorder(context)
     val modals = Modals()
