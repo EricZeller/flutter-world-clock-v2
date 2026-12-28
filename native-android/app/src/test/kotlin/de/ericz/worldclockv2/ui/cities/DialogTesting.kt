@@ -1,11 +1,13 @@
 package de.ericz.worldclockv2.ui.cities
 
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,15 +20,17 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.testing.keyboard
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.util.ReflectionHelpers
 
 /** What a dialog returned, once it is closed. */
 internal class DialogResult<T> {
@@ -40,6 +44,13 @@ internal class DialogResult<T> {
         isClosed = true
         this.value = value
     }
+}
+
+/** A test on a screen of another [size] than those of `Screen`, such as `w320dp-h568dp`. */
+@OptIn(ExperimentalTestApi::class)
+internal fun uiTestOn(size: String, test: suspend PageTest.() -> Unit) {
+    RuntimeEnvironment.setQualifiers("en-$size-port-notnight-320dpi")
+    runAndroidComposeUiTest<ComponentActivity> { test() }
 }
 
 /** The fields of the dialog for custom cities, from top to bottom. */
@@ -65,7 +76,7 @@ internal fun PageTest.errorOf(field: DialogField): String? =
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.menu(): SemanticsNodeInteraction = onNode(hasScrollToIndexAction())
 
-private val isEntry = hasClickAction() and hasAnyAncestor(hasScrollToIndexAction())
+internal val isEntry = hasClickAction() and hasAnyAncestor(hasScrollToIndexAction())
 
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.entry(label: String): SemanticsNodeInteraction = onNode(isEntry and hasText(label))
@@ -105,9 +116,15 @@ internal fun PageTest.find(field: DialogField, query: String, label: String) {
     pick(label)
 }
 
+/** Presses the key with this code of Android on a keyboard, which the window of the dialog gets first. */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.press(key: Key) {
-    onNode(isDialog()).performKeyInput { pressKey(key) }
+internal fun PageTest.press(keyCode: Int) {
+    runOnUiThread {
+        val dialog = ShadowDialog.getLatestDialog()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            dialog.dispatchKeyEvent(KeyEvent(action, keyCode))
+        }
+    }
     waitForIdle()
 }
 
@@ -120,7 +137,39 @@ internal fun PageTest.tapBesideDialog() {
 
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.pressBack() {
-    runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+    val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+    runOnUiThread { dialog.onBackPressedDispatcher.onBackPressed() }
+    waitForIdle()
+}
+
+/**
+ * Gives the window of the dialog the focus, which it lacks in a test. Only with it a field keeps its caret
+ * in view.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.focusDialog() {
+    val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+    runOnUiThread {
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            window.decorView.viewTreeObserver,
+            "dispatchOnWindowFocusChange",
+            ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true),
+        )
+    }
+    waitForIdle()
+}
+
+/** What scrolls in the dialog, not in an open menu. */
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.dialogContent(): SemanticsNodeInteraction = onNode(
+    SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+        SemanticsMatcher.keyNotDefined(SemanticsActions.ScrollToIndex),
+)
+
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.scrollDialog(distance: Dp) {
+    val pixels = with(density) { distance.toPx() }
+    dialogContent().performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, pixels)) }
     waitForIdle()
 }
 

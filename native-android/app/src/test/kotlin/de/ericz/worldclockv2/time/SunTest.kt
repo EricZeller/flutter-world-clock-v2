@@ -237,4 +237,14 @@ class SunTest {
         val tokyo = City("Tokyo", "Japan", "Asia/Tokyo", "jp.webp", "+09:00", "Tokyo")
         assertNull(zones.citySunTimes(tokyo, Instant.parse("2026-12-21T12:00:00Z")))
     }
+
+    /** Such as a favorite of an older version that is no longer bundled. */
+    @Test
+    fun `the sun of a city without coordinates is that of the place of its weather`() {
+        val tokyo = City("Tokyo", "Japan", "Asia/Tokyo", "jp.webp", "+09:00", "Tokyo")
+        val now = Instant.parse("2026-12-21T20:00:00Z")
+        val times = zones.citySunTimes(tokyo, now, weatherLocation = LatLng(35.69, 139.69))!!
+
+        assertEquals("06:47", clock(times.sunrise!!, "Asia/Tokyo"))
+    }
 }

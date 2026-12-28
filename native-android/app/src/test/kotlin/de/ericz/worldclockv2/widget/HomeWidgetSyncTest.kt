@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
@@ -90,16 +90,20 @@ class HomeWidgetSyncTest {
         return values.associate { it.toPair() }
     }
 
+    /** What the app sent to have the widgets drawn again. */
+    private val updates
+        get() = shadowOf(context as Application).broadcastIntents
+            .filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
+    private val bothKinds =
+        listOf(WorldClockWidgetProvider::class.java, WorldClockListWidgetProvider::class.java).map { it.name }
+
     private fun parts(widgetId: Int? = null): List<JsonObject> {
         val stored = written()[WidgetPreferences.forWidget("weather", widgetId)] as String
         return StrictJson.parseToJsonElement(stored).jsonArray.map { it.jsonObject }
     }
 
-    /** How often the widgets with one city were redrawn. */
-    private fun updates(): Int = shadowOf(context as Application).broadcastIntents.count {
-        it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
-            it.component!!.className == WorldClockWidgetProvider::class.java.name
-    }
+    /** How often a sync has written the widgets. */
+    private fun writes(): Int = updates.size / bothKinds.size
 
     /** The weather a widget shows until the forecast begins, as its icon, temperature and text. */
     private fun weather(widgetId: Int? = null) =
@@ -155,18 +159,10 @@ class HomeWidgetSyncTest {
         assertEquals("Tokyo", written()["city"])
         assertEquals("Asia/Tokyo", written()["timeZone"])
         assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
-        val updates = shadowOf(context as Application).broadcastIntents
-            .filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
-        val placed = listOf(
-            WorldClockWidgetProvider::class.java.name to listOf(3),
-            WorldClockListWidgetProvider::class.java.name to listOf(4),
-        )
+        assertEquals("at once, and again with the weather", bothKinds + bothKinds, updates.map { it.component!!.className })
         assertEquals(
-            "at once, and again with the weather",
-            placed + placed,
-            updates.map {
-                it.component!!.className to it.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.toList()
-            },
+            listOf(listOf(3), listOf(4), listOf(3), listOf(4)),
+            updates.map { it.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.toList() },
         )
     }
 
@@ -345,7 +341,7 @@ class HomeWidgetSyncTest {
         assertTrue("\"name\":\"Mama\"" in written()["favorites"] as String)
 
         val names = mutableListOf<Any?>()
-        val listener = OnSharedPreferenceChangeListener { data, key -> if (key == "city") names += data.all[key] }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { data, key -> if (key == "city") names += data.all[key] }
         WidgetPreferences.of(context).registerOnSharedPreferenceChangeListener(listener)
         wttr.hold!!.complete(Unit)
         first.join()
@@ -361,12 +357,12 @@ class HomeWidgetSyncTest {
     fun `of many syncs only the last one is written`() = runTest {
         val app = app()
         app.sync()
-        val before = updates()
+        val before = writes()
         val syncs = (1..10).map { number ->
             app.homeWidgetSync.sync(resourcesIn("en"), { "$number" }, colors.copy(primary = number))
         }
         syncs.joinAll()
-        assertEquals(1, updates() - before)
+        assertEquals(1, writes() - before)
         assertEquals("10", written()["city"])
         assertEquals("#0000000a", written()["primaryColor"])
     }
@@ -450,17 +446,17 @@ class HomeWidgetSyncTest {
         now += Duration.ofMinutes(15)
         wttr.body = wttr.body.replace("\"temp_C\": \"20\"", "\"temp_C\": \"9\"")
         wttr.hold = CompletableDeferred()
-        val before = updates()
+        val before = writes()
         val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
         runCurrent()
         assertEquals("☁️ Cloudy +20°C", weather()[2])
         wttr.hold!!.complete(Unit)
         sync.join()
         assertEquals("☁️ Cloudy +9°C", weather()[2])
-        assertEquals("before the download and after it", 2, updates() - before)
+        assertEquals("before the download and after it", 2, writes() - before)
 
         app.sync()
-        assertEquals("recent weather is not downloaded again", 3, updates() - before)
+        assertEquals("recent weather is not downloaded again", 3, writes() - before)
         assertEquals(2, wttr.requests.size)
     }
 
@@ -531,8 +527,24 @@ class HomeWidgetSyncTest {
         val app = app()
         app.homeWidgets.updateTimeFormat(use24Hour = false).join()
         assertEquals(mapOf("use24hr" to false), written())
+        assertEquals(bothKinds, updates.map { it.component!!.className })
         app.homeWidgets.updateAppearance(1.0, WidgetLayout.Detailed).join()
         assertEquals(mapOf("use24hr" to false, "widgetOpacity" to "1.0", "widgetLayout" to "detailed"), written())
+        assertEquals(bothKinds + bothKinds, updates.map { it.component!!.className })
+    }
+
+    @Test
+    fun `each change is written and drawn before the next one is written`() = runTest {
+        val app = app()
+        val drawnBefore = mutableListOf<Int>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "use24hr") drawnBefore += updates.size
+        }
+        val preferences = WidgetPreferences.of(context)
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        listOf(false, true).map { app.homeWidgets.updateTimeFormat(it) }.joinAll()
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
+        assertEquals(listOf(0, bothKinds.size), drawnBefore)
     }
 
     @Test

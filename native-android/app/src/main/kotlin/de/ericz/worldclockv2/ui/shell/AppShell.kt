@@ -44,6 +44,7 @@ import de.ericz.worldclockv2.ui.components.TabItem
 import de.ericz.worldclockv2.ui.components.TabRail
 import de.ericz.worldclockv2.ui.home.HomePage
 import de.ericz.worldclockv2.ui.placedIf
+import de.ericz.worldclockv2.ui.settings.InterruptedExportReport
 import de.ericz.worldclockv2.ui.settings.SettingsPage
 import de.ericz.worldclockv2.ui.settings.SettingsPageState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +71,7 @@ fun AppShell(
 
     val focusManager = LocalFocusManager.current
     LaunchedEffect(state.selected) { focusManager.clearFocus() }
+    InterruptedExportReport()
 
     // Moves between the two layouts without starting anew.
     val pages = remember {

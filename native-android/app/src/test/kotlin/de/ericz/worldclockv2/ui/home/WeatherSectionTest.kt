@@ -1,9 +1,21 @@
 package de.ericz.worldclockv2.ui.home
 
+import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,24 +29,37 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WeatherFailure
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.TextLook
+import de.ericz.worldclockv2.testing.assertLooks
+import de.ericz.worldclockv2.testing.beforeRoundCorner
+import de.ericz.worldclockv2.testing.looksOf
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.resourceText
 import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.squareAfter
+import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.testing.withDeviceZone
+import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -59,6 +84,7 @@ class WeatherSectionTest {
     private val sunTimes = Regex("""^\d\d:\d\d – \d\d:\d\d$""")
     private var opened = 0
     private lateinit var view: View
+    private lateinit var colors: ColorScheme
 
     private fun answer() = Json.parseToJsonElement(resourceText("/fixtures/wttr_berlin_de.json")).jsonObject
 
@@ -71,6 +97,15 @@ class WeatherSectionTest {
         return JsonObject(this + ("current_condition" to JsonArray(listOf(JsonObject(current + values)))))
     }
 
+    /** The answer with this [change] of what it says about the moon of each day. */
+    private fun JsonObject.withMoon(change: (JsonObject) -> JsonObject): JsonObject {
+        val days = getValue("weather").jsonArray.map { day ->
+            val astronomy = day.jsonObject.getValue("astronomy").jsonArray.map { change(it.jsonObject) }
+            JsonObject(day.jsonObject + ("astronomy" to JsonArray(astronomy)))
+        }
+        return JsonObject(this + ("weather" to JsonArray(days)))
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.showWeather(
         report: WeatherReport? = null,
         failure: WeatherFailure? = null,
@@ -79,7 +114,10 @@ class WeatherSectionTest {
         app: TestApp = TestApp(this),
     ) = setAppContent(app) {
         view = LocalView.current
-        WeatherSection(city, report, failure, isLoading) { opened++ }
+        colors = MaterialTheme.colorScheme
+        Box(Modifier.testTag("page").fillMaxSize().background(colors.primaryContainer)) {
+            WeatherSection(city, report, failure, isLoading) { opened++ }
+        }
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.sunChips() = onAllNodes(
@@ -118,6 +156,7 @@ class WeatherSectionTest {
     fun `shows a loading text until weather arrives`() = uiTest {
         showWeather(isLoading = true)
         onNodeWithText("Loading...").assertHasNoClickAction()
+        onAllNodesWithContentDescription("Show forecast").assertCountEquals(0)
     }
 
     @Test
@@ -159,6 +198,17 @@ class WeatherSectionTest {
     }
 
     @Test
+    fun `the chips are side by side in the middle below the weather`() = uiTest {
+        showWeather(report())
+        val weather = onNodeWithText("☁️ Cloudy +20°C").getBoundsInRoot()
+        val sun = onNodeWithText("07:11 – 18:39").getBoundsInRoot()
+        val moon = onNodeWithText("Last quarter · 53%").getBoundsInRoot()
+        assertEquals(10f, (sun.top - weather.bottom).value, 0.5f)
+        assertEquals(8f, (moon.left - sun.right).value, 0.5f)
+        assertEquals((weather.left + weather.right).value, (sun.left + moon.right).value, 1f)
+    }
+
+    @Test
     fun `shows the texts in the app language`() = uiTest(language = "de") {
         showWeather(report(lang = "de"))
         onNodeWithText("☁️ Wolkig +20°C").assertExists()
@@ -176,6 +226,19 @@ class WeatherSectionTest {
         sunChips().assertCountEquals(1)
         onAllNodesWithText("Last quarter", substring = true).assertCountEquals(0)
         onAllNodesWithText("🌗").assertCountEquals(0)
+    }
+
+    @Test
+    fun `names only the moon phase when nobody says how much of it is lit`() = uiTest {
+        showWeather(report { withMoon { JsonObject(it - "moon_illumination") } })
+        onNodeWithText("Last quarter").assertExists()
+    }
+
+    @Test
+    fun `hides a moon phase it does not know`() = uiTest {
+        showWeather(report { withMoon { JsonObject(it + ("moon_phase" to JsonPrimitive("Blue Moon"))) } })
+        sunChips().assertCountEquals(1)
+        onAllNodes(hasStateDescription("Moon phase")).assertCountEquals(0)
     }
 
     @Test
@@ -207,10 +270,16 @@ class WeatherSectionTest {
 
     /** Where a custom city is, only its weather tells. */
     @Test
-    fun `shows no sun times of a custom city without a connection`() = uiTest {
+    fun `shows the sun times of a custom city only with its weather`() = uiTest {
         val custom = City.fromJson(JsonObject(tokyo.toJson() + ("isCustom" to JsonPrimitive(true))))
-        showWeather(failure = WeatherFailure.Network, city = custom)
+        var report by mutableStateOf<WeatherReport?>(null)
+        setAppContent(TestApp(this)) {
+            WeatherSection(custom, report, WeatherFailure.Network, isLoading = false, onClick = {})
+        }
         sunChips().assertCountEquals(0)
+        report = report()
+        waitForIdle()
+        sunChips().assertCountEquals(1)
     }
 
     /** Offline nothing else makes the page draw the weather again. */
@@ -224,6 +293,46 @@ class WeatherSectionTest {
         app.elapsedMillis = 60 * 60_000
         mainClock.advanceTimeBy(1000)
         onNodeWithText("🌙 Cloudy +20°C").assertExists()
+    }
+
+    @Test
+    fun `texts, icons and chips look like in the Flutter app`() = withDeviceZone("Europe/Berlin") {
+        uiTest {
+            showWeather(report(), failure = WeatherFailure.Network)
+            val (weather, update, sun) = listOf("☁️ Cloudy +20°C", "Last updated 12:20", "07:11 – 18:39")
+            val faded = colors.onPrimaryContainer.copy(alpha = 0.7f)
+            assertLooks(
+                weather to TextLook(20f, colors.onPrimaryContainer),
+                update to TextLook(13f, faded),
+                sun to TextLook(14f, colors.onPrimaryContainer, FontWeight.Medium),
+            )
+            assertEquals(listOf(14f), looksOf("🌗").map { it.size })
+            fun bounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+            with(picture("sections/looks-weather", onNodeWithTag("page"))) {
+                val arrow = bounds(weather).squareAfter(size = 24.dp, gap = 6.dp)
+                assertIcon(R.drawable.ic_expand_more_rounded, colors.primary, arrow)
+                assertIcon(R.drawable.ic_cloud_off_rounded, faded, bounds(update).squareBefore(14.dp, gap = 4.dp))
+                val twilight = bounds(sun).squareBefore(18.dp, gap = 8.dp)
+                assertIcon(R.drawable.ic_wb_twilight_rounded, colors.primary, twilight)
+                val chip = colors.onPrimaryContainer.copy(alpha = 0.08f).compositeOver(colors.primaryContainer)
+                assertCard(onNodeWithText(sun).getBoundsInRoot(), radius = 8.dp, chip, colors.primaryContainer)
+            }
+        }
+    }
+
+    @Test
+    fun `the wave of a press has round ends`() = uiTest {
+        showWeather(report())
+        val line = onNodeWithText("☁️ Cloudy +20°C")
+        val corner = (line.getBoundsInRoot().height / 2).beforeRoundCorner()
+        line.performTouchInput { down(center) }
+        val pictures = List(30) {
+            // Android draws the wave, for which the clock of the test does not count.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            picture("sections/looks-weather-pressed", line)
+        }
+        pictures.forEach { it.assertColor(colors.primaryContainer, corner - 1.dp, corner - 1.dp) }
+        assertTrue(pictures.any { it.colorAt(corner + 2.dp, corner + 2.dp) != colors.primaryContainer })
     }
 
     @Test

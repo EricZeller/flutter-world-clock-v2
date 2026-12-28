@@ -2,6 +2,9 @@ package de.ericz.worldclockv2.ui.theme.color
 
 import android.R.color as AndroidColor
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import de.ericz.worldclockv2.ui.designReference
 import de.ericz.worldclockv2.ui.text
 import kotlinx.serialization.json.jsonArray
@@ -34,6 +37,30 @@ class ColorSchemesTest {
             assertScheme("$name dark", dark, systemColorScheme(isDark = true, palettes::getValue))
         }
     }
+
+    /**
+     * In Flutter the icons of the status bar go by the brightness of the app bar, here by the mode of
+     * the theme.
+     */
+    @Test
+    fun `app bars are light in the light theme and dark in the dark one`() {
+        val seeds = reference.getValue("seeds").jsonObject.keys.map { it.toLong(16).toInt() }
+        val palettes = reference.getValue("palettes").jsonObject.values.map { values ->
+            systemColorIds.zip(values.jsonArray.first().text.split(' ').map { it.toLong(16).toInt() }).toMap()
+        }
+        for (isDark in listOf(false, true)) {
+            val schemes = seeds.map { seedColorScheme(it, isDark) } +
+                palettes.map { systemColorScheme(isDark, it::getValue) }
+            for (scheme in schemes) {
+                val bars = listOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.surface)
+                val scrolled = bars.map { scheme.surfaceTint.copy(alpha = 0.08f).compositeOver(it) }
+                for (bar in bars + scrolled) assertEquals("$bar", isDark, !bar.isLight())
+            }
+        }
+    }
+
+    /** Flutter's `ThemeData.estimateBrightnessForColor`. */
+    private fun Color.isLight() = (luminance() + 0.05f) * (luminance() + 0.05f) > 0.15f
 
     private fun assertScheme(name: String, expected: String, scheme: ColorScheme) = assertEquals(
         name,

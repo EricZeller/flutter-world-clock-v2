@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.scaledWithText
@@ -287,10 +289,12 @@ private fun FieldDecoration(
     val line = @Composable {
         Box(
             Modifier.drawBehind {
+                // Whole pixels, as Flutter draws it.
+                val width = lineWidth.roundToPx().coerceAtLeast(1).toFloat()
                 when (border) {
-                    FieldBorder.Underline -> drawUnderline(lineColor, lineWidth.toPx())
+                    FieldBorder.Underline -> drawUnderline(lineColor, width)
                     FieldBorder.Outline ->
-                        drawOutline(lineColor, lineWidth.toPx(), labelWidth.intValue, labelShare.value)
+                        drawOutline(lineColor, width, labelWidth.intValue, labelShare.value)
                 }
             },
         )
@@ -300,10 +304,15 @@ private fun FieldDecoration(
         contents = listOf(
             line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below, counter ?: nothing,
         ),
-        measurePolicy =
-            TextFieldLayout(
-                border, verticalPadding, scaledWithText(16f), trailingWidth, look.lineWidth, labelShare, labelWidth,
-            ),
+        measurePolicy = TextFieldLayout(
+            border = border,
+            verticalPadding = verticalPadding,
+            labelHeight = scaledWithText(16f),
+            trailingWidth = trailingWidth,
+            lineWidth = look.lineWidth,
+            labelShare = labelShare,
+            labelWidth = labelWidth,
+        ),
     )
 }
 
@@ -387,7 +396,12 @@ private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
     val density = LocalDensity.current
     LaunchedEffect(isFocused, keyboard, density) {
         if (!isFocused) return@LaunchedEffect
-        snapshotFlow { keyboard.getBottom(density) }.collectLatest { requester.bringIntoView() }
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest {
+            requester.bringIntoView()
+            // Once more when what is around has made way for the keyboard, which can come in one step.
+            repeat(2) { withFrameNanos {} }
+            requester.bringIntoView()
+        }
     }
     Box(Modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
 }
@@ -475,7 +489,10 @@ private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
     }
 }
 
-/** Keeps a bit above the caret and its handle below it in view as well. */
+/**
+ * Keeps a bit above the caret and its handle below it in view as well. When the field gets the focus,
+ * Compose asks for all of it, but Flutter only for the text, which [Input] does.
+ */
 private data object CaretMargin : ModifierNodeElement<CaretMarginNode>() {
     override fun create() = CaretMarginNode()
     override fun update(node: CaretMarginNode) = Unit
@@ -488,15 +505,13 @@ private class CaretMarginNode : Modifier.Node(), BringIntoViewModifierNode {
     override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) =
         bringIntoView {
             val caret = boundsProvider()
-            if (caret == null || !isAttached || !childCoordinates.isAttached) {
-                null
-            } else {
-                val coordinates = requireLayoutCoordinates()
-                val child = coordinates.localBoundingBoxOf(childCoordinates, clipBounds = false)
-                val density = requireDensity().density
-                val bounds = caret.translate(child.topLeft)
-                bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
-            }
+            if (caret == null || !isAttached || !childCoordinates.isAttached) return@bringIntoView null
+            val field = requireLayoutCoordinates()
+            if (caret.size == field.size.toSize()) return@bringIntoView null
+            val child = field.localBoundingBoxOf(childCoordinates, clipBounds = false)
+            val density = requireDensity().density
+            val bounds = caret.translate(child.topLeft)
+            bounds.copy(top = bounds.top - 20 * density, bottom = bounds.bottom + 39 * density)
         }
 }
 

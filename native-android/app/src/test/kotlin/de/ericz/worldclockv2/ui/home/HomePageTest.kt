@@ -1,15 +1,31 @@
 package de.ericz.worldclockv2.ui.home
 
+import android.view.HapticFeedbackConstants
+import android.view.ViewGroup
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -18,24 +34,42 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.AppContainer
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.WithDevice
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.LocalAppContainer
+import de.ericz.worldclockv2.ui.WorldClockApp
 import java.time.Duration
+import java.time.Instant
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -43,7 +77,7 @@ import org.robolectric.annotation.GraphicsMode
  * Port of test/pages/home_page_test.dart and of what test/pages/app_shell_test.dart tests of the home page:
  * what it shows of one and of several cities. For the rest see [HomeWeatherTest] and [WidgetTapTest].
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -56,6 +90,42 @@ class HomePageTest : HomePageTesting() {
         show(app)
         assertShown("Berlin", "Germany, UTC+02:00", "☁️ Cloudy +20°C")
         assertEquals(listOf("https://wttr.in/Berlin?format=j1"), app.wttr.requests.map { "$it" })
+        assertEquals("no dots for a single city", 0, count(positionOfCity))
+    }
+
+    @Test
+    fun `until the favorites are known the page is empty and the widgets are left alone`() = uiTest {
+        val app = TestApp(this, preferences = favorites(tokyo, City.Berlin, index = 1))
+        val dispatcher = UnconfinedTestDispatcher(mainClock.scheduler)
+        val slow = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                CoroutineScope(dispatcher).launch {
+                    delay(1000)
+                    block.run()
+                }
+            }
+        }
+        val container = AppContainer(
+            context = ApplicationProvider.getApplicationContext(),
+            http = app.wttr,
+            clock = { app.now },
+            preferences = app.stored,
+            scope = CoroutineScope(dispatcher),
+            storage = slow,
+        )
+        setAppContent(app) {
+            CompositionLocalProvider(LocalAppContainer provides container) {
+                HomePage(app.taps, 0, 0, onShowWidgetCity = {}, onShowAbout = {})
+            }
+        }
+        onNodeWithText("World Clock v2").assertIsDisplayed()
+        assertEquals(0, count(hasText("Berlin")) + count(hasText("Tokyo")) + count(positionOfCity))
+        assertEquals(0, app.widgets.updates)
+        assertEquals(emptyList<String>(), app.paths)
+
+        mainClock.advanceTimeBy(10_000)
+        assertShown("Berlin")
+        assertPosition(2, 2)
     }
 
     @Test
@@ -69,9 +139,11 @@ class HomePageTest : HomePageTesting() {
 
     @Test
     fun `shows the country in the app language`() = uiTest(language = "de") {
-        show(TestApp(this))
+        show(TestApp(this, preferences = favorites(City.Berlin, tokyo)))
         assertShown("Berlin", "Deutschland, UTC+02:00")
         assertNotShown("Germany")
+        swipeToNext()
+        assertShown("Tokio", "Japan, UTC+09:00")
     }
 
     @Test
@@ -127,6 +199,13 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
+    fun `the clock leaves out the seconds when they are not wanted`() = uiTest {
+        show(TestApp(this, preferences = mapOf("showSeconds" to false)))
+        assertShown("12:20")
+        assertEquals(0, count(textLike("""\d\d:\d\d:\d\d""")))
+    }
+
+    @Test
     fun `requests translated weather for the app language`() = uiTest(language = "de") {
         val app = TestApp(this)
         show(app)
@@ -175,6 +254,41 @@ class HomePageTest : HomePageTesting() {
     fun `shows an API error when wttr_in rejects the city`() = uiTest {
         show(TestApp(this, wttr = FakeWttr(status = 500)))
         assertShown("Weather unavailable")
+    }
+
+    @Test
+    fun `a long name shrinks and stays in one line`() = uiTest {
+        val city = City.Berlin.withLabel("Großmutter in Kalifornien")
+        show(TestApp(this, preferences = favorites(city)))
+        val name = onNodeWithText("Großmutter in Kalifornien").getBoundsInRoot()
+        val screen = onRoot().getBoundsInRoot().width
+        assertEquals("as wide as the page without its padding", screen.value - 16, name.width.value, 1f)
+        assertTrue("${name.height} instead of 79 dp", name.height < 60.dp)
+    }
+
+    @Test
+    fun `nothing moves aside when the digits of the clocks change`() = uiTest {
+        // The clocks change soon, and nothing as wide as the page is below the local time.
+        val app = TestApp(
+            this,
+            preferences = favorites(City.Berlin, tokyo) +
+                mapOf("showSecondsLocal" to true, "showTimeDiff" to false, "showCalendarWeek" to false),
+            start = Instant.parse("2026-10-20T10:20:30Z"),
+        )
+        show(app)
+        for (city in listOf("Berlin", "Tokyo")) {
+            val places = List(12) {
+                mainClock.advanceTimeBy(1000)
+                waitForIdle()
+                val texts = onAllNodes(textLike(".*"), useUnmergedTree = true)
+                texts.fetchSemanticsNodes().filterIndexed { index, _ -> texts[index].isDisplayed() }
+                    .associate { it.config[SemanticsProperties.Text].first().text to it.boundsInRoot.left }
+                    .filterKeys { !it.contains(Regex("""\d\d:\d\d:\d\d""")) }
+            }
+            assertTrue("${places.first().keys}", places.first().size >= 5 && city in places.first())
+            assertEquals(places.take(1), places.distinct())
+            swipeToNext()
+        }
     }
 
     @Test
@@ -337,6 +451,20 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
+    fun `goes to the stored place when the shown city is no favorite any more`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo, newYork, index = 2))
+        show(app)
+        assertShown("New York")
+        inAnotherTab {
+            app.store { saveFavorites(listOf(City.Berlin, tokyo)) }
+            favoritesRevision++
+        }
+        assertShown("Tokyo")
+        assertPosition(2, 2)
+        assertEquals(1L, app.storedIndex)
+    }
+
+    @Test
     fun `remembers the shown city after it moved further back`() = uiTest {
         val app = TestApp(this, preferences = favorites(City.Berlin, tokyo, index = 1))
         show(app)
@@ -361,6 +489,7 @@ class HomePageTest : HomePageTesting() {
             // The dots say it only to screen readers.
             val texts = onAllNodes(hasText("3 / $count"), useUnmergedTree = true).fetchSemanticsNodes().size
             assertEquals("$count cities", if (count > 33) 1 else 0, texts)
+            assertEquals("said only once", 0, onAllNodes(hasText("3 / $count")).fetchSemanticsNodes().size)
         }
     }
 
@@ -380,6 +509,27 @@ class HomePageTest : HomePageTesting() {
             listOf("example.org/Berlin", "example.org/Tokyo"),
             app.wttr.requests.map { it.host + it.path }.drop(2),
         )
+    }
+
+    @Test
+    fun `beside the rail the overview is 600 dp wide and ends 96 dp above the edge`() = uiTest {
+        val list = favorites(*Array(14) { place("Place $it") }) + ("homeOverview" to true)
+        val app = TestApp(this, preferences = list)
+        app.size = rail
+        show(app)
+        // The size of the window leaves a few pixels around the page.
+        val root = onRoot().fetchSemanticsNode().size
+        fun row(city: String) = onNode(hasText(city) and hasClickAction()).fetchSemanticsNode()
+        val pixel = row("Place 0").layoutInfo.density.density
+        val first = row("Place 0").boundsInRoot
+        assertEquals("8 dp below the app bar", 56f + 8, first.top / pixel, 2f)
+        assertEquals("in the middle", root.width / 2f, first.center.x, 2f)
+        assertEquals(600f, first.width / pixel, 1f)
+        repeat(3) {
+            onRoot().performTouchInput { swipe(Offset(centerX, width * 0.9f), Offset(centerX, width * 0.3f), 100) }
+            waitForIdle()
+        }
+        assertEquals(96f, (root.height - row("Place 13").boundsInRoot.bottom) / pixel, 2.5f)
     }
 
     // The list beside the city
@@ -437,7 +587,103 @@ class HomePageTest : HomePageTesting() {
         assertPosition(1, 2)
     }
 
+    @Test
+    fun `the keyboard does not reach the pages behind the overview`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo) + ("homeOverview" to true))
+        lateinit var focus: FocusManager
+        lateinit var input: InputModeManager
+        setAppContent(app) {
+            focus = LocalFocusManager.current
+            input = LocalInputModeManager.current
+            HomePage(app.taps, 0, 0, onShowWidgetCity = {}, onShowAbout = {})
+        }
+        waitForIdle()
+        fun reached() = List(10) {
+            focus.moveFocus(FocusDirection.Next)
+            waitForIdle()
+            val node = onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull()
+            node?.config?.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty()
+        }.flatten()
+        input.requestInputMode(InputMode.Keyboard)
+        val inOverview = reached()
+        assertTrue("$inOverview", "Tokyo" in inOverview)
+        assertTrue("$inOverview", inOverview.none { "Cloudy" in it })
+
+        app.container.settings.setHomeOverview(false)
+        waitForIdle()
+        val onPage = reached()
+        assertTrue("$onPage", onPage.any { "Cloudy" in it })
+    }
+
+    @Test
+    fun `the overview button and a chosen city can be felt`() {
+        val list = favorites(City.Berlin, tokyo)
+        val taps = listOf<Triple<DpSize, Map<String, Any>, SemanticsMatcher>>(
+            Triple(phone, list, hasContentDescription("Show all cities")),
+            Triple(phone, list + ("homeOverview" to true), hasContentDescription("Show one city")),
+            Triple(phone, list + ("homeOverview" to true), hasText("Tokyo") and hasClickAction()),
+            Triple(tablet, list, hasText("Tokyo") and isSelectable()),
+        )
+        for ((size, preferences, button) in taps) uiTest {
+            val app = TestApp(this, preferences = preferences)
+            app.size = size
+            show(app)
+            val content = activity!!.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val view = shadowOf(content.getChildAt(0))
+            assertEquals(-1, view.lastHapticFeedbackPerformed())
+            onNode(button).performClick()
+            waitForIdle()
+            assertEquals(button.description, HapticFeedbackConstants.VIRTUAL_KEY, view.lastHapticFeedbackPerformed())
+        }
+    }
+
     // The app bar
+
+    @Test
+    fun `a long press on the buttons of the app bar tells what they do`() = uiTest {
+        show(TestApp(this, preferences = favorites(City.Berlin, tokyo)))
+        fun assertTooltip(label: String) {
+            assertNotShown(label)
+            onNodeWithContentDescription(label).performTouchInput { longClick() }
+            mainClock.advanceTimeBy(300)
+            assertEquals(label, 1, count(hasText(label)))
+            // It is gone after a while.
+            mainClock.advanceTimeBy(5_000)
+            assertNotShown(label)
+        }
+        assertTooltip("Show all cities")
+        assertTooltip("Show menu")
+        assertNotShown("Tokyo", "About")
+        tap("Show all cities")
+        assertTooltip("Show one city")
+        assertShown("Tokyo")
+    }
+
+    @Test
+    fun `the menu leads to the page about the app and that back to the clocks`() = uiTest {
+        val app = TestApp(this)
+        setContent {
+            WithDevice(app) {
+                WorldClockApp(app.container, app.taps, configuredWidgetId = null, onWidgetConfigured = {})
+            }
+        }
+        tap("Show menu")
+        onNode(hasText("About") and hasClickAction()).performClick()
+        waitForIdle()
+        onNodeWithText("About this app").assertIsDisplayed()
+        tap("OK")
+        onNodeWithText("About this app").assertDoesNotExist()
+        assertShown("Germany, UTC+02:00")
+    }
+
+    @Test
+    fun `the icons in the menu repeat its texts for screen readers`() = uiTest {
+        show(TestApp(this))
+        tap("Show menu")
+        for (entry in listOf("About", "Source Code", "Report a bug")) {
+            onNode(hasText(entry) and hasContentDescription(entry) and hasClickAction()).assertIsDisplayed()
+        }
+    }
 
     @Test
     fun `the app bar is tinted while something is scrolled under it, but not by the pages`() = uiTest {

@@ -1,11 +1,13 @@
 package de.ericz.worldclockv2.widget
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
@@ -139,5 +141,22 @@ class HomeWidgetServiceTest {
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
             shadowOf(new).savedIntent.flags,
         )
+    }
+
+    @Test
+    @Config(sdk = [34, 35])
+    fun `a tap may open the app while the launcher is in front`() {
+        val allowed = ActivityOptions.makeBasic()
+        @Suppress("DEPRECATION")
+        val always = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        // Android 15 asks the app that made the tap, Android 14 had one name for all.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            allowed.pendingIntentCreatorBackgroundActivityStartMode = always
+        } else {
+            allowed.pendingIntentBackgroundActivityStartMode = always
+        }
+        val options = shadowOf(WidgetIntents.launch(context, WidgetIntents.widgetUri(1))).options
+        assertEquals("${allowed.toBundle()}", "$options")
+        assertNotEquals("${ActivityOptions.makeBasic().toBundle()}", "$options")
     }
 }

@@ -25,7 +25,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WeatherFailure
+import de.ericz.worldclockv2.testing.Element
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.assertSamePlaces
@@ -39,12 +41,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-
-/**
- * Compose begins every part of a chip at a whole pixel and Flutter does not, which adds up along a row
- * of chips and from one row to the next.
- */
-private const val ROUNDED = 6
 
 /** Compares where everything is with the Flutter app, with the same weather at the same time. */
 @OptIn(ExperimentalTestApi::class)
@@ -96,16 +92,40 @@ class SectionsPlacesTest {
             assertSamePlaces(expected, elements())
         }
 
+    /** The chips are between the handle, the city, the weather of now and the title of the hours. */
+    private fun AndroidComposeUiTest<ComponentActivity>.chipsOf(reference: SectionsReference): List<Element> {
+        val nextHours = checkNotNull(activity).getString(R.string.next_hours)
+        return reference.elements("forecast").takeWhile { it.label != nextHours }.drop(5)
+    }
+
+    /**
+     * Compose begins every part of a chip at a whole pixel and Flutter does not. That adds up along a
+     * row of [chips], up to 2 pixels with each, and each of their rows is a pixel higher.
+     */
+    private fun toleranceFor(chips: List<Element>): (Element) -> Int {
+        val placeInRow = mutableMapOf<String, Int>()
+        var rows = 0
+        var place = 0
+        chips.forEachIndexed { index, chip ->
+            val isInSameRow = index > 0 && chip.left > chips[index - 1].left
+            if (!isInSameRow) rows++
+            place = if (isInSameRow) place + 1 else 1
+            placeInRow[chip.label] = place
+        }
+        return { element -> placeInRow[element.label]?.let { maxOf(6, 2 * it) } ?: maxOf(3, rows) }
+    }
+
     @Test
     fun `the forecast`() = onDevices(
-        "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-tablet", "de-tablet-dark",
+        "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-land", "en-tablet", "de-tablet-dark",
     ) { name, reference, app ->
         setAppContent(app) {
             ForecastSheet(SectionsReference.berlin, SectionsReference.report, reference.isOffline, onDismiss = {})
         }
         waitForIdle()
         screenshot("sections/forecast-$name", onNode(isDialog()))
-        assertSamePlaces(reference.elements("forecast"), elements(), ROUNDED)
+        val tolerance = toleranceFor(chipsOf(reference))
+        assertSamePlaces(reference.elements("forecast"), elements(), tolerance)
 
         // In French the first letters of "Aujourd'hui" just fit into a line here and just do not in
         // Flutter, which counts the space behind the last one, so the day takes two lines and not three.
@@ -114,7 +134,7 @@ class SectionsPlacesTest {
                 .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, 100_000f)) }
             waitForIdle()
             screenshot("sections/forecast-end-$name", onNode(isDialog()))
-            assertSamePlaces(reference.elements("forecastEnd"), elements(), ROUNDED)
+            assertSamePlaces(reference.elements("forecastEnd"), elements(), tolerance)
         }
     }
 }

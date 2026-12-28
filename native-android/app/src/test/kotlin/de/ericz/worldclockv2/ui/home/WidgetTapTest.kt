@@ -1,10 +1,17 @@
 package de.ericz.worldclockv2.ui.home
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
@@ -78,6 +85,7 @@ class WidgetTapTest : HomePageTesting() {
         )
         val tap = "worldclock://widget/${app.widgets.place()}".toUri()
         app.store { saveWidgetCity(tap.lastPathSegment!!.toInt(), newYork) }
+        val list = app.stored.values["flutter.${CityRepository.FAVORITES}"]
         app.taps.value = tap
         show(app)
         assertEquals(listOf(newYork), widgetCities)
@@ -85,6 +93,7 @@ class WidgetTapTest : HomePageTesting() {
         app.taps.value = tap
         waitForIdle()
         assertEquals(listOf(newYork, newYork), widgetCities)
+        assertEquals("the favorites stay", list, app.stored.values["flutter.${CityRepository.FAVORITES}"])
     }
 
     @Test
@@ -104,5 +113,19 @@ class WidgetTapTest : HomePageTesting() {
         assertNotShown("Feels like")
         tap("Back")
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun `the page of such a city ends 32 dp above the edge`() = uiTest {
+        val app = TestApp(this)
+        app.size = DpSize(480.dp, 400.dp)
+        setAppContent(app) { WidgetCityPage(newYork, onBack = {}) }
+        repeat(3) {
+            onRoot().performTouchInput { swipe(Offset(centerX, width * 0.7f), Offset(centerX, width * 0.2f), 100) }
+            waitForIdle()
+        }
+        val pixels = onRoot().fetchSemanticsNode().size.width / 480f
+        val last = onNodeWithText("Calendar week").fetchSemanticsNode().boundsInRoot
+        assertEquals(400f - 32, last.bottom / pixels, 1f)
     }
 }

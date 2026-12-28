@@ -288,7 +288,7 @@ class WeatherServiceTest {
 
     @Test
     fun `the cache has room for many favorites and widget cities`() = runTest {
-        assertTrue(WeatherService.MAX_CACHED_LOCATIONS >= 50)
+        assertEquals(50, WeatherService.MAX_CACHED_LOCATIONS)
         val service = serviceFor(FakeWttr())
         repeat(WeatherService.MAX_CACHED_LOCATIONS) { service.refresh(request("City $it", "de")) }
         assertEquals(WeatherService.MAX_CACHED_LOCATIONS, cache().size)
@@ -601,6 +601,18 @@ class WeatherServiceTest {
         val result = service.refresh(request())
         assertEquals(WeatherFailure.Network, result.failure)
         assertEquals("Wolkig", result.report!!.current.description)
+    }
+
+    @Test
+    fun `after any failure a report of another server is better than none`() = runTest {
+        val wttr = FakeWttr()
+        val service = serviceFor(wttr)
+        val report = service.refresh(request(server = "https://example.org")).report
+        wttr.offline = true
+        assertEquals(WeatherResult(report, WeatherFailure.Network), service.refresh(request()))
+        wttr.offline = false
+        wttr.status = 503
+        assertEquals(WeatherResult(report, WeatherFailure.Server), service.refresh(request()))
     }
 
     @Test

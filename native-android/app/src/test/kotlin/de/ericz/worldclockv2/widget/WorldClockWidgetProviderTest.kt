@@ -180,8 +180,12 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             assertEquals("EEE, d. MMM", view.find<TextClock>(R.id.widget_date).format24Hour)
             assertEquals(if (use24Hour) 25f else 19f, view.find<TextView>(R.id.widget_time_compact).textSize)
             // Newer versions shrink the time themselves.
+            val time = view.find<TextView>(R.id.widget_time)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                assertEquals(if (use24Hour) 32f else 22f, view.find<TextView>(R.id.widget_time).textSize)
+                assertEquals(if (use24Hour) 32f else 22f, time.textSize)
+            } else {
+                assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, time.autoSizeTextType)
+                assertEquals(14 to 32, time.autoSizeMinTextSize to time.autoSizeMaxTextSize)
             }
         }
     }
@@ -215,7 +219,11 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
             write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
             write("widgetOpacity" to "0.5", key to "blueish")
-            assertEquals(key, "#ff042c4d" to 204, draw().background())
+            val view = draw()
+            assertEquals(key, "#ff042c4d" to 204, view.background())
+            for (id in clocks + R.id.widget_weather_icon) {
+                assertEquals(key, "#ffffffff", hex(view.find<TextView>(id).currentTextColor))
+            }
         }
     }
 

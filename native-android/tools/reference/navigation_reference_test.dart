@@ -1,9 +1,11 @@
-// Writes where the Flutter app has its tabs, titles and buttons, and the colors of its app bars:
+// Writes where the Flutter app has its tabs, titles and buttons, the colors of its app bars, and those of tabs
+// that change or are pressed:
 //
 //   flutter test native-android/tools/reference/navigation_reference_test.dart
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,10 +71,14 @@ void main() {
 
   final screens = <Object>[];
   final colors = <String, Object>{};
+  final frames = <String, Object>{};
+  final pressed = <String, Object>{};
   tearDownAll(
     () => writeDesignReference('navigation', {
       'screens': screens,
       'colors': colors,
+      'frames': frames,
+      'pressed': pressed,
     }),
   );
 
@@ -83,6 +89,7 @@ void main() {
     bool overview = false,
   }) async {
     addTearDown(tester.view.reset);
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({
       CityRepository.favoritesKey: jsonEncode([
         for (final city in _cities.take(20)) city.toJson(),
@@ -126,6 +133,15 @@ void main() {
     final overflow = tester.takeException();
     if (overflow != null) debugPrint('$overflow'.split('\n').first);
   }
+
+  Finder destinations() => rail.evaluate().isEmpty
+      ? within(bar, find.byType(InkWell))
+      : within(
+          rail,
+          find.byWidgetPredicate(
+            (widget) => '${widget.runtimeType}' == '_RailDestination',
+          ),
+        );
 
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.tap(within(tabs(), find.text(label)));
@@ -182,16 +198,7 @@ void main() {
         'language': language,
         'scale': scale,
         'area': bounds(isRail ? rail : within(bar, find.byType(Material)).first),
-        'tabs': all(
-          isRail
-              ? within(
-                  rail,
-                  find.byWidgetPredicate(
-                    (widget) => '${widget.runtimeType}' == '_RailDestination',
-                  ),
-                )
-              : within(bar, find.byType(InkWell)),
-        ),
+        'tabs': all(destinations()),
         'labels': [
           for (final label in labels) bounds(within(tabs(), find.text(label))),
         ],
@@ -209,6 +216,84 @@ void main() {
       screens.add(result);
     });
   }
+
+  /// The colors of the screen at [spots].
+  Future<List<String>> colorsAt(WidgetTester tester, List<Offset> spots) async {
+    final view = tester.binding.renderViews.single;
+    final pixels = await tester.runAsync(() async {
+      final layer = view.debugLayer! as OffsetLayer;
+      return (await layer.toImage(view.paintBounds)).toByteData();
+    });
+    final width = view.paintBounds.width.toInt();
+    return [
+      for (final Offset(:dx, :dy) in spots)
+        'ff${(pixels!.getUint32((dy.toInt() * width + dx.toInt()) * 4) >>> 8)
+            .toRadixString(16).padLeft(6, '0')}',
+    ];
+  }
+
+  /// [colorsAt] before [change] and every 16 ms after it.
+  Future<List<List<String>>> framesOf(
+    WidgetTester tester,
+    List<Offset> spots,
+    VoidCallback change,
+  ) async {
+    final result = [await colorsAt(tester, spots)];
+    change();
+    await tester.pump();
+    for (var frame = 1; frame <= 15; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      result.add(await colorsAt(tester, spots));
+    }
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  /// The color at [spot] while a finger stays there, after the wave it set off.
+  Future<String> pressedColor(WidgetTester tester, Offset spot) async {
+    final finger = await tester.startGesture(spot);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    final color = (await colorsAt(tester, [spot])).single;
+    await finger.cancel();
+    await tester.pumpAndSettle();
+    return color;
+  }
+
+  testWidgets('tabs of the bar that change or are pressed', (tester) async {
+    tester.view.physicalSize = const Size(480, 840);
+    tester.view.devicePixelRatio = 1;
+    await pumpApp(tester, language: 'en');
+    // Beside icon and text.
+    Offset spot(int index) =>
+        tester.getRect(destinations().at(index)).centerLeft + const Offset(14, 0);
+    pressed['bar'] = await pressedColor(tester, spot(1));
+    pressed['selected in the bar'] = await pressedColor(tester, spot(0));
+    frames['bar'] = await framesOf(
+      tester,
+      [spot(1), spot(0)],
+      () => tester.widget<FloatingTabBar>(bar).onSelected(1),
+    );
+  });
+
+  testWidgets('tabs of the rail that change or are pressed', (tester) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    await pumpApp(tester, language: 'en');
+    // In the middle of the indicator above the icon, and near its end.
+    List<Offset> spots(int index) {
+      final top = tester.getRect(destinations().at(index)).topCenter;
+      return [top + const Offset(0, 2), top + const Offset(-22, 16)];
+    }
+
+    pressed['rail'] = await pressedColor(tester, spots(1).last);
+    frames['rail'] = await framesOf(
+      tester,
+      [...spots(1), ...spots(0)],
+      () => tester.widget<NavigationRail>(rail).onDestinationSelected!(1),
+    );
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('colors ${brightness.name}', (tester) async {

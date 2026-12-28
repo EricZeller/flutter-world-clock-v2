@@ -26,12 +26,10 @@ import 'package:world_clock_v2/services/weather_service.dart';
 import '../../../test/helpers/fake_wttr.dart';
 import '../../../test/helpers/test_app.dart';
 import '../../../test/helpers/time_zones.dart';
+import 'with_clock.dart' show now;
 
 const _result = 'native-android/app/src/test/resources/reference/weather_requests.json';
 const _servers = ['https://wttr.in', 'https://example.org'];
-
-/// The time of the page and of the server.
-DateTime Function() now = DateTime.now;
 
 void main() {
   final sequences = <List<String>>[];

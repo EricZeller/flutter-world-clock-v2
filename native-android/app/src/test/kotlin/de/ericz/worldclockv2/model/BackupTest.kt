@@ -190,12 +190,19 @@ class BackupTest {
     fun `ignores unknown keys for forward compatibility`() {
         val json = sampleBackup("1.14.0").toJson()
         val data = json.getValue("data").jsonObject
-        val settings = JsonObject(data.getValue("settings").jsonObject + ("analogClock" to JsonPrimitive(true)))
+        val settings = data.getValue("settings").jsonObject
+        val widget = settings.getValue("widget").jsonObject + ("font" to JsonPrimitive("Pacifico"))
+        val changedSettings =
+            settings + ("analogClock" to JsonPrimitive(true)) + ("widget" to JsonObject(widget))
         val changed = json + ("futureRootField" to JsonObject(emptyMap())) +
-            ("data" to JsonObject(data + ("groups" to list(JsonPrimitive("Work"))) + ("settings" to settings)))
+            ("data" to JsonObject(
+                data + ("groups" to list(JsonPrimitive("Work"))) + ("settings" to JsonObject(changedSettings)),
+            ))
         val backup = AppBackup.fromJsonString(JsonObject(changed).toString())
         assertEquals(4, backup.favorites.size)
+        assertEquals(AppBackup.fromJson(json).settings, backup.settings)
         assertEquals(ThemeMode.Dark, backup.settings.themeMode)
+        assertEquals(WidgetLayout.Compact, backup.settings.widgetLayout)
     }
 
     @Test

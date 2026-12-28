@@ -5,12 +5,13 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -28,12 +29,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.designReference
+import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,13 +55,14 @@ class TabRailTest {
     private var selected by mutableIntStateOf(0)
     private val taps = mutableListOf<Int>()
     private lateinit var view: View
+    private lateinit var colors: ColorScheme
 
     private fun UiTest.show(edges: WindowInsetsCompat = tabletEdges) = setContent {
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) {
             view = LocalView.current
             WorldClockTheme(teal) {
-                val background = MaterialTheme.colorScheme.primaryContainer
-                Row(Modifier.testTag("page").fillMaxSize().background(background)) {
+                colors = MaterialTheme.colorScheme
+                Row(Modifier.testTag("page").fillMaxSize().background(colors.primaryContainer)) {
                     TabRail(selected, { taps += it; selected = it }, appTabs(), Modifier.testTag("rail"))
                 }
             }
@@ -146,23 +152,44 @@ class TabRailTest {
     }
 
     @Test
-    fun `the indicator grows from the middle`() = uiTest(Screen.Tablet) {
+    fun `the indicator changes frame by frame as in the Flutter app`() = uiTest(Screen.Tablet) {
         show()
-        mainClock.autoAdvance = false
-        runOnIdle {
-            selected = 1
-            Snapshot.sendApplyNotifications()
+        assertFrames("rail", change = { selected = 1 }) {
+            onNodeWithTag("page").colorsAt(indicator("Cities") + indicator("Clocks"))
         }
-        mainClock.advanceTimeBy(64)
-        val picture = picture("tab_rail_change")
-        // The indicator of the cities is at (24, 229) to (136, 293), still narrower and paler.
-        val edge = picture.getPixel(28, 261).toHexString()
-        val inside = picture.getPixel(80, 232).toHexString()
-        assertEquals("ffeff5f2", edge)
-        assertTrue(inside, inside !in setOf("ffeff5f2", "ffcce8e2"))
-        mainClock.advanceTimeBy(300)
-        val end = picture("tab_rail_changed")
-        assertEquals("ffcce8e2", end.getPixel(28, 261).toHexString())
-        assertEquals("ffeff5f2", end.getPixel(28, 133).toHexString())
     }
+
+    /** In its middle above the icon, and near its end. */
+    private fun UiTest.indicator(label: String): List<Offset> {
+        val top = boundsOf(label).topCenter
+        return listOf(Offset(0f, 2f), Offset(-22f, 16f)).map { top + it * density.density }
+    }
+
+    @Test
+    fun `only the label of the selected tab is bold and dark`() = uiTest(Screen.Tablet) {
+        selected = 1
+        show()
+        assertText("Cities", FontWeight.Bold, colors.onSurface)
+        assertText("Clocks", FontWeight.Medium, colors.onSurfaceVariant)
+        assertText("Settings", FontWeight.Medium, colors.onSurfaceVariant)
+    }
+
+    @Test
+    fun `a pressed tab is grey with a touch of the primary color where the indicator would be`() =
+        uiTest(Screen.Tablet) {
+            show()
+            val beside = boundsOf("Cities").topLeft + Offset(4f, 32f)
+            // From Android 12 on the wave glitters, so one pixel says little.
+            val spots = List(6) { indicator("Cities").last() + Offset(2f * it, 0f) }
+            val pressed = pressedColors(onNodeWithText("Cities"), onNodeWithTag("page"), spots + beside)
+            fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
+            val inside = pressed.dropLast(1).map(::channels).reduce { sum, color -> sum.zip(color, Int::plus) }
+                .map { it / spots.size }
+            // In the Flutter app it is ffc9d4d2 with the wave at the start, and the grey alone is what lasts.
+            val lasting = designReference("navigation").getValue("pressed").jsonObject.getValue("rail").text
+            val ranges = channels("ffc9d4d2").zip(channels(lasting)) { darkest, lightest -> darkest..lightest + 8 }
+            assertTrue("$inside, not in $ranges", inside.zip(ranges).all { (channel, range) -> channel in range })
+            val outside = pressed.last()
+            assertEquals("ffeff5f2", outside)
+        }
 }

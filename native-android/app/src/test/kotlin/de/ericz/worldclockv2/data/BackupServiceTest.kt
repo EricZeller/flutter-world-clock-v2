@@ -195,6 +195,7 @@ class BackupServiceTest {
         )
         val e = assertThrows(BackupException::class.java) { runBlocking { App().backups.readBackup(file) } }
         assertEquals(BackupError.InvalidFormat, e.error)
+        assertEquals(5_242_880, BackupService.MAX_BACKUP_BYTES)
         assertEquals(BackupService.MAX_BACKUP_BYTES + 1L, read)
 
         val largest = ByteArray(BackupService.MAX_BACKUP_BYTES) { 32 }
@@ -286,12 +287,15 @@ class BackupServiceTest {
     }
 
     @Test
-    fun `fails when a setting could not be stored`() {
+    fun `fails when a setting could not be stored`() = runBlocking {
+        val app = App()
         for (failing in listOf(
             CityRepository.CURRENT_INDEX, PrefKeys.THEME_MODE, PrefKeys.USE_FAHRENHEIT, PrefKeys.WIDGET_LAYOUT,
         )) {
+            app.cities.saveFavorites(listOf(custom))
             store.failing = "flutter.$failing"
-            assertThrows(failing, IOException::class.java) { runBlocking { App().backups.restoreBackup(backup()) } }
+            assertThrows(failing, IOException::class.java) { runBlocking { app.backups.restoreBackup(backup()) } }
+            assertEquals("the cities come first and stay", listOf(City.Berlin), app.cities.loadFavorites())
         }
     }
 

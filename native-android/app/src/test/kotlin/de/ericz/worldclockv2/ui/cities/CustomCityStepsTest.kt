@@ -36,7 +36,7 @@ class CustomCityStepsTest {
         for (step in DialogStep.all(steps)) {
             user.does(step.action)
             done += step.action
-            assertEquals("after ${done.joinToString()}", step.shown, user.sees())
+            assertEquals("after ${done.joinToString()}", step.state, user.sees())
         }
     }
 
@@ -103,7 +103,8 @@ class CustomCityStepsTest {
         }
 
         fun sees(): List<String?> {
-            val open = listOf("country" to state.countryMenu, "zone" to state.zoneMenu).filter { it.second.isOpen }
+            val menus = listOf("country" to state.countryMenu, "zone" to state.zoneMenu)
+            val open = menus.filter { it.second.isOpen }
             val menu = open.lastOrNull()?.second
             return listOf(
                 open.lastOrNull()?.first,
@@ -126,12 +127,27 @@ class CustomCityStepsTest {
 internal class DialogStep(row: List<String?>) {
     val action = row[0]!!
 
-    /** Which entry is at the top of the menu, and which field has the focus. */
+    /** The field whose menu is open. */
+    val open = row[1]
+
+    /** How many entries the menu has. */
+    val count = row[2]!!.toInt()
+
+    /** The first six of them. */
+    val labels = row[3]!!
+
+    /** The entry at the top of the menu. */
     val scrolledTo = row[5]?.toInt()
+    val country = row[6]
+    val timeZone = row[7]
+
+    /** Whether there is one at the country and at the time zone. */
+    val errors = listOf(row[10].toBoolean(), row[11].toBoolean())
+    val canSave = row[12].toBoolean()
     val focused = row[13]
 
-    /** Without those two, which only the dialog itself knows. */
-    val shown: List<String?> = row.slice(listOf(1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12))
+    /** Everything that is up to [CustomCityState]: not where the menu is scrolled to, nor the focus. */
+    val state: List<String?> = row.slice(listOf(1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12))
 
     companion object {
         fun all(steps: JsonElement): List<DialogStep> =

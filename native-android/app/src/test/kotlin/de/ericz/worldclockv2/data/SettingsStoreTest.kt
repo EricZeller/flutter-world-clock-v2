@@ -28,6 +28,8 @@ class SettingsStoreTest {
         assertTrue(settings.showSeconds)
         assertFalse(settings.showSecondsLocal)
         assertTrue(settings.showMoreInfo)
+        assertTrue(settings.run { showSunTimes && showMoonPhase && showTimeDiff && showCalendarWeek })
+        assertFalse(settings.run { showUtcOffset || showIanaZone || showDayOfYear || showCoordinates })
         assertFalse(settings.useFahrenheit)
         assertFalse(settings.useCustomColor)
         assertEquals(0xFF3F51B5.toInt(), settings.customColor)
@@ -134,6 +136,25 @@ class SettingsStoreTest {
             ),
             store.values.toMap(),
         )
+    }
+
+    @Test
+    fun `stores each choice under the name it has in the Flutter app`() = runTest {
+        val settings = load()
+        for ((mode, name) in listOf(
+            ThemeMode.Light to "Light", ThemeMode.Dark to "Dark", ThemeMode.System to "System",
+        )) {
+            settings.setThemeMode(mode)
+            runCurrent()
+            assertEquals(name, store.values["flutter.themeMode"])
+            assertEquals(mode, load().settings.value.themeMode)
+        }
+        for ((layout, name) in listOf(WidgetLayout.Compact to "compact", WidgetLayout.Detailed to "detailed")) {
+            settings.setWidgetLayout(layout)
+            runCurrent()
+            assertEquals(name, store.values["flutter.widgetLayout"])
+            assertEquals(layout, load().settings.value.widgetLayout)
+        }
     }
 
     @Test

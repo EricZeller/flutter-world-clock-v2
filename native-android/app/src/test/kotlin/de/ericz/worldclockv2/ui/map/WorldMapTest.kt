@@ -40,7 +40,9 @@ import kotlin.math.exp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -415,6 +417,20 @@ class WorldMapTest {
         change { cities = listOf(City.Berlin, cabin(100.0)) }
         compose.waitUntil { state.strip?.contains(0.0, 100.0) == true }
         assertFalse(state.strip!!.contains(50.0, -10.0))
+    }
+
+    @Test
+    fun `the nearest cities are found once per list`() {
+        highlighted = tokyo
+        showMap()
+        compose.waitUntil { state.strip != null }
+        val nearest = state.placed(cities).nearest
+        change { highlighted = City.Berlin }
+        compose.waitUntil { state.strip!!.contains(City.Berlin) }
+        assertSame(nearest, state.placed(cities).nearest)
+
+        change { cities = cities.toList() }
+        assertNotSame("another list", nearest, state.placed(cities).nearest)
     }
 
     @Test

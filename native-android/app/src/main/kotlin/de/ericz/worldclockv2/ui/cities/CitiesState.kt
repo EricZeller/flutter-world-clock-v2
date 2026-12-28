@@ -103,6 +103,10 @@ class CitiesState(
     /** While searching, only the cities found are listed. */
     val isSearching: Boolean get() = query().isNotBlank()
 
+    /** The time by which the offsets are shown, sorted and searched. They change with daylight saving time. */
+    var now: Instant by mutableStateOf(clock())
+        private set
+
     /** The names of the places in the language of the app, by which the cities are sorted and found. */
     var names: PlaceNames by mutableStateOf(names, referentialEqualityPolicy())
         private set
@@ -117,7 +121,6 @@ class CitiesState(
 
     /** The cities listed: in the order chosen, only those the search finds. */
     val visibleCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
-        val now = clock()
         val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
         filterCities(custom + order.bundled, query(), this.names, now)
     }
@@ -160,10 +163,18 @@ class CitiesState(
         prepareSearch()
     }
 
-    private suspend fun sortBundled(cities: List<City>, sort: CitySort, names: PlaceNames): Order =
-        withContext(computation) {
-            Order(sort, sortCities(cities.filterNot { it.isCustom }, sort, names, clock()))
+    private suspend fun sortBundled(cities: List<City>, sort: CitySort, names: PlaceNames): Order {
+        val now = now
+        return withContext(computation) {
+            Order(sort, sortCities(cities.filterNot { it.isCustom }, sort, names, now))
         }
+    }
+
+    /** Looks the offsets up again, which is due when the page is shown after a while. */
+    suspend fun updateOffsets() {
+        now = clock()
+        if (order.sort == CitySort.Utc) order = sortBundled(cities, order.sort, names)
+    }
 
     /** Works out what the cities are found by, so the first letter shows its results as fast as the others. */
     suspend fun prepareSearch() {
@@ -259,7 +270,7 @@ class CitiesState(
         dialog = null
     }
 
-    /** Shows the favorite [city] as [name], or by its own name again if that is what [name] is or it is empty. */
+    /** Shows the favorite [city] as [name]. If that is empty or its own name, the user has none for it anymore. */
     fun rename(city: City, name: String) {
         val renamed = city.withLabel(name.takeUnless { it.isEmpty() || it == names.cityName(city) })
         favorites = favorites.map { if (it == city) renamed else it }

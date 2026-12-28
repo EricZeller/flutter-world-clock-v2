@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.LatLng
 import de.ericz.worldclockv2.time.subsolarPoint
 import java.time.Instant
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -30,11 +31,15 @@ class LandPainterTest {
     private class Dots : Canvas() {
         val places = mutableListOf<Pair<Float, Float>>()
         val arrays = mutableListOf<FloatArray>()
+        val widths = mutableSetOf<Float>()
+        val caps = mutableSetOf<Paint.Cap>()
         var calls = 0
 
         override fun drawPoints(points: FloatArray, offset: Int, count: Int, paint: Paint) {
             calls++
             arrays += points
+            widths += paint.strokeWidth
+            caps += paint.strokeCap
             for (i in offset until offset + count step 2) places += points[i] to points[i + 1]
         }
     }
@@ -81,6 +86,28 @@ class LandPainterTest {
                 assertTrue("${dots.places.size} dots", dots.places.size <= 9000)
                 assertTrue("${dots.calls} calls", dots.calls <= 45)
             }
+        }
+    }
+
+    @Test
+    fun `dots are round and as big as in Dart at every zoom level`() {
+        val expected = mapReference("map_geometry").getValue("projection").objects
+            .first { it.getValue("size").doubles() == listOf(2000.0, 800.0) }
+            .getValue("dots").jsonObject
+        viewer.resize(MapSize(400.0, 800.0), LatLng(20.0, 20.0))
+        for ((index, scale) in mapReference("map_cities").getValue("scales").doubles().withIndex()) {
+            // From far away, as the map is only drawn anew for another step of the zoom.
+            zoomTo(10.0, LatLng(15.0, 20.0))
+            zoomTo(scale, LatLng(15.0, 20.0))
+            val dots = draw()
+            val grid = if (scale < 3) "coarse" else "fine"
+            assertEquals("$scale", setOf(Paint.Cap.ROUND), dots.caps)
+            assertEquals(
+                "$scale",
+                expected.getValue(grid).doubles()[index],
+                dots.widths.single().toDouble(),
+                1e-6,
+            )
         }
     }
 

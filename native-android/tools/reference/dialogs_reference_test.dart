@@ -370,8 +370,8 @@ const devices = <String, Device>{
 };
 
 /// The device, language, font scale and steps, of which `keyboard` opens the
-/// keyboard. One that starts with `~` is not noted: on small screens the first
-/// letter scrolls the dialog, which closes the menu again.
+/// keyboard. What is shown after one with a `~` is not noted: on small screens
+/// the first letter scrolls the dialog, which closes the menu again.
 const layouts = [
   (
     'phone',
@@ -468,7 +468,12 @@ const layouts = [
     1.0,
     ['tap country', 'keyboard', '~type country a', 'type country austra'],
   ),
-  ('landscape', 'de', 1.0, ['type country russ', 'enter', 'type zone a']),
+  (
+    'landscape',
+    'de',
+    1.0,
+    ['tap country', 'type country russ', 'enter', 'tap zone', 'type zone a'],
+  ),
   (
     'tablet',
     'en',
@@ -592,6 +597,7 @@ void main() {
     // Android's back button does not know about an open menu.
     await openDialog(tester);
     await act(tester, 'type country g');
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(CustomCityDialog), findsNothing);
@@ -641,7 +647,7 @@ void main() {
         } else {
           await act(tester, step.replaceFirst('~', ''));
         }
-        if (!step.startsWith('~')) rows.add([step, rectangles(tester)]);
+        rows.add([step, step.startsWith('~') ? null : rectangles(tester)]);
       }
       results.add([name, language, scale, rows]);
     }

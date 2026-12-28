@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity() {
      * buttons readable. The theme sets the icons of the status bar.
      */
     private fun drawBehindSystemBars() {
+        // Without it Android paints both bars black, whatever their color.
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.BLACK))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = true
     }

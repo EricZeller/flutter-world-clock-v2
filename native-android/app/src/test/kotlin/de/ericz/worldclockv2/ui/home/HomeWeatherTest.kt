@@ -2,11 +2,13 @@ package de.ericz.worldclockv2.ui.home
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.Locales
@@ -26,6 +28,7 @@ import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.keyboard
+import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
@@ -116,6 +119,37 @@ class HomeWeatherTest : HomePageTesting() {
         assertEquals(1, app.wttr.requests.size)
     }
 
+    @Test
+    fun `scrolling back and on past the top asks nothing`() = uiTest {
+        val app = TestApp(this)
+        app.size = DpSize(480.dp, 400.dp)
+        show(app)
+        fun drag(from: Float, to: Float) = onRoot().performTouchInput {
+            // The page takes the upper part of the screen.
+            val high = width * (400f / 480f)
+            down(Offset(centerX, high * from))
+            repeat(20) { step -> moveTo(Offset(centerX, high * (from + (to - from) * (step + 1) / 20))) }
+            repeat(20) { move() }
+        }
+        drag(from = 0.75f, to = 0.5f)
+        onRoot().performTouchInput { up() }
+        waitForIdle()
+        drag(from = 0.25f, to = 0.85f)
+        waitForIdle()
+        onNodeWithContentDescription("Refresh").assertDoesNotExist()
+        onRoot().performTouchInput { up() }
+        waitForIdle()
+        assertEquals(1, app.wttr.requests.size)
+
+        // The next one starts at the top.
+        drag(from = 0.25f, to = 0.85f)
+        waitForIdle()
+        onNodeWithContentDescription("Refresh").assertExists()
+        onRoot().performTouchInput { up() }
+        waitForIdle()
+        assertEquals(2, app.wttr.requests.size)
+    }
+
     // When the server is asked
 
     @Test
@@ -156,20 +190,25 @@ class HomeWeatherTest : HomePageTesting() {
         val app = TestApp(this)
         app.wttr.hold = CompletableDeferred()
         var language by mutableStateOf("en")
-        setAppContent(app) {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList(language))) {
-                CompositionLocalProvider(LocalPlaceNames provides app.container.placeNames(language)) {
-                    HomePage(app.taps, 0, 0, onShowWidgetCity = {}, onShowAbout = {})
-                }
-            }
-        }
-        waitForIdle()
+        showIn(app) { language }
         language = "de"
         waitForIdle()
         app.wttr.hold!!.complete(Unit)
         assertShown("☁️ Wolkig +20°C", "Deutschland, UTC+02:00")
         assertEquals(listOf("format=j1", "format=j1&lang=de"), app.wttr.requests.map { it.query })
         assertEquals(listOf("☁️", "20°", "☁️ Wolkig +20°C"), app.widgetWeather())
+    }
+
+    /** Shows the page in a language that can change meanwhile. */
+    private fun AndroidComposeUiTest<ComponentActivity>.showIn(app: TestApp, language: () -> String) {
+        setAppContent(app) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList(language()))) {
+                CompositionLocalProvider(LocalPlaceNames provides app.container.placeNames(language())) {
+                    HomePage(app.taps, 0, 0, onShowWidgetCity = {}, onShowAbout = {})
+                }
+            }
+        }
+        waitForIdle()
     }
 
     @Test
@@ -283,6 +322,19 @@ class HomeWeatherTest : HomePageTesting() {
         }
         assertEquals(listOf("wttr.in", "wttr.example.org"), app.hosts)
         assertShown("☁️ Cloudy +20°C")
+    }
+
+    @Test
+    fun `editing the favorites costs none`() = uiTest {
+        val app = TestApp(this)
+        show(app)
+        assertEquals(listOf("/Berlin"), app.paths)
+        inAnotherTab {
+            app.store { saveFavorites(listOf(City.Berlin, tokyo, newYork)) }
+            favoritesRevision++
+        }
+        assertPosition(1, 3)
+        assertEquals(listOf("/Berlin"), app.paths)
     }
 
     @Test
@@ -427,6 +479,22 @@ class HomeWeatherTest : HomePageTesting() {
         show(app)
         assertShown("Germany, UTC+02:00")
         assertEquals("Tokyo", app.widgets.current["city"])
+    }
+
+    @Test
+    fun `another language updates the widgets, also when no weather is due`() = uiTest {
+        val app = TestApp(this)
+        app.cacheWeather(Duration.ZERO)
+        app.cacheWeather(Duration.ZERO, lang = "de")
+        var language by mutableStateOf("en")
+        showIn(app) { language }
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), app.widgetWeather())
+        val updates = app.widgets.updates
+        language = "de"
+        waitForIdle()
+        assertEquals(listOf("☁️", "20°", "☁️ Wolkig +20°C"), app.widgetWeather())
+        assertEquals(updates + 1, app.widgets.updates)
+        assertEquals(emptyList<String>(), app.paths)
     }
 
     @Test
