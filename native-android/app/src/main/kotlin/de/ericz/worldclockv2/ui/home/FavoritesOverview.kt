@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonSkippableComposable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -92,7 +93,10 @@ fun FavoritesOverview(
             .collect { (item, offset) -> currentOnScrolledUnder(item > 0 || offset > 0) }
     }
     val colors = MaterialTheme.colorScheme
-    val now by rememberSecondTick(clock)
+    val second = rememberSecondTick(clock)
+    val now by second.rememberMinute()
+    // Followed on its own, as the device can get another time zone at any second.
+    val offsetHere by remember(second, deviceOffset) { derivedStateOf { deviceOffset(second.value) } }
     BoxWithConstraints(modifier) {
         val rowWidth = minOf(maxWidth, maxRowWidth)
         LazyColumn(
@@ -107,7 +111,7 @@ fun FavoritesOverview(
                 CityRow(
                     city = cities[index],
                     now = now,
-                    deviceOffset = deviceOffset,
+                    deviceOffset = { offsetHere },
                     color = if (isSelected) colors.onPrimary else colors.onPrimaryContainer,
                     // A long time with large fonts shrinks instead of pushing
                     // the name off a small screen.
