@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2.ui.components
 
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import de.ericz.worldclockv2.ui.theme.ProvideTextScale
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.ThemeExtras
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -97,24 +95,22 @@ private fun TooltipPopup(message: String, state: TooltipState) {
         popupPositionProvider = remember(density) { BelowCenter(density) },
         onDismissRequest = state::hide,
     ) {
-        ProvideTextScale {
-            Box(
-                Modifier
-                    .graphicsLayer { alpha = state.opacity.value }
-                    .heightIn(min = 32.dp)
-                    .background(
-                        color = if (isDark) Color.White.copy(alpha = 0.9f) else Color(0xE6616161),
-                        shape = RoundedCornerShape(4.dp),
-                    )
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = message,
-                    color = if (isDark) Color.Black else Color.White,
-                    style = textStyle(TextRole.BodyMedium),
+        Box(
+            Modifier
+                .graphicsLayer { alpha = state.opacity.value }
+                .heightIn(min = 32.dp)
+                .background(
+                    color = if (isDark) Color.White.copy(alpha = 0.9f) else Color(0xE6616161),
+                    shape = RoundedCornerShape(4.dp),
                 )
-            }
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = message,
+                color = if (isDark) Color.Black else Color.White,
+                style = textStyle(TextRole.BodyMedium),
+            )
         }
     }
 }
@@ -132,7 +128,7 @@ private class TooltipState(private val scope: CoroutineScope, private val view: 
     }
 
     fun onLongPress() {
-        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        Haptics(view).longPress()
         show()
     }
 
@@ -168,7 +164,7 @@ private class TooltipState(private val scope: CoroutineScope, private val view: 
 }
 
 /** Starts 24 dp below the center of the anchor, or ends as far above it where there is no room. */
-private class BelowCenter(private val density: Density) : PopupPositionProvider {
+internal class BelowCenter(private val density: Density) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,

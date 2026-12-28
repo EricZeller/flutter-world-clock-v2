@@ -24,6 +24,7 @@ fun SwitchSettingTile(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val haptics = rememberHaptics()
     ListTile(
         title = { Text(title) },
         // No label: the tile already reads out the title.
@@ -31,7 +32,7 @@ fun SwitchSettingTile(
         trailing = { SettingsSwitch(value, onChange, Modifier.clearAndSetSemantics {}) },
         modifier = modifier.toggleable(value, role = Role.Switch) {
             view.playClickSound()
-            view.lightImpact()
+            haptics.lightImpact()
             onChange(it)
         },
     )

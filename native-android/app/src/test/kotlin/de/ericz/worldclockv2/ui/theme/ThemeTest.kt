@@ -117,7 +117,7 @@ class ThemeTest {
     @Test
     fun `a text without a style looks like on a page of the Flutter app`() {
         show(Settings())
-        assertEquals(TextScale(Density(compose.activity)).textStyle(TextRole.BodyMedium), style)
+        assertEquals(Density(compose.activity).textStyle(TextRole.BodyMedium), style)
         assertEquals(colors.onSurface, contentColor)
     }
 

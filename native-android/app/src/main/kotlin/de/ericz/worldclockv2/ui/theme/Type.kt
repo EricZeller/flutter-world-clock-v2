@@ -12,8 +12,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.R
 import kotlin.math.roundToInt
 
@@ -99,24 +100,30 @@ fun textStyle(
     font: AppFont = AppFont.RedHatDisplay,
     height: Float = role.height,
     letterSpacing: Float = role.letterSpacing,
-): TextStyle = LocalDensity.current.textStyle(role, fontSize, weight, font, height, letterSpacing)
+): TextStyle = LocalDensity.current
+    .textStyle(role, fontSize, weight, font, height, letterSpacing, LocalMaxTextScale.current)
 
 /**
- * The style laid out as in Flutter. There the font size of the system scales only the letters, not
- * the space between them, and each line and its baseline are at whole dp: the height is spread
- * evenly above and below the letters. Compose instead rounds to pixels, and gives a line less
- * height than the font asks for only if its first and last line are trimmed.
+ * The style laid out as in Flutter, with the letters at most [maxScale] times as big as its
+ * [fontSize].
+ *
+ * In Flutter the font size of the system enlarges only the letters, not the space between them, and
+ * each line and its baseline are at whole dp: the height is spread evenly above and below the
+ * letters. Compose instead rounds to pixels, and gives a line less height than the font asks for
+ * only if its first and last line are trimmed.
  */
-fun Density.textStyle(
+internal fun Density.textStyle(
     role: TextRole,
     fontSize: Float = role.fontSize,
     weight: FontWeight = role.weight,
     font: AppFont = AppFont.RedHatDisplay,
     height: Float = role.height,
     letterSpacing: Float = role.letterSpacing,
+    maxScale: Float = Float.POSITIVE_INFINITY,
+    letters: Dp = textSize(fontSize, maxScale),
 ): TextStyle {
-    val size = fontSize.sp.toPx()
-    fun wholeDp(multiple: Float) = ((multiple * size / density).roundToInt() * density).roundToInt()
+    val size = letters.toPx()
+    fun wholeDp(multiple: Float) = ((multiple * letters.value).roundToInt() * density).roundToInt()
     val lineHeight = wholeDp(height)
     val baseline = wholeDp((height + font.ascent - font.descent) / 2)
     val ascent = (font.ascent * size).roundToInt()
@@ -124,10 +131,10 @@ fun Density.textStyle(
     // Between two pixels, so that Compose rounds to the intended one.
     val above = if (leading == 0) 0.5f else (baseline - ascent + 0.5f) / leading
     return TextStyle(
-        fontSize = fontSize.sp,
+        fontSize = letters.toSp(),
         fontWeight = weight,
         fontFamily = font.family,
-        letterSpacing = (letterSpacing / fontScale).sp,
+        letterSpacing = letterSpacing.dp.toSp(),
         lineHeight = ((lineHeight - 0.5f) / size).em,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = LineHeightStyle(
@@ -140,20 +147,23 @@ fun Density.textStyle(
     )
 }
 
-fun Density.typography() = Typography(
-    displayLarge = textStyle(TextRole.DisplayLarge),
-    displayMedium = textStyle(TextRole.DisplayMedium),
-    displaySmall = textStyle(TextRole.DisplaySmall),
-    headlineLarge = textStyle(TextRole.HeadlineLarge),
-    headlineMedium = textStyle(TextRole.HeadlineMedium),
-    headlineSmall = textStyle(TextRole.HeadlineSmall),
-    titleLarge = textStyle(TextRole.TitleLarge),
-    titleMedium = textStyle(TextRole.TitleMedium),
-    titleSmall = textStyle(TextRole.TitleSmall),
-    bodyLarge = textStyle(TextRole.BodyLarge),
-    bodyMedium = textStyle(TextRole.BodyMedium),
-    bodySmall = textStyle(TextRole.BodySmall),
-    labelLarge = textStyle(TextRole.LabelLarge),
-    labelMedium = textStyle(TextRole.LabelMedium),
-    labelSmall = textStyle(TextRole.LabelSmall),
-)
+internal fun Density.typography(maxScale: Float): Typography {
+    fun style(role: TextRole) = textStyle(role, maxScale = maxScale)
+    return Typography(
+        displayLarge = style(TextRole.DisplayLarge),
+        displayMedium = style(TextRole.DisplayMedium),
+        displaySmall = style(TextRole.DisplaySmall),
+        headlineLarge = style(TextRole.HeadlineLarge),
+        headlineMedium = style(TextRole.HeadlineMedium),
+        headlineSmall = style(TextRole.HeadlineSmall),
+        titleLarge = style(TextRole.TitleLarge),
+        titleMedium = style(TextRole.TitleMedium),
+        titleSmall = style(TextRole.TitleSmall),
+        bodyLarge = style(TextRole.BodyLarge),
+        bodyMedium = style(TextRole.BodyMedium),
+        bodySmall = style(TextRole.BodySmall),
+        labelLarge = style(TextRole.LabelLarge),
+        labelMedium = style(TextRole.LabelMedium),
+        labelSmall = style(TextRole.LabelSmall),
+    )
+}
