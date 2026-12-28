@@ -45,8 +45,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isCrunchPngs = false
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
-            vcsInfo.include = false
         }
     }
 
@@ -70,7 +70,23 @@ android {
         includeInBundle = false
     }
 
+    splits {
+        abi {
+            // The published APK is for arm64 only: -Parm64Only. Bundles ignore this.
+            isEnable = providers.gradleProperty("arm64Only").isPresent
+            reset()
+            include("arm64-v8a")
+        }
+    }
+
+    bundle {
+        // Every install from Play has all languages, as with Flutter, so the
+        // app language can be changed offline.
+        language.enableSplit = false
+    }
+
     packaging {
+        jniLibs.keepDebugSymbols += "**/*.so"
         resources.excludes += listOf("META-INF/*.version", "kotlin/**", "DebugProbesKt.bin")
     }
 
@@ -143,7 +159,6 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.navigation.compose)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)

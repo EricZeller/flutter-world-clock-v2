@@ -1,0 +1,87 @@
+# Draft, not active: copy to .github/workflows/ to use it.
+name: CI native Android
+
+# Checks every pull request without secrets: the APK is signed with the debug
+# key. The Flutter checks in ci.yml stay for the desktop apps, but their APK
+# steps can go once the native app is released.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-native-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: native-android
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache Gradle packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-native-${{ hashFiles('native-android/**/*.gradle.kts', 'native-android/gradle/libs.versions.toml', 'native-android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-native-
+
+      # Maven Central sometimes answers Gradle with 429 Too Many Requests.
+      - name: Lint, test and build the release APK
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew :app:lintRelease :app:testDebugUnitTest :app:assembleRelease -Parm64Only && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Build attempt $attempt failed, retrying in 60 seconds."
+              sleep 60
+            fi
+          done
+          exit 1
+
+      # The arm64 APK has to stay below 10 MiB.
+      - name: Check APK size
+        run: |
+          SIZE=$(stat -c %s app/build/outputs/apk/release/app-arm64-v8a-release.apk)
+          echo "APK size: $SIZE bytes"
+          if [ "$SIZE" -ge 10485760 ]; then
+            echo "::error::The APK has $SIZE bytes, more than 10 MiB."
+            exit 1
+          fi
+
+      # Permissions, components, SDK levels and more must fit the version that
+      # is installed now. The debug signature is only a warning.
+      - name: Compare with the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern '*arm64.apk' --output "$RUNNER_TEMP/published.apk"
+          tools/compare_apks.sh "$RUNNER_TEMP/published.apk" \
+            app/build/outputs/apk/release/app-arm64-v8a-release.apk
+
+      - name: Upload APK and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worldclockv2-native-${{ github.run_number }}
+          path: |
+            native-android/app/build/outputs/apk/release/*.apk
+            native-android/app/build/reports/lint-results-release.html
+            native-android/app/build/reports/tests/
+          retention-days: 14

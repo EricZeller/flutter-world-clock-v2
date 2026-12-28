@@ -1,0 +1,148 @@
+# Draft, not active: copy to .github/workflows/ to use it, and remove the
+# Android jobs of release-apk.yaml at the same time.
+name: Build & Release Signed APK + App Bundle (native)
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+
+# Uploading the release assets needs write access.
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The signing and Play Store secrets live in this environment, which only
+    # main and the v* tags may use.
+    environment: release
+
+    defaults:
+      run:
+        working-directory: native-android
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get version from build.gradle.kts
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          test -n "$VERSION"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      # A release must be tagged with the version it builds, e.g. v2.0.0.
+      - name: Check release tag against the version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Release tag $TAG does not match the version v$VERSION of build.gradle.kts."
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/key.jks
+
+      # printf writes the secrets as they are; the shell never expands them.
+      - name: Create key.properties
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=key.jks\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > key.properties
+
+      - name: Lint and test
+        run: ./gradlew :app:lintRelease :app:testDebugUnitTest
+
+      # Built from scratch and without caches, so that others can reproduce it.
+      # Maven Central sometimes answers Gradle with 429 Too Many Requests.
+      - name: Build signed release APK
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew clean :app:assembleRelease -Parm64Only \
+              --no-build-cache --no-configuration-cache --no-daemon && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Build attempt $attempt failed, retrying in 60 seconds."
+              sleep 60
+            fi
+          done
+          exit 1
+
+      # Before anything is published: same signature, no new permission, all
+      # components that placed widgets and shortcuts need.
+      - name: Compare with the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          PUBLISHED=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName \
+            --jq "[.[].tagName | select(. != \"$TAG\")][0]")
+          gh release download "$PUBLISHED" --pattern '*arm64.apk' --output "$RUNNER_TEMP/published.apk"
+          tools/compare_apks.sh "$RUNNER_TEMP/published.apk" \
+            app/build/outputs/apk/release/app-arm64-v8a-release.apk
+
+      - name: Build signed release App Bundle
+        run: ./gradlew :app:bundleRelease
+
+      # IzzyOnDroid picks the APK by "arm64" in its name.
+      - name: Name the files after the version
+        id: files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          NAME="worldclockv2_v${VERSION}"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            NAME="${NAME}_$(date +'%Y%m%d')_$(git rev-parse --short=7 HEAD)"
+          fi
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "out/${NAME}_android_arm64.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "out/${NAME}.aab"
+          echo "apk=native-android/out/${NAME}_android_arm64.apk" >> "$GITHUB_OUTPUT"
+          echo "aab=native-android/out/${NAME}.aab" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Google Play
+        if: github.event_name == 'release'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
+          packageName: de.ericz.worldclockv2
+          releaseFiles: ${{ steps.files.outputs.aab }}
+          tracks: production
+          status: completed
+          # One file per language: whatsnew-<locale>, at most 500 characters.
+          # Update them for every release.
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Upload build artifacts (Workflow Artifacts)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worldclockv2-android-build-${{ github.run_number }}
+          path: native-android/out/
+          retention-days: 7
+
+      - name: Upload Release Assets
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          files: |
+            ${{ steps.files.outputs.apk }}
+            ${{ steps.files.outputs.aab }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
