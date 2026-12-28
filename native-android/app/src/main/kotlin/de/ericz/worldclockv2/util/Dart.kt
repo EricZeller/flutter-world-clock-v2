@@ -3,7 +3,6 @@ package de.ericz.worldclockv2.util
 import java.math.BigDecimal
 import kotlin.math.abs
 import kotlin.math.floor
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +15,7 @@ fun Double.dartString(): String {
     if (isNaN() || isInfinite() || this == 0.0) return toString()
     val magnitude = abs(this)
     if (magnitude in 1e-6..<1e21) {
-        val plain = BigDecimal(toString()).toPlainString()
+        val plain = BigDecimal(toString()).stripTrailingZeros().toPlainString()
         return if ('.' in plain) plain else "$plain.0"
     }
     val (mantissa, exponent) = toString().split('E')
@@ -27,9 +26,6 @@ fun Double.dartString(): String {
 /** Like Dart's `round`: half away from zero, also below it. */
 fun Double.dartRound(): Long =
     if (this < 0) -floor(-this + 0.5).toLong() else floor(this + 0.5).toLong()
-
-/** Reads JSON as strictly as Dart's `jsonDecode`. */
-val StrictJson = Json { isLenient = false }
 
 /** A JSON string; `null` for anything else, also for an unquoted value. */
 val JsonElement?.string: String?
