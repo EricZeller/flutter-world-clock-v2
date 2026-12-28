@@ -6,8 +6,6 @@ import java.math.RoundingMode
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.truncate
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,69 +48,6 @@ private fun Double.shortestDecimal(): BigDecimal {
 fun Double.dartRound(): Long {
     val whole = truncate(this)
     return (if (abs(this - whole) < 0.5) whole else whole + sign).toLong()
-}
-
-/**
- * Reads JSON as strictly as Dart's `jsonDecode`. The parser of
- * kotlinx.serialization takes any text without quotes for a value, such as
- * `abc`, `01` or `NaN`, and any character in quotes for text.
- */
-object StrictJson {
-    private const val BETWEEN_VALUES = "[]{},: \t\r\n"
-
-    /** Throws a [SerializationException] if [text] is no JSON. */
-    fun parseToJsonElement(text: String): JsonElement {
-        checkValues(text)
-        return Json.parseToJsonElement(text)
-    }
-
-    private fun checkValues(text: String) {
-        var at = 0
-        while (at < text.length) {
-            when (text[at]) {
-                in BETWEEN_VALUES -> at++
-                '"' -> at = endOfString(text, at)
-                else -> {
-                    val start = at
-                    while (at < text.length && text[at] != '"' && text[at] !in BETWEEN_VALUES) at++
-                    val value = text.substring(start, at)
-                    if (value != "true" && value != "false" && value != "null" && !isNumber(value)) {
-                        throw SerializationException("Unexpected value at $start: $value")
-                    }
-                }
-            }
-        }
-    }
-
-    private fun endOfString(text: String, start: Int): Int {
-        var at = start + 1
-        while (at < text.length && text[at] != '"') {
-            if (text[at] < ' ') throw SerializationException("Control character at $at")
-            at += if (text[at] == '\\') 2 else 1
-        }
-        return at + 1
-    }
-
-    private fun isNumber(text: String): Boolean {
-        var at = if (text.startsWith('-')) 1 else 0
-        fun next(characters: String) = at < text.length && text[at] in characters
-        fun hasDigits(): Boolean {
-            val start = at
-            while (next("0123456789")) at++
-            return at > start
-        }
-        if (next("0")) at++ else if (!hasDigits()) return false
-        if (next(".")) {
-            at++
-            if (!hasDigits()) return false
-        }
-        if (next("eE")) {
-            at++
-            if (next("+-")) at++
-            if (!hasDigits()) return false
-        }
-        return at == text.length
-    }
 }
 
 /** A JSON string; `null` for anything else, also for an unquoted value. */
