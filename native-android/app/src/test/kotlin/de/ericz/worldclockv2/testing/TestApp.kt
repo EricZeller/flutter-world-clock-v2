@@ -21,6 +21,10 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import de.ericz.worldclockv2.AppContainer
 import de.ericz.worldclockv2.R
@@ -119,6 +123,20 @@ class TestApp(
     /** The system bars, cutouts and the keyboard in pixels. */
     var insets by mutableStateOf<WindowInsetsCompat?>(null)
 
+    /** The activity around the app, to leave the app and return to it. */
+    val lifecycleOwner = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+
+    /** Another app or the launcher comes to the front. */
+    fun leave() {
+        lifecycleOwner.lifecycle.currentState = Lifecycle.State.CREATED
+    }
+
+    fun comeBack() {
+        lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED
+    }
+
     init {
         // A server answers with the weather from today on.
         if (wttr.today == null) {
@@ -166,7 +184,9 @@ fun WithDevice(app: TestApp, content: @Composable () -> Unit) {
         DeviceConfigurationOverride.WindowSize(it) then DeviceConfigurationOverride.ForcedSize(it)
     } ?: none
     val insets = app.insets?.let { DeviceConfigurationOverride.WindowInsets(it) } ?: none
-    DeviceConfigurationOverride(size then insets, content)
+    DeviceConfigurationOverride(size then insets) {
+        CompositionLocalProvider(LocalLifecycleOwner provides app.lifecycleOwner, content = content)
+    }
 }
 
 /** What the app wrote for the home screen widgets. */
