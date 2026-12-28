@@ -55,6 +55,7 @@ import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -262,6 +263,27 @@ class ForecastSheetTest {
         )
         onNodeWithText("07:11 – 18:39").assertExists()
         onNodeWithText("Last quarter · 53%").assertExists()
+    }
+
+    @Test
+    fun `says for a custom city where its weather is from`() {
+        val place = buildJsonObject {
+            put("latitude", "51.5")
+            put("longitude", "10.5")
+            putJsonArray("areaName") { addJsonObject { put("value", "Steinrode") } }
+        }
+        val report = WeatherReport.fromWttr(
+            JsonObject(berlinAnswer() + ("nearest_area" to JsonArray(listOf(place)))), fetchedAt,
+        )
+        for (isCustom in listOf(true, false)) uiTest {
+            showForecast(
+                report,
+                City("Hamburgg", "Germany", "Europe/Berlin", "de.webp", "+02:00", "Hamburgg", isCustom = isCustom),
+            )
+            onAllNodesWithText("Weather for Steinrode").assertCountEquals(if (isCustom) 1 else 0)
+            // Those of the place that was found, or of the time zone.
+            onAllNodesWithText(" – ", substring = true).assertCountEquals(1)
+        }
     }
 
     @Test

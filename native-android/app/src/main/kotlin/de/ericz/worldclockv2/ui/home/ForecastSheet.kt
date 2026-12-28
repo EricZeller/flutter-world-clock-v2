@@ -106,6 +106,14 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
             Modifier.semantics { text = AnnotatedString(name) },
             style = bodyText(28f, font = AppFont.Pacifico),
         )
+        // For a misspelled name wttr.in answers with some other place.
+        if (city.isCustom && report.place != null) {
+            Text(
+                stringResource(R.string.weather_for, report.place),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = typography.bodySmall,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         CurrentConditions(report.current, isNight(now))
         Spacer(Modifier.height(16.dp))
