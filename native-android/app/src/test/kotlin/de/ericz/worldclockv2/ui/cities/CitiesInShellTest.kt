@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +36,7 @@ import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
 import de.ericz.worldclockv2.ui.shell.AppShell
 import de.ericz.worldclockv2.ui.shell.ShellState
 import de.ericz.worldclockv2.ui.shell.countShown
+import de.ericz.worldclockv2.ui.shell.waitForCities
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -68,8 +68,7 @@ class CitiesInShellTest {
 
     private fun PageTest.openCities() {
         openTab("Cities")
-        // They are sorted in the background.
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
+        waitForCities()
     }
 
     @Test

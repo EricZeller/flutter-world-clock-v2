@@ -2,6 +2,7 @@ package de.ericz.worldclockv2.ui.components
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
@@ -13,7 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoundEffect
 import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.res.painterResource
@@ -25,6 +32,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -101,6 +109,28 @@ class CheckboxTileTest {
         onNodeWithText("UTC offset")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
             .assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun `the keyboard stops at each tile once`() = uiTest {
+        lateinit var focus: FocusManager
+        lateinit var input: InputModeManager
+        setContent {
+            focus = LocalFocusManager.current
+            input = LocalInputModeManager.current
+            WorldClockTheme(Settings()) {
+                Column {
+                    for (name in listOf("Berlin", "Tokyo")) {
+                        CheckboxTile(value = value, onChange = ::onChange, title = { Text(name) })
+                    }
+                }
+            }
+        }
+        runOnUiThread { input.requestInputMode(InputMode.Keyboard) }
+        for (name in listOf("Berlin", "Tokyo")) {
+            runOnUiThread { focus.moveFocus(FocusDirection.Next) }
+            onNodeWithText(name).assertIsFocused()
+        }
     }
 
     @Test

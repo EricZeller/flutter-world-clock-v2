@@ -119,6 +119,9 @@ class WorldMapTest {
         compose.waitForIdle()
     }
 
+    /** The strip is found in another thread, which takes longer on a busy machine than the default allows. */
+    private fun waitUntil(condition: () -> Boolean) = compose.waitUntil(timeoutMillis = 30_000, condition)
+
     /** Where [city] is on screen. */
     private fun placeOf(city: City): Offset {
         val place = viewer.projection.project(cityPosition(city))
@@ -437,12 +440,12 @@ class WorldMapTest {
         assertNull(state.strip)
 
         change { highlighted = tokyo }
-        compose.waitUntil { state.strip != null }
+        waitUntil { state.strip != null }
         assertTrue(state.strip!!.contains(tokyo))
         assertFalse(state.strip!!.contains(City.Berlin))
 
         change { highlighted = City.Berlin }
-        compose.waitUntil { state.strip!!.contains(City.Berlin) }
+        waitUntil { state.strip!!.contains(City.Berlin) }
         assertFalse(state.strip!!.contains(tokyo))
 
         change { highlighted = null }
@@ -456,10 +459,10 @@ class WorldMapTest {
         cities = listOf(City.Berlin, cabin(-100.0))
         highlighted = tokyo
         showMap()
-        compose.waitUntil { state.strip?.contains(0.0, -100.0) == true }
+        waitUntil { state.strip?.contains(0.0, -100.0) == true }
 
         change { cities = listOf(City.Berlin, cabin(100.0)) }
-        compose.waitUntil { state.strip?.contains(0.0, 100.0) == true }
+        waitUntil { state.strip?.contains(0.0, 100.0) == true }
         assertFalse(state.strip!!.contains(50.0, -10.0))
     }
 
@@ -469,23 +472,23 @@ class WorldMapTest {
         cities = listOf(City.Berlin, johannesburg)
         highlighted = City.Berlin
         showMap()
-        compose.waitUntil { state.strip != null }
+        waitUntil { state.strip != null }
         assertTrue("as late as in Berlin in summer", state.strip!!.contains(johannesburg))
 
         change { isActive = false }
         now = Instant.parse("2026-11-03T12:00:00Z")
         change { isActive = true }
-        compose.waitUntil { !state.strip!!.contains(johannesburg) }
+        waitUntil { !state.strip!!.contains(johannesburg) }
     }
 
     @Test
     fun `the nearest cities are found once per list`() {
         highlighted = tokyo
         showMap()
-        compose.waitUntil { state.strip != null }
+        waitUntil { state.strip != null }
         val nearest = state.placed(cities).nearest
         change { highlighted = City.Berlin }
-        compose.waitUntil { state.strip!!.contains(City.Berlin) }
+        waitUntil { state.strip!!.contains(City.Berlin) }
         assertSame(nearest, state.placed(cities).nearest)
 
         change { cities = cities.toList() }

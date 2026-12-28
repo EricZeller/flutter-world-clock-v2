@@ -104,6 +104,7 @@ private fun rememberFavoritesOrder(
         FavoritesOrder(
             list, position, scope, density, picture,
             rows = { state.rows },
+            count = { state.favorites.size },
             onScrolled = onScrolled,
             onMove = state::moveFavorite,
         )

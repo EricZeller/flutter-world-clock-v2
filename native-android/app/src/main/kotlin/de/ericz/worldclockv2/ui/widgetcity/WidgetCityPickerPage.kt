@@ -54,6 +54,7 @@ import de.ericz.worldclockv2.util.filterCities
 import de.ericz.worldclockv2.util.sortCities
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How long fresh weather may take before the configuration ends anyway. */
@@ -80,9 +81,13 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         val all = container.cities.loadAllCities()
         val shown = container.cities.loadFavorites()
         val own = container.cities.loadWidgetCities()[widgetId]
-        cities = sortCities(all, CitySort.City, names, container.clock())
+        val now = container.clock()
+        val sorted = withContext(container.computation) { sortCities(all, CitySort.City, names, now) }
+        cities = sorted
         favorites = shown
         current = own ?: shown.first()
+        // So the first letter typed shows its results as fast as the others.
+        withContext(container.computation) { sorted.forEach(names::searchText) }
     }
 
     fun choose(city: City) {

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -265,8 +266,9 @@ private fun FloatingButtons(state: CitiesState, isExpanded: Boolean) {
     }
 }
 
+/** Each dialog has fields of its own, also if it takes the place of another one. */
 @Composable
-private fun OpenDialog(state: CitiesState) {
+private fun OpenDialog(state: CitiesState) = key(state.dialog) {
     when (val dialog = state.dialog) {
         null -> Unit
         is CitiesDialog.Rename -> RenameCityDialog(

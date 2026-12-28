@@ -25,6 +25,16 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
+/**
+ * A server of the user's choice can send anything, but a widget cannot take a
+ * text of any length. Those of wttr.in are far shorter.
+ */
+private const val MAX_TEXT_LENGTH = 300
+
+/** wttr.in sends three days of eight hours each. */
+private const val MAX_DAYS = 7
+private const val MAX_HOURS = 24
+
 /** Formats a temperature like wttr.in does, e.g. `+18°C` or `-3°F`. */
 fun formatTemperature(value: Int, fahrenheit: Boolean): String =
     "${if (value > 0) "+" else ""}$value°${if (fahrenheit) "F" else "C"}"
@@ -106,7 +116,8 @@ data class WeatherReport(
             val location = if (latitude == null || longitude == null) null else LatLng(latitude, longitude)
             return WeatherReport(
                 current = CurrentWeather.fromWttr(current.jsonObject, lang, location),
-                days = answer.list("weather").orEmpty().map { DailyForecast.fromWttr(it.jsonObject, lang) },
+                days = answer.list("weather").orEmpty().take(MAX_DAYS)
+                    .map { DailyForecast.fromWttr(it.jsonObject, lang) },
                 fetchedAt = fetchedAt,
                 place = placeOf(area),
             )
@@ -116,6 +127,7 @@ data class WeatherReport(
             .mapNotNull { area.firstValue(it).string?.trim()?.ifEmpty { null } }
             .distinct()
             .joinToString(", ")
+            .take(MAX_TEXT_LENGTH)
             .ifEmpty { null }
 
         /**
@@ -127,7 +139,7 @@ data class WeatherReport(
             val report = json.jsonObject
             return WeatherReport(
                 current = CurrentWeather.fromJson(report.required("current").jsonObject),
-                days = report.required("days").jsonArray.map { DailyForecast.fromJson(it.jsonObject) },
+                days = report.required("days").jsonArray.take(MAX_DAYS).map { DailyForecast.fromJson(it.jsonObject) },
                 // Older versions stored the time of the device without its offset.
                 fetchedAt = DartDateTime.parse(report.requiredText("fetchedAt")).toInstant(),
                 place = if (report["place"].isAbsent) null else report.requiredText("place"),
@@ -261,7 +273,8 @@ data class DailyForecast(
                 maxC = json["maxtempC"].number,
                 minF = json["mintempF"].number,
                 maxF = json["maxtempF"].number,
-                hours = json.list("hourly").orEmpty().map { HourlyForecast.fromWttr(it.jsonObject, lang) },
+                hours = json.list("hourly").orEmpty().take(MAX_HOURS)
+                    .map { HourlyForecast.fromWttr(it.jsonObject, lang) },
                 uvIndex = json["uvIndex"].notNegative,
                 moonPhase = MoonPhase.fromWttr(astronomy["moon_phase"].text),
                 moonIllumination = astronomy["moon_illumination"].notNegative,
@@ -274,7 +287,7 @@ data class DailyForecast(
             maxC = json.requiredInt("maxC"),
             minF = json.requiredInt("minF"),
             maxF = json.requiredInt("maxF"),
-            hours = json.required("hours").jsonArray.map { HourlyForecast.fromJson(it.jsonObject) },
+            hours = json.required("hours").jsonArray.take(MAX_HOURS).map { HourlyForecast.fromJson(it.jsonObject) },
             uvIndex = json.optionalInt("uvIndex"),
             moonPhase = MoonPhase.entries.firstOrNull { it.storedName == json["moonPhase"].string },
             moonIllumination = json.optionalInt("moonIllumination"),
@@ -381,9 +394,9 @@ data class HourlyForecast(
     }
 }
 
-/** The value as text, whatever its type; empty for a missing one. */
+/** The value as text of a limited length, whatever its type; empty for a missing one. */
 private val JsonElement?.text: String
-    get() = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content ?: ""
+    get() = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content?.take(MAX_TEXT_LENGTH) ?: ""
 
 /** What Dart reads as a number; Kotlin would also take `5d` and `NaN`. */
 private val decimal = Regex("[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?")
@@ -421,7 +434,7 @@ private fun JsonObject.description(lang: String?): String =
 private fun JsonObject.required(key: String): JsonElement = requireNotNull(this[key]) { "$key is missing" }
 
 private fun JsonObject.requiredText(key: String): String =
-    requireNotNull(this[key].string) { "$key is no text" }
+    requireNotNull(this[key].string) { "$key is no text" }.take(MAX_TEXT_LENGTH)
 
 private fun JsonObject.requiredInt(key: String): Int =
     requireNotNull(optionalInt(key)) { "$key is missing" }

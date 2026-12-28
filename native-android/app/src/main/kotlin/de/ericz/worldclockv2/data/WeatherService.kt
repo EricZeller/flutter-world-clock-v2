@@ -241,11 +241,21 @@ class WeatherService(
         }
     }
 
-    private fun readCache(): Map<String, JsonElement> = try {
-        prefs.getString(CACHE_KEY)?.let { StrictJson.parseToJsonElement(it).jsonObject }.orEmpty()
-    } catch (e: IllegalArgumentException) {
-        Log.w(TAG, "Unreadable weather cache", e)
-        emptyMap()
+    /**
+     * The stored text of the cache and what was read from it last, as parsing
+     * all reports to get at one takes a while. Only used on [io].
+     */
+    private var lastRead: Pair<String, Map<String, JsonElement>>? = null
+
+    internal fun readCache(): Map<String, JsonElement> {
+        val stored = prefs.getString(CACHE_KEY) ?: return emptyMap()
+        lastRead?.let { (text, cache) -> if (text == stored) return cache }
+        return try {
+            StrictJson.parseToJsonElement(stored).jsonObject.also { lastRead = stored to it }
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Unreadable weather cache", e)
+            emptyMap()
+        }
     }
 
     private fun readReport(entry: JsonElement): WeatherReport? = try {

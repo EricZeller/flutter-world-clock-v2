@@ -4,17 +4,22 @@ import android.app.Activity
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
+import androidx.core.view.children
+import androidx.core.view.insets.ProtectionLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.keyboard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -64,5 +69,21 @@ class SystemBarsTest {
         assertEquals(Color.BLACK, it.window.navigationBarColor)
         val bars = WindowCompat.getInsetsController(it.window, it.window.decorView)
         assertFalse(bars.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun `from Android 15 on nothing lies between the page and the navigation bar`() = launch(chooseCity) {
+        val window = it.window.decorView as ViewGroup
+        assertEquals(0, window.children.count { view -> view is ProtectionLayout })
+    }
+
+    /** The activity stays, so what Android does for the buttons has to stay as well. */
+    @Test
+    @Config(sdk = [35])
+    fun `the buttons of the navigation bar stay readable when the configuration changes`() = launch(chooseCity) {
+        assertTrue(it.window.isNavigationBarContrastEnforced)
+        it.window.decorView.dispatchConfigurationChanged(Configuration(it.resources.configuration))
+        assertTrue(it.window.isNavigationBarContrastEnforced)
     }
 }
