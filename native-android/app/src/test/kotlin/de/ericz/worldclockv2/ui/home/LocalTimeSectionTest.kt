@@ -35,6 +35,7 @@ import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.testing.withDeviceZone
 import java.time.Duration
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -91,9 +92,38 @@ class LocalTimeSectionTest {
     }
 
     @Test
-    fun `says today, once it is the day in the city`() = uiTest {
+    fun `says today, once it is the day on the device`() = uiTest {
         showSection(City.Berlin, "2026-10-24T23:00:00Z")
         onNodeWithText("Clocks change today: -01:00").assertExists()
+    }
+
+    @Test
+    fun `counts the days until the clocks change by the date here`() = uiTest {
+        // Friday evening in London, Saturday in Athens; the clocks change on Sunday in both.
+        val athens = City("Athens", "Greece", "Europe/Athens", "gr.webp", "+03:00", "Athens")
+        showSection(athens, "2026-10-23T22:00:00Z", deviceZone = "Europe/London")
+        onNodeWithText("Clocks change in 2 days: -01:00").assertExists()
+    }
+
+    @Test
+    fun `without the time difference only the clocks there count`() {
+        val preferences = mapOf("showTimeDiff" to false)
+        uiTest {
+            showSection(City.Berlin, "2026-10-23T12:00:00Z", deviceZone = "Asia/Tokyo", preferences)
+            onNodeWithText("Clocks change in 2 days: -01:00").assertExists()
+        }
+        uiTest {
+            showSection(tokyo, "2026-10-23T12:00:00Z", preferences = preferences)
+            assertEquals(listOf("Local time: 14:00", "Calendar week"), texts().map { it.first() })
+        }
+    }
+
+    @Test
+    fun `compares with the time zone of the device`() = withDeviceZone("Asia/Kathmandu") {
+        uiTest {
+            setAppContent(TestApp(this)) { LocalTimeSection(tokyo) }
+            assertEquals(listOf("Local time: 16:05", "+03:15"), texts().take(2).map { it.last() })
+        }
     }
 
     @Test
@@ -138,9 +168,11 @@ class LocalTimeSectionTest {
     }
 
     @Test
-    fun `is hidden without the extra info`() = uiTest {
-        showSection(City.Berlin, "2026-10-23T12:00:00Z", preferences = mapOf("spMoreInfo" to false))
-        assertShowsOnly("Local time: 14:00")
+    fun `is hidden without the extra info`() {
+        for (city in listOf(City.Berlin, tokyo)) uiTest {
+            showSection(city, "2026-10-23T12:00:00Z", preferences = mapOf("spMoreInfo" to false))
+            assertShowsOnly("Local time: 14:00")
+        }
     }
 
     @Test
