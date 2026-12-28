@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.components
 
+import android.content.ClipboardManager
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -18,11 +19,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.MouseInjectionScope
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,10 +41,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -305,37 +311,41 @@ class TextFieldsTest {
         assertEquals(1, done)
     }
 
+    private fun AndroidComposeUiTest<ComponentActivity>.focusWindow(isFocused: Boolean) = runOnUiThread {
+        val window = checkNotNull(activity).window.decorView
+        Shadow.extract<ShadowViewRootImpl>(window.parent).callWindowFocusChanged(isFocused)
+    }
+
     /** Flutter does not open it again either, although the field is still the one in use. */
     @Test
     @Config(sdk = [28])
     fun `the keyboard stays closed when the app is opened again, until the field is tapped`() = uiTest {
         showField(232.dp) { AppTextField(state, it) }
         val keyboard = checkNotNull(activity).getSystemService(InputMethodManager::class.java)
-        val window = checkNotNull(activity).window.decorView
         fun isKeyboardShown(): Boolean {
             waitForIdle()
             return shadowOf(keyboard).isSoftInputVisible
         }
-        fun isEditable() = onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
-        fun focusWindow(isFocused: Boolean) =
-            runOnUiThread { Shadow.extract<ShadowViewRootImpl>(window.parent).callWindowFocusChanged(isFocused) }
+        /** Android opens the keyboard by itself for a window whose focus is on something that takes text. */
+        fun takesText() = checkNotNull(activity).window.decorView.findFocus()?.onCheckIsTextEditor() == true
         focusWindow(true)
         input().performClick()
         assertEquals("tapped", true, isKeyboardShown())
-        assertEquals(true, isEditable())
+        assertEquals("tapped", true, takesText())
 
         focusWindow(false)
         assertEquals("left", false, isKeyboardShown())
-        assertEquals("left, so that Android does not open the keyboard by itself", false, isEditable())
+        assertEquals("left", false, takesText())
         focusWindow(true)
         assertEquals("opened again", false, isKeyboardShown())
-        assertEquals(true, isEditable())
+        assertEquals("opened again", false, takesText())
         input().assertIsFocused()
 
         // Not the second tap of a double tap.
         mainClock.advanceTimeBy(1000)
         input().performClick()
         assertEquals("tapped again", true, isKeyboardShown())
+        assertEquals("tapped again", true, takesText())
         input().performTextInput("a")
         assertEquals("a", state.text.toString())
         input().performImeAction()
@@ -344,6 +354,40 @@ class TextFieldsTest {
         // A dialog gives the focus to its field without a tap.
         input().requestFocus()
         assertEquals("focused", true, isKeyboardShown())
+    }
+
+    /** The menu has a window of its own, which takes the focus from the one of the field. */
+    @Test
+    @Config(sdk = [28])
+    fun `the menu of a right click can cut the selected text`() = uiTest {
+        state.edit { append("Honolulu") }
+        showField(232.dp) { AppTextField(state, it) }
+        focusWindow(true)
+        fun MouseInjectionScope.word() = centerLeft + Offset(90f, 0f)
+        input().performMouseInput { doubleClick(word()) }
+        input().performMouseInput { rightClick(word()) }
+        waitForIdle()
+        focusWindow(false)
+        waitForIdle()
+
+        onNodeWithText(checkNotNull(activity).getString(android.R.string.cut)).performClick()
+        waitForIdle()
+        assertEquals("", state.text.toString())
+        val clipboard = checkNotNull(activity).getSystemService(ClipboardManager::class.java)
+        assertEquals("Honolulu", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+    }
+
+    @Test
+    fun `a right click on the field is no tap`() = uiTest {
+        var taps = 0
+        showField(232.dp) { AppTextField(state, it, onTap = { taps++ }) }
+        input().performMouseInput { rightClick(center) }
+        waitForIdle()
+        assertEquals(0, taps)
+
+        mainClock.advanceTimeBy(1000)
+        input().performMouseInput { click(center) }
+        assertEquals(1, taps)
     }
 
     @Test

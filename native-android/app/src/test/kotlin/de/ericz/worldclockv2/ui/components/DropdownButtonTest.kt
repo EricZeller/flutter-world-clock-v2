@@ -1,14 +1,29 @@
 package de.ericz.worldclockv2.ui.components
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoundEffect
 import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -16,22 +31,29 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
@@ -53,14 +75,23 @@ class DropdownButtonTest {
     private var selected by mutableStateOf("System")
     private val chosen = mutableListOf<String>()
     private var sounds = 0
+    private var hasButtonFocus = false
+    private lateinit var focusManager: FocusManager
+    private lateinit var inputModeManager: InputModeManager
     private val sound = object : SoundEffect {
         override fun playClickSound() {
             sounds++
         }
     }
 
-    private fun AndroidComposeUiTest<ComponentActivity>.showTile(app: TestApp = TestApp(this)): TestApp {
+    private fun AndroidComposeUiTest<ComponentActivity>.showTile(
+        app: TestApp = TestApp(this),
+        before: @Composable () -> Unit = {},
+    ): TestApp {
         setAppContent(app) {
+            focusManager = LocalFocusManager.current
+            inputModeManager = LocalInputModeManager.current
+            before()
             CompositionLocalProvider(LocalSoundEffect provides sound) {
                 ListTile(
                     modifier = Modifier.padding(top = 300.dp),
@@ -70,6 +101,7 @@ class DropdownButtonTest {
                             selected = selected,
                             items = listOf("System", "Light", "Dark"),
                             onSelected = { chosen += it; selected = it },
+                            modifier = Modifier.onFocusChanged { hasButtonFocus = it.hasFocus },
                         ) { Text(it) }
                     },
                 )
@@ -145,6 +177,75 @@ class DropdownButtonTest {
         onNode(isRoot() and hasAnyDescendant(isPopup())).performTouchInput { click(bottomLeft + Offset(1f, -1f)) }
         assertClosed()
         assertEquals(emptyList<String>(), chosen)
+    }
+
+    /** For the windows that open afterwards. */
+    private fun setInTouchMode(isInTouchMode: Boolean) =
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(isInTouchMode)
+
+    @Test
+    fun `a keyboard starts at the selected item and returns to the button`() = uiTest {
+        setInTouchMode(false)
+        selected = "Light"
+        // Android would give a focus that is lost to the first element.
+        showTile { Box(Modifier.size(1.dp).focusable()) }
+        val window = onNode(isRoot() and hasAnyDescendant(isPopup()))
+        inputModeManager.requestInputMode(InputMode.Keyboard)
+        repeat(3) { if (!hasButtonFocus) focusManager.moveFocus(FocusDirection.Next) }
+        assertTrue(hasButtonFocus)
+
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        item("Light").assertIsFocused()
+        window.performKeyInput { pressKey(Key.Enter) }
+        assertClosed()
+        assertEquals("the same one again", listOf("Light"), chosen)
+        assertTrue(hasButtonFocus)
+
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        window.performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.Enter)
+        }
+        assertClosed()
+        assertEquals("the next one", listOf("Light", "Dark"), chosen)
+        assertTrue(hasButtonFocus)
+    }
+
+    @Test
+    fun `the selected item looks the same with a keyboard`() {
+        val colors = listOf(true, false).map { isInTouchMode ->
+            var color = Color.Unspecified
+            uiTest {
+                setInTouchMode(isInTouchMode)
+                showTile()
+                button("System").performClick()
+                waitForIdle()
+                val item = item("System").fetchSemanticsNode().boundsInRoot
+                val window = onNode(isRoot() and hasAnyDescendant(isPopup()))
+                val menu = screenshot("dropdown_touch_$isInTouchMode", window)
+                color = Color(menu.getPixel(item.right.toInt() - 9, item.center.y.toInt()))
+            }
+            color
+        }
+        assertEquals("${colors[0]} and ${colors[1]}", colors[0].red, colors[1].red, 0.04f)
+    }
+
+    @Test
+    fun `the menu takes the focus from a text field`() = uiTest {
+        setAppContent(TestApp(this)) {
+            Column {
+                AppTextField(rememberTextFieldState())
+                DropdownButton("Light", listOf("Light", "Dark"), onSelected = {}) { Text(it) }
+            }
+        }
+        val field = onNode(hasSetTextAction())
+        field.performClick()
+        field.assertIsFocused()
+        button("Light").performClick()
+        item("Dark").assertExists()
+        field.assertIsNotFocused()
     }
 
     @Test
