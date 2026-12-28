@@ -1,0 +1,3323 @@
+{
+ "json": [
+  {
+   "source": "hello",
+   "value": null
+  },
+  {
+   "source": "{\"a\": hello}",
+   "value": null
+  },
+  {
+   "source": "[01]",
+   "value": null
+  },
+  {
+   "source": "[1.]",
+   "value": null
+  },
+  {
+   "source": "[.5]",
+   "value": null
+  },
+  {
+   "source": "[+1]",
+   "value": null
+  },
+  {
+   "source": "[-]",
+   "value": null
+  },
+  {
+   "source": "[NaN]",
+   "value": null
+  },
+  {
+   "source": "[Infinity]",
+   "value": null
+  },
+  {
+   "source": "[1e]",
+   "value": null
+  },
+  {
+   "source": "[True]",
+   "value": null
+  },
+  {
+   "source": "[\"a\tb\"]",
+   "value": null
+  },
+  {
+   "source": "[\"a\nb\"]",
+   "value": null
+  },
+  {
+   "source": "[\"a\u0000b\"]",
+   "value": null
+  },
+  {
+   "source": "[1,]",
+   "value": null
+  },
+  {
+   "source": "{\"a\":1,}",
+   "value": null
+  },
+  {
+   "source": "[1 2]",
+   "value": null
+  },
+  {
+   "source": "[]x",
+   "value": null
+  },
+  {
+   "source": " [ ] ",
+   "value": "[]"
+  },
+  {
+   "source": "﻿[]",
+   "value": null
+  },
+  {
+   "source": "{'a':1}",
+   "value": null
+  },
+  {
+   "source": "{a:1}",
+   "value": null
+  },
+  {
+   "source": "[\"\\x\"]",
+   "value": null
+  },
+  {
+   "source": "[\"\\u12G4\"]",
+   "value": null
+  },
+  {
+   "source": "[\"\\u12\"]",
+   "value": null
+  },
+  {
+   "source": "[1]//c",
+   "value": null
+  },
+  {
+   "source": "[-0]",
+   "value": "[0]"
+  },
+  {
+   "source": "[-0.0]",
+   "value": "[-0.0]"
+  },
+  {
+   "source": "[1E5]",
+   "value": "[100000.0]"
+  },
+  {
+   "source": "[1e+2]",
+   "value": "[100.0]"
+  },
+  {
+   "source": "[1.50]",
+   "value": "[1.5]"
+  },
+  {
+   "source": "[1e-7]",
+   "value": "[1e-7]"
+  },
+  {
+   "source": "[123456789012]",
+   "value": "[123456789012]"
+  },
+  {
+   "source": "[9223372036854775807]",
+   "value": "[9223372036854775807]"
+  },
+  {
+   "source": "[9223372036854775808]",
+   "value": "[9223372036854776000.0]"
+  },
+  {
+   "source": "[-9223372036854775808]",
+   "value": "[-9223372036854775808]"
+  },
+  {
+   "source": "[12345678901234567890]",
+   "value": "[12345678901234567000.0]"
+  },
+  {
+   "source": "{\"a\":1,\"a\":2}",
+   "value": "{\"a\":2}"
+  },
+  {
+   "source": "{\"a\":hello,\"a\":2}",
+   "value": null
+  },
+  {
+   "source": "",
+   "value": null
+  },
+  {
+   "source": " ",
+   "value": null
+  },
+  {
+   "source": "nul",
+   "value": null
+  },
+  {
+   "source": "[nul]",
+   "value": null
+  },
+  {
+   "source": "null",
+   "value": "null"
+  },
+  {
+   "source": "true",
+   "value": "true"
+  },
+  {
+   "source": "\"text\"",
+   "value": "\"text\""
+  },
+  {
+   "source": "12",
+   "value": "12"
+  },
+  {
+   "source": "[\"\\ud800\"]",
+   "value": "[\"\\ud800\"]"
+  },
+  {
+   "source": "[\"\\ud83d\\ude00\"]",
+   "value": "[\"😀\"]"
+  },
+  {
+   "source": "[\"\\/\"]",
+   "value": "[\"/\"]"
+  },
+  {
+   "source": "[\"\\a\"]",
+   "value": null
+  },
+  {
+   "source": "[\"\\b\\f\\n\\r\\t\\\"\\\\\"]",
+   "value": "[\"\\b\\f\\n\\r\\t\\\"\\\\\"]"
+  },
+  {
+   "source": "[0x10]",
+   "value": null
+  },
+  {
+   "source": "[1d]",
+   "value": null
+  },
+  {
+   "source": "[tru]",
+   "value": null
+  },
+  {
+   "source": "[true]",
+   "value": "[true]"
+  },
+  {
+   "source": "[truee]",
+   "value": null
+  },
+  {
+   "source": "[null]",
+   "value": "[null]"
+  },
+  {
+   "source": "[ 1]",
+   "value": null
+  },
+  {
+   "source": "[\f1]",
+   "value": null
+  },
+  {
+   "source": "[\"a\"]",
+   "value": "[\"a\"]"
+  },
+  {
+   "source": "\"a",
+   "value": null
+  },
+  {
+   "source": "[\"a]",
+   "value": null
+  },
+  {
+   "source": "{\"a\"}",
+   "value": null
+  },
+  {
+   "source": "{\"a\":}",
+   "value": null
+  },
+  {
+   "source": "{1:2}",
+   "value": null
+  },
+  {
+   "source": "{\"a\" 1}",
+   "value": null
+  },
+  {
+   "source": "[1\\]",
+   "value": null
+  },
+  {
+   "source": "[a\\\"b]",
+   "value": null
+  },
+  {
+   "source": "[-a]",
+   "value": null
+  },
+  {
+   "source": "[\"a\\",
+   "value": null
+  },
+  {
+   "source": "{\"a\":[1,{\"b\":null}],\"c\":\"ä😀\"}",
+   "value": "{\"a\":[1,{\"b\":null}],\"c\":\"ä😀\"}"
+  },
+  {
+   "source": "{\"\":\"\"}",
+   "value": "{\"\":\"\"}"
+  },
+  {
+   "source": "[[[[]]]]",
+   "value": "[[[[]]]]"
+  },
+  {
+   "source": "[}",
+   "value": null
+  },
+  {
+   "source": "{]",
+   "value": null
+  },
+  {
+   "source": ",",
+   "value": null
+  },
+  {
+   "source": "[1\"a\"]",
+   "value": null
+  },
+  {
+   "source": "[\"a\"1]",
+   "value": null
+  },
+  {
+   "source": "[\"a\"\"b\"]",
+   "value": null
+  },
+  {
+   "source": "{\"a\":1 \"b\":2}",
+   "value": null
+  },
+  {
+   "source": "[1:2]",
+   "value": null
+  },
+  {
+   "source": "{\"a\",\"b\"}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labe/lE\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labe/lE\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\nn\\u00e4\"}",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoärites\":[e],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"B8rlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"B8rlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\"-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":0true}",
+   "value": null
+  },
+  {
+   "source": "{\"name5:\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"bfrom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}5",
+   "value": null
+  },
+  {
+   "source": "u{\"data\":{\"favorites\":[],\"index\":},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nuls}",
+   "value": null
+  },
+  {
+   "source": "[{\"frm\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"frm\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\"r:{\"fa3orites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isC.stom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isC.stom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoreites\":[],\"index\":0},ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"7ext\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"7ext\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"fav7rites\":[],\"index\":0},u\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from-:-1.5e3,\"text\":\"a\\n\\u00e\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":tre}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin3\",\"latitude\":52.5,\"is5Custom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin3\",\"latitude\":52.5,\"is5Custom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"f+rom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"f+rom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favor/tes\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favor/tes\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":fals0e,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{/data\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nul}",
+   "value": null
+  },
+  {
+   "source": "[{from\":1790000000000,\"icon\":\"☀️\",{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"datta\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"datta\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"lati9ude\":2.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"lati9ude\":2.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.53,\"text\":\"a\\n\\u00.e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[1],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[1],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berl9n\",\"latitude\":52.5,\"isCustom\"-false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\",from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\",from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"o,\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":0},\"o,\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"lael\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"lael\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"t\txt\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favor:ites\":[],\"i}dex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favor:ites\":[],\"i}dex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latit4ude\":52.5,\"isCustom\"4:false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[e\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dta\":{\"favorites\":[],index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCastom\":false,\"lael\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCastom\":false,\"lael\":null}"
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4]}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoritäes\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favoritäes\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Belin\",\"latitude\":52.5,\"is\u0001Custom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.,5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dat/a\":{\"favorites\":[],\"index\":0},\"ok\":5true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",.latitude\":52.57\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icotn\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icotn\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[]2,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berl5in\",\"latitude\":52.5,\"isCustom\":false,\"label\"\u0001:null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":17900[.0000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\"0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"u:null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":t\"rue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":n}ll}",
+   "value": null
+  },
+  {
+   "source": "[{\"f+om\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"f+om\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\"\ntrue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berliän\",\"latitude\":52.5,\"iesCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berliän\",\"latitude\":52.5,\"iesCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000600000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000600000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorutes\":[],\"indfx\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorutes\":[],\"indfx\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"namef\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null]",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":190000000000,\"icon\"2\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "2{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berslin\",\"latitude\":52.5,\"isCstom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berslin\",\"latitude\":52.5,\"isCstom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\"[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":sfalse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{}from\":-1.5e3,\"text\":\"a\\n\\u00e4\"3}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[9,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom:fäalse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icn\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icn\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"da.a\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"da.a\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"n\u0001me\":\"Berlin\",\"latitude\":52.5,\"isCustom\"\nfalse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro\"\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\"l[],\"index\":},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latutud]\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latutud]\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"text\":\"a\\n\\u[0e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":tr6ue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latiuude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latiuude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":17\"0000000000,\"icon\"\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{[data\":{\"favorites\" [],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":fa6lse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\"\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0}e\"ok\":tru}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"atitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"atitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"indx\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"indx\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"B[erlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"B[erlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from6\":-1.5e3,\"text\":\"a\\n\\u00e4\"0]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0,\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":5false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"froEm\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"froEm\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favories\":[],\"index\":0},\"ok\":urue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"lati\"ude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":17900000000002\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[ä,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labelr\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labelr\":null}"
+  },
+  {
+   "source": "[{\"fro\":17900/00000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{data\":{\"favorites\":[],\"index\":0},\"o\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":/null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"fa/vorites\":[],\"index\":0},\"ok\"\"true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":5\n.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"ftrom\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"ftrom\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"f6vorites\":[],\"index\":0},\"o\":true}",
+   "value": "{\"data\":{\"f6vorites\":[],\"index\":0},\"o\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latiude\":52.5,\"isCustom\"s:false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"frsm\":1790000000000,\"icon\":\"☀️\"},{sfrom\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\"n0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom:false,}label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom:false,}label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":40},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":40},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":5u.5,\"isCustom\":false,\"label\":null",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"rrom\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"rrom\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data/\":{\"favorit5es\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data/\":{\"favorit5es\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latiftude\":52.5,\"isCustom\":false\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{froa\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0}},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"uatitude\":52.58,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"uatitude\":52.58,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"\t},{\"from\":-1.5e3,\"text\":\"a\\n\\u00ea4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nê4\"}]"
+  },
+  {
+   "source": "t{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\"ä\"latitude\":52.5,\"isCustom\":false,\"lael\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"froem\":1790000000000,\"icon}:\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[\t],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Belin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Belin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790\t000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"ndex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"ndex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berl2n\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berl2n\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\"-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index:0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latbtude\"f:52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":17900800000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\"\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":4{\"favorites\":[],\"index\":0},\"ok[\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":ull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from::-1.5e3,\"text\":\"a\\n\\u0]0e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"o0k\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":0},\"o0k\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\"false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"fr1om\":1790000000000,\"ion\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"fr1om\":1790000000000,\"ion\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0}e\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{7name\":\"Berlin\",\"latätude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\än\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":ftrue0",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":5alse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-15e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-15000.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{9da9ta\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":fals}e,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":14900040000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":14900040000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":e\"favorites\":[],\"idex\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nul-l}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icoä\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icoä\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},6\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCutom\":false,\"label\":nul[l}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1793000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1793000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"idex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"idex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berin\",\"latitude\":52.5,\"isCustom\":false:,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"fro\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\\\u00e4\"}]",
+   "value": "[{\"fro\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\\\u00e4\"}]"
+  },
+  {
+   "source": "{\"data\"{\"favorises\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latit3ude\":52.5,\"isustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latit3ude\":52.5,\"isustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"ext\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1500.0,\"ext\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data:{\"fav0orites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latituude\":52.5,\"isCustom\":false,\"abel\":null}",
+   "value": "{\"name\":\"Berlin\",\"latituude\":52.5,\"isCustom\":false,\"abel\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"t\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"t\\nä\"}]"
+  },
+  {
+   "source": "{\"dta\":{\"favorite\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"dta\":{\"favorite\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\"t52.5,\"isCustom\":false,\"label\":nu,l}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"te]xt\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"te]xt\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{bdata\":{\"favories\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"nam\"e\":\"Berlin\",\"latitu de\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[ {\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "[\"data\":{\"favorites\":[],\"index\":0},\"ok\"6true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labeel\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"labeel\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\"3:\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorite6\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorite6\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":-2.5,\"isCustm\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":-2.5,\"isCustm\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000s000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{data\":{\"favorites\":[],\"index\":0},\"k\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.,\"isCustomt:false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\u0001}{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":3{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nu4ll}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"e☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"e☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"faorites\":[],\"index\":0},\"ok\":t5ue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nulln}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro\u0001\":-1.5e3,\"text\":\"a\\n\\u00e \"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favori\nes\":[],\"index\":0},\"ok\":tru:}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCusom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCusom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"f\"rom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favo{rstes\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favo{rstes\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",latitude\":52.5,\"isCustom\":9alse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"rom\"-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":-1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u0a0e4\"}]",
+   "value": "[{\"from\":-1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\n਎4\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berli\",\"l]atitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berli\",\"l]atitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":17900,00000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":-a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"fa8orites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"fa8orites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berln\",\"latitude\":52}5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":17900000000090,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":17900000000090,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"dsata\":{\"favori\"es\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"lati7tude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"lati7tude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},ä{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorits\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorits\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"la itude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"la itude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.e5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0}\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitud:e\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitud:e\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},s{\"from\"\t:-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoeites\":[],\"index\":0},\"o\"k\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitue\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"fom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"fom\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"1avorites\":[],\"index\"0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"[null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text8:\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorrites\"[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1[90000000000,\"i\non\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":rue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude.\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude.\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro8m\":-1.5e3,\"tet\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro8m\":-1500.0,\"tet\":\"a\\nä\"}]"
+  },
+  {
+   "source": "4{\"data\":{\"fa[orites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berrl0n\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berrl0n\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{tdata\":{\"favorites6:[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text9:\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":],\"index\":\t0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlint,\"latitude\":52.,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"fom\":1790000000000,\"icon\":\"☀️\"}e{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoritesn\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favoritesn\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": ":\"name\":\"Berlin\",\"latitude\":52.5,\"isCusom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790f000000000,\"icon\":\"☀️\"},{\"from\"-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"3index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"3index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"lae7l\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"lae7l\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from:-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0}\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "+\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-f.5e3,\"tex\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":\"\"favorites\":[],\"index\":0},\"ok\":tr\ne}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":]ull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"}\\,{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dta\":{\"fa,vorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"dta\":{\"fa,vorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\"-52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"tex[t\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"tex[t\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"efavorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"efavorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"B.erlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"B.erlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"}ata\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"}ata\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitusde\":52.5,\"isCustom\":false,\\label\":null}",
+   "value": null
+  },
+  {
+   "source": "E{\"from\":1790000000000,\"icon\":\"☀️\"},{\",rom\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dta\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"dta\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\"0\"latitude\":52.5,\"isCustom:\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":\"favorites\":[],\"index\":0},\"o:k\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"3atitude\":52.5,\"isCu tom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"3atitude\":52.5,\"isCu tom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3}\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorintes\":[],\"inex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorintes\":[],\"inex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,]\"label\":n\\ll}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"e️\"},{\"from\":-s1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"inde2\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"inde2\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index3:0},ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude:52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\s00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"indx\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"indx\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Be lin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Be lin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "7[{\"from\":17900000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{favo:ites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"na6me\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"6:null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\\\u00e4\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favori\"tes\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":flse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{4from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},/\"ok\"Etrue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\"+52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\"[:\"☀️\"},{\"from]:-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dat\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"dat\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Barlin,\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\\\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"5fsvorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"5fsvorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"iCustom\":fale,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3b,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorits\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorits\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"\\name\":\"Berlin\",\"latitude\":52.5,\"i3sCustom\":false,\"label\":null}",
+   "value": "{\"\\name\":\"Berlin\",\"latitude\":52.5,\"i3sCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"texä\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"texä\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\"t{\"favorites\":[],\"index\":},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlnn\t\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000\"0000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoräites\":[],\"index\":0s},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\"\"latitude\":52.5,\"isCustom\":false,\"label\n\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"t]ext\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"t]ext\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{data\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitde\":52.5,\"isCustom\":false,\"label\":nuel}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000000000:0,\"icon\":\"☀7\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"f0vorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"f0vorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,2\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"fro\":1790000000600,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"fro\":1790000000600,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[]{,\"index\":0},\"ok\"::true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\"/\"latitude\":52.5,\"isCust8om\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"frm\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"frm\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\".data\":{\"favorites\":4],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latit\\ude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\" ext\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\" ext\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"ind7x\":0},\"ok\":truee}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\"l,\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.ne3,\"9ext\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dat\":{\"favorites\":[],8\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.55\"isCustom\":false,\"labe\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":b790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "\"data\":{\"favorites\":[],\"index\":0},nok\":true}",
+   "value": null
+  },
+  {
+   "source": "{tname\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"t1xt\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"t1xt\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"ndex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"ndex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":5.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":5.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from:1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3n,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorit4s\":[],\"inde\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorit4s\":[],\"inde\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitud9e\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitud9e\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u0:04\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favo2ites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favo2ites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,-\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179r0000 00000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":0\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5{\"isCustom\":false,\"label\":7ull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"froem\":-1.5e3,\"text\":\"a\\n\\u00e4}]",
+   "value": null
+  },
+  {
+   "source": "{\"dta\":{\"favorites\":[],,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\u0001\":\"Berlin\",\"latitude\":52.5,.isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\"-1.5e3,\"text\":\"a\\n\\u\"0e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\"7:\"Berlin\",\"latitude\":52.5,\"isCustom\":falsea,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":190000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":190000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"ata\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"ata\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"te:t\":\"a\\n\\u00e4}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0l},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"i3Custom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"i3Custom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":17900000000\"0,\"icon\":\"☀️\"},{\"fr\u0001om\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[]1\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustm\":false\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000a000000,\"icon\":\"☀️\"},{\"from\":-1.53,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true4",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isC[ustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isC[ustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1\"790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"tex}t\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\"\n[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"abel\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"abel\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro0m\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"fro0m\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\"\\:true}",
+   "value": null
+  },
+  {
+   "source": "{}name\":\"Berlin\",\"latitude\":52.5,\"isCustom.\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":179000 0000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[]\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false\",label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1n790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{uf7avorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isäCustom\":false,\nlabel\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\"]:-1.5e3,\"text\":\"a\\n\\u00e4\"+]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"avorites\":[],\"index\":0},\"ok\":tEue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin:\",\"lattude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin:\",\"lattude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from:1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\".favorites\":[],\"index\":0},\"ok\":tre}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustomf\":f8alse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5be3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favortes\":[],\"index\":0},\"ok\":tr9e}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\t\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"b]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favoriter\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favoriter\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"iCustom\":false,label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.e3,\"text\":\"a\\n\\u00t4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dat\":{\"favorites\":[],\"index\":0},\"ok\":true:",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"i\"sCustom\":false,\"label\":ull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites:[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},7{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"+data\":{\"favorites\":[],\"}ndex\":0},\"ok\":true}",
+   "value": "{\"+data\":{\"favorites\":[],\"}ndex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":fa/se,\"lbel\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":+-1.5e3,\"text\":\"a\\n\\u00e4}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"7k\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":0},\"7k\":true}"
+  },
+  {
+   "source": "{\"name\"\"Berlin\",\"latitude\":52.5,\"sCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true\u0001}",
+   "value": null
+  },
+  {
+   "source": "{\"nam3e\":\"Eerlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"nam3e\":\"Eerlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dlta\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"dlta\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":E\"Berlin\",\"latitude\":52.5,\"isustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":170000000000,\"icon\":\"☀️},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\".ata\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\".ata\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.a5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"d+ta\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"d+ta\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":f\tlse,\"labe8\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":E☀️\"},{\"from\":-1.5e3,text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\"[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"nam\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"nam\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"rom\":-1.5e3,\"text\":\"a\\n\\u00e4\"}7",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"]avorites\":[],\"5index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"]avorites\":[],\"5index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790006000000\t,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790006000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCusutom\":3alse,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-u1.5e,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{}\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":852.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":852.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from:179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favo{ites\":[\"],\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlie\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlie\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"️\"},{\"from:-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "t\"data\":{\"favorites\":[],\"index\":0},\"ok[:true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"erlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": "{\"name\":\"erlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from3\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from3\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites:[],\"index\"40},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom9\":fase,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a0\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a0\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"faorites\":[],\"index\":0}l,\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\"Enull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"iconu:\"☀️\",{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},\"ok\":tue}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Ber\u0001in\",\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":s\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"dta\":{\"favorites\":[],\"index\":0},\"ok\"true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\"52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-145e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-145000.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favo\tites\":[],\"inuex\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCust[om\":false,\"label\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCust[om\":false,\"label\":null}"
+  },
+  {
+   "source": "[{\"from:1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favnorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favnorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":nul}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":6},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"index\":6},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin7,\"latitude\":52.5,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\"\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[,\"index\":0},\"ok\":true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":3ull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"iäcon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":1790000000000,\"iäcon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"-ata\":{\"fa8vorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"-ata\":{\"fa8vorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom\":false,\"label\":null",
+   "value": null
+  },
+  {
+   "source": "E[{\"from\":1790000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"daa\":{\"favorites\":[],\"index\":0},\"ok\":true}",
+   "value": "{\"daa\":{\"favorites\":[],\"index\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isaustom\":false,\"lael\":null}",
+   "value": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isaustom\":false,\"lael\":null}"
+  },
+  {
+   "source": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": "[{\"from\":179000000000,\"icon\":\"☀️\"},{\"from\":-1500.0,\"text\":\"a\\nä\"}]"
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"ind0ex\":0},\"ok\":true}",
+   "value": "{\"data\":{\"favorites\":[],\"ind0ex\":0},\"ok\":true}"
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\":52.5,\"isCustom:false,\"label\":änull}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000{0000}00,\"icon\":\"☀️\"},{\"from\":-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":[],\"index\":0},ok-:true}",
+   "value": null
+  },
+  {
+   "source": "{\"name\":\"Berlin\",\"latitude\"3:52.25,\"isCustom\":false,\"label\":null}",
+   "value": null
+  },
+  {
+   "source": "[{\"from\":1790000000000,\"icn\":\"☀️\"},{\"from\":}-1.5e3,\"text\":\"a\\n\\u00e4\"}]",
+   "value": null
+  },
+  {
+   "source": "{\"data\":{\"favorites\":],\"index\":0},\"ok{\":true}",
+   "value": null
+  }
+ ],
+ "times": [
+  {
+   "text": "2026-06-15",
+   "iso": "2026-06-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "20260615",
+   "iso": "2026-06-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20:00.000",
+   "iso": "2026-06-15T17:20:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20:01.234567",
+   "iso": "2026-06-15T17:20:01.234567",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15 17:20:01.2",
+   "iso": "2026-06-15T17:20:01.200",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17",
+   "iso": "2026-06-15T17:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20",
+   "iso": "2026-06-15T17:20:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T172001",
+   "iso": "2026-06-15T17:20:01.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20:01,5",
+   "iso": "2026-06-15T17:20:01.500",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20:01.123456789",
+   "iso": "2026-06-15T17:20:01.123456",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T17:20:00.000Z",
+   "iso": "2026-06-15T17:20:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T17:20:00z",
+   "iso": "2026-06-15T17:20:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T17:20:00 Z",
+   "iso": "2026-06-15T17:20:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T17:20:00+02:00",
+   "iso": "2026-06-15T15:20:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T17:20:00-0530",
+   "iso": "2026-06-15T22:50:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T17:20:00 +02",
+   "iso": "2026-06-15T15:20:00.000Z",
+   "isUtc": true
+  },
+  {
+   "text": "2026-06-15T23:59:60",
+   "iso": "2026-06-16T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-15T25:61:00",
+   "iso": "2026-06-16T02:01:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-13-01",
+   "iso": "2027-01-01T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-00-10",
+   "iso": "2025-12-10T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-06-31",
+   "iso": "2026-07-01T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-01-00",
+   "iso": "2025-12-31T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "+2026-06-15",
+   "iso": "2026-06-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "-0001-01-15",
+   "iso": "-0001-01-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "0000-01-15",
+   "iso": "0000-01-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "012026-06-15",
+   "iso": "+012026-06-15T00:00:00.000",
+   "isUtc": false
+  },
+  {
+   "text": "2026-6-15"
+  },
+  {
+   "text": "26-06-15"
+  },
+  {
+   "text": "2026-06-15T"
+  },
+  {
+   "text": "2026-06-15T1:20"
+  },
+  {
+   "text": "2026-06-15Z"
+  },
+  {
+   "text": "2026-06-15\n"
+  },
+  {
+   "text": " 2026-06-15"
+  },
+  {
+   "text": "2026-06-15 "
+  },
+  {
+   "text": ""
+  },
+  {
+   "text": "today"
+  },
+  {
+   "text": "2026/06/15"
+  },
+  {
+   "text": "2026-06-15T17:20:00."
+  },
+  {
+   "text": "2026-06-15T17:20:00+2"
+  },
+  {
+   "text": "٢٠٢٦-06-15"
+  }
+ ],
+ "localTimes": {
+  "Europe/Berlin": {
+   "2026-03-28T23:30:00.000": 1774737000000,
+   "2026-03-28T23:45:00.000": 1774737900000,
+   "2026-03-29T00:00:00.000": 1774738800000,
+   "2026-03-29T00:15:00.000": 1774739700000,
+   "2026-03-29T00:30:00.000": 1774740600000,
+   "2026-03-29T00:45:00.000": 1774741500000,
+   "2026-03-29T01:00:00.000": 1774742400000,
+   "2026-03-29T01:15:00.000": 1774743300000,
+   "2026-03-29T01:30:00.000": 1774744200000,
+   "2026-03-29T01:45:00.000": 1774745100000,
+   "2026-03-29T02:00:00.000": 1774746000000,
+   "2026-03-29T02:15:00.000": 1774746900000,
+   "2026-03-29T02:30:00.000": 1774747800000,
+   "2026-03-29T02:45:00.000": 1774748700000,
+   "2026-03-29T03:00:00.000": 1774746000000,
+   "2026-03-29T03:15:00.000": 1774746900000,
+   "2026-03-29T03:30:00.000": 1774747800000,
+   "2026-03-29T03:45:00.000": 1774748700000,
+   "2026-03-29T04:00:00.000": 1774749600000,
+   "2026-10-25T00:30:00.000": 1792881000000,
+   "2026-10-25T00:45:00.000": 1792881900000,
+   "2026-10-25T01:00:00.000": 1792882800000,
+   "2026-10-25T01:15:00.000": 1792883700000,
+   "2026-10-25T01:30:00.000": 1792884600000,
+   "2026-10-25T01:45:00.000": 1792885500000,
+   "2026-10-25T02:00:00.000": 1792886400000,
+   "2026-10-25T02:15:00.000": 1792887300000,
+   "2026-10-25T02:30:00.000": 1792888200000,
+   "2026-10-25T02:45:00.000": 1792889100000,
+   "2026-10-25T03:00:00.000": 1792893600000,
+   "2026-10-25T03:15:00.000": 1792894500000,
+   "2026-10-25T03:30:00.000": 1792895400000,
+   "2026-10-25T03:45:00.000": 1792896300000,
+   "2026-10-25T04:00:00.000": 1792897200000,
+   "2026-10-25T04:15:00.000": 1792898100000,
+   "2026-10-25T04:30:00.000": 1792899000000,
+   "2026-10-25T04:45:00.000": 1792899900000,
+   "2026-10-25T05:00:00.000": 1792900800000
+  },
+  "Europe/London": {
+   "2026-03-28T22:30:00.000": 1774737000000,
+   "2026-03-28T22:45:00.000": 1774737900000,
+   "2026-03-28T23:00:00.000": 1774738800000,
+   "2026-03-28T23:15:00.000": 1774739700000,
+   "2026-03-28T23:30:00.000": 1774740600000,
+   "2026-03-28T23:45:00.000": 1774741500000,
+   "2026-03-29T00:00:00.000": 1774742400000,
+   "2026-03-29T00:15:00.000": 1774743300000,
+   "2026-03-29T00:30:00.000": 1774744200000,
+   "2026-03-29T00:45:00.000": 1774745100000,
+   "2026-03-29T01:00:00.000": 1774746000000,
+   "2026-03-29T01:15:00.000": 1774746900000,
+   "2026-03-29T01:30:00.000": 1774747800000,
+   "2026-03-29T01:45:00.000": 1774748700000,
+   "2026-03-29T02:00:00.000": 1774746000000,
+   "2026-03-29T02:15:00.000": 1774746900000,
+   "2026-03-29T02:30:00.000": 1774747800000,
+   "2026-03-29T02:45:00.000": 1774748700000,
+   "2026-03-29T03:00:00.000": 1774749600000,
+   "2026-10-24T23:30:00.000": 1792881000000,
+   "2026-10-24T23:45:00.000": 1792881900000,
+   "2026-10-25T00:00:00.000": 1792882800000,
+   "2026-10-25T00:15:00.000": 1792883700000,
+   "2026-10-25T00:30:00.000": 1792884600000,
+   "2026-10-25T00:45:00.000": 1792885500000,
+   "2026-10-25T01:00:00.000": 1792886400000,
+   "2026-10-25T01:15:00.000": 1792887300000,
+   "2026-10-25T01:30:00.000": 1792888200000,
+   "2026-10-25T01:45:00.000": 1792889100000,
+   "2026-10-25T02:00:00.000": 1792893600000,
+   "2026-10-25T02:15:00.000": 1792894500000,
+   "2026-10-25T02:30:00.000": 1792895400000,
+   "2026-10-25T02:45:00.000": 1792896300000,
+   "2026-10-25T03:00:00.000": 1792897200000,
+   "2026-10-25T03:15:00.000": 1792898100000,
+   "2026-10-25T03:30:00.000": 1792899000000,
+   "2026-10-25T03:45:00.000": 1792899900000,
+   "2026-10-25T04:00:00.000": 1792900800000
+  },
+  "America/New_York": {
+   "2026-03-07T23:30:00.000": 1772944200000,
+   "2026-03-07T23:45:00.000": 1772945100000,
+   "2026-03-08T00:00:00.000": 1772946000000,
+   "2026-03-08T00:15:00.000": 1772946900000,
+   "2026-03-08T00:30:00.000": 1772947800000,
+   "2026-03-08T00:45:00.000": 1772948700000,
+   "2026-03-08T01:00:00.000": 1772949600000,
+   "2026-03-08T01:15:00.000": 1772950500000,
+   "2026-03-08T01:30:00.000": 1772951400000,
+   "2026-03-08T01:45:00.000": 1772952300000,
+   "2026-03-08T02:00:00.000": 1772953200000,
+   "2026-03-08T02:15:00.000": 1772954100000,
+   "2026-03-08T02:30:00.000": 1772955000000,
+   "2026-03-08T02:45:00.000": 1772955900000,
+   "2026-03-08T03:00:00.000": 1772953200000,
+   "2026-03-08T03:15:00.000": 1772954100000,
+   "2026-03-08T03:30:00.000": 1772955000000,
+   "2026-03-08T03:45:00.000": 1772955900000,
+   "2026-03-08T04:00:00.000": 1772956800000,
+   "2026-10-31T23:30:00.000": 1793503800000,
+   "2026-10-31T23:45:00.000": 1793504700000,
+   "2026-11-01T00:00:00.000": 1793505600000,
+   "2026-11-01T00:15:00.000": 1793506500000,
+   "2026-11-01T00:30:00.000": 1793507400000,
+   "2026-11-01T00:45:00.000": 1793508300000,
+   "2026-11-01T01:00:00.000": 1793509200000,
+   "2026-11-01T01:15:00.000": 1793510100000,
+   "2026-11-01T01:30:00.000": 1793511000000,
+   "2026-11-01T01:45:00.000": 1793511900000,
+   "2026-11-01T02:00:00.000": 1793516400000,
+   "2026-11-01T02:15:00.000": 1793517300000,
+   "2026-11-01T02:30:00.000": 1793518200000,
+   "2026-11-01T02:45:00.000": 1793519100000,
+   "2026-11-01T03:00:00.000": 1793520000000,
+   "2026-11-01T03:15:00.000": 1793520900000,
+   "2026-11-01T03:30:00.000": 1793521800000,
+   "2026-11-01T03:45:00.000": 1793522700000,
+   "2026-11-01T04:00:00.000": 1793523600000
+  },
+  "Asia/Beirut": {
+   "2026-03-28T21:30:00.000": 1774726200000,
+   "2026-03-28T21:45:00.000": 1774727100000,
+   "2026-03-28T22:00:00.000": 1774728000000,
+   "2026-03-28T22:15:00.000": 1774728900000,
+   "2026-03-28T22:30:00.000": 1774729800000,
+   "2026-03-28T22:45:00.000": 1774730700000,
+   "2026-03-28T23:00:00.000": 1774731600000,
+   "2026-03-28T23:15:00.000": 1774732500000,
+   "2026-03-28T23:30:00.000": 1774733400000,
+   "2026-03-28T23:45:00.000": 1774734300000,
+   "2026-03-29T00:00:00.000": 1774735200000,
+   "2026-03-29T00:15:00.000": 1774736100000,
+   "2026-03-29T00:30:00.000": 1774737000000,
+   "2026-03-29T00:45:00.000": 1774737900000,
+   "2026-03-29T01:00:00.000": 1774735200000,
+   "2026-03-29T01:15:00.000": 1774736100000,
+   "2026-03-29T01:30:00.000": 1774737000000,
+   "2026-03-29T01:45:00.000": 1774737900000,
+   "2026-03-29T02:00:00.000": 1774738800000,
+   "2026-10-24T21:30:00.000": 1792866600000,
+   "2026-10-24T21:45:00.000": 1792867500000,
+   "2026-10-24T22:00:00.000": 1792868400000,
+   "2026-10-24T22:15:00.000": 1792869300000,
+   "2026-10-24T22:30:00.000": 1792870200000,
+   "2026-10-24T22:45:00.000": 1792871100000,
+   "2026-10-24T23:00:00.000": 1792872000000,
+   "2026-10-24T23:15:00.000": 1792872900000,
+   "2026-10-24T23:30:00.000": 1792873800000,
+   "2026-10-24T23:45:00.000": 1792874700000,
+   "2026-10-25T00:00:00.000": 1792879200000,
+   "2026-10-25T00:15:00.000": 1792880100000,
+   "2026-10-25T00:30:00.000": 1792881000000,
+   "2026-10-25T00:45:00.000": 1792881900000,
+   "2026-10-25T01:00:00.000": 1792882800000,
+   "2026-10-25T01:15:00.000": 1792883700000,
+   "2026-10-25T01:30:00.000": 1792884600000,
+   "2026-10-25T01:45:00.000": 1792885500000,
+   "2026-10-25T02:00:00.000": 1792886400000
+  },
+  "Australia/Lord_Howe": {
+   "2026-04-04T23:30:00.000": 1775305800000,
+   "2026-04-04T23:45:00.000": 1775306700000,
+   "2026-04-05T00:00:00.000": 1775307600000,
+   "2026-04-05T00:15:00.000": 1775308500000,
+   "2026-04-05T00:30:00.000": 1775309400000,
+   "2026-04-05T00:45:00.000": 1775310300000,
+   "2026-04-05T01:00:00.000": 1775311200000,
+   "2026-04-05T01:15:00.000": 1775312100000,
+   "2026-04-05T01:30:00.000": 1775313000000,
+   "2026-04-05T01:45:00.000": 1775313900000,
+   "2026-04-05T02:00:00.000": 1775316600000,
+   "2026-04-05T02:15:00.000": 1775317500000,
+   "2026-04-05T02:30:00.000": 1775318400000,
+   "2026-04-05T02:45:00.000": 1775319300000,
+   "2026-04-05T03:00:00.000": 1775320200000,
+   "2026-04-05T03:15:00.000": 1775321100000,
+   "2026-04-05T03:30:00.000": 1775322000000,
+   "2026-04-05T03:45:00.000": 1775322900000,
+   "2026-04-05T04:00:00.000": 1775323800000,
+   "2026-10-04T00:00:00.000": 1791034200000,
+   "2026-10-04T00:15:00.000": 1791035100000,
+   "2026-10-04T00:30:00.000": 1791036000000,
+   "2026-10-04T00:45:00.000": 1791036900000,
+   "2026-10-04T01:00:00.000": 1791037800000,
+   "2026-10-04T01:15:00.000": 1791038700000,
+   "2026-10-04T01:30:00.000": 1791039600000,
+   "2026-10-04T01:45:00.000": 1791040500000,
+   "2026-10-04T02:00:00.000": 1791041400000,
+   "2026-10-04T02:15:00.000": 1791042300000,
+   "2026-10-04T02:30:00.000": 1791041400000,
+   "2026-10-04T02:45:00.000": 1791042300000,
+   "2026-10-04T03:00:00.000": 1791043200000,
+   "2026-10-04T03:15:00.000": 1791044100000,
+   "2026-10-04T03:30:00.000": 1791045000000,
+   "2026-10-04T03:45:00.000": 1791045900000,
+   "2026-10-04T04:00:00.000": 1791046800000,
+   "2026-10-04T04:15:00.000": 1791047700000,
+   "2026-10-04T04:30:00.000": 1791048600000
+  }
+ },
+ "doubles": [
+  "0.0",
+  "-0.0",
+  "1.0",
+  "-1.0",
+  "0.1",
+  "0.65",
+  "0.8",
+  "52.52",
+  "13.405",
+  "100.0",
+  "1000000.0",
+  "10000000.0",
+  "12345678.9",
+  "100000000000000000000.0",
+  "1e+21",
+  "1.5e+21",
+  "1.7976931348623157e+308",
+  "0.001",
+  "0.0005",
+  "-0.00012",
+  "0.00001",
+  "0.000001",
+  "9.99e-7",
+  "1e-7",
+  "-1.5e-7",
+  "0.002",
+  "0.3333333333333333",
+  "14.1",
+  "-89.46",
+  "-89.832",
+  "-41.9648",
+  "-0.99101",
+  "-89.980467",
+  "-89.8620881",
+  "-90.0",
+  "-87.52",
+  "70.567",
+  "-79.6196",
+  "86.07999",
+  "-89.878997",
+  "-89.9516581",
+  "-79.6",
+  "-89.87",
+  "-88.312",
+  "-89.9051",
+  "40.03772",
+  "21.491339",
+  "-13.0406895",
+  "-89.5",
+  "-88.35",
+  "-4.248",
+  "-89.8395",
+  "-88.86664",
+  "-88.464617",
+  "-89.647555",
+  "-73.1",
+  "-80.23",
+  "-89.367",
+  "-82.3673",
+  "-88.35005",
+  "-84.376601",
+  "-89.9724759",
+  "-75.2",
+  "-89.94",
+  "-21.924",
+  "-89.7269",
+  "-75.14255",
+  "-89.984647",
+  "-89.9307423",
+  "-76.4",
+  "-88.26",
+  "-14.815",
+  "-82.0778",
+  "-89.9085",
+  "-80.948591",
+  "-88.8259633",
+  "-89.9",
+  "-89.96",
+  "-81.034",
+  "88.7146",
+  "-89.84224",
+  "75.853738",
+  "-89.9027179",
+  "-88.7",
+  "-88.33",
+  "26.58",
+  "-85.6342",
+  "-88.56214",
+  "-80.982085",
+  "-88.2240215",
+  "46.1",
+  "-89.96",
+  "-87.74",
+  "-66.617",
+  "-10.54744",
+  "-89.863323",
+  "26.2758302",
+  "-75.3",
+  "-21.36",
+  "-89.9",
+  "-89.7842",
+  "-89.21686",
+  "-89.939077",
+  "-78.1624596",
+  "-89.9",
+  "-89.92",
+  "80.638",
+  "-89.9195",
+  "-52.29745",
+  "-88.995215",
+  "-74.3592727",
+  "-85.7",
+  "-89.84",
+  "-88.6",
+  "-84.9365",
+  "74.78421",
+  "-89.898728",
+  "-89.5740321",
+  "-90.0",
+  "-89.86",
+  "-88.444",
+  "-88.2979",
+  "-88.2174",
+  "-89.940178",
+  "-89.8389567",
+  "-89.9",
+  "-89.96",
+  "-22.22",
+  "-78.8742",
+  "-89.96285",
+  "-89.512192",
+  "-89.7255389",
+  "-89.6",
+  "-89.86",
+  "-89.61",
+  "-60.512",
+  "22.26046",
+  "-75.152974",
+  "-88.4039213",
+  "-89.9",
+  "-85.74",
+  "-88.254",
+  "-87.791",
+  "-88.62157",
+  "-89.95391",
+  "-72.7342391",
+  "50.0",
+  "-88.67",
+  "-89.975",
+  "-89.043",
+  "-89.00672",
+  "-89.764058",
+  "-59.6286483",
+  "-1.8",
+  "-83.18",
+  "72.332",
+  "-89.946",
+  "11.16407",
+  "-74.922094",
+  "15.8649775",
+  "32.2",
+  "-38.22",
+  "60.031",
+  "-89.8973",
+  "19.16644",
+  "-73.413853",
+  "-80.386992",
+  "-90.0",
+  "-89.11",
+  "67.117",
+  "-89.8818",
+  "30.85719",
+  "-88.713619",
+  "-89.9233083",
+  "-73.9",
+  "11.04",
+  "-89.884",
+  "-74.7809",
+  "-88.23048",
+  "-89.601448",
+  "-81.9345603",
+  "-89.4",
+  "-88.47",
+  "-88.535",
+  "-89.9656",
+  "-88.51579",
+  "-89.984586",
+  "-89.6324018",
+  "-80.6",
+  "-89.89",
+  "-89.853",
+  "-89.8503",
+  "-88.67981",
+  "-89.924312",
+  "-89.9814214",
+  "86.3",
+  "-76.23",
+  "-14.26",
+  "-88.7177",
+  "2.03223",
+  "-62.033832",
+  "-89.8867968",
+  "-72.9",
+  "9.66",
+  "-89.865",
+  "26.4207",
+  "-87.85117",
+  "-88.765007",
+  "-39.9503545",
+  "78.1",
+  "-72.53",
+  "-89.917",
+  "-89.881",
+  "33.27617",
+  "-89.892471",
+  "-89.307143",
+  "-89.3",
+  "-86.03",
+  "-88.719",
+  "-21.6322",
+  "-89.89699",
+  "-89.715912",
+  "-89.8382581",
+  "-89.4",
+  "-57.33",
+  "-89.216",
+  "-89.9685",
+  "-89.88489",
+  "-89.852514",
+  "-66.7923681",
+  "-90.0",
+  "-89.77",
+  "-82.345",
+  "-89.1729",
+  "-32.16528",
+  "-89.858017",
+  "-88.5580427",
+  "-89.8",
+  "-88.38",
+  "-79.519",
+  "12.9734",
+  "-88.85332",
+  "-88.864619",
+  "-89.8825529",
+  "-89.9",
+  "-81.24",
+  "-77.207",
+  "-83.2055",
+  "-75.47022",
+  "-89.993661",
+  "-89.9874455",
+  "-88.9",
+  "-87.65",
+  "-89.699",
+  "-89.9359",
+  "-89.89449",
+  "-84.112548",
+  "-89.1144578",
+  "62.1",
+  "-89.95",
+  "-34.0",
+  "-89.965",
+  "-79.47443",
+  "-88.655344",
+  "-88.4436473",
+  "-89.9",
+  "-85.39",
+  "-89.901",
+  "-89.836",
+  "-89.99175",
+  "-89.871997",
+  "-89.9595208",
+  "-88.7",
+  "-88.87",
+  "-89.918",
+  "-89.85",
+  "62.51686",
+  "-82.635702",
+  "-82.8879538",
+  "-73.7",
+  "-81.19",
+  "31.792",
+  "-87.8125",
+  "-88.90547",
+  "-69.723652",
+  "-89.8452461",
+  "-85.1",
+  "-86.43",
+  "-86.365",
+  "69.8246",
+  "-89.88195",
+  "-88.363235",
+  "-89.8368201",
+  "58.5",
+  "75.32",
+  "-42.377",
+  "-70.532",
+  "47.51355",
+  "-89.663008",
+  "-88.2046925",
+  "-89.8",
+  "37.9",
+  "-89.919",
+  "-81.7017",
+  "-79.65123",
+  "-72.049594",
+  "-89.8636393",
+  "-89.8",
+  "48.62",
+  "-57.454",
+  "-83.8044",
+  "-83.68215",
+  "-89.642039",
+  "-89.8404813",
+  "-88.6",
+  "-81.83",
+  "-65.009",
+  "-89.8268",
+  "-89.86034",
+  "-89.43005",
+  "55.7692438",
+  "21.3",
+  "-88.25",
+  "-88.88",
+  "-89.8462",
+  "-25.82669",
+  "1.930541"
+ ],
+ "utf8": [
+  {
+   "bytes": [],
+   "text": ""
+  },
+  {
+   "bytes": [
+    91,
+    93
+   ],
+   "text": "[]"
+  },
+  {
+   "bytes": [
+    239,
+    187,
+    191,
+    91,
+    93
+   ],
+   "text": "[]"
+  },
+  {
+   "bytes": [
+    239,
+    187,
+    191,
+    239,
+    187,
+    191,
+    91,
+    93
+   ],
+   "text": "﻿[]"
+  },
+  {
+   "bytes": [
+    97,
+    239,
+    187,
+    191
+   ],
+   "text": "a﻿"
+  },
+  {
+   "bytes": [
+    239,
+    187
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    255,
+    254,
+    0
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    195,
+    164
+   ],
+   "text": "ä"
+  },
+  {
+   "bytes": [
+    195
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    195,
+    40
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    192,
+    128
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    226,
+    130,
+    172
+   ],
+   "text": "€"
+  },
+  {
+   "bytes": [
+    226,
+    130
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    240,
+    159,
+    152,
+    128
+   ],
+   "text": "😀"
+  },
+  {
+   "bytes": [
+    240,
+    159,
+    152
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    237,
+    160,
+    128
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    244,
+    144,
+    128,
+    128
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    248,
+    136,
+    128,
+    128,
+    128
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    128
+   ],
+   "text": null
+  },
+  {
+   "bytes": [
+    97,
+    0,
+    98
+   ],
+   "text": "a\u0000b"
+  }
+ ],
+ "urls": [
+  {
+   "zone": "Berlin",
+   "lang": null,
+   "url": "https://wttr.in/Berlin?format=j1"
+  },
+  {
+   "zone": "Berlin",
+   "lang": "de",
+   "url": "https://wttr.in/Berlin?format=j1&lang=de"
+  },
+  {
+   "zone": "São Paulo",
+   "lang": null,
+   "url": "https://wttr.in/S%C3%A3o%20Paulo?format=j1"
+  },
+  {
+   "zone": "São Paulo",
+   "lang": "de",
+   "url": "https://wttr.in/S%C3%A3o%20Paulo?format=j1&lang=de"
+  },
+  {
+   "zone": "Washington, D.C.",
+   "lang": null,
+   "url": "https://wttr.in/Washington%2C%20D.C.?format=j1"
+  },
+  {
+   "zone": "Washington, D.C.",
+   "lang": "de",
+   "url": "https://wttr.in/Washington%2C%20D.C.?format=j1&lang=de"
+  },
+  {
+   "zone": "17.38,78.46",
+   "lang": null,
+   "url": "https://wttr.in/17.38%2C78.46?format=j1"
+  },
+  {
+   "zone": "17.38,78.46",
+   "lang": "de",
+   "url": "https://wttr.in/17.38%2C78.46?format=j1&lang=de"
+  },
+  {
+   "zone": "-33.87,151.21",
+   "lang": null,
+   "url": "https://wttr.in/-33.87%2C151.21?format=j1"
+  },
+  {
+   "zone": "-33.87,151.21",
+   "lang": "de",
+   "url": "https://wttr.in/-33.87%2C151.21?format=j1&lang=de"
+  },
+  {
+   "zone": "Zürich",
+   "lang": null,
+   "url": "https://wttr.in/Z%C3%BCrich?format=j1"
+  },
+  {
+   "zone": "Zürich",
+   "lang": "de",
+   "url": "https://wttr.in/Z%C3%BCrich?format=j1&lang=de"
+  },
+  {
+   "zone": "Ålesund",
+   "lang": null,
+   "url": "https://wttr.in/%C3%85lesund?format=j1"
+  },
+  {
+   "zone": "Ålesund",
+   "lang": "de",
+   "url": "https://wttr.in/%C3%85lesund?format=j1&lang=de"
+  },
+  {
+   "zone": "N'Djamena",
+   "lang": null,
+   "url": "https://wttr.in/N'Djamena?format=j1"
+  },
+  {
+   "zone": "N'Djamena",
+   "lang": "de",
+   "url": "https://wttr.in/N'Djamena?format=j1&lang=de"
+  },
+  {
+   "zone": "Saint-Étienne",
+   "lang": null,
+   "url": "https://wttr.in/Saint-%C3%89tienne?format=j1"
+  },
+  {
+   "zone": "Saint-Étienne",
+   "lang": "de",
+   "url": "https://wttr.in/Saint-%C3%89tienne?format=j1&lang=de"
+  },
+  {
+   "zone": "München/Süd",
+   "lang": null,
+   "url": "https://wttr.in/M%C3%BCnchen%2FS%C3%BCd?format=j1"
+  },
+  {
+   "zone": "München/Süd",
+   "lang": "de",
+   "url": "https://wttr.in/M%C3%BCnchen%2FS%C3%BCd?format=j1&lang=de"
+  },
+  {
+   "zone": "A&B=C",
+   "lang": null,
+   "url": "https://wttr.in/A%26B%3DC?format=j1"
+  },
+  {
+   "zone": "A&B=C",
+   "lang": "de",
+   "url": "https://wttr.in/A%26B%3DC?format=j1&lang=de"
+  },
+  {
+   "zone": "Köln?",
+   "lang": null,
+   "url": "https://wttr.in/K%C3%B6ln%3F?format=j1"
+  },
+  {
+   "zone": "Köln?",
+   "lang": "de",
+   "url": "https://wttr.in/K%C3%B6ln%3F?format=j1&lang=de"
+  },
+  {
+   "zone": "#1",
+   "lang": null,
+   "url": "https://wttr.in/%231?format=j1"
+  },
+  {
+   "zone": "#1",
+   "lang": "de",
+   "url": "https://wttr.in/%231?format=j1&lang=de"
+  },
+  {
+   "zone": "100%",
+   "lang": null,
+   "url": "https://wttr.in/100%25?format=j1"
+  },
+  {
+   "zone": "100%",
+   "lang": "de",
+   "url": "https://wttr.in/100%25?format=j1&lang=de"
+  },
+  {
+   "zone": "a+b",
+   "lang": null,
+   "url": "https://wttr.in/a%2Bb?format=j1"
+  },
+  {
+   "zone": "a+b",
+   "lang": "de",
+   "url": "https://wttr.in/a%2Bb?format=j1&lang=de"
+  },
+  {
+   "zone": "東京",
+   "lang": null,
+   "url": "https://wttr.in/%E6%9D%B1%E4%BA%AC?format=j1"
+  },
+  {
+   "zone": "東京",
+   "lang": "de",
+   "url": "https://wttr.in/%E6%9D%B1%E4%BA%AC?format=j1&lang=de"
+  },
+  {
+   "zone": "Москва",
+   "lang": null,
+   "url": "https://wttr.in/%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0?format=j1"
+  },
+  {
+   "zone": "Москва",
+   "lang": "de",
+   "url": "https://wttr.in/%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0?format=j1&lang=de"
+  },
+  {
+   "zone": "Oma 👵",
+   "lang": null,
+   "url": "https://wttr.in/Oma%20%F0%9F%91%B5?format=j1"
+  },
+  {
+   "zone": "Oma 👵",
+   "lang": "de",
+   "url": "https://wttr.in/Oma%20%F0%9F%91%B5?format=j1&lang=de"
+  },
+  {
+   "zone": "(Test)*!~_.-",
+   "lang": null,
+   "url": "https://wttr.in/(Test)*!~_.-?format=j1"
+  },
+  {
+   "zone": "(Test)*!~_.-",
+   "lang": "de",
+   "url": "https://wttr.in/(Test)*!~_.-?format=j1&lang=de"
+  },
+  {
+   "zone": "\"quoted\"",
+   "lang": null,
+   "url": "https://wttr.in/%22quoted%22?format=j1"
+  },
+  {
+   "zone": "\"quoted\"",
+   "lang": "de",
+   "url": "https://wttr.in/%22quoted%22?format=j1&lang=de"
+  },
+  {
+   "zone": "back\\slash",
+   "lang": null,
+   "url": "https://wttr.in/back%5Cslash?format=j1"
+  },
+  {
+   "zone": "back\\slash",
+   "lang": "de",
+   "url": "https://wttr.in/back%5Cslash?format=j1&lang=de"
+  },
+  {
+   "zone": "a|b",
+   "lang": null,
+   "url": "https://wttr.in/a%7Cb?format=j1"
+  },
+  {
+   "zone": "a|b",
+   "lang": "de",
+   "url": "https://wttr.in/a%7Cb?format=j1&lang=de"
+  },
+  {
+   "zone": "<x>",
+   "lang": null,
+   "url": "https://wttr.in/%3Cx%3E?format=j1"
+  },
+  {
+   "zone": "<x>",
+   "lang": "de",
+   "url": "https://wttr.in/%3Cx%3E?format=j1&lang=de"
+  },
+  {
+   "zone": "[y]",
+   "lang": null,
+   "url": "https://wttr.in/%5By%5D?format=j1"
+  },
+  {
+   "zone": "[y]",
+   "lang": "de",
+   "url": "https://wttr.in/%5By%5D?format=j1&lang=de"
+  },
+  {
+   "zone": "{z}",
+   "lang": null,
+   "url": "https://wttr.in/%7Bz%7D?format=j1"
+  },
+  {
+   "zone": "{z}",
+   "lang": "de",
+   "url": "https://wttr.in/%7Bz%7D?format=j1&lang=de"
+  },
+  {
+   "zone": "^`",
+   "lang": null,
+   "url": "https://wttr.in/%5E%60?format=j1"
+  },
+  {
+   "zone": "^`",
+   "lang": "de",
+   "url": "https://wttr.in/%5E%60?format=j1&lang=de"
+  },
+  {
+   "zone": " leading",
+   "lang": null,
+   "url": "https://wttr.in/%20leading?format=j1"
+  },
+  {
+   "zone": " leading",
+   "lang": "de",
+   "url": "https://wttr.in/%20leading?format=j1&lang=de"
+  },
+  {
+   "zone": "tab\there",
+   "lang": null,
+   "url": "https://wttr.in/tab%09here?format=j1"
+  },
+  {
+   "zone": "tab\there",
+   "lang": "de",
+   "url": "https://wttr.in/tab%09here?format=j1&lang=de"
+  },
+  {
+   "zone": "~moon",
+   "lang": null,
+   "url": "https://wttr.in/~moon?format=j1"
+  },
+  {
+   "zone": "~moon",
+   "lang": "de",
+   "url": "https://wttr.in/~moon?format=j1&lang=de"
+  },
+  {
+   "zone": ":help",
+   "lang": null,
+   "url": "https://wttr.in/%3Ahelp?format=j1"
+  },
+  {
+   "zone": ":help",
+   "lang": "de",
+   "url": "https://wttr.in/%3Ahelp?format=j1&lang=de"
+  },
+  {
+   "zone": "@github",
+   "lang": null,
+   "url": "https://wttr.in/%40github?format=j1"
+  },
+  {
+   "zone": "@github",
+   "lang": "de",
+   "url": "https://wttr.in/%40github?format=j1&lang=de"
+  },
+  {
+   "zone": "é",
+   "lang": null,
+   "url": "https://wttr.in/e%CC%81?format=j1"
+  },
+  {
+   "zone": "é",
+   "lang": "de",
+   "url": "https://wttr.in/e%CC%81?format=j1&lang=de"
+  }
+ ]
+}
