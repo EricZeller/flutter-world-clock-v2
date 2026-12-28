@@ -120,9 +120,9 @@ class SectionsPlacesTest {
         screenshot("sections/forecast-$name", onNode(isDialog()))
         assertSamePlaces(reference.elements("forecast"), elements())
 
-        // Taken somewhere on the way to the end.
-        val scrolled = reference.elements("forecastEnd")
-        if (scrolled.isNotEmpty()) {
+        if (reference.has("forecastEnd")) {
+            // Taken somewhere on the way to the end.
+            val scrolled = reference.elements("forecastEnd")
             val handle = scrolled.first()
             val first = scrolled.first { it.top > handle.bottom }
             val distance = topOf(first.label) - first.top
