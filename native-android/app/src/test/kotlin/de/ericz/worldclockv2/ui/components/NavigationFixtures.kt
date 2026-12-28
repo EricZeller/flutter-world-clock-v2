@@ -203,6 +203,11 @@ fun UiTest.pressedColors(
     return frames.maxBy { colorDifference(it.first(), before.first()) }
 }
 
+/** The middle of the [colors]. From Android 12 on the wave under a finger glitters, so one pixel says little. */
+fun averageColor(colors: List<String>): String = colors.map { color -> color.chunked(2).map { it.hexToInt() } }
+    .reduce { sum, color -> sum.zip(color, Int::plus) }
+    .joinToString("") { (it / colors.size).toHexString().takeLast(2) }
+
 /** What screen readers get to know about [node]. */
 fun View.nodeInfo(node: SemanticsNodeInteraction): AccessibilityNodeInfo =
     checkNotNull(accessibilityNodeProvider.createAccessibilityNodeInfo(node.fetchSemanticsNode().id))

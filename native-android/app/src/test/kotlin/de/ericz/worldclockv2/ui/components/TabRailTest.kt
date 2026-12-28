@@ -211,12 +211,10 @@ class TabRailTest {
         uiTest(Screen.Tablet) {
             show()
             val beside = boundsOf("Cities").topLeft + Offset(4f, 32f)
-            // From Android 12 on the wave glitters, so one pixel says little.
             val spots = List(6) { indicator("Cities").last() + Offset(2f * it, 0f) }
             val pressed = pressedColors(onNodeWithText("Cities"), onNodeWithTag("page"), spots + beside)
             fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
-            val inside = pressed.dropLast(1).map(::channels).reduce { sum, color -> sum.zip(color, Int::plus) }
-                .map { it / spots.size }
+            val inside = channels(averageColor(pressed.dropLast(1)))
             // In the Flutter app it is ffc9d4d2 with the wave at the start, and the grey alone is what lasts.
             val lasting = designReference("navigation").getValue("pressed").jsonObject.getValue("rail").text
             val ranges = channels("ffc9d4d2").zip(channels(lasting)) { darkest, lightest -> darkest..lightest + 8 }

@@ -476,24 +476,20 @@ class LensTabBarTest {
     fun `a pressed tab is grey between its round ends, but not below the lens`() = uiTest {
         show()
         val pressed = designReference("navigation").getValue("pressed").jsonObject
-        fun channels(color: String) = color.chunked(2).map { it.hexToInt() }
-        // From Android 12 on the wave glitters, so one pixel says little.
-        fun press(index: Int): Pair<List<Int>, String> {
+        fun press(index: Int): List<String> {
             val besideTheText = tab(index).centerLeft + Offset(14 * density.density, 0f)
-            val spots = List(8) { besideTheText + Offset(it % 4 * 4f, it / 4 * 4f) }
+            val inside = List(8) { besideTheText + Offset(it % 4 * 4f, it / 4 * 4f) }
             val corner = tab(index).topLeft + Offset(5f, 5f)
-            val colors = pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), spots + corner)
-            val sum = colors.dropLast(1).map(::channels).reduce { sum, color -> sum.zip(color, Int::plus) }
-            return sum.map { it / spots.size } to colors.last()
+            val colors = pressedColors(onNodeWithText(names[index]), onNodeWithTag("page"), inside + corner)
+            return listOf(averageColor(colors.dropLast(1)), colors.last())
         }
         val (map, corner) = press(1)
         val surface = "ffe3eae7"
-        // The wave is strongest for a few frames only, which the pictures can miss: InkWellTest looks at
-        // that. Here it is enough that it can be seen and is not darker than the grey of the Flutter app.
-        fun differenceToBar(color: List<Int>) = color.zip(channels(surface)) { a, b -> abs(a - b) }.max()
-        val darkest = differenceToBar(channels(pressed.getValue("bar").text))
-        assertTrue("$map, not 5 to $darkest from $surface", differenceToBar(map) in 5..darkest)
+        val expected = pressed.getValue("bar").text
+        // The wave is strongest for a few frames only, which the pictures can miss. InkWellTest looks at that.
+        val visible = 5..colorDifference(surface, expected)
+        assertTrue("$map instead of $expected", colorDifference(map, surface) in visible)
         assertEquals(surface, corner)
-        assertEquals(channels(pressed.getValue("selected in the bar").text), press(0).first)
+        assertEquals(pressed.getValue("selected in the bar").text, press(0).first())
     }
 }
