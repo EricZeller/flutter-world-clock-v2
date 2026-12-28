@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show GestureSettings;
+import 'dart:ui' show GestureSettings, PointMode;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -176,6 +176,38 @@ void main() {
       }
     }
     write('map_centering', {'views': views});
+  });
+
+  test('painting', () {
+    final nearest = NearestCities(bundledCities);
+    write('map_painting', {
+      'land': [
+        for (final (scale, size) in const [
+          (1.0, Size(2000, 800)),
+          (3.0, Size(2000, 800)),
+          (1.0, Size(2096.190476190476, 838.4761904761905)),
+        ])
+          for (final now in [
+            DateTime.utc(2026),
+            DateTime.utc(2026, 6, 21, 12),
+            DateTime.utc(2026, 10, 3, 8, 52),
+          ])
+            for (final name in const [null, 'Tokyo', 'Berlin'])
+              _paintedLand(nearest, scale, size, now, name),
+      ],
+      'markers': [
+        for (final (scale, drawnScale, x, y) in const [
+          (1.0, 1.0, -874.5, 0.0),
+          (1.65, 1.6, -1600.0, -80.0),
+          (2.04, 2.0, -1900.0, -200.0),
+          (3.02, 3.02, -3000.0, -350.0),
+          (5.04, 5.0, -5100.0, -800.0),
+          (16.0, 16.0, -17000.0, -2700.0),
+        ])
+          for (final name in const [null, 'Dortmund'])
+            _paintedMarkers(scale, drawnScale, x, y, name),
+      ],
+    });
   });
 
   testWidgets('taps', (tester) async {
@@ -655,6 +687,171 @@ class MapDriver {
 }
 
 const grids = [('coarse', LandGrid.coarse), ('fine', LandGrid.fine)];
+
+/// What a painter draws, noted instead of drawn.
+class Sketch implements Canvas {
+  final points = <(Paint, Float32List)>[];
+
+  /// Circles with their color, center and radius, and the bubbles of labels
+  /// with their color, where they begin and the radius of their corners.
+  final shapes = <(Color, Offset, double)>[];
+  Offset _origin = Offset.zero;
+  double _scale = 1;
+
+  @override
+  void drawRawPoints(PointMode pointMode, Float32List points, Paint paint) =>
+      this.points.add((paint, Float32List.fromList(points)));
+
+  @override
+  void drawCircle(Offset c, double radius, Paint paint) =>
+      shapes.add((paint.color, c, radius));
+
+  @override
+  void drawRRect(RRect rrect, Paint paint) => shapes.add((
+    paint.color,
+    _origin + Offset(rrect.left, rrect.center.dy) * _scale,
+    rrect.tlRadiusX * _scale,
+  ));
+
+  @override
+  void translate(double dx, double dy) => _origin = Offset(dx, dy);
+
+  @override
+  void scale(double sx, [double? sy]) => _scale = sx;
+
+  @override
+  void restore() {
+    _origin = Offset.zero;
+    _scale = 1;
+  }
+
+  @override
+  void noSuchMethod(Invocation invocation) {}
+}
+
+const landColor = Color(0xff112233);
+const stripColor = Color(0xff445566);
+const markerColor = Color(0xff778899);
+const labelBackground = Color(0xffaabbcc);
+const labelColor = Color(0xffddeeff);
+
+/// Which of the colors above [color] is, whatever its opacity.
+String _nameOf(Color color) => const {
+  0x112233: 'land',
+  0x445566: 'strip',
+  0x778899: 'marker',
+  0xaabbcc: 'label',
+}[color.toARGB32() & 0xffffff]!;
+
+/// The dots of the land: for each call its color, the opacity in hundredths,
+/// the number of dots and a hash of them in any order.
+Map<String, Object?> _paintedLand(
+  NearestCities nearest,
+  double scale,
+  Size size,
+  DateTime now,
+  String? tapped,
+) {
+  final sketch = Sketch();
+  final strip = tapped == null
+      ? null
+      : nearest.stripOf(
+          bundledCities.firstWhere((city) => city.name == tapped),
+          now: now,
+        );
+  LandPainter(
+    sun: subsolarPoint(now),
+    color: landColor,
+    scale: scale,
+    strip: strip,
+    stripColor: stripColor,
+  ).paint(sketch, size);
+  return {
+    'scale': scale,
+    'size': [size.width, size.height],
+    'now': now.toIso8601String(),
+    'tapped': tapped,
+    'strokeWidth': sketch.points.first.$1.strokeWidth,
+    'dots': [
+      for (final (paint, points) in sketch.points)
+        [
+          _nameOf(paint.color),
+          (paint.color.a * 100).round(),
+          points.length ~/ 2,
+          _hashInAnyOrder(points),
+        ],
+    ],
+  };
+}
+
+int _hashInAnyOrder(Float32List points) {
+  final bits = Int32List.sublistView(points);
+  var sum = 0;
+  for (var i = 0; i < bits.length; i += 2) {
+    sum = (sum + hash([bits[i], bits[i + 1]])) & 0xffffffff;
+  }
+  return sum;
+}
+
+/// The markers whose middle is on a screen of 400 by 800, as they are there:
+/// for each shape its color, the opacity in hundredths, x, y and radius.
+Map<String, Object?> _paintedMarkers(
+  double scale,
+  double drawnScale,
+  double x,
+  double y,
+  String? highlighted,
+) {
+  final sketch = Sketch();
+  MarkerPainter(
+    cities: [
+      ...bundledCities,
+      const City(
+        name: 'Cabin',
+        country: '',
+        timeZone: 'Europe/Oslo',
+        flag: '',
+        utc: '',
+        weatherZone: '',
+        latitude: 47.0,
+        longitude: 17.0,
+        isCustom: true,
+      ),
+    ],
+    selectedCities: {City.berlin},
+    highlighted: highlighted == null
+        ? null
+        : bundledCities.firstWhere((city) => city.name == highlighted),
+    nameOf: (city) => city.name,
+    language: 'en',
+    scale: drawnScale,
+    markerColor: markerColor,
+    labelBackground: labelBackground,
+    labelColor: labelColor,
+  ).paint(sketch, const Size(2000, 800));
+  double round(double value) => double.parse(value.toStringAsFixed(3));
+  return {
+    'scale': scale,
+    'drawnScale': drawnScale,
+    'x': x,
+    'y': y,
+    'highlighted': highlighted,
+    'shapes': [
+      for (final (color, center, radius) in sketch.shapes)
+        if (_isOnScreen(center * scale + Offset(x, y)))
+          [
+            _nameOf(color),
+            (color.a * 100).round(),
+            round(center.dx * scale + x),
+            round(center.dy * scale + y),
+            round(radius * scale),
+          ],
+    ],
+  };
+}
+
+bool _isOnScreen(Offset place) =>
+    place.dx >= 0 && place.dx <= 400 && place.dy >= 0 && place.dy <= 800;
 
 List<double> _point(MapProjection projection, LatLng point) {
   final Offset(:dx, :dy) = projection.project(point);

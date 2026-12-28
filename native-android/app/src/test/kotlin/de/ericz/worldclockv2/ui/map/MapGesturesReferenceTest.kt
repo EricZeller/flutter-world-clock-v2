@@ -26,7 +26,7 @@ class MapGesturesReferenceTest {
             val viewer = MapViewer()
             viewer.resize(MapSize(width, height), cityPosition(bundledCities.first { it.name == name }))
             val (mapWidth, mapHeight) = entry.getValue("map").doubles()
-            assertEquals("$name in $width x $height", MapSize(mapWidth, mapHeight), viewer.map)
+            assertEquals("$name in $width x $height", MapSize(mapWidth, mapHeight), viewer.projection.size)
             assertView("$name in $width x $height", entry.getValue("view").doubles(), viewer)
         }
     }
@@ -48,7 +48,7 @@ class MapGesturesReferenceTest {
 
         var tapped: String? = null
         val gestures = MapGestures(viewer, touchSlop = 8.0) { place ->
-            tapped = markers.closestTo(place, viewer.map, viewer.drawnScale)?.name
+            tapped = markers.closestTo(place, viewer.projection, viewer.drawnScale)?.name
         }
         val positions = mutableMapOf<Long, MapPoint>()
         for ((index, step) in sequence.getValue("steps").jsonArray.map { it.jsonArray }.withIndex()) {
@@ -68,6 +68,7 @@ class MapGesturesReferenceTest {
                 "frame" -> 2.also { viewer.onFrame(time * 1_000_000) }
                 else -> error(what)
             }
+            gestures.settle()
             val message = "$name, step $index: $step"
             assertView(message, step.drop(result).take(3).map { it.jsonPrimitive.double }, viewer)
             if (what == "frame") assertEquals(message, number(5), viewer.drawnScale, ZOOM_TOLERANCE)

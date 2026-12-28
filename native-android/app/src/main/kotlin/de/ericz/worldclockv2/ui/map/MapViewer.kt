@@ -41,7 +41,9 @@ class MapViewer {
 
     var viewport by mutableStateOf(MapSize(0.0, 0.0))
         private set
-    var map by mutableStateOf(MapSize(0.0, 0.0))
+
+    /** The projection onto the map as big as it is without zoom. */
+    var projection by mutableStateOf(MapProjection(viewport))
         private set
 
     private var gesture: Gesture? = null
@@ -57,9 +59,9 @@ class MapViewer {
     fun resize(viewport: MapSize, center: LatLng) {
         if (viewport == this.viewport) return
         this.viewport = viewport
-        map = viewport.coveringMap()
+        projection = MapProjection(viewport.coveringMap())
         inertia = null
-        val point = MapProjection(map).project(center)
+        val point = projection.project(center)
         show(1.0, viewport.width / 2 - point.x, viewport.height / 2 - point.y)
     }
 
@@ -155,8 +157,8 @@ class MapViewer {
     private fun show(scale: Double, x: Double, y: Double) {
         this.scale = scale
         // min: rounding can make the map a hair narrower than the viewport.
-        this.x = x.coerceIn(min(0.0, viewport.width - scale * map.width), 0.0)
-        this.y = y.coerceIn(min(0.0, viewport.height - scale * map.height), 0.0)
+        this.x = x.coerceIn(min(0.0, viewport.width - scale * projection.size.width), 0.0)
+        this.y = y.coerceIn(min(0.0, viewport.height - scale * projection.size.height), 0.0)
         if (abs(scale - drawnScale) > SCALE_STEP) drawnScale = scale
     }
 
