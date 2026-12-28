@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2.ui.cities
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,7 +10,6 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.testing.LogicData
@@ -140,25 +138,18 @@ class DialogLayoutTest {
 
     /** Scrolls to it if it is out of sight, up to the top like the tests of Flutter. */
     private fun PageTest.reach(node: SemanticsNodeInteraction): SemanticsNodeInteraction {
-        val content = onNode(isContent)
-        val space = content.getUnclippedBoundsInRoot()
+        val space = dialogContent().getUnclippedBoundsInRoot()
         val bounds = node.getUnclippedBoundsInRoot()
         val middle = (bounds.top + bounds.bottom) / 2
-        if (middle < space.top || middle > space.bottom) {
-            val distance = with(density) { (bounds.top - space.top).toPx() }
-            content.performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, distance) }
-            waitForIdle()
-        }
+        if (middle < space.top || middle > space.bottom) scrollDialog(bounds.top - space.top)
         return node
     }
-
-    private val isContent = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
-        SemanticsMatcher.keyNotDefined(SemanticsActions.ScrollToIndex)
 
     private fun PageTest.compareNamePlaces(case: String, language: String, places: JsonObject) {
         val texts = resourcesIn(language)
         val cityName = LogicData.placeNames(language).cityName(LogicData.city("Honolulu"))
-        fun text(id: Int, vararg values: Any) = onNodeWithText(texts.getString(id, *values), useUnmergedTree = true)
+        fun text(id: Int, vararg values: Any) =
+            onNodeWithText(texts.getString(id, *values), useUnmergedTree = true)
         val pixel = 1 / density.density
         fun check(
             part: String,
@@ -174,6 +165,9 @@ class DialogLayoutTest {
         if (bottom > top) check("label 1", text(R.string.own_name_help, cityName), "ltb")
         check("cancel", onNodeWithText(texts.getString(R.string.cancel)), "ltrb", inset = 4f, pixels = 5)
         check("confirm", onNodeWithText(texts.getString(R.string.ok)), "ltrb", inset = 4f)
+        // The hint is where the text was.
+        type(DialogField.Name, "")
+        check("label", onNodeWithText(cityName, useUnmergedTree = true), "lt")
     }
 
     private inner class CustomCityPlaces(private val test: PageTest, language: String) {
@@ -197,12 +191,13 @@ class DialogLayoutTest {
             check("label", text(R.string.city_name), "lt")
             check("label 1", text(R.string.country), "lt")
             check("label 2", text(R.string.iana_time_zone), "lt")
-            check("cancel", test.onNodeWithText(texts.getString(R.string.cancel)), "ltrb", inset = 4f, pixels = 5)
+            val cancel = test.onNodeWithText(texts.getString(R.string.cancel))
+            check("cancel", cancel, "ltrb", inset = 4f, pixels = 5)
             check("confirm", test.onNodeWithText(texts.getString(R.string.add)), "ltrb", inset = 4f)
-            check("content", test.onNode(isContent), "ltrb")
+            check("content", test.dialogContent(), "ltrb")
 
             val isOpen = test.isMenuOpen()
-            if (isOpen != "menu" in places) differences += "$case: the menu is ${if (isOpen) "open" else "closed"}"
+            if (isOpen != "menu" in places) differences += "$case: the menu is open: $isOpen"
             if (!isOpen || "menu" !in places) return
             check("menu", test.menu(), "ltrb", inset = 8f, pixels = 5)
             val entries = test.onAllNodes(isEntry)
@@ -217,7 +212,8 @@ class DialogLayoutTest {
         }
     }
 
-    private fun PageTest.isMenuOpen() = onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
+    private fun PageTest.isMenuOpen() =
+        onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
 
     /**
      * Notes if the [edges] of a node are elsewhere. The reference is [inset] higher: a button there has

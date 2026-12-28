@@ -80,7 +80,8 @@ class CustomCityDialogStepsTest {
             does(step.action)
             done += step.action
             val case = "after ${done.joinToString()}"
-            assertEquals(case, listOf(step.open, step.country, step.timeZone, step.errors, step.canSave), sees())
+            val expected = listOf(step.open, step.country, step.timeZone, step.errors, step.canSave)
+            assertEquals(case, expected, sees())
             assertEquals("the focus $case", step.focused, focused())
             if (step.open != null) assertMenu(case, step)
         }

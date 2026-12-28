@@ -23,7 +23,7 @@ class CustomCityStateTest {
     fun `countries can be found by name or capital`() {
         val menu = fewState().countryMenu
         assertEquals(listOf("United States"), menu.search("states"))
-        assertEquals("the first city stands in for a capital", listOf("United States"), menu.search("new york"))
+        assertEquals("a city stands in for a capital", listOf("United States"), menu.search("new york"))
         assertEquals("other cities do not list their country", emptyList<String>(), menu.search("seattle"))
         assertEquals(
             "two flags share the name, so their cities tell them apart",
@@ -92,7 +92,8 @@ class CustomCityStateTest {
         assertFalse("no name yet, but the country stays picked", state.canSave)
         state.enterName()
         assertTrue("the country and its only zone are still picked", state.canSave)
-        assertEquals("the menu is in the new language", listOf("Frankreich"), state.countryMenu.search("frankr"))
+        val found = state.countryMenu.search("frankr")
+        assertEquals("the menu is in the new language", listOf("Frankreich"), found)
     }
 
     @Test
@@ -187,7 +188,8 @@ class CustomCityStateTest {
         assertEquals("fr.webp", city.flag)
         assertEquals("Europe/Paris", city.timeZone)
         assertEquals("+02:00", city.utc)
-        assertEquals("from Paris, not from Monaco in the same zone", 48.86 to 2.35, city.latitude to city.longitude)
+        val place = city.latitude to city.longitude
+        assertEquals("from Paris, not from Monaco in the same zone", 48.86 to 2.35, place)
         assertTrue(city.isCustom)
     }
 
@@ -224,7 +226,8 @@ class CustomCityStateTest {
             fewState(editing = custom(country = "Deutschland", flag = "de.webp", timeZone = "Europe/Berlin"))
         assertEquals("Germany", state.countryMenu.text)
         val city = state.save(now)
-        assertEquals(listOf("Germany", "de.webp", "Europe/Berlin"), listOf(city.country, city.flag, city.timeZone))
+        assertEquals("Germany" to "de.webp", city.country to city.flag)
+        assertEquals("Europe/Berlin", city.timeZone)
     }
 
     @Test
@@ -316,7 +319,7 @@ class CustomCityStateTest {
         state.countryMenu.find("hong", "China (Hong Kong)")
         assertEquals("Asia/Hong Kong", state.zoneMenu.text)
         state.countryMenu.find("kosovo", "Kosovo")
-        assertEquals("without zones in the tz database, those of its city", "Europe/Belgrade", state.zoneMenu.text)
+        assertEquals("not in the tz database, so the one of its city", "Europe/Belgrade", state.zoneMenu.text)
     }
 
     @Test
@@ -348,7 +351,8 @@ class CustomCityStateTest {
     fun `Germany offers only Europe_Berlin`() {
         val state = bundledState()
         state.countryMenu.find("germany", "Germany")
-        assertEquals("Busingen has had the time of Berlin since 1981", listOf("Europe/Berlin"), state.zoneMenu.tap())
+        val zones = state.zoneMenu.tap()
+        assertEquals("Busingen has had the time of Berlin since 1981", listOf("Europe/Berlin"), zones)
         assertEquals("the only zone of a country needs no comment", "", state.zoneMenu.shown.single().comment)
     }
 
@@ -374,7 +378,8 @@ class CustomCityStateTest {
         assertFalse(state.isZoneForeign)
         assertTrue(state.canSave)
         val city = state.save(now)
-        assertEquals(listOf("Büsingen", "Germany", "Europe/Berlin"), listOf(city.name, city.country, city.timeZone))
+        assertEquals("Büsingen", city.name)
+        assertEquals("Germany" to "Europe/Berlin", city.country to city.timeZone)
     }
 
     @Test
@@ -432,7 +437,8 @@ class CustomCityStateTest {
         val city = state.save(now)
         assertEquals("America/Toronto", city.timeZone)
         assertEquals("-04:00", city.utc)
-        assertEquals("the location of the zone, from zone.tab", 43.65 to -79.3833, city.latitude to city.longitude)
+        val place = city.latitude to city.longitude
+        assertEquals("the location of the zone, from zone.tab", 43.65 to -79.3833, place)
     }
 
     @Test
@@ -448,7 +454,8 @@ class CustomCityStateTest {
         state.zoneMenu.find("vancouver", "America/Vancouver")
         assertFalse(state.isZoneForeign)
         val city = state.save(now)
-        assertEquals(listOf("Vancouver", "Canada", "America/Vancouver"), listOf(city.name, city.country, city.timeZone))
+        assertEquals("Vancouver", city.name)
+        assertEquals("Canada" to "America/Vancouver", city.country to city.timeZone)
         assertEquals("-07:00", city.utc)
         assertEquals(49.27, city.latitude!!, 0.01)
     }
