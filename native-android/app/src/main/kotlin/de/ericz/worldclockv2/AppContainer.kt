@@ -43,6 +43,8 @@ class AppContainer(
     /** Runs one task after another, so values are stored in the order they were changed. */
     storage: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
     files: CoroutineDispatcher = Dispatchers.IO,
+    /** For what would hold up the screen. */
+    val computation: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val flutterPreferences = FlutterPreferences(preferences)
     val timeZones by lazy { TimeZones.load(context.assets) }

@@ -34,7 +34,8 @@ sealed interface CityRow {
     }
 }
 
-private val City.identity get() = "$name|$country|$timeZone|$isCustom"
+/** With the lengths, as a name or country of a backup can contain the separator. */
+private val City.identity get() = "${name.length} ${country.length} $name|$country|$timeZone|$isCustom"
 
 /** The rows of a search, which finds only [cities]. */
 fun cityRows(cities: List<City>): List<CityRow> = buildList(cities.size + 1) { addListed(cities) }
