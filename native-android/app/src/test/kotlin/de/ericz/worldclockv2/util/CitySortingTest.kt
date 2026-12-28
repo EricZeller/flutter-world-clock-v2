@@ -65,14 +65,35 @@ class CitySortingTest {
 
         assertEquals(
             "Berlin is level with Tripoli in summer",
-            listOf(lagos, tripoli, berlin, sofia),
+            listOf(lagos, berlin, tripoli, sofia),
             sorted("2026-07-01T00:00:00Z"),
         )
         assertEquals(
             "and with Lagos in winter",
-            listOf(berlin, lagos, tripoli, sofia),
+            listOf(berlin, lagos, sofia, tripoli),
             sorted("2026-12-24T00:00:00Z"),
         )
+    }
+
+    @Test
+    fun `sorts cities of the same offset or time zone by name`() {
+        val bonn = city("Bonn", "Germany", "Europe/Berlin", "+02:00")
+        val aachen = city("Aachen", "Germany", "Europe/Berlin", "+02:00")
+        for (sort in listOf(CitySort.Utc, CitySort.Continent)) {
+            assertEquals(
+                "$sort",
+                listOf(aachen, berlin, bonn),
+                sortCities(listOf(bonn, berlin, aachen), sort, english, summer),
+            )
+        }
+    }
+
+    @Test
+    fun `sorts by the name of the city, not by the one the user gave it`() {
+        val named = tokyo.withLabel("Aunt")
+        for (sort in CitySort.entries) {
+            assertEquals("$sort", sorted(sort), sortCities(cities - tokyo + named, sort, english, summer))
+        }
     }
 
     @Test
@@ -95,6 +116,58 @@ class CitySortingTest {
         assertEquals(listOf(berlin), found("GERMANY"))
         assertEquals(listOf(caracas, stJohns), found("america/"))
         assertEquals(listOf(caracas), found("-04:00"))
+    }
+
+    @Test
+    fun `finds the UTC offset of the season however it is written`() {
+        val kolkata = city("Kolkata", "India", "Asia/Kolkata", "+05:30")
+        val lagos = city("Lagos", "Nigeria", "Africa/Lagos", "+01:00")
+        val london = city("London", "United Kingdom", "Europe/London", "+01:00")
+        val auckland = city("Auckland", "New Zealand", "Pacific/Auckland", "+12:00")
+        val all = cities + listOf(kolkata, lagos, london, auckland)
+        fun find(query: String, month: Int = 12) =
+            filterCities(all, query, english, Instant.parse("2026-%02d-24T00:00:00Z".format(month)))
+
+        for (query in listOf("+1", "UTC+1", "utc +01:00", "GMT+01", "+0100")) {
+            assertEquals(query, listOf(berlin, home, lagos), find(query))
+        }
+        assertEquals(listOf(lagos, london), find("+1", month = 7))
+        for (query in listOf("-4", "utc-4", "−4", "UTC-04:00")) {
+            assertEquals(query, listOf(caracas), find(query))
+        }
+        assertEquals(listOf(kolkata), find("+5:30"))
+        assertEquals(listOf(stJohns), find("-3:30"))
+        assertEquals(listOf(london), find("gmt"))
+        assertEquals(listOf(berlin), find("+1 germany"))
+        assertEquals(listOf(auckland), find("+13"))
+    }
+
+    @Test
+    fun `ignores punctuation and knows common abbreviations`() {
+        val washington = city("Washington, D.C.", "United States", "America/New_York", "-04:00")
+        val jerusalem = city("Jerusalem", "Israel", "Asia/Jerusalem", "+03:00")
+        val petersburg = city("Saint Petersburg", "Russia", "Europe/Moscow", "+03:00")
+        val bukavu = city("Bukavu", "DR Congo", "Africa/Lubumbashi", "+02:00")
+        val all = cities + listOf(washington, jerusalem, petersburg, bukavu)
+        fun find(query: String) = filterCities(all, query, english, summer)
+
+        assertEquals(listOf(washington), find("Washington DC"))
+        assertEquals(listOf(washington), find("New-York"))
+        assertEquals(listOf(berlin), find("Berlin, Germany"))
+        assertEquals(listOf(petersburg), find("st petersburg"))
+        assertEquals(listOf(stJohns), find("St. John's"))
+        assertEquals(listOf(stJohns), find("st johns"))
+        assertEquals(listOf(washington), find("USA"))
+        assertEquals(emptyList<City>(), find("UK"))
+    }
+
+    @Test
+    fun `finds a city by the name the user gave it and still by its own`() {
+        val named = tokyo.withLabel("Tante Yuki")
+        fun find(query: String) = filterCities(cities - tokyo + named, query, english, summer)
+        assertEquals(listOf(named), find("yuki"))
+        assertEquals(listOf(named), find("tokyo tante"))
+        assertEquals("only this one", emptyList<City>(), found("yuki"))
     }
 
     @Test

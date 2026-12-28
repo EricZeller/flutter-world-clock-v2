@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * besides their own.
  */
 class PlaceNames private constructor(
-    /** The rules behind the offsets in [details] and [searchText]. */
+    /** The rules behind the offsets in [details]. */
     val zones: TimeZones,
     /** Countries by the ISO code of their flag. */
     private val englishCountries: Map<String, String>,
@@ -28,7 +28,7 @@ class PlaceNames private constructor(
     private val cities: Map<String, String>,
     private val exonyms: Map<String, List<String>>,
 ) {
-    private val searchTexts = ConcurrentHashMap<SearchKey, SearchTexts>()
+    private val searchTexts = ConcurrentHashMap<SearchKey, String>()
     private val sortableNames = ConcurrentHashMap<String, SortableName>()
 
     /**
@@ -58,8 +58,8 @@ class PlaceNames private constructor(
     fun cityName(city: City): String =
         if (city.isCustom) city.name else cities[key(city)] ?: city.name
 
-    /** The [name] of [city] to sort by, folded only the first time. */
-    fun sortableName(city: City): SortableName = sortable(name(city))
+    /** The [cityName] of [city] to sort by, folded only the first time. */
+    fun sortableName(city: City): SortableName = sortable(cityName(city))
 
     /** The [country] of [city] to sort by, folded only the first time. */
     fun sortableCountry(city: City): SortableName = sortable(country(city))
@@ -85,41 +85,28 @@ class PlaceNames private constructor(
         if (city.isCustom) emptyList() else exonyms[key(city)].orEmpty()
 
     /**
-     * Everything [city] is found by: its names, its country in English and in
-     * the language, its time zone and current offset. See [matchesSearch].
+     * Everything [city] is found by: its names, the one the user gave it, its
+     * country in English and in the language and its time zone. See
+     * [matchesSearch]. Folded once, since every letter typed into a search
+     * field looks through all cities.
      */
-    fun searchText(city: City, now: Instant): String {
-        val key = SearchKey(city.name, city.country, city.timeZone, city.flag, city.isCustom)
-        val texts = searchTexts.getOrPut(key) { searchTextsOf(city) }
-        val offset = foldForSearch(zones.liveUtcOffset(city.timeZone, now))
-        return if (texts.german == null) texts.plain + offset
-        else texts.plain + offset + " " + texts.german + offset
+    fun searchText(city: City): String {
+        val key = SearchKey(city.name, city.label, city.country, city.timeZone, city.flag, city.isCustom)
+        return searchTexts.getOrPut(key) {
+            val names = listOf(city.name) + otherNames(city) + listOfNotNull(city.label)
+            searchTextOf(names + city.country + country(city) + city.timeZone)
+        }
     }
 
-    /** Folded once, since every letter typed into a search field looks through all cities. */
-    private fun searchTextsOf(city: City): SearchTexts {
-        val names = listOf(city.name) + otherNames(city)
-        val text = (names + city.country + country(city) + city.timeZone)
-            .filter { it.isNotEmpty() }
-            .joinToString("") { "$it " }
-        val plain = foldForSearch(text)
-        return SearchTexts(plain, german = foldForSearch(text, german = true).takeIf { it != plain })
-    }
-
-    /** All of a city that decides about its [SearchTexts]. */
+    /** All of a city that decides about its [searchText]. */
     private data class SearchKey(
         val name: String,
+        val label: String?,
         val country: String,
         val timeZone: String,
         val flag: String,
         val isCustom: Boolean,
     )
-
-    /**
-     * What [searchTextOf] makes of a city without its offset, the only part that
-     * changes: all names, and again with umlauts spelled out if there are any.
-     */
-    private class SearchTexts(val plain: String, val german: String?)
 
     companion object {
         private val translations = setOf("de", "es", "fr", "pt")

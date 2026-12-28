@@ -51,10 +51,8 @@ class PlaceNamesReferenceTest {
             val all = listOf(language, names.name(city), names.cityName(city), names.country(city)) +
                 names.otherNames(city)
             add(all.joinToString("|"))
-            for (now in listOf(winter, summer)) {
-                add(names.details(city, now))
-                add(names.searchText(city, now))
-            }
+            for (now in listOf(winter, summer)) add(names.details(city, now))
+            add(names.searchText(city))
         }
     }
 }

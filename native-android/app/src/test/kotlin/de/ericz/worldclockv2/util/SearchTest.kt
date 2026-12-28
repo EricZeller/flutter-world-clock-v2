@@ -82,6 +82,26 @@ class SearchTest {
     }
 
     @Test
+    fun `leaves out punctuation of the text and the query`() {
+        val text = searchTextOf(listOf("Washington, D.C.", "Port-au-Prince"))
+        for (query in listOf("dc", "D.C.", "washington dc", "port-au-prince", "port,au", "prince.")) {
+            assertTrue(query, matchesSearch(text, query))
+        }
+        assertFalse(matchesSearch(text, "portau"))
+    }
+
+    @Test
+    fun `an abbreviation stands for its name or for itself as a whole word`() {
+        val text = searchTextOf(listOf("Saint Helena", "United Kingdom"))
+        for (query in listOf("st helena", "UK", "u.k.", "St. Helena, UK")) {
+            assertTrue(query, matchesSearch(text, query))
+        }
+        assertFalse("us is no part of a word", matchesSearch(searchTextOf(listOf("Jerusalem")), "us"))
+        assertTrue(matchesSearch(searchTextOf(listOf("St. John's")), "st"))
+        assertFalse(matchesSearch(searchTextOf(listOf("Stockholm")), "st"))
+    }
+
+    @Test
     fun `an empty query matches everything`() {
         assertTrue(matchesSearch(searchTextOf(listOf("Berlin")), "  "))
     }
