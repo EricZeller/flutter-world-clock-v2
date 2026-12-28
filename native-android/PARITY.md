@@ -89,6 +89,7 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - The Flutter map is one element without a name, and a tap on it counts for the middle of the whole map: at zoom 1 it always taps Ouagadougou. The native map has no element.
 - The items of the bar and the rail are announced as tabs with their position ("tab, 2 of 3"); in the Flutter app those of the bar are buttons.
 - The names Dialog, Popup menu and Scrim, which Flutter gives to the sheet, to menus and to the dark area beside them, are missing; the native app has no texts for them.
+- In the menu of the clocks TalkBack reads "Dismiss", the way out, before the last entry and not after it. In the other menus it is the last one.
 - A row whose text lies completely behind the tab bar is read without its name ("checked, Check box") until it is scrolled up a little, because Compose leaves out what is covered. In the Flutter app the row itself has the text.
 - The menu of a custom city (Edit, Delete) is an element of its own; in the Flutter app the row swallows it, so a screen reader cannot open it. The rows for theme and color are two elements each, in the Flutter app one. The titles of the pages are headings.
 
