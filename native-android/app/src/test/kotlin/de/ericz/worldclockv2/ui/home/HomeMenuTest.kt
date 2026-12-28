@@ -11,12 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
@@ -84,8 +87,17 @@ class HomeMenuTest {
     }
 
     @Test
+    fun `a long press on the button tells what it is for`() = uiTest {
+        setAppContent(TestApp(this)) { HomeMenu {} }
+        onNodeWithContentDescription("Show menu").performTouchInput { longClick() }
+        waitForIdle()
+        onAllNodesWithText("Show menu").assertCountEquals(1)
+        onAllNodesWithText("About").assertCountEquals(0)
+    }
+
+    @Test
     fun `is as large as in the Flutter app`() {
-        for (name in listOf("en-light", "de-dark", "de-font2", "fr-320-font13", "en-tablet")) {
+        for (name in listOf("en-light", "de-dark", "de-font2", "fr-320-font13", "en-land", "en-tablet")) {
             val reference = SectionsReference(name)
             uiTest(reference.screen, reference.language, reference.isDark, reference.fontScale) {
                 openMenu(

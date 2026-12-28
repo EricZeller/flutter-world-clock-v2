@@ -3,11 +3,14 @@ package de.ericz.worldclockv2.ui.components
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoundEffect
+import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,10 +32,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.uiTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,20 +51,28 @@ import org.robolectric.annotation.GraphicsMode
 class DropdownButtonTest {
     private var selected by mutableStateOf("System")
     private val chosen = mutableListOf<String>()
+    private var sounds = 0
+    private val sound = object : SoundEffect {
+        override fun playClickSound() {
+            sounds++
+        }
+    }
 
     private fun AndroidComposeUiTest<ComponentActivity>.showTile(app: TestApp = TestApp(this)): TestApp {
         setAppContent(app) {
-            ListTile(
-                modifier = Modifier.padding(top = 300.dp),
-                title = { Text("Default theme") },
-                trailing = {
-                    DropdownButton(
-                        selected = selected,
-                        items = listOf("System", "Light", "Dark"),
-                        onSelected = { chosen += it; selected = it },
-                    ) { Text(it) }
-                },
-            )
+            CompositionLocalProvider(LocalSoundEffect provides sound) {
+                ListTile(
+                    modifier = Modifier.padding(top = 300.dp),
+                    title = { Text("Default theme") },
+                    trailing = {
+                        DropdownButton(
+                            selected = selected,
+                            items = listOf("System", "Light", "Dark"),
+                            onSelected = { chosen += it; selected = it },
+                        ) { Text(it) }
+                    },
+                )
+            }
         }
         return app
     }
@@ -79,11 +92,27 @@ class DropdownButtonTest {
         onNodeWithText("Light").assertDoesNotExist()
         button("System").performClick()
         item("Light").assertExists()
+        assertEquals("it opens without a sound", 0, sounds)
 
         item("Dark").performClick()
         assertClosed()
+        assertEquals(1, sounds)
         assertEquals(listOf("Dark"), chosen)
         onNodeWithText("Default theme").assertTextEquals("Default theme", "Dark")
+    }
+
+    @Test
+    fun `the menu can be seen in a list tile`() = uiTest {
+        showTile()
+        val page = screenshot("dropdown_closed")
+        button("System").performClick()
+        waitForIdle()
+        // Compose keeps a popup that is placed nowhere transparent, although tests can use it.
+        val menu = screenshot("dropdown_open", onNode(isPopup()))
+        val selected = item("System").fetchSemanticsNode().boundsInRoot
+        val x = selected.right.toInt() - 9
+        val y = selected.center.y.toInt()
+        assertNotEquals(page.getPixel(x, y), menu.getPixel(x, y))
     }
 
     @Test

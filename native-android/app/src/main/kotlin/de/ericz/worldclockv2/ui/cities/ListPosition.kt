@@ -6,7 +6,9 @@ import androidx.compose.foundation.lazy.LazyListState
  * Where a [list] stays when its rows change. On its own, a lazy list keeps the
  * first row in sight where it is, whatever comes or goes above it. In Flutter
  * the distance scrolled stays the same instead, so a new row at the top is
- * seen and the end of a search shows the favorites again.
+ * seen and the end of a search shows the favorites again. A lazy list does not
+ * know the height of rows that are out of sight, so here the number of rows
+ * scrolled away stays the same, which differs only if those are not as high.
  *
  * The exception is a row that was tapped: it keeps its place on screen
  * although others above it come or go, so it stays under the finger.

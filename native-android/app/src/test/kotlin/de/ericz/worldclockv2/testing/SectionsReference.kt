@@ -97,15 +97,16 @@ private val SemanticsNode.label: String
     }
 
 /**
- * Fails with a list of all [expected] elements that are missing in [actual] or more than [tolerance]
- * pixels away; 3 are about one dp on a phone.
+ * Fails with a list of all [expected] elements that are missing in [actual] or more pixels away than
+ * the [tolerance]; 3 are about one dp on a phone.
  */
-fun assertSamePlaces(expected: List<Element>, actual: List<Element>, tolerance: Int = 3) {
+fun assertSamePlaces(expected: List<Element>, actual: List<Element>, tolerance: (Element) -> Int = { 3 }) {
     val wrong = expected.mapNotNull { element ->
         val candidates = actual.filter { it.label == element.label }
         when {
             candidates.isEmpty() -> "missing: $element"
-            candidates.none { it.isWithin(tolerance, element) } -> "Flutter: $element\n    here: ${candidates.first()}"
+            candidates.none { it.isWithin(tolerance(element), element) } ->
+                "Flutter: $element\n    here: ${candidates.first()}"
             else -> null
         }
     }

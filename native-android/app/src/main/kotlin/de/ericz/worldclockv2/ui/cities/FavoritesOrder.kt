@@ -112,17 +112,18 @@ class FavoritesOrder(
         favoriteOf(item)?.let { index -> RowPlace(index, item.offset + shiftOf(index), item.size) }
     }
 
-    /** Returns whether the favorite [index] is in sight and can be dragged now. */
-    internal fun start(index: Int): Boolean {
-        val row = places().firstOrNull { it.index == index } ?: return false
+    /** Lifts the favorite [index], if it is in sight. */
+    internal fun start(index: Int): Drag? {
+        val row = places().firstOrNull { it.index == index } ?: return null
         val drag = Drag(index, row.height, row.top.toFloat())
         this.drag = drag
         scope.launch { drag.lift.animateTo(1f, tween(MOVE_MILLIS, easing = LinearEasing)) }
-        return true
+        return drag
     }
 
-    internal fun dragTo(distance: Float) {
-        val drag = drag ?: return
+    /** Has no effect if another finger has ended this [drag]. */
+    internal fun dragTo(drag: Drag, distance: Float) {
+        if (drag !== this.drag) return
         drag.distance = distance
         updateTarget(drag)
         scrollAtEdges(drag)
@@ -168,8 +169,8 @@ class FavoritesOrder(
         if (abs(step) < smallestStep.toPx()) 0f else step
     }
 
-    internal fun drop() {
-        val drag = drag ?: return
+    internal fun drop(drag: Drag) {
+        if (drag !== this.drag) return
         scrolling?.cancel()
         drag.place = placeOf(drag)
         scope.launch {
@@ -278,7 +279,7 @@ internal fun Modifier.dragHandle(order: FavoritesOrder, index: Int): Modifier {
             val down = awaitFirstDown()
             order.cancel()
             var distance = Offset.Zero
-            var isDragged = false
+            var drag: FavoritesOrder.Drag? = null
             // Without it the row, and this gesture with it, would be gone once it is scrolled out of sight.
             var pin: PinnableContainer.PinnedHandle? = null
             try {
@@ -287,26 +288,25 @@ internal fun Modifier.dragHandle(order: FavoritesOrder, index: Int): Modifier {
                     if (change.isConsumed) break
                     distance += change.positionChange()
                     if (!change.pressed) {
-                        if (isDragged) {
+                        if (drag != null) {
                             change.consume()
-                            order.drop()
-                            isDragged = false
+                            order.drop(drag)
+                            drag = null
                         }
                         break
                     }
-                    if (!isDragged && distance.getDistance() > viewConfiguration.touchSlop) {
-                        isDragged = order.start(currentIndex)
-                        if (!isDragged) break
+                    if (drag == null && distance.getDistance() > viewConfiguration.touchSlop) {
+                        drag = order.start(currentIndex) ?: break
                         pin = row?.pin()
                     }
-                    if (isDragged) {
+                    if (drag != null) {
                         change.consume()
-                        order.dragTo(distance.y)
+                        order.dragTo(drag, distance.y)
                     }
                 }
             } finally {
                 pin?.release()
-                if (isDragged) order.cancel()
+                if (drag != null && drag === order.drag) order.cancel()
             }
         }
     }

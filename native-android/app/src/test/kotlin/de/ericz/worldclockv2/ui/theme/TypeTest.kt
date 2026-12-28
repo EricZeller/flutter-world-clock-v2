@@ -49,6 +49,29 @@ class TypeTest {
         assertEquals("", failures.joinToString("\n"))
     }
 
+    @Test
+    fun `long titles break after a hyphen, but are not hyphenated`() {
+        assertEquals(listOf("Widget-", "Einstellungen"), lines("Widget-Einstellungen", TextRole.BodyLarge))
+        assertEquals(listOf("Port-au-", "Prince"), lines("Port-au-Prince", TextRole.BodyLarge))
+        assertEquals(
+            "at the edge and not between two syllables",
+            listOf("Donaudampfschifffahrtsge", "sellschaft"),
+            lines("Donaudampfschifffahrtsgesellschaft", TextRole.BodyLarge),
+        )
+        assertEquals("UTC-10:00 stays whole", 2, lines("Honolulu, UTC-10:00", TextRole.BodyMedium).size)
+        assertEquals("UTC-10:00", lines("Honolulu, UTC-10:00", TextRole.BodyMedium).last())
+    }
+
+    /** The lines of a [text] on three quarters of the width it needs. */
+    private fun lines(text: String, role: TextRole): List<String> {
+        val density = Density(2.625f)
+        val measurer = TextMeasurer(fonts, LocaleList("de"), density, LayoutDirection.Ltr, cacheSize = 0)
+        val style = density.textStyle(role)
+        val width = measurer.measure(text, style).size.width * 3 / 4
+        val layout = measurer.measure(text, style, constraints = Constraints(maxWidth = width))
+        return List(layout.lineCount) { text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim() }
+    }
+
     /**
      * Heights and baselines are exact; the letters can take up to a hundredth more or less space.
      */

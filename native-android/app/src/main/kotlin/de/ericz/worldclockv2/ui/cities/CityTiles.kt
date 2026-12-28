@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
@@ -25,7 +28,7 @@ import de.ericz.worldclockv2.ui.components.Flag
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.MenuButton
 import de.ericz.worldclockv2.ui.components.MenuItem
-import de.ericz.worldclockv2.ui.components.Tooltip
+import de.ericz.worldclockv2.ui.components.breakableAtHyphens
 import de.ericz.worldclockv2.ui.components.flutterShadow
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -47,8 +50,9 @@ private fun CityFlag(flag: String) {
 
 @Composable
 private fun CityName(name: String, modifier: Modifier = Modifier) = Text(
-    name,
-    modifier,
+    breakableAtHyphens(name),
+    // Screen readers get the name as it is.
+    modifier.semantics { text = AnnotatedString(name) },
     style = textStyle(TextRole.BodyLarge, fontSize = 20f, weight = FontWeight.Bold),
 )
 
@@ -82,19 +86,14 @@ fun CityTile(
 )
 
 @Composable
-private fun CustomCityMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
-    val label = stringResource(R.string.show_menu)
-    Tooltip(label) {
-        MenuButton(
-            icon = R.drawable.ic_more_vert,
-            description = label,
-            items = listOf(
-                MenuItem(stringResource(R.string.edit), onClick = onEdit),
-                MenuItem(stringResource(R.string.delete), onClick = onDelete),
-            ),
-        )
-    }
-}
+private fun CustomCityMenu(onEdit: () -> Unit, onDelete: () -> Unit) = MenuButton(
+    icon = R.drawable.ic_more_vert,
+    description = stringResource(R.string.show_menu),
+    items = listOf(
+        MenuItem(stringResource(R.string.edit), onClick = onEdit),
+        MenuItem(stringResource(R.string.delete), onClick = onDelete),
+    ),
+)
 
 /** Suggests the city of the device's time zone as a favorite. */
 @Composable
@@ -123,8 +122,8 @@ fun FavoriteTile(
     flag: String,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
-    handle: Modifier,
     modifier: Modifier = Modifier,
+    handle: Modifier = Modifier,
 ) = ListTile(
     title = {
         Row(verticalAlignment = Alignment.CenterVertically) {
