@@ -65,6 +65,8 @@ import de.ericz.worldclockv2.ui.theme.ThemeExtras
 import de.ericz.worldclockv2.ui.theme.mix
 import de.ericz.worldclockv2.ui.theme.textStyle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * A Material 3 Expressive floating pill bottom navigation bar for compact screens, with a [lens] over the
@@ -147,33 +149,42 @@ private fun Modifier.dragLens(
         change()
         if (lens.nearestIndex != before) onTick()
     }
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val track = FingerTrack().apply { add(down) }
-        var speed = 0f
-        try {
-            while (true) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) {
-                    speed = track.speedAt(change.uptimeMillis, viewConfiguration.touchSlop)
-                    break
+    try {
+        coroutineScope {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val track = FingerTrack().apply { add(down) }
+                var speed = 0f
+                var isTakenAway = false
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        speed = track.speedAt(change.uptimeMillis, viewConfiguration.touchSlop)
+                        isTakenAway = change.isConsumed
+                        break
+                    }
+                    if (change.isConsumed) break
+                    track.add(change)
+                    val finger = change.position.x * tabs / size.width
+                    if (lens.isHeld) {
+                        ticking { lens.dragTo(finger) }
+                    } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        lens.grab(finger)
+                        onTick()
+                    }
+                    // The tab below the finger must not take the rest for a tap.
+                    if (lens.isHeld) change.consume()
                 }
-                if (change.isConsumed) break
-                track.add(change)
-                val finger = change.position.x * tabs / size.width
                 if (lens.isHeld) {
-                    ticking { lens.dragTo(finger) }
-                } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                    lens.grab(finger)
-                    onTick()
+                    val letGo = { ticking { onRelease(speed / density, size.width / density / tabs) } }
+                    // A finger that the system takes away lets go like one that is lifted. The same is told
+                    // when the bar goes away, which ends this before it selects a tab.
+                    if (isTakenAway) launch { letGo() } else letGo()
                 }
-                // The tab below the finger must not take the rest for a tap.
-                if (lens.isHeld) change.consume()
             }
-        } finally {
-            // However it ended: a finger that the system takes away lets go like one that is lifted.
-            if (lens.isHeld) ticking { onRelease(speed / density, size.width / density / tabs) }
         }
+    } finally {
+        if (lens.isHeld) lens.drop()
     }
 }
 

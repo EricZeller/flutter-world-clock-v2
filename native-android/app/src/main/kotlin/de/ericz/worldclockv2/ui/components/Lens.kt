@@ -33,7 +33,7 @@ class Lens(selectedIndex: Int, private val lastIndex: Int) {
     var isHeld by mutableStateOf(false)
         private set
 
-    /** How often a finger has let it go. */
+    /** How often it was held and no longer is. */
     var releases by mutableIntStateOf(0)
         private set
 
@@ -85,12 +85,18 @@ class Lens(selectedIndex: Int, private val lastIndex: Int) {
             speed < -FLICK_SPEED && nearestIndex >= selectedIndex -> nearestIndex - 1
             else -> nearestIndex
         }.coerceIn(0, lastIndex)
+        drop()
         nearestIndex = target
         // Another tab stops the lens before it springs there, in the Flutter app as well.
-        this.speed = if (target == selectedIndex) (speed / tabWidth).coerceIn(-MAX_SPEED, MAX_SPEED) else 0f
+        if (target == selectedIndex) this.speed = (speed / tabWidth).coerceIn(-MAX_SPEED, MAX_SPEED)
+        return target
+    }
+
+    /** Nothing holds the lens any more, so it goes back to the selected tab. */
+    fun drop() {
+        speed = 0f
         isHeld = false
         releases++
-        return target
     }
 
     /** Springs to the tab at [index] unless a finger holds the lens. */

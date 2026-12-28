@@ -68,6 +68,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +86,7 @@ class LensTabBarTest {
     private var selected by mutableIntStateOf(0)
     private var names by mutableStateOf(listOf("Clocks", "Map", "Cities", "Settings"))
     private var device by mutableStateOf(DeviceConfigurationOverride { it() })
+    private var isShown by mutableStateOf(true)
     private var isRefused = false
     private val chosen = mutableListOf<Int>()
     private var tapsBehind = 0
@@ -122,15 +124,17 @@ class LensTabBarTest {
                     .background(colors.primaryContainer)
                     .pointerInput(Unit) { detectTapGestures { tapsBehind++ } },
             )
-            LensTabBar(
-                selectedIndex = selected,
-                onSelected = {
-                    chosen += it
-                    if (!isRefused) selected = it
-                },
-                items = fourTabs(names),
-                lens = lens,
-            )
+            if (isShown) {
+                LensTabBar(
+                    selectedIndex = selected,
+                    onSelected = {
+                        chosen += it
+                        if (!isRefused) selected = it
+                    },
+                    items = fourTabs(names),
+                    lens = lens,
+                )
+            }
         }
     }
 
@@ -300,6 +304,25 @@ class LensTabBarTest {
         assertEquals("only the drag has let it go", 1, lens.releases)
         assertEquals(2f, lens.position, 0f)
         assertEquals("the page behind notices nothing", 0, tapsBehind)
+    }
+
+    @Test
+    fun `a bar that goes away during a drag selects nothing`() = uiTest {
+        show()
+        touch { down(tab(0).center); moveBy(Offset(2 * tab(0).width, 0f)) }
+        waitForIdle()
+        assertTrue(lens.isHeld)
+        assertEquals(2, lens.nearestIndex)
+
+        isShown = false
+        waitForIdle()
+        assertEquals(emptyList<Int>(), chosen)
+        assertFalse(lens.isHeld)
+        touch { up() }
+
+        isShown = true
+        waitForIdle()
+        assertEquals("back at the selected tab", 0f, lens.position, 0f)
     }
 
     @Test
