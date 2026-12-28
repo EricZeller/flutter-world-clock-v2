@@ -17,8 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
@@ -28,7 +26,6 @@ import de.ericz.worldclockv2.ui.components.Flag
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.MenuButton
 import de.ericz.worldclockv2.ui.components.MenuItem
-import de.ericz.worldclockv2.ui.components.breakableAtHyphens
 import de.ericz.worldclockv2.ui.components.flutterShadow
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -50,9 +47,8 @@ private fun CityFlag(flag: String) {
 
 @Composable
 private fun CityName(name: String, modifier: Modifier = Modifier) = Text(
-    breakableAtHyphens(name),
-    // Screen readers get the name as it is.
-    modifier.semantics { text = AnnotatedString(name) },
+    name,
+    modifier,
     style = textStyle(TextRole.BodyLarge, fontSize = 20f, weight = FontWeight.Bold),
 )
 

@@ -1,8 +1,11 @@
 package de.ericz.worldclockv2
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.LogicData
@@ -16,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 
-/** What Android itself knows about the languages of the app. */
+/** What Android and the stores know about the app. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class AppManifestTest {
@@ -48,6 +51,42 @@ class AppManifestTest {
             }
         }
         assertEquals(LogicData.languages.sorted(), offered.sorted())
+    }
+
+    @Test
+    fun `is an update of the published app`() {
+        assertEquals("de.ericz.worldclockv2", app.packageName)
+        val published = repositoryFile("pubspec.yaml").readLines().first { it.startsWith("version:") }
+        val publishedCode = published.substringAfter('+').trim().toInt()
+        assertTrue("$publishedCode < ${BuildConfig.VERSION_CODE}", publishedCode < BuildConfig.VERSION_CODE)
+        assertEquals(24, app.applicationInfo.minSdkVersion)
+        assertTrue(app.applicationInfo.targetSdkVersion >= 36)
+    }
+
+    @Test
+    fun `asks for nothing but the network and vibration`() {
+        val requested = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions!!.toSet()
+        // The last one protects receivers of the app from other apps and is only held by the app itself.
+        assertEquals(
+            setOf(
+                Manifest.permission.INTERNET,
+                Manifest.permission.VIBRATE,
+                "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            ),
+            requested,
+        )
+    }
+
+    @Test
+    fun `Android backs up the settings, and the widgets find their cities on a new device`() {
+        assertNotEquals(0, app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    }
+
+    @Test
+    fun `back is animated by Android`() {
+        val manifest = repositoryFile("native-android/app/src/main/AndroidManifest.xml").readText()
+        assertTrue("android:enableOnBackInvokedCallback=\"true\"" in manifest)
     }
 
     @Test
