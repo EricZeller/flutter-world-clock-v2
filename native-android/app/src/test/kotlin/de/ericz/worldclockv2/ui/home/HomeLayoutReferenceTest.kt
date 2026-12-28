@@ -157,8 +157,8 @@ class HomeLayoutReferenceTest {
                 if (bounds.jsonArray[1].number > case.height - 1) return@forEachIndexed
                 val texts = row.getValue("texts").jsonArray.map { it.jsonArray }
                 val name = texts.first().first().text
-                // What is rounded in the rows above adds up.
-                val lines = 2 * index
+                // Each row above consists of two lines and two spaces.
+                val lines = 4 * index
                 differences.check(
                     "row of $name", onNode(hasText(name) and hasClickAction()), bounds, case.height, lines,
                 )

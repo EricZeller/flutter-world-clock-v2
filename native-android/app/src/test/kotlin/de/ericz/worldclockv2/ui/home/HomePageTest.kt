@@ -314,7 +314,6 @@ class HomePageTest : HomePageTesting() {
                 texts.fetchSemanticsNodes().filterIndexed { index, _ -> texts[index].isDisplayed() }
                     .associate { it.config[SemanticsProperties.Text].first().text to it.boundsInRoot.left }
                     .mapKeys { (text) -> text.replace(Regex("""(?<=\d\d:\d\d):\d\d"""), "") }
-                    .filterKeys { "Local time" !in it }
             }
             assertTrue("${places.first().keys}", places.first().size >= 5 && city in places.first())
             assertEquals(places.take(1), places.distinct())

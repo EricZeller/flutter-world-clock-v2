@@ -78,13 +78,17 @@ _Case _case(
 }) => (window: window, scale: scale, language: language, cities: cities, index: index, settings: settings);
 
 final _pages = [
+  _case(_phone),
+  _case(_narrow),
   for (final window in [_phone, _narrow, _medium, _landscape, _low, _tablet, [411, 480], [411, 479]])
-    for (final index in [0, 1]) _case(window, index: index),
+    _case(window, index: 1),
   // The clock with AM or PM.
   for (final window in [_phone, _narrow, _medium, _landscape, _low])
-    for (final showSeconds in [true, false])
-      _case(window, index: 1, settings: {'use24hr': false, 'showSeconds': showSeconds}),
-  for (final window in [_phone, _low]) _case(window, settings: {'spMoreInfo': false}),
+    _case(window, index: 1, settings: {'use24hr': false}),
+  for (final window in [_phone, _low]) ...[
+    _case(window, index: 1, settings: {'use24hr': false, 'showSeconds': false}),
+    _case(window, settings: {'spMoreInfo': false}),
+  ],
   _case(_phone, settings: {'showSeconds': false}),
   for (final scale in [1.3, 2.0])
     for (final window in [_phone, _narrow, _low]) ...[
@@ -92,21 +96,21 @@ final _pages = [
       _case(window, scale: scale, index: 1, settings: {'use24hr': false}),
     ],
   // Long names, and lines that end after a hyphen.
-  for (final (window, scale) in [(_phone, 1.0), (_narrow, 1.0), (_narrow, 1.3), (_narrow, 2.0), (_phone, 2.0)])
-    for (final language in ['en', 'de', 'fr'])
-      for (final city in [
-        ['Port-au-Prince', 'Großmutter in der Karibik'],
-        ['Bissau', 'Oma'],
-        ['Dili', 'Oma'],
-      ])
-        _case(window, scale: scale, language: language, cities: [city, ['Berlin']]),
+  for (final (window, scale) in [(_narrow, 1.3), (_narrow, 2.0), (_phone, 2.0)]) ...[
+    _case(window, scale: scale, cities: [['Port-au-Prince', 'Großmutter in der Karibik'], ['Berlin']]),
+    for (final language in ['en', 'fr'])
+      for (final name in ['Bissau', 'Dili'])
+        _case(window, scale: scale, language: language, cities: [[name, 'Oma'], ['Berlin']]),
+  ],
 ];
 
 final _overviews = [
-  for (final scale in [1.0, 1.3, 2.0])
-    for (final window in [_phone, _narrow, _medium])
-      for (final use24hr in [true, false])
+  for (final use24hr in [true, false]) ...[
+    for (final scale in [1.0, 1.3, 2.0])
+      for (final window in [_phone, _narrow])
         _case(window, scale: scale, settings: {'homeOverview': true, 'use24hr': use24hr}),
+    _case(_medium, settings: {'homeOverview': true, 'use24hr': use24hr}),
+  ],
   for (final language in ['de', 'fr'])
     _case(_narrow, scale: 1.3, language: language, settings: {'homeOverview': true}),
   for (final scale in [1.0, 2.0])

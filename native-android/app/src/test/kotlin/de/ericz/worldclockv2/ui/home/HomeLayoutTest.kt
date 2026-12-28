@@ -66,16 +66,16 @@ class HomeLayoutTest {
         ),
     )
 
-    /** Light drizzle in Berlin three minutes ago, and no other report. */
+    /** Light drizzle in Berlin at some time before, and no other report. */
     private val weather = """{"https://wttr.in|${cities[0].weatherZone}|LANGUAGE": {
         "current": {"code": 266, "description": "Light drizzle", "tempC": 5, "tempF": 41, "feelsLikeC": 1,
             "feelsLikeF": 33, "humidity": 92, "windKmph": 22, "windMph": 13, "uvIndex": 0,
             "latitude": 52.517, "longitude": 13.367},
-        "days": [], "fetchedAt": "2026-12-28T07:30:00.000"}}"""
+        "days": [], "fetchedAt": "2026-12-28TTIME:00.000"}}"""
 
     /**
-     * Shows the page as it is at 07:33:[second] in Berlin and calls [check]. [top] and [bottom] are what the
-     * system bars and the floating bar cover, [start] is the width of the rail.
+     * Shows the page as it is at 07:33:[second] in Berlin with the weather of [weatherTime] and calls [check].
+     * [top] and [bottom] are what the system bars and the floating bar cover, [start] is the width of the rail.
      */
     private fun page(
         name: String,
@@ -90,6 +90,7 @@ class HomeLayoutTest {
         index: Int = 0,
         isOverview: Boolean = false,
         shown: List<City> = cities,
+        weatherTime: String = "07:30",
         check: AndroidComposeUiTest<ComponentActivity>.() -> Unit,
     ) = withDeviceZone("Europe/Berlin") {
         uiTest(screen, language, isDark, fontScale) {
@@ -99,7 +100,7 @@ class HomeLayoutTest {
                 wttr = FakeWttr(offline = true),
                 preferences = favorites(*shown.toTypedArray(), index = index) + mapOf(
                     CityRepository.CUSTOM_CITIES to "[${cities.last().toJson()}]",
-                    WeatherService.CACHE_KEY to weather.replace("LANGUAGE", language),
+                    WeatherService.CACHE_KEY to weather.replace("LANGUAGE", language).replace("TIME", weatherTime),
                     "useCustomColor" to true, "colorIndex" to 8L, "customColor" to 0xFF009688L,
                     "useFahrenheit" to true, "showSecondsLocal" to true, "showDayOfYear" to true,
                     "homeOverview" to isOverview,
@@ -151,6 +152,15 @@ class HomeLayoutTest {
         assertEquals("$text at the end", bottom.toFloat(), end, 1.2f * density.density)
     }
 
+    /** A row of the facts at the end of the page. */
+    private fun AndroidComposeUiTest<ComponentActivity>.assertFactAt(
+        label: String,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ) = assertAt(hasText(label), left, top, right, bottom, useUnmergedTree = false)
+
     private fun AndroidComposeUiTest<ComponentActivity>.assertRowAt(
         city: String,
         left: Int,
@@ -167,6 +177,8 @@ class HomeLayoutTest {
         assertAt(hasText("Mama"), 329, 380, 751, 587)
         assertAt(hasText("Honolulu, United States, UTC-10:00"), 122, 650, 958, 719)
         assertAt(hasText("20:33:15"), 98, 727, 982, 1026)
+        assertAt(hasText("Local time: 07:33:15"), 171, 1367, 909, 1480)
+        assertFactAt("Day of year", 79, 1795, 1001, 1889)
         assertAt(hasContentDescription("City 2 of 6"), 0, 2027, 1080, 2132)
     }
 
@@ -191,10 +203,13 @@ class HomeLayoutTest {
 
     @Test
     fun `phone, dark and German`() =
-        page("de-dark", second = 14, top = 128, bottom = 262, language = "de", isDark = true) {
+        page("de-dark", 14, top = 128, bottom = 262, language = "de", isDark = true, weatherTime = "07:18") {
             assertAt(hasText("Berlin"), 343, 380, 737, 587)
             assertAt(hasText("Deutschland, UTC+01:00"), 248, 650, 832, 719)
             assertAt(hasText("07:33:14"), 102, 727, 978, 1026)
+            // Below the time of the last answer, as the server cannot be reached.
+            assertAt(hasText("Lokale Zeit: 07:33:14"), 161, 1417, 919, 1530)
+            assertFactAt("Tag des Jahres", 79, 1845, 1001, 1939)
             assertAt(hasContentDescription("Stadt 1 von 6"), 0, 2027, 1080, 2132)
         }
 
@@ -204,6 +219,7 @@ class HomeLayoutTest {
             assertAt(hasText("Mama"), 329, 380, 751, 587)
             assertAt(hasText("Honolulu, Vereinigte Staaten, UTC-10:00"), 64, 650, 1016, 719)
             assertAt(hasText("20:33:22"), 98, 727, 982, 1026)
+            assertAt(hasText("Lokale Zeit: 07:33:22"), 161, 1367, 919, 1480)
             assertAt(hasContentDescription("Stadt 2 von 6"), 0, 2027, 1080, 2132)
         }
 
@@ -252,6 +268,8 @@ class HomeLayoutTest {
             assertAt(hasText("Berlin"), 829, 378, 1222, 585)
             assertAt(hasText("Germany, UTC+01:00"), 774, 648, 1276, 717)
             assertAt(hasText("07:33:11"), 587, 725, 1464, 1024)
+            assertAt(hasText("Local time: 07:33:11"), 656, 1365, 1395, 1478)
+            assertFactAt("Day of year", 563, 1793, 1487, 1887)
             assertAt(hasContentDescription("City 1 of 6"), 213, 2094, 1838, 2199)
         }
 
@@ -298,6 +316,8 @@ class HomeLayoutTest {
         assertAt(hasText("Berlin") and !hasAnyAncestor(isSelectable()), 1612, 277, 1912, 435)
         assertAt(hasText("Germany, UTC+01:00"), 1571, 483, 1953, 535)
         assertAt(hasText("07:33:12"), 1428, 541, 2096, 769)
+        assertAt(hasText("Local time: 07:33:12"), 1481, 1029, 2043, 1115)
+        assertFactAt("Day of year", 1410, 1355, 2114, 1427)
     }
 
     @Test
@@ -306,5 +326,6 @@ class HomeLayoutTest {
             assertAt(hasText("Mama") and !hasAnyAncestor(isSelectable()), 1601, 277, 1923, 435)
             assertAt(hasText("Honolulu, United States, UTC-10:00"), 1444, 483, 2080, 535)
             assertAt(hasText("20:33:18"), 1425, 541, 2099, 769)
+            assertAt(hasText("Local time: 07:33:18"), 1481, 1029, 2043, 1115)
         }
 }
