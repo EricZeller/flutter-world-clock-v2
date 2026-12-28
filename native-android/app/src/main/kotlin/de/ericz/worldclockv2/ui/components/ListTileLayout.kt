@@ -44,14 +44,15 @@ internal data class ListTileLayout(
         constraints: Constraints,
     ): MeasureResult {
         val width = constraints.maxWidth
-        val sideConstraints =
-            Constraints(maxWidth = width, maxHeight = (56.dp + 4.dp * visualDensity).roundToPx())
+        val sideHeight = (56.dp + 4.dp * visualDensity).roundToPx().coerceAtMost(constraints.maxHeight)
+        val sideConstraints = Constraints(maxWidth = width, maxHeight = sideHeight)
         val (leadingSlot, titleSlot, subtitleSlot, trailingSlot) = measurables.map { it.firstOrNull() }
         val leading = leadingSlot?.measure(sideConstraints)
         val trailing = trailingSlot?.measure(sideConstraints)
         val start = leading?.let { max(it.width, minLeadingWidth.roundToPx()) + gap.roundToPx() } ?: 0
         val end = trailing?.let { max(it.width + gap.roundToPx(), 32.dp.roundToPx()) } ?: 0
-        val textConstraints = Constraints.fixedWidth((width - start - end).coerceAtLeast(0))
+        val textWidth = (width - start - end).coerceAtLeast(0)
+        val textConstraints = Constraints(textWidth, textWidth, maxHeight = constraints.maxHeight)
         val title = checkNotNull(titleSlot).measure(textConstraints)
         val subtitle = subtitleSlot?.measure(textConstraints)
 
