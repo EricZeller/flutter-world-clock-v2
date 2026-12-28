@@ -25,13 +25,6 @@ class DateNames(
     fun weekdayMonthAndDay(date: LocalDate): String =
         weekdayMonthAndDay(shortWeekday(date), date.dayOfMonth, shortMonth(date))
 
-    /**
-     * `Thu, 24. Dec`, the pattern `EEE, d. MMM` of the home screen widget, which
-     * has the same order in every language.
-     */
-    fun widgetDate(date: LocalDate): String =
-        "${shortWeekday(date)}, ${date.dayOfMonth}. ${shortMonth(date)}"
-
     private fun shortWeekday(date: LocalDate) = shortWeekdays[date.dayOfWeek.value - 1]
 
     private fun shortMonth(date: LocalDate) = shortMonths[date.monthValue - 1]

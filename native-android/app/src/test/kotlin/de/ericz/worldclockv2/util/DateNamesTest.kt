@@ -20,7 +20,7 @@ class DateNamesTest {
                 assertEquals(
                     "$day in $language",
                     expected.texts,
-                    listOf(names.weekday(date), names.monthAndDay(date), names.widgetDate(date)),
+                    listOf(names.weekday(date), names.monthAndDay(date)),
                 )
             }
         }
@@ -33,8 +33,6 @@ class DateNamesTest {
 
         assertEquals("Donnerstag", german.weekday(christmas))
         assertEquals("24. Dez.", german.monthAndDay(christmas))
-        assertEquals("Do., 24. Dez.", german.widgetDate(christmas))
-        assertEquals("Thu, 24. Dec", DateNames.of("en").widgetDate(christmas))
     }
 
     @Test

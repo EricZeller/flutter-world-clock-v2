@@ -270,7 +270,6 @@ void main() {
             _date(day): [
               DateFormat.EEEE(language).format(day),
               DateFormat.MMMd(language).format(day),
-              DateFormat('EEE, d. MMM', language).format(day),
             ],
         },
     });
