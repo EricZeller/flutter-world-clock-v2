@@ -1,6 +1,7 @@
-• Als native Android-App neu geschrieben: ein Viertel so groß, mit denselben Städten, Einstellungen und Widgets
-• Neues Widget mit bis zu fünf Favoriten; ein Tipp auf ein Widget öffnet seine Stadt
-• Favoriten lassen sich selbst benennen, zum Beispiel „Mama“
-• Sagt, wenn sich der Zeitunterschied zu einer Stadt bald ändert
-• Sonnenauf- und -untergang auch ohne Verbindung
-• Ein eigener Wetter-Server braucht jetzt eine Adresse mit https://
+• Als native Android-App neu geschrieben: ein Viertel so groß, schneller, mit deinen Städten, Einstellungen und Widgets
+• Ruhigeres Design; die Weltkarte hat einen eigenen Tab
+• Neues Widget mit bis zu fünf Favoriten; ein Tipp öffnet die Stadt
+• Widgets laden ihr Wetter auch ohne geöffnete App
+• Eigene Namen für Favoriten, zum Beispiel „Mama“
+• Sagt, wenn sich ein Zeitunterschied bald ändert
+• Eigene Wetter-Server brauchen jetzt https://

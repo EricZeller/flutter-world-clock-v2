@@ -1,6 +1,7 @@
-• Rewritten as a native Android app: a quarter of the size, with the same cities, settings and widgets
-• New widget with up to five favorites; tapping a widget opens its city
+• Rewritten as a native Android app: a quarter of the size, faster, with your cities, settings and widgets
+• Calmer design; the world map has a tab of its own
+• New widget with up to five favorites; a tap on a widget opens its city
+• Widgets load their weather without the app being opened
 • Give a favorite a name of your own, such as "Mum"
-• Says when the time difference to a city is about to change
-• Sunrise and sunset without a connection
-• A weather server of your own now needs an address with https://
+• Says when a time difference is about to change
+• A weather server of your own now needs https://

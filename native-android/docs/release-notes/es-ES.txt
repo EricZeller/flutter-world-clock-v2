@@ -1,6 +1,7 @@
-• Reescrita como app nativa de Android: una cuarta parte del tamaño, con las mismas ciudades, ajustes y widgets
-• Nuevo widget con hasta cinco favoritas; al tocar un widget se abre su ciudad
-• Pon un nombre propio a tus favoritas, por ejemplo «Mamá»
-• Avisa cuando la diferencia horaria con una ciudad va a cambiar pronto
-• Salida y puesta del sol también sin conexión
-• Un servidor meteorológico propio necesita ahora una dirección con https://
+• Reescrita como app nativa de Android: una cuarta parte del tamaño, más rápida, con tus ciudades, ajustes y widgets
+• Diseño más tranquilo; el mapamundi tiene su propia pestaña
+• Nuevo widget con hasta cinco favoritas; al tocarlo se abre la ciudad
+• Los widgets cargan el tiempo sin abrir la app
+• Pon un nombre propio a tus favoritas, como «Mamá»
+• Avisa cuando una diferencia horaria va a cambiar
+• Un servidor meteorológico propio necesita ahora https://
