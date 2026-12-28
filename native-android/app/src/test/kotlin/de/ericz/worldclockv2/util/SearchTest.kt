@@ -83,22 +83,26 @@ class SearchTest {
 
     @Test
     fun `leaves out punctuation of the text and the query`() {
-        val text = searchTextOf(listOf("Washington, D.C.", "Port-au-Prince"))
-        for (query in listOf("dc", "D.C.", "washington dc", "port-au-prince", "port,au", "prince.")) {
+        val text = searchTextOf(listOf("Washington, D.C.", "Port-au-Prince", "Kingston(Jamaica)"))
+        for (query in listOf(
+            "dc", "D.C.", "washington dc", "port-au-prince", "port,au", "prince.", "(dc)", "kingston jamaica",
+        )) {
             assertTrue(query, matchesSearch(text, query))
         }
         assertFalse(matchesSearch(text, "portau"))
+        assertFalse("other brackets stay", matchesSearch(text, "[dc]"))
     }
 
     @Test
-    fun `an abbreviation stands for its name or for itself as a whole word`() {
+    fun `an abbreviation stands for its name or for the start of a word`() {
         val text = searchTextOf(listOf("Saint Helena", "United Kingdom"))
         for (query in listOf("st helena", "UK", "u.k.", "St. Helena, UK")) {
             assertTrue(query, matchesSearch(text, query))
         }
-        assertFalse("us is no part of a word", matchesSearch(searchTextOf(listOf("Jerusalem")), "us"))
+        assertFalse("us is in the middle", matchesSearch(searchTextOf(listOf("Jerusalem")), "us"))
         assertTrue(matchesSearch(searchTextOf(listOf("St. John's")), "st"))
-        assertFalse(matchesSearch(searchTextOf(listOf("Stockholm")), "st"))
+        assertTrue("typed on, it is Stockholm", matchesSearch(searchTextOf(listOf("Stockholm")), "st"))
+        assertTrue("also after the first word", matchesSearch(searchTextOf(listOf("Kyiv", "Ukraine")), "uk"))
     }
 
     @Test

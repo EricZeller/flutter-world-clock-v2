@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2
 
-import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -42,10 +41,6 @@ class MainActivity : ComponentActivity() {
         if (isRecreated && WidgetIntents.tappedUri(intent) != null) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
-        // The list of recent apps has always used this name, the launcher the full one.
-        @Suppress("DEPRECATION")
-        setTaskDescription(ActivityManager.TaskDescription("World clock"))
-
         window.keepFocusFromFields()
 
         taps.value = WidgetIntents.tappedUri(intent)
