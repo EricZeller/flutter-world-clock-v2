@@ -34,7 +34,8 @@ class WidgetTapTest : HomePageTesting() {
         assertNull(app.taps.value)
         assertEquals(1L, app.storedIndex)
         assertEquals("Berlin only for the widgets", setOf("/Tokyo", "/Berlin"), app.paths.toSet())
-        assertEquals("the favorites are read once", 2, app.widgets.updates)
+        // The favorites, their weather, and after the answer for the page.
+        assertEquals("the favorites are read once", 3, app.widgets.updates)
     }
 
     @Test

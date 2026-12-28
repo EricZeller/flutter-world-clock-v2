@@ -5,10 +5,10 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
-import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockListWidgetProvider
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.data.HttpClient
@@ -35,6 +35,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -94,6 +95,12 @@ class HomeWidgetSyncTest {
         return StrictJson.parseToJsonElement(stored).jsonArray.map { it.jsonObject }
     }
 
+    /** How often the widgets with one city were redrawn. */
+    private fun updates(): Int = shadowOf(context as Application).broadcastIntents.count {
+        it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
+            it.component!!.className == WorldClockWidgetProvider::class.java.name
+    }
+
     /** The weather a widget shows until the forecast begins, as its icon, temperature and text. */
     private fun weather(widgetId: Int? = null) =
         parts(widgetId).first().let { listOf(it["icon"].string, it["temperature"].string, it["text"].string) }
@@ -150,13 +157,16 @@ class HomeWidgetSyncTest {
         assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
         val updates = shadowOf(context as Application).broadcastIntents
             .filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
-        assertEquals(
-            listOf(WorldClockWidgetProvider::class.java, WorldClockListWidgetProvider::class.java).map { it.name },
-            updates.map { it.component!!.className },
+        val placed = listOf(
+            WorldClockWidgetProvider::class.java.name to listOf(3),
+            WorldClockListWidgetProvider::class.java.name to listOf(4),
         )
         assertEquals(
-            listOf(listOf(3), listOf(4)),
-            updates.map { it.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.toList() },
+            "at once, and again with the weather",
+            placed + placed,
+            updates.map {
+                it.component!!.className to it.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.toList()
+            },
         )
     }
 
@@ -305,13 +315,60 @@ class HomeWidgetSyncTest {
         val app = app(wttr)
         app.cities.saveWidgetCity(7, tokyo)
         app.sync()
-        assertEquals(listOf("🛜", "", "Connection error"), weather(7))
+        assertEquals(listOf("📡", "", "Connection error"), weather(7))
         assertEquals(now.toEpochMilli(), parts(7).single()["from"].int)
 
         wttr.offline = false
         wttr.status = 500
         app.sync("de")
-        assertEquals(listOf("🛜", "", resourcesIn("de").getString(R.string.api_error)), weather(7))
+        assertEquals(listOf("📡", "", "Wetter nicht verfügbar"), weather(7))
+    }
+
+    @Test
+    fun `an edited favorite does not wait for the server`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        app.cities.saveFavorites(listOf(City.Berlin, tokyo))
+        app.cities.saveWidgetCity(7, City.Berlin)
+        fun sync() = app.homeWidgetSync.sync(resourcesIn("en"), LogicData.placeNames("en")::name, colors)
+            .also { runCurrent() }
+        val first = sync()
+        assertEquals("Berlin", written()["city"])
+        assertEquals(listOf("🛰️", "", "Loading..."), weather())
+
+        app.cities.saveFavorites(listOf(tokyo.withLabel("Mama")))
+        app.cities.saveWidgetCity(7, tokyo.withLabel("Ex"))
+        val second = sync()
+        assertEquals("Mama", written()["city"])
+        assertEquals("the name of the favorite, not an older one", "Mama", written()["city_7"])
+        assertTrue("\"name\":\"Mama\"" in written()["favorites"] as String)
+
+        val names = mutableListOf<Any?>()
+        val listener = OnSharedPreferenceChangeListener { data, key -> if (key == "city") names += data.all[key] }
+        WidgetPreferences.of(context).registerOnSharedPreferenceChangeListener(listener)
+        wttr.hold!!.complete(Unit)
+        first.join()
+        second.join()
+        assertEquals("Mama", written()["city"])
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather(7))
+        assertFalse("the first sync does not bring back what it began with", "Berlin" in names)
+        assertEquals(listOf("/Berlin", "/Tokyo"), wttr.requests.map { it.path })
+    }
+
+    @Test
+    fun `of many syncs only the last one is written`() = runTest {
+        val app = app()
+        app.sync()
+        val before = updates()
+        val syncs = (1..10).map { number ->
+            app.homeWidgetSync.sync(resourcesIn("en"), { "$number" }, colors.copy(primary = number))
+        }
+        syncs.joinAll()
+        assertEquals(1, updates() - before)
+        assertEquals("10", written()["city"])
+        assertEquals("#0000000a", written()["primaryColor"])
     }
 
     // Beyond the Dart tests
@@ -361,19 +418,22 @@ class HomeWidgetSyncTest {
     }
 
     @Test
-    fun `syncs run one after another with the settings of their time`() = runTest {
+    fun `the weather comes in the language and the unit of the latest sync`() = runTest {
         val wttr = FakeWttr().apply { hold = CompletableDeferred() }
         val app = app(wttr)
         val first = app.homeWidgetSync.sync(resourcesIn("de"), { "first" }, colors)
-        val second = app.homeWidgetSync.sync(resourcesIn("en"), { "second" }, colors.copy(primary = 0))
         runCurrent()
-        assertEquals("the second waits", 1, wttr.requests.size)
+        assertEquals("first", written()["city"])
+        assertEquals(listOf("🛰️", "", "Lädt..."), weather())
+        assertEquals("#ff445566", written()["primaryColor"])
+        val second = app.homeWidgetSync.sync(resourcesIn("en"), { "second" }, colors.copy(primary = 0))
         app.settings.setUseFahrenheit(true)
+        runCurrent()
+        assertEquals("second", written()["city"])
+        assertEquals(listOf("🛰️", "", "Loading..."), weather())
+
         wttr.hold!!.complete(Unit)
         first.join()
-        assertEquals("first", written()["city"])
-        assertEquals("68°", weather()[1])
-        assertEquals("#ff445566", written()["primaryColor"])
         second.join()
         assertEquals("second", written()["city"])
         assertEquals("☁️ Cloudy +68°F", weather()[2])
@@ -383,12 +443,87 @@ class HomeWidgetSyncTest {
     }
 
     @Test
+    fun `old weather is shown until the new one is there`() = runTest {
+        val wttr = FakeWttr()
+        val app = app(wttr)
+        app.sync()
+        now += Duration.ofMinutes(15)
+        wttr.body = wttr.body.replace("\"temp_C\": \"20\"", "\"temp_C\": \"9\"")
+        wttr.hold = CompletableDeferred()
+        val before = updates()
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertEquals("☁️ Cloudy +9°C", weather()[2])
+        assertEquals("before the download and after it", 2, updates() - before)
+
+        app.sync()
+        assertEquals("recent weather is not downloaded again", 3, updates() - before)
+        assertEquals(2, wttr.requests.size)
+    }
+
+    // stopLoading
+
+    @Test
+    fun `a widget nobody waits for says no longer that it is loading, but still gets its weather`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        app.homeWidgetSync.stopLoading().join()
+        assertTrue("there is nothing to write yet", written().isEmpty())
+        app.cities.saveWidgetCity(7, tokyo)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        assertEquals("Loading...", weather(7)[2])
+
+        app.homeWidgetSync.stopLoading().join()
+        assertEquals("[]", written()["weather_7"])
+        assertEquals("Tokyo", written()["city_7"])
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertEquals("☁️ Cloudy +20°C", weather(7)[2])
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+    }
+
+    @Test
+    fun `old weather and errors stay when nobody waits any longer`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr()
+        val app = app(wttr)
+        app.sync()
+        now += Duration.ofHours(1)
+        app.cities.saveWidgetCity(7, tokyo)
+        wttr.hold = CompletableDeferred()
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        app.homeWidgetSync.stopLoading().join()
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+        assertEquals("[]", written()["weather_7"])
+
+        wttr.offline = true
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+        assertEquals(listOf("📡", "", "Connection error"), weather(7))
+    }
+
+    @Test
     fun `an error is only logged and does not stop later syncs`() = runTest {
-        val app = app()
+        val wttr = FakeWttr()
+        val app = app(wttr)
         app.homeWidgetSync.sync(resourcesIn("en"), { error("no name") }, colors).join()
         assertTrue(written().isEmpty())
-        app.sync()
+        assertTrue(wttr.requests.isEmpty())
+
+        fun nameBeforeDownload(city: City) = if (wttr.requests.isEmpty()) city.name else error("no name")
+        app.homeWidgetSync.sync(resourcesIn("en"), ::nameBeforeDownload, colors).join()
         assertEquals("Berlin", written()["city"])
+        assertEquals("Loading...", weather()[2])
+
+        app.sync()
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
     }
 
     @Test

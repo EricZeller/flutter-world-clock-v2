@@ -366,7 +366,7 @@ class HomeWeatherTest : HomePageTesting() {
         }
         assertShown("Connection error")
         assertEquals("Tokyo", app.widgets.current["city"])
-        assertEquals(listOf("🛜", "", "🛜 Connection error"), app.widgetWeather())
+        assertEquals(listOf("📡", "", "Connection error"), app.widgetWeather())
     }
 
     @Test
@@ -434,20 +434,23 @@ class HomeWeatherTest : HomePageTesting() {
         val app = TestApp(this)
         app.wttr.hold = CompletableDeferred()
         show(app)
-        // The first update waits for the weather as well.
-        assertEquals(0, app.widgets.updates)
+        assertEquals("the favorites do not wait for the weather", 1, app.widgets.updates)
+        assertEquals("Berlin", app.widgets.current["city"])
+        assertEquals(listOf("🛰️", "", "Loading..."), app.widgetWeather())
         app.wttr.hold!!.complete(Unit)
         waitForIdle()
-        assertEquals("with the favorites, then with the answer", 2, app.widgets.updates)
+        assertEquals("☁️ Cloudy +20°C", app.widgetWeather()[2])
+        assertEquals("the widgets and the page wait for the same answer", 1, app.wttr.requests.size)
+        assertEquals("with the weather, then after the answer for the page", 3, app.widgets.updates)
 
         app.container.settings.setUseCustomColor(true)
         waitForIdle()
         app.container.settings.setColorIndex(8)
         waitForIdle()
-        assertEquals(4, app.widgets.updates)
+        assertEquals("once for each color", 5, app.widgets.updates)
         tap("Show all cities")
         tap("Show one city")
         inAnotherTab {}
-        assertEquals("not for the overview or another tab", 4, app.widgets.updates)
+        assertEquals("not for the overview or another tab", 5, app.widgets.updates)
     }
 }
