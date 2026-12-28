@@ -37,8 +37,8 @@ import kotlinx.coroutines.withContext
  * opens centered on the selected city.
  *
  * Screen readers pass over it: all of its cities are in the list as well. In
- * the Flutter app they stop at it, but only find something without a name that
- * does nothing when it is tapped.
+ * the Flutter app they stop at it, but only find something without a name. A
+ * tap on that counts for the middle of the whole map, whatever is on screen.
  *
  * It is never skipped, because Compose would take [cities] with an edited
  * city for the same as before if that city [equals][City.equals] the old one.
