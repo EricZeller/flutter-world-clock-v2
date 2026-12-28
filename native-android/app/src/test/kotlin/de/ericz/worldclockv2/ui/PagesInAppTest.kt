@@ -3,7 +3,9 @@ package de.ericz.worldclockv2.ui
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -11,12 +13,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -32,7 +37,9 @@ import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.cities.isPlaced
 import de.ericz.worldclockv2.ui.shell.openTab
+import de.ericz.worldclockv2.ui.shell.tab
 import de.ericz.worldclockv2.widget.WidgetIntents
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -131,5 +138,31 @@ class PagesInAppTest {
         openTab("Settings")
         openWidgetSettings()
         assertAnnounced()
+    }
+
+    @Test
+    fun `a tab chosen with the keyboard keeps the focus`() {
+        for (size in listOf(DpSize(480.dp, 840.dp), DpSize(1280.dp, 800.dp))) uiTest {
+            startApp(size)
+            runOnUiThread { input.requestInputMode(InputMode.Keyboard) }
+            for (label in listOf("Cities", "Settings", "Clocks")) {
+                tab(label).requestFocus()
+                tab(label).performKeyInput { pressKey(Key.Enter) }
+                waitForIdle()
+                tab(label).assertIsSelected().assertIsFocused()
+            }
+        }
+    }
+
+    @Test
+    fun `a field loses the focus with its tab`() = uiTest {
+        startApp(DpSize(1280.dp, 800.dp))
+        openTab("Cities")
+        val search = onNode(hasSetTextAction() and isPlaced)
+        search.performClick()
+        search.assertIsFocused()
+        openTab("Clocks")
+        openTab("Cities")
+        search.assertIsNotFocused()
     }
 }
