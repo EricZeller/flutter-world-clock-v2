@@ -152,6 +152,23 @@ class CitiesDialogsTest {
     }
 
     @Test
+    fun `a custom city added again replaces the equal one`() = uiTest {
+        val home = custom(country = "Japan", flag = "jp.webp")
+        val app = TestApp(this, preferences = customCities(home) + favorites(home))
+        showCities(app)
+        onNodeWithContentDescription("Add custom city").performClick()
+        waitForIdle()
+        enterName("Zuhause")
+        enter(DialogField.Country, "jap")
+        click("Japan")
+        click("Add")
+
+        assertEquals(listOf("Zuhause"), favoriteNames())
+        assertEquals(listOf(home), app.container.cities.loadCustomCities())
+        assertEquals(listOf(home), app.container.cities.loadFavorites())
+    }
+
+    @Test
     fun `a custom city can get a zone of its country without a city`() = uiTest {
         val madrid = bundled("Madrid", "Spain", "Europe/Madrid", "es.webp", "+02:00")
         val app = TestApp(

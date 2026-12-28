@@ -261,14 +261,14 @@ class CitiesStateTest {
             listOf(
                 "favorites", "favorite Berlin|Germany|Europe/Berlin|false",
                 "cities",
-                "city 1 Berlin|Germany|Europe/Berlin|false",
-                "city 1 Tokyo|Japan|Asia/Tokyo|false",
+                "city Berlin|Germany|Europe/Berlin|false",
+                "city Tokyo|Japan|Asia/Tokyo|false",
                 "end",
             ),
             state.rows.map { it.key },
         )
         query = "ber"
-        assertEquals(listOf("city 1 Berlin|Germany|Europe/Berlin|false", "end"), state.rows.map { it.key })
+        assertEquals(listOf("city Berlin|Germany|Europe/Berlin|false", "end"), state.rows.map { it.key })
         query = " "
         assertEquals(6, state.rows.size)
     }
@@ -341,18 +341,39 @@ class CitiesStateTest {
     }
 
     @Test
-    fun `two equal custom cities have rows of their own`() = runBlocking {
+    fun `an equal custom city is replaced, as nobody could tell the two apart`() = runBlocking {
         val repository = repository(listOf(City.Berlin))
-        val first = custom()
-        repository.saveCustomCities(listOf(first))
+        repository.saveCustomCities(listOf(custom("One"), custom("Two"), custom("Three")))
+        repository.saveFavorites(listOf(City.Berlin, custom("Two")))
         val state = open(repository)
-        state.saveCustomCity(editing = null, custom())
-        assertEquals(listOf("Zuhause", "Zuhause", "Berlin"), state.listed())
-        assertEquals("keys are unique", state.rows.size, state.rows.map { it.key }.toSet().size)
+        state.saveCustomCity(editing = null, custom("Two", flag = "jp.webp"))
+        assertEquals("a new one comes last", listOf("One", "Three", "Two"), repository.customNames())
+        assertEquals("jp.webp", state.cities.last().flag)
+        assertEquals(listOf("Berlin", "Two"), state.favorites.map { it.name })
+        assertEquals("jp.webp", state.favorites.last().flag)
 
-        // Deleting one takes the favorite they share with it, although the other is still there.
-        state.deleteCustomCity(state.cities.last())
-        assertEquals(listOf("Zuhause", "Berlin"), state.listed())
+        state.saveCustomCity(state.cities.first { it.name == "One" }, custom("Two"))
+        assertEquals("an edited one keeps its place", listOf("Two", "Three"), repository.customNames())
+        assertEquals("keys are unique", state.rows.size, state.rows.map { it.key }.toSet().size)
+    }
+
+    private suspend fun CityRepository.customNames() = loadCustomCities().map { it.name }
+
+    /** Only a backup that somebody edited has such a city. */
+    @Test
+    fun `a custom city with a name of the user's own is edited and deleted like any other`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(custom("Hut"), custom("Farm")))
+        repository.saveFavorites(listOf(custom("Hut").withLabel("Papa"), City.Berlin))
+        val state = open(repository)
+        assertEquals(listOf("Farm", "Papa", "Berlin"), state.listed())
+
+        state.saveCustomCity(state.visibleCities[1], custom("House"))
+        assertEquals(listOf("House", "Farm"), repository.customNames())
+        assertEquals(listOf("House", "Berlin"), state.favorites.map { it.name })
+        state.rename(state.favorites.first(), "Papa")
+        state.deleteCustomCity(state.visibleCities[1])
+        assertEquals(listOf("Farm"), repository.customNames())
         assertEquals(listOf(City.Berlin), state.favorites)
     }
 

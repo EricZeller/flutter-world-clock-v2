@@ -301,14 +301,18 @@ class CitiesState(
     }
 
     /**
-     * Adds [city], or puts it in the place of [editing]. A new city is shown
+     * Adds [city], or puts it in the place of [editing]. An equal one is
+     * replaced, as the app could not tell the two apart. A new city is shown
      * right away; an edited one keeps its place and stays a favorite only if it
      * was one.
      */
     fun saveCustomCity(editing: City?, city: City) {
         takeBackMapTap()
-        val position = cities.indexOfFirst { it === editing }
-        cities = if (position < 0) cities + city else cities.toMutableList().also { it[position] = city }
+        val position = if (editing == null) -1 else cities.indexOf(editing)
+        val others = cities.mapIndexedNotNull { index, item ->
+            if (index == position) city else item.takeIf { it != city }
+        }
+        cities = if (position < 0) others + city else others
         val favoriteIndex = if (editing == null) -1 else favorites.indexOf(editing)
         if (favoriteIndex >= 0) {
             favorites = favorites.mapIndexedNotNull { index, item ->
@@ -327,7 +331,7 @@ class CitiesState(
 
     fun deleteCustomCity(city: City) {
         takeBackMapTap()
-        cities = cities.filter { it !== city }
+        cities = cities.filter { it != city }
         favorites = favorites.filter { it != city }.ifEmpty { listOf(City.Berlin) }
         store {
             repository.saveFavorites(favorites)
