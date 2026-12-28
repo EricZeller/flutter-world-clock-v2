@@ -54,6 +54,7 @@ import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.WorldClockApp
 import java.time.Duration
+import java.time.LocalDate
 import java.time.Instant
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -175,6 +176,32 @@ class HomePageTest : HomePageTesting() {
     fun `shows the moon phase in the app language`() = uiTest(language = "de") {
         show(TestApp(this))
         assertShown("Letztes Viertel · 53%")
+    }
+
+    @Test
+    fun `shows the moon of the day in the city`() = uiTest {
+        // The answer begins with yesterday, as after midnight in the city.
+        show(TestApp(this, wttr = FakeWttr(today = LocalDate.of(2026, 10, 2))))
+        assertShown("Waning crescent · 42%")
+        onNodeWithText("☁️ Cloudy +20°C").performClick()
+        assertShown("2-day forecast")
+        assertEquals("on the page and in the forecast", 2, count(hasText("Waning crescent · 42%")))
+    }
+
+    @Test
+    fun `shows the name the user gave a city`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin.withLabel("Oma"), tokyo))
+        show(app)
+        assertShown("Oma", "Berlin, Germany, UTC+02:00")
+        assertEquals("only in the line below", 0, count(hasText("Berlin")))
+        onNodeWithText("☁️ Cloudy +20°C").performClick()
+        waitForIdle()
+        assertEquals("on the page and in the forecast", 2, count(hasText("Oma")))
+        app.modals.dismissAll()
+        waitForIdle()
+        tap("Show all cities")
+        assertShown("Oma")
+        assertEquals(0, count(hasText("Berlin")))
     }
 
     @Test
