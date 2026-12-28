@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -90,12 +91,17 @@ class WorldMapTest {
     private fun showMap() {
         compose.setContent {
             scope = rememberCoroutineScope()
+            val device = LocalViewConfiguration.current
+            // Android's touch slop, which is 16 pixels in Robolectric. The same object for each density, as a
+            // new one makes the map listen anew in any case.
+            val configuration = remember(device) {
+                object : ViewConfiguration by device {
+                    override val touchSlop get() = 8 * pixelRatio
+                }
+            }
             CompositionLocalProvider(
                 LocalDensity provides Density(pixelRatio),
-                // Android's touch slop, which is 16 pixels in Robolectric.
-                LocalViewConfiguration provides object : ViewConfiguration by LocalViewConfiguration.current {
-                    override val touchSlop = 8 * pixelRatio
-                },
+                LocalViewConfiguration provides configuration,
             ) {
                 MaterialTheme {
                     view = LocalView.current
