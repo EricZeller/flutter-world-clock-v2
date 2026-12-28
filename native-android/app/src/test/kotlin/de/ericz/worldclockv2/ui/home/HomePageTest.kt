@@ -139,7 +139,7 @@ class HomePageTest : HomePageTesting() {
         val app = TestApp(this)
         app.wttr.hold = CompletableDeferred()
         show(app)
-        assertShown("🛰️ Loading...")
+        assertShown("Loading...")
         app.wttr.hold!!.complete(Unit)
         assertShown("☁️ Cloudy +20°C")
     }
@@ -166,15 +166,15 @@ class HomePageTest : HomePageTesting() {
     @Test
     fun `shows a connection error without cached weather`() = uiTest {
         show(TestApp(this, wttr = FakeWttr(offline = true)))
-        assertShown("🛜 Connection error")
-        onNodeWithText("🛜 Connection error").performClick()
+        assertShown("Connection error")
+        onNodeWithText("Connection error").performClick()
         assertNotShown("Feels like")
     }
 
     @Test
     fun `shows an API error when wttr_in rejects the city`() = uiTest {
         show(TestApp(this, wttr = FakeWttr(status = 500)))
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
     }
 
     @Test

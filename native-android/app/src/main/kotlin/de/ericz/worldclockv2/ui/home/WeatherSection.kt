@@ -30,6 +30,7 @@ import de.ericz.worldclockv2.model.DailyForecast
 import de.ericz.worldclockv2.model.WeatherReport
 import de.ericz.worldclockv2.time.citySunTimes
 import de.ericz.worldclockv2.time.formatUpdateTime
+import de.ericz.worldclockv2.time.isNightIn
 import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.FitScaleDown
@@ -63,7 +64,7 @@ fun WeatherSection(
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         WeatherLine(
-            text = report?.summary(settings.useFahrenheit, now)
+            text = report?.summary(settings.useFahrenheit, night = isNightIn(city, now, report.current.location))
                 ?: weatherStatusText(LocalResources.current, failure, isLoading),
             onClick = if (report == null) null else onClick,
         )

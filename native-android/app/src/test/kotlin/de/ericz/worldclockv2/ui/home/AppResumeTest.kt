@@ -43,7 +43,7 @@ class AppResumeTest {
                 LocalModals provides modals,
             ) {
                 OnAppResumed { returns++ }
-                if (isMenuOpen) TrackModal {}
+                if (isMenuOpen) TrackModal(onDismiss = {})
             }
         }
         waitForIdle()

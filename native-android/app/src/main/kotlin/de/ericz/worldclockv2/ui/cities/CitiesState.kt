@@ -169,7 +169,7 @@ class CitiesState(
     suspend fun prepareSearch() {
         val all = cities
         val names = names
-        withContext(computation) { all.forEach { names.searchText(it, clock()) } }
+        withContext(computation) { all.forEach(names::searchText) }
     }
 
     /**

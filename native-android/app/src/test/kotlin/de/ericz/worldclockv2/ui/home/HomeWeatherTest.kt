@@ -57,7 +57,7 @@ class HomeWeatherTest : HomePageTesting() {
     fun `recovers when the connection comes back`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
 
         app.wttr.offline = false
         val requests = app.wttr.requests.size
@@ -71,7 +71,7 @@ class HomeWeatherTest : HomePageTesting() {
     fun `pulling down asks a server again that just failed`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(status = 503))
         show(app)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
         assertEquals(1, app.wttr.requests.size)
 
         app.wttr.status = 200
@@ -191,20 +191,20 @@ class HomeWeatherTest : HomePageTesting() {
     fun `returning to the app retries at once, but not a failing server`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         app.wttr.offline = false
         app.wttr.status = 503
         // A real answer takes a moment, so the page and the widgets wait for the same.
         app.wttr.hold = CompletableDeferred()
         returnToApp(app)
         app.wttr.hold!!.complete(Unit)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
 
         app.wttr.status = 200
         val requests = app.wttr.requests.size
         returnToApp(app)
         assertEquals(requests, app.wttr.requests.size)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
 
         // The retry is made up for when the server may be asked again.
         pass(app, Duration.ofMinutes(2))
@@ -289,7 +289,7 @@ class HomeWeatherTest : HomePageTesting() {
     fun `a lost connection is retried when the clocks are shown again`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         inAnotherTab { app.wttr.offline = false }
         assertShown("☁️ Cloudy +20°C")
     }
@@ -324,7 +324,7 @@ class HomeWeatherTest : HomePageTesting() {
         assertEquals(1, app.wttr.requests.size)
         for (size in listOf(rail, tablet, rail, phone, tablet)) {
             app.size = size
-            assertShown("🛜 Couldn't connect to API")
+            assertShown("Weather unavailable")
         }
         assertEquals(1, app.wttr.requests.size)
 
@@ -364,7 +364,7 @@ class HomeWeatherTest : HomePageTesting() {
             app.store { saveFavorites(listOf(tokyo)) }
             favoritesRevision++
         }
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         assertEquals("Tokyo", app.widgets.current["city"])
         assertEquals(listOf("🛜", "", "🛜 Connection error"), app.widgetWeather())
     }

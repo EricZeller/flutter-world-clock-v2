@@ -50,6 +50,7 @@ import de.ericz.worldclockv2.model.formatTemperature
 import de.ericz.worldclockv2.time.calendarDaysBetween
 import de.ericz.worldclockv2.time.citySunTimes
 import de.ericz.worldclockv2.time.formatHour
+import de.ericz.worldclockv2.time.isNightIn
 import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.LocalPlaceNames
@@ -82,7 +83,11 @@ fun ForecastSheet(city: City, report: WeatherReport, isOffline: Boolean, onDismi
 
 @Composable
 private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now: Instant) {
-    val cityNow = LocalAppContainer.current.timeZones.wallClock(city.timeZone, now)
+    val zones = LocalAppContainer.current.timeZones
+    val zone = zones.find(city.timeZone)
+    val cityNow = zones.wallClock(city.timeZone, now)
+    // By the sun of the sun times below; wttr.in has old time zones for some cities.
+    fun isNight(time: Instant) = isNightIn(city, time, report.current.location)
     val hours = report.upcomingHours(cityNow)
     val days = report.upcomingDays(cityNow)
     val typography = MaterialTheme.typography
@@ -93,7 +98,7 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
     Column(Modifier.verticalScroll(scroll, enabled = canScroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
         Text(LocalPlaceNames.current.name(city), style = bodyText(28f, font = AppFont.Pacifico))
         Spacer(Modifier.height(8.dp))
-        CurrentConditions(report.current, now)
+        CurrentConditions(report.current, isNight(now))
         Spacer(Modifier.height(16.dp))
         Details(city, report.current, report.dayOf(cityNow), now)
         if (hours.isNotEmpty()) {
@@ -103,14 +108,18 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
             LazyRow(
                 Modifier.height(hourTileHeight).clipToBounds(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) { items(hours) { HourTile(it) } }
+            ) { items(hours) { HourTile(it, isNight(zone.instantOf(it.time))) } }
         }
         if (days.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
             Text(pluralStringResource(R.plurals.forecast, days.size, "${days.size}"), style = typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))) {
-                for (day in days) DayTile(day, today = cityNow.toLocalDate())
+                for (day in days) {
+                    // At midday, for which its symbol stands.
+                    val isNight = isNight(zone.instantOf(day.date.atTime(12, 0)))
+                    DayTile(day, today = cityNow.toLocalDate(), isNight)
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -119,10 +128,10 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
 }
 
 @Composable
-private fun CurrentConditions(current: CurrentWeather, now: Instant) {
+private fun CurrentConditions(current: CurrentWeather, isNight: Boolean) {
     val fahrenheit = currentSettings().useFahrenheit
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(current.symbolAt(now), style = bodyText(48f))
+        Text(current.symbol(isNight), style = bodyText(48f))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -174,7 +183,7 @@ private fun Details(city: City, current: CurrentWeather, today: DailyForecast?, 
 private val hourTileHeight = 112.dp
 
 @Composable
-private fun HourTile(slot: HourlySlot) {
+private fun HourTile(slot: HourlySlot, isNight: Boolean) {
     val settings = currentSettings()
     val colors = MaterialTheme.colorScheme
     val forecast = slot.forecast
@@ -190,7 +199,7 @@ private fun HourTile(slot: HourlySlot) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(formatHour(slot.time, settings.use24Hour), style = MaterialTheme.typography.labelMedium)
-            Text(forecast.symbol, style = bodyText(24f))
+            Text(forecast.symbol(isNight), style = bodyText(24f))
             Text(
                 "${forecast.temperature(settings.useFahrenheit)}°",
                 color = colors.onPrimaryContainer,
@@ -202,13 +211,13 @@ private fun HourTile(slot: HourlySlot) {
 }
 
 @Composable
-private fun DayTile(day: DailyForecast, today: LocalDate) {
+private fun DayTile(day: DailyForecast, today: LocalDate, isNight: Boolean) {
     val fahrenheit = currentSettings().useFahrenheit
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val representative = day.representative
     ListTile(
         leading = {
-            Text(representative?.symbol ?: "✨", style = textStyle(TextRole.LabelSmall, fontSize = 28f))
+            Text(representative?.symbol(isNight) ?: "✨", style = textStyle(TextRole.LabelSmall, fontSize = 28f))
         },
         title = { Text(dayName(day.date, today), fontWeight = FontWeight.Bold) },
         subtitle = {

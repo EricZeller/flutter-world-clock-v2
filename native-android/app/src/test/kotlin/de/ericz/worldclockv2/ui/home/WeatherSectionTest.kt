@@ -117,20 +117,20 @@ class WeatherSectionTest {
     @Test
     fun `shows a loading text until weather arrives`() = uiTest {
         showWeather(isLoading = true)
-        onNodeWithText("🛰️ Loading...").assertHasNoClickAction()
+        onNodeWithText("Loading...").assertHasNoClickAction()
     }
 
     @Test
     fun `shows a connection error without cached weather`() = uiTest {
         showWeather(failure = WeatherFailure.Network)
-        onNodeWithText("🛜 Connection error").assertHasNoClickAction()
+        onNodeWithText("Connection error").assertHasNoClickAction()
         onAllNodesWithText("Last updated", substring = true).assertCountEquals(0)
     }
 
     @Test
     fun `shows an API error when the server rejects the city`() = uiTest {
         showWeather(failure = WeatherFailure.Server)
-        onNodeWithText("🛜 Couldn't connect to API").assertHasNoClickAction()
+        onNodeWithText("Weather unavailable").assertHasNoClickAction()
     }
 
     @Test
