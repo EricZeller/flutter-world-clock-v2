@@ -1,0 +1,154 @@
+package de.ericz.worldclockv2.ui.components
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.AndroidComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.uiTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class DropdownButtonTest {
+    private var selected by mutableStateOf("System")
+    private val chosen = mutableListOf<String>()
+
+    private fun AndroidComposeUiTest<ComponentActivity>.showTile(app: TestApp = TestApp(this)): TestApp {
+        setAppContent(app) {
+            ListTile(
+                modifier = Modifier.padding(top = 300.dp),
+                title = { Text("Default theme") },
+                trailing = {
+                    DropdownButton(
+                        selected = selected,
+                        items = listOf("System", "Light", "Dark"),
+                        onSelected = { chosen += it; selected = it },
+                    ) { Text(it) }
+                },
+            )
+        }
+        return app
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.button(text: String) =
+        onNode(hasText(text) and !hasAnyAncestor(isPopup()), useUnmergedTree = true)
+
+    private fun AndroidComposeUiTest<ComponentActivity>.item(text: String): SemanticsNodeInteraction =
+        onNode(hasText(text) and hasAnyAncestor(isPopup()))
+
+    private fun AndroidComposeUiTest<ComponentActivity>.assertClosed() =
+        onAllNodes(isRoot()).assertCountEquals(1)
+
+    @Test
+    fun `a choice is told and closes the menu`() = uiTest {
+        showTile()
+        onNodeWithText("Light").assertDoesNotExist()
+        button("System").performClick()
+        item("Light").assertExists()
+
+        item("Dark").performClick()
+        assertClosed()
+        assertEquals(listOf("Dark"), chosen)
+        onNodeWithText("Default theme").assertTextEquals("Default theme", "Dark")
+    }
+
+    @Test
+    fun `the menu shows the selected item where the button has it`() = uiTest {
+        selected = "Light"
+        showTile()
+        val before = button("Light").getBoundsInRoot()
+        button("Light").performClick()
+        val inMenu = onNode(hasText("Light") and hasAnyAncestor(isPopup()), useUnmergedTree = true)
+        assertEquals("the window of the menu begins where that of the app does", before, inMenu.getBoundsInRoot())
+    }
+
+    @Test
+    fun `the button is as wide as its widest item`() = uiTest {
+        showTile()
+        val end = button("System").getBoundsInRoot().left
+        selected = "Dark"
+        assertEquals(end, button("Dark").getBoundsInRoot().left)
+    }
+
+    @Test
+    fun `a tap beside the menu closes it without a choice`() = uiTest {
+        showTile()
+        button("System").performClick()
+        // Between the first item and the edge of the menu.
+        item("System").performTouchInput { click(Offset(centerX, -4f)) }
+        item("System").assertExists()
+
+        onNode(isRoot() and hasAnyDescendant(isPopup())).performTouchInput { click(bottomLeft + Offset(1f, -1f)) }
+        assertClosed()
+        assertEquals(emptyList<String>(), chosen)
+    }
+
+    @Test
+    fun `screen readers read the tile as one and open the menu with it`() = uiTest {
+        showTile()
+        onNodeWithText("Default theme").assertTextEquals("Default theme", "System")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        item("Dark").assertExists()
+    }
+
+    @Test
+    fun `a tap on a home screen widget can close the menu`() = uiTest {
+        val app = showTile()
+        assertFalse(app.modals.isAnyOpen)
+        button("System").performClick()
+        waitForIdle()
+        assertTrue(app.modals.isAnyOpen)
+        runOnUiThread { app.modals.dismissAll() }
+        assertClosed()
+        assertFalse(app.modals.isAnyOpen)
+    }
+
+    /** The places of the menus on the reference screenshots of the Flutter app. */
+    @Test
+    fun `the menu is where Flutter has it`() = with(Density(2.625f)) {
+        assertEquals("three items", DropdownMenuPlace(307, 420, 0), dropdownMenuPlace(328, 126, 2400, 3, 0))
+        assertEquals("scrolled to the end", DropdownMenuPlace(126, 2148, 288), dropdownMenuPlace(621, 126, 2400, 19, 8))
+        assertEquals("on a small phone", DropdownMenuPlace(126, 1428, 511), dropdownMenuPlace(644, 126, 1680, 19, 8))
+        assertEquals("with large texts", DropdownMenuPlace(126, 2148, 263), dropdownMenuPlace(892, 126, 2400, 19, 8))
+    }
+
+    @Test
+    fun `a button at the edge of the window takes the menu along`() = with(Density(1f)) {
+        assertEquals(DropdownMenuPlace(10, 160, 0), dropdownMenuPlace(10, 48, 800, 3, 2))
+        assertEquals(DropdownMenuPlace(640, 160, 0), dropdownMenuPlace(760, 48, 800, 3, 0))
+    }
+}
