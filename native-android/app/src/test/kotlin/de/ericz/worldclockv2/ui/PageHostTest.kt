@@ -3,6 +3,9 @@ package de.ericz.worldclockv2.ui
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,11 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,9 +46,15 @@ class PageHostTest {
             base = { covered ->
                 isCovered = covered
                 var count by remember { mutableIntStateOf(0) }
-                Text("base $count", Modifier.clickable { count++ })
+                Text("base $count", Modifier.fillMaxWidth().clickable { count++ })
             },
-        ) { Text(it) }
+        ) { title ->
+            var count by remember { mutableIntStateOf(0) }
+            Column(Modifier.fillMaxSize()) {
+                Text(title)
+                Text("$title $count", Modifier.clickable { count++ })
+            }
+        }
     }
 
     @Test
@@ -71,6 +82,29 @@ class PageHostTest {
         compose.runOnUiThread { back.onBackPressed() }
         compose.onNodeWithText("base 0").assertIsDisplayed()
         assertNull(page)
+    }
+
+    @Test
+    fun `taps reach the page, but not what is below it`() {
+        show()
+        page = "about"
+        compose.onNodeWithText("about 0").performClick()
+        compose.onNodeWithText("about 1").performTouchInput {
+            // A finger is never still.
+            down(center)
+            moveBy(Offset(1f, 1f))
+            up()
+        }
+        compose.onNodeWithText("about 2").assertIsDisplayed()
+
+        // While it closes, both are drawn.
+        compose.mainClock.autoAdvance = false
+        page = null
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("base 0").assertIsDisplayed().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("base 0").assertIsDisplayed()
     }
 
     @Test

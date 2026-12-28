@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.CancellationException
@@ -131,8 +130,8 @@ fun Modifier.placedIf(isPlaced: Boolean): Modifier = layout { measurable, constr
     layout(placeable.width, placeable.height) { if (isPlaced) placeable.place(0, 0) }
 }
 
-private fun Modifier.blockTouchesBelow(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
-    }
-}
+/**
+ * Takes the touches beside the buttons of a page, which else reach what is below while it is still or
+ * again drawn. They must not be consumed, as this would cancel those on the buttons.
+ */
+private fun Modifier.blockTouchesBelow(): Modifier = pointerInput(Unit) {}
