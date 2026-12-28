@@ -1,0 +1,51 @@
+package de.ericz.worldclockv2.widget
+
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import de.ericz.worldclockv2.MainActivity
+
+/**
+ * The intents of the home screen widgets. Action and data are those of the
+ * Flutter plugin `home_widget`, so widgets that were placed by an older
+ * version of the app keep working.
+ */
+object WidgetIntents {
+    const val LAUNCH_ACTION = "es.antonborri.home_widget.action.LAUNCH"
+
+    /** Opens the city of the widget: its own, or like the widget the first favorite. */
+    fun widgetUri(widgetId: Int): Uri = Uri.parse("worldclock://widget/$widgetId")
+
+    /** Opens the favorite at [index], counted from 0. */
+    fun favoriteUri(index: Int): Uri = Uri.parse("worldclock://favorite/$index")
+
+    fun launch(context: Context, uri: Uri): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).setAction(LAUNCH_ACTION).setData(uri)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return PendingIntent.getActivity(context, 0, intent, flags)
+        }
+        val options = ActivityOptions.makeBasic()
+        @Suppress("DEPRECATION")
+        val allowed = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            options.pendingIntentCreatorBackgroundActivityStartMode = allowed
+        } else {
+            options.pendingIntentBackgroundActivityStartMode = allowed
+        }
+        return PendingIntent.getActivity(context, 0, intent, flags, options.toBundle())
+    }
+
+    /** What the widget that was tapped opens, or `null` if [intent] is no tap. */
+    fun tappedUri(intent: Intent?): Uri? = intent?.takeIf { it.action == LAUNCH_ACTION }?.data
+
+    /** The widget whose city is to be chosen, if Android opened the app for that. */
+    fun configuredWidgetId(intent: Intent?): Int? =
+        intent?.takeIf { it.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE }
+            ?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+}
