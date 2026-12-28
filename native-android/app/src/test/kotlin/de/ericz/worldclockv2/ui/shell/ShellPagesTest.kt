@@ -112,7 +112,7 @@ class ShellPagesTest {
             waitUntil(timeoutMillis = 10_000) { onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
             fun listHeight() = list().getUnclippedBoundsInRoot().height
             val before = listHeight()
-            // The forced size has a density of its own.
+            // A window larger than the screen has a density of its own.
             val density = list().fetchSemanticsNode().layoutInfo.density
             app.insets = keyboard(height = with(density) { keyboardHeight.roundToPx() })
             waitForIdle()
