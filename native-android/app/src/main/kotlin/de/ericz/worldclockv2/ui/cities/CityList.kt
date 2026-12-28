@@ -1,8 +1,12 @@
 package de.ericz.worldclockv2.ui.cities
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.components.LocalPageActive
+import de.ericz.worldclockv2.ui.pageInsets
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 import kotlinx.coroutines.launch
@@ -65,6 +70,7 @@ internal fun CityList(
         }
     }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    val end = pageInsets().exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -83,7 +89,7 @@ internal fun CityList(
                 is CityRow.Favorite -> FavoriteRow(state, row, order)
                 CityRow.CitiesHeading -> Heading(stringResource(R.string.all_cities))
                 is CityRow.Listed -> ListedRow(state, row, position)
-                CityRow.End -> Spacer(Modifier.height(240.dp))
+                CityRow.End -> Spacer(Modifier.height(end + 24.dp))
             }
         }
     }

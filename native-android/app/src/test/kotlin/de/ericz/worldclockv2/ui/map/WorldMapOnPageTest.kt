@@ -6,9 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
@@ -27,8 +25,9 @@ import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.cities.CitiesPage
+import de.ericz.worldclockv2.ui.cities.appBarEnd
+import de.ericz.worldclockv2.ui.cities.besideTheList
 import de.ericz.worldclockv2.ui.cities.favoriteNames
-import de.ericz.worldclockv2.ui.cities.showCities
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
 import kotlin.coroutines.CoroutineContext
@@ -40,35 +39,37 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What the page of the cities makes of the map: where it opens and how its cities are called. */
+/** What the pages make of the map: where it opens and how its cities are called. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WorldMapOnPageTest {
+    /** The Flutter app does not wait for the favorites, here and beside the list, and stays on Berlin. */
     @Test
-    fun `opens on the first favorite in place of the list`() = uiTest {
+    fun `opens on the first favorite once it is known`() = uiTest {
         val stored = favorites(tokyo, City.Berlin)
-        showCities(TestApp(this, cities = listOf(City.Berlin, tokyo), preferences = stored))
-        onNodeWithContentDescription("Show map").performClick()
+        val cities = listOf(City.Berlin, tokyo)
+        val app = TestApp(this, cities = cities, preferences = stored, hasSlowStorage = true)
+        setAppContent(app) { MapPage(favoritesRevision = 0, onFavoritesChanged = {}) }
+        waitForIdle()
         tapOnMap(tokyo, center = tokyo)
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
-    /** The Flutter app does not wait for the favorites and stays on Berlin. */
     @Test
     fun `opens on the first favorite beside the list as well, once it is known`() = uiTest(Screen.Tablet) {
         val stored = favorites(tokyo, City.Berlin)
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo), preferences = stored)
         val loading = Waiting()
-        setAppContent(app) { CitiesPage(onFavoritesChanged = {}, computation = loading) }
+        setAppContent(app) { CitiesPage(favoritesRevision = 0, onFavoritesChanged = {}, computation = loading) }
         waitForIdle()
         assertEquals("not loaded yet", listOf("Berlin"), favoriteNames())
 
         runOnIdle { loading.goOn() }
         waitForIdle()
         assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
-        tapOnMap(tokyo, center = tokyo, left = (380 + 1).dp)
+        tapOnMap(tokyo, center = tokyo, left = besideTheList)
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
@@ -76,14 +77,14 @@ class WorldMapOnPageTest {
     fun `calls a city as the user does`() = uiTest(language = "de") {
         val cologne = LogicData.city("Cologne")
         val stored = favorites(cologne.withLabel("Mama und Papa"))
-        showCities(TestApp(this, cities = listOf(cologne), preferences = stored))
-        onNodeWithContentDescription("Karte anzeigen").performClick()
+        setAppContent(TestApp(this, cities = listOf(cologne), preferences = stored)) {
+            MapPage(favoritesRevision = 0, onFavoritesChanged = {})
+        }
         waitForIdle()
 
         // The only label on the map ends where its bubble does, the last dark pixel beside the marker.
         val page = window().getUnclippedBoundsInRoot()
-        val bar = onNodeWithContentDescription("Liste sortieren").getUnclippedBoundsInRoot()
-        val top = bar.top + bar.height / 2 + 28.dp
+        val top = appBarEnd()
         val viewer = MapViewer()
         val size = MapSize(page.width.value.toDouble(), (page.height - top).value.toDouble())
         viewer.resize(size, cityPosition(cologne))

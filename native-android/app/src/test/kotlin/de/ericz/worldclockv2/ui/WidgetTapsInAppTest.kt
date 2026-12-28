@@ -76,18 +76,27 @@ class WidgetTapsInAppTest {
     fun `a tap closes a menu in the cities`() = uiTest {
         val app = startApp()
         openCities()
-        onNodeWithContentDescription("Sort the list").performClick()
-        onNodeWithText("Sort by country").assertIsDisplayed()
+        onNodeWithContentDescription("Sort by").performClick()
+        onNodeWithText("Country").assertIsDisplayed()
         tapWidget(app, WidgetIntents.cityUri(tokyo.id))
-        onNodeWithText("Sort by country").assertDoesNotExist()
+        onNodeWithText("Country").assertDoesNotExist()
         assertShows("Japan, UTC+09:00", 2)
     }
 
     @Test
     fun `a tap leaves a city or a name that is being entered alone`() = uiTest {
         val app = startApp()
-        openCities()
+        // In the Flutter app the one on the map is closed.
+        onNode(hasText("Map") and hasClickAction()).performClick()
+        waitForIdle()
         onNodeWithContentDescription("Add custom city").performClick()
+        waitForIdle()
+        tapWidget(app, WidgetIntents.cityUri(tokyo.id))
+        onNodeWithText("Cancel").performClick()
+        waitForIdle()
+
+        openCities()
+        onNode(hasContentDescription("Add custom city") and isPlaced).performClick()
         waitForIdle()
         val fields = onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and hasAnyAncestor(isDialog()),
@@ -104,9 +113,9 @@ class WidgetTapsInAppTest {
         waitForIdle()
 
         onNode(hasText("Berlin") and hasContentDescription("Drag to reorder")).performClick()
-        onNodeWithText("Your own name").assertIsDisplayed()
+        onNodeWithText("Custom name").assertIsDisplayed()
         tapWidget(app, WidgetIntents.cityUri(tokyo.id))
-        onNodeWithText("Your own name").assertIsDisplayed()
+        onNodeWithText("Custom name").assertIsDisplayed()
         onNodeWithText("Cancel").performClick()
         waitForIdle()
         tapWidget(app, WidgetIntents.cityUri(tokyo.id))

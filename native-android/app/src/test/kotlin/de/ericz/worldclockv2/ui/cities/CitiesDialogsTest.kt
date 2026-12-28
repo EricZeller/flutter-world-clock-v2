@@ -115,7 +115,7 @@ class CitiesDialogsTest {
         showCities(TestApp(this))
         handle(0).performClick()
         waitForIdle()
-        onNodeWithText("Your own name").assertIsDisplayed()
+        onNodeWithText("Custom name").assertIsDisplayed()
     }
 
     @Test

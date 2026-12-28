@@ -4,16 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -38,11 +35,12 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.cities.CitiesPage
-import de.ericz.worldclockv2.ui.components.FloatingTabBar
+import de.ericz.worldclockv2.ui.components.LensTabBar
 import de.ericz.worldclockv2.ui.components.LocalPageActive
 import de.ericz.worldclockv2.ui.components.TabItem
 import de.ericz.worldclockv2.ui.components.TabRail
 import de.ericz.worldclockv2.ui.home.HomePage
+import de.ericz.worldclockv2.ui.map.MapPage
 import de.ericz.worldclockv2.ui.placedIf
 import de.ericz.worldclockv2.ui.settings.InterruptedExportReport
 import de.ericz.worldclockv2.ui.settings.SettingsPage
@@ -53,8 +51,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 private val railBreakpoint = 600.dp
 
 /**
- * The tabs with the clocks, the cities and the settings. Every tab that was
- * opened stays composed, so it keeps its search, its scroll position and its
+ * The tabs with the clocks, the map, the cities and the settings. Every tab that
+ * was opened stays composed, so it keeps its search, its scroll position and its
  * weather; a hidden one stands still, see [LocalPageActive].
  */
 @Composable
@@ -79,11 +77,7 @@ fun AppShell(
             Pages(state, settingsState, taps, onShowAbout, onShowWidgetSettings, onShowWidgetCity)
         }
     }
-    val items = listOf(
-        TabItem(R.drawable.ic_schedule_outlined, R.drawable.ic_schedule, stringResource(R.string.nav_clocks)),
-        TabItem(R.drawable.ic_public_outlined, R.drawable.ic_public, stringResource(R.string.nav_cities)),
-        TabItem(R.drawable.ic_settings_outlined, R.drawable.ic_settings, stringResource(R.string.nav_settings)),
-    )
+    val items = appTabs()
     val onSelected = { index: Int -> state.select(Tab.entries[index]) }
 
     if (LocalWindowInfo.current.containerDpSize.width >= railBreakpoint) {
@@ -105,11 +99,20 @@ fun AppShell(
         }
     } else {
         BarLayout(
-            bar = { FloatingTabBar(state.selected.ordinal, onSelected, items) },
+            bar = { LensTabBar(state.selected.ordinal, onSelected, items) },
             pages = pages,
         )
     }
 }
+
+/** What leads to each [Tab], in their order. */
+@Composable
+internal fun appTabs(): List<TabItem> = listOf(
+    TabItem(R.drawable.ic_watch_later_outlined, R.drawable.ic_watch_later, stringResource(R.string.nav_clocks)),
+    TabItem(R.drawable.ic_explore_outlined, R.drawable.ic_explore, stringResource(R.string.nav_map)),
+    TabItem(R.drawable.ic_place_outlined, R.drawable.ic_place, stringResource(R.string.nav_cities)),
+    TabItem(R.drawable.ic_settings_outlined, R.drawable.ic_settings, stringResource(R.string.nav_settings)),
+)
 
 /** The pages behind the floating bar, which is gone while the keyboard is open. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -160,8 +163,17 @@ private fun Pages(
                                     onShowAbout = onShowAbout,
                                 )
                             }
+                            Tab.Map -> key(state.restores) {
+                                MapPage(
+                                    favoritesRevision = state.mapRevision,
+                                    onFavoritesChanged = { state.onFavoritesChanged(Tab.Map) },
+                                )
+                            }
                             Tab.Cities -> key(state.restores) {
-                                CitiesPage(onFavoritesChanged = state::onFavoritesChanged)
+                                CitiesPage(
+                                    favoritesRevision = state.citiesRevision,
+                                    onFavoritesChanged = { state.onFavoritesChanged(Tab.Cities) },
+                                )
                             }
                             Tab.Settings -> SettingsPage(
                                 state = settingsState,

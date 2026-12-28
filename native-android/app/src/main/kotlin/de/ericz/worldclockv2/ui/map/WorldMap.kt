@@ -64,24 +64,7 @@ fun WorldMap(
     modifier: Modifier = Modifier,
     /** Whether the map is shown, so that its sun has to move on. */
     isActive: Boolean = true,
-) {
-    val assets = LocalContext.current.assets
-    val state = remember { WorldMapState(LandMask.of(assets)) }
-    WorldMap(state, cities, selectedCities, highlighted, nameOf, zones, onCityTap, modifier, isActive)
-}
-
-@Composable
-@NonSkippableComposable
-fun WorldMap(
-    state: WorldMapState,
-    cities: List<City>,
-    selectedCities: List<City>,
-    highlighted: City?,
-    nameOf: (City) -> String,
-    zones: TimeZones,
-    onCityTap: (City) -> Unit,
-    modifier: Modifier = Modifier,
-    isActive: Boolean = true,
+    state: WorldMapState = rememberWorldMapState(),
 ) {
     val viewer = state.viewer
     val context = LocalContext.current
@@ -134,6 +117,12 @@ fun WorldMap(
                 with(painter) { drawMarkers(viewer, markerColors) }
             },
     )
+}
+
+@Composable
+fun rememberWorldMapState(): WorldMapState {
+    val assets = LocalContext.current.assets
+    return remember { WorldMapState(LandMask.of(assets)) }
 }
 
 /** What the map keeps from one composition to the next. */

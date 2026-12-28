@@ -73,14 +73,18 @@ class MapViewer {
         this.viewport = viewport
         projection = MapProjection(viewport.coveringMap())
         inertia = null
-        val size = projection.size
-        val middle = middle ?: projection.project(center).let { MapPoint(it.x / size.width, it.y / size.height) }
+        val middle = middle ?: partOfMap(projection.project(center))
         this.middle = middle
         moveTo(
             scale,
-            viewport.width / 2 - scale * middle.x * size.width,
-            viewport.height / 2 - scale * middle.y * size.height,
+            viewport.width / 2 - scale * middle.x * projection.size.width,
+            viewport.height / 2 - scale * middle.y * projection.size.height,
         )
+    }
+
+    /** Has [center] in the middle as soon as the edges of the map allow it at another size. */
+    fun aimAt(center: LatLng) {
+        middle = partOfMap(projection.project(center))
     }
 
     /** The point of the map at a point of the screen. */
@@ -175,9 +179,11 @@ class MapViewer {
     /** Shows what the user moved the map to. */
     private fun show(scale: Double, x: Double, y: Double) {
         moveTo(scale, x, y)
-        val center = toMap(MapPoint(viewport.width / 2, viewport.height / 2))
-        middle = MapPoint(center.x / projection.size.width, center.y / projection.size.height)
+        middle = partOfMap(toMap(MapPoint(viewport.width / 2, viewport.height / 2)))
     }
+
+    private fun partOfMap(place: MapPoint) =
+        MapPoint(place.x / projection.size.width, place.y / projection.size.height)
 
     private fun moveTo(scale: Double, x: Double, y: Double) {
         this.scale = scale

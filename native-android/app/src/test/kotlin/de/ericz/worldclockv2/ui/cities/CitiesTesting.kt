@@ -20,7 +20,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -57,10 +56,13 @@ internal fun customCities(vararg cities: City): Map<String, Any> =
 internal fun PageTest.showCities(
     app: TestApp,
     deviceZone: () -> String = { "Asia/Kolkata" },
+    favoritesRevision: () -> Int = { 0 },
     onFavoritesChanged: () -> Unit = {},
 ) {
     setAppContent(app) {
-        CitiesPage(onFavoritesChanged, { offsetsOf(deviceZone())(it) }, EmptyCoroutineContext)
+        CitiesPage(
+            favoritesRevision(), onFavoritesChanged, { offsetsOf(deviceZone())(it) }, EmptyCoroutineContext,
+        )
     }
     waitForIdle()
 }
@@ -121,20 +123,25 @@ internal fun PageTest.handle(index: Int): SemanticsNodeInteraction =
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.window(): SemanticsNodeInteraction = onAllNodes(isRoot()).onLast()
 
+/** Where the map begins beside the list of the cities and the line that parts them. */
+internal val besideTheList = (380 + 1).dp
+
+/** The lower edge of the app bar, whose title is in the middle of its 56 dp. */
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.appBarEnd(): Dp {
+    val title = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced)
+        .getUnclippedBoundsInRoot()
+    return title.top + title.height / 2 + 28.dp
+}
+
 /**
  * Taps on [city] on the map, which is centered on [center] and covers the page below its app bar. Returns
  * where that is.
  */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.tapOnMap(
-    city: City,
-    center: City,
-    left: Dp = 0.dp,
-    sortLabel: String = "Sort the list",
-): Offset {
+internal fun PageTest.tapOnMap(city: City, center: City, left: Dp = 0.dp): Offset {
     val page = window().getUnclippedBoundsInRoot()
-    val bar = onNodeWithContentDescription(sortLabel).getUnclippedBoundsInRoot()
-    val map = DpRect(left, bar.top + bar.height / 2 + 28.dp, page.width, page.height)
+    val map = DpRect(left, appBarEnd(), page.width, page.height)
     val viewer = MapViewer()
     viewer.resize(MapSize(map.width.value.toDouble(), map.height.value.toDouble()), cityPosition(center))
     val place = viewer.projection.project(cityPosition(city))

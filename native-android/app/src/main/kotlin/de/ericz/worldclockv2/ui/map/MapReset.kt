@@ -10,8 +10,8 @@ import kotlin.math.min
 private const val RESET_MILLIS = 260
 
 /**
- * Zooms out and brings [center] back to the middle, as far as the edges of the map allow. It ends at once
- * when a finger or anything else moves the map meanwhile.
+ * Zooms out and brings [center] back to the middle, as far as the edges of the map allow and also when its
+ * size changes later. It ends at once when a finger or anything else moves the map meanwhile.
  */
 suspend fun WorldMapState.resetView(center: LatLng) {
     if (viewer.isHeld || viewer.viewport.width == 0.0) return
@@ -35,6 +35,7 @@ suspend fun WorldMapState.resetView(center: LatLng) {
         viewer.zoomTo(between(start.scale, end.scale), between(start.x, end.x), between(start.y, end.y))
         shown = viewer.view()
     }
+    if (isUndisturbed) viewer.aimAt(center)
 }
 
 private data class View(val scale: Double, val x: Double, val y: Double)

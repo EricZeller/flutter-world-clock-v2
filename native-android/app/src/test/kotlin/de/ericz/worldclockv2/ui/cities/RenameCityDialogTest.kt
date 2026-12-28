@@ -47,7 +47,7 @@ class RenameCityDialogTest {
     @Test
     fun `starts at the end of the current name`() = uiTest {
         val result = showDialog(tokyo.withLabel("Mama"))
-        onNodeWithText("Your own name").assertExists()
+        onNodeWithText("Custom name").assertExists()
         onNodeWithText("Leave empty to show Tokyo.").assertExists()
         field(DialogField.Name).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(4)),

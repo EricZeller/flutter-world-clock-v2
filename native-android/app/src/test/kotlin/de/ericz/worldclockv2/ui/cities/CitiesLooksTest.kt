@@ -12,7 +12,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithText
@@ -59,7 +61,7 @@ class CitiesLooksTest {
         val home = custom()
         setAppContent(TestApp(this, preferences = customCities(home) + favorites(tokyo, home))) {
             colors = MaterialTheme.colorScheme
-            CitiesPage({}, { offsetsOf("Europe/Berlin")(it) }, EmptyCoroutineContext)
+            CitiesPage(0, {}, { offsetsOf("Europe/Berlin")(it) }, EmptyCoroutineContext)
         }
         waitForIdle()
     }
@@ -80,8 +82,8 @@ class CitiesLooksTest {
             assertEquals("weight of $text", weight, style.fontWeight)
             assertEquals("color of $text", color, style.color)
         }
-        assertStyle("Manage cities", 24f, FontWeight.Normal, colors.onPrimaryContainer)
-        assertEquals(AppFont.Pacifico.family, layoutOf("Manage cities").layoutInput.style.fontFamily)
+        assertStyle("Cities", 24f, FontWeight.Normal, colors.onPrimaryContainer)
+        assertEquals(AppFont.Pacifico.family, layoutOf("Cities").layoutInput.style.fontFamily)
         for (heading in listOf("Your cities", "All cities")) {
             assertStyle(heading, 14f, FontWeight.Bold, colors.primary)
         }
@@ -91,9 +93,10 @@ class CitiesLooksTest {
         for (details in listOf("Your time zone", "Japan, UTC+09:00", "Japan, UTC+09:00 \nAsia/Tokyo")) {
             assertStyle(details, 14f, FontWeight.Normal, colors.onSurfaceVariant)
         }
-        onNodeWithContentDescription("Sort the list").performClick()
+        onNodeWithContentDescription("Sort by").performClick()
         waitForIdle()
-        assertStyle("Sort by city", 14f, FontWeight.Bold, colors.onSurface)
+        assertStyle("Sort by", 14f, FontWeight.Medium, colors.onSurface.copy(alpha = 0.38f))
+        assertStyle("City", 14f, FontWeight.Medium, colors.onSurface)
     }
 
     @Test
@@ -149,35 +152,25 @@ class CitiesLooksTest {
         val picture = screenshot("cities-icons")
         assertIcons(
             picture,
-            "Sort the list" to "sort",
-            "Search for city" to "search",
+            "Sort by" to "sort",
             "Add" to "add_circle_outline",
             "Edit" to "edit_outlined",
             "Remove" to "remove_circle_outline",
             "Drag to reorder" to "drag_handle",
             "Show menu" to "more_vert",
-            "Add custom city" to "add_location_alt_rounded",
-            "Show map" to "map_rounded",
+            "Add custom city" to "add_location_alt_outlined",
         )
-        fun containerOf(label: String): Color {
-            val button = onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
-            return Color(picture.getPixel(button.left.roundToInt() + 8, button.center.y.roundToInt()))
-        }
-        assertEquals(colors.tertiary, containerOf("Add custom city"))
-        assertEquals(colors.primary, containerOf("Show map"))
+        // In the middle of the 48 dp at the start of the field.
+        val field = onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        val size = with(density) { 24.dp.toPx() }
+        val search = Rect(Offset(field.left + size / 2, field.center.y - size / 2), Size(size, size))
+        assertEquals(listOf("ic_search"), iconsLike(picture, search))
 
-        onNodeWithContentDescription("Show map").performClick()
+        onNodeWithContentDescription("Sort by").performClick()
         waitForIdle()
-        assertIcons(screenshot("cities-icons-map"), "Show list" to "list_rounded")
-        onNodeWithContentDescription("Sort the list").performClick()
-        waitForIdle()
-        assertIcons(
-            screenshot("cities-icons-menu", onNode(isPopup())),
-            "Sort by city" to "location_city_rounded",
-            "Sort by country" to "flag_rounded",
-            "Sort by UTC timezone" to "access_time_filled",
-            "Sort by continent/region" to "public",
-        )
+        val entry = onNode(hasText("City") and hasAnyAncestor(isPopup())).fetchSemanticsNode().boundsInRoot
+        val mark = Rect(Offset(entry.left + size / 2, entry.center.y - size / 2), Size(size, size))
+        assertTrue("ic_done" in iconsLike(screenshot("cities-icons-menu", onNode(isPopup())), mark))
     }
 
     @Test

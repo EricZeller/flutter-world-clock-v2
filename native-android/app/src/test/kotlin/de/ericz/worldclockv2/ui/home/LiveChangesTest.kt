@@ -99,9 +99,9 @@ class LiveChangesTest : HomePageTesting() {
         }
         // All of them are open while the language changes.
         select(Tab.Cities)
-        assertShown("Manage cities")
+        assertShown("Your cities")
         select(Tab.Settings)
-        assertShown("Use 24hr format")
+        assertShown("24-hour clock")
         select(Tab.Clocks)
         assertShown("Tokyo", "☁️ Cloudy +20°C", "Clocks", "Cities", "Settings")
         assertEquals("Tokyo", app.widgets.current["city"])
@@ -112,8 +112,8 @@ class LiveChangesTest : HomePageTesting() {
         assertEquals("Tokio", app.widgets.current["city"])
         assertEquals("☁️ Wolkig +20°C", app.widgetWeather()[2])
         select(Tab.Cities)
-        assertShown("Städte verwalten")
+        assertShown("Deine Städte")
         select(Tab.Settings)
-        assertShown("24h-Format nutzen")
+        assertShown("24-Stunden-Format")
     }
 }

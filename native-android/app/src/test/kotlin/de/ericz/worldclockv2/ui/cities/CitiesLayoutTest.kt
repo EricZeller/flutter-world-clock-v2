@@ -3,15 +3,22 @@ package de.ericz.worldclockv2.ui.cities
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -98,12 +105,12 @@ class CitiesLayoutTest {
         }
         onNode(hasText(tab) and hasClickAction()).performClick()
         // They are sorted in the background.
-        waitUntil(timeoutMillis = 10_000) {
-            onAllNodes(hasText("853", substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
         waitForIdle()
         return app
     }
+
+    private fun PageTest.title() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced)
 
     private fun PageTest.picture(name: String) = screenshot(name, onAllNodes(isRoot()).onFirst())
 
@@ -132,16 +139,13 @@ class CitiesLayoutTest {
     private fun PageTest.favorite(name: String, handle: String = "Drag to reorder") =
         onNode(hasText(name) and hasContentDescription(handle))
 
-    /** The node is as large as the button looks, 4 dp smaller at each side than what can be touched. */
-    private fun PageTest.assertSmallButtonAt(label: String, left: Int, top: Int, right: Int, bottom: Int) =
-        onNodeWithContentDescription(label).assertAt(left + 10, top + 10, right - 10, bottom - 10)
-
     @Test
     fun `on a phone`() = uiTest {
         showCities("Cities", statusBar = 128, navigationBar = 63)
         val picture = picture("cities-en-light-07")
-        onNodeWithText("Manage cities").assertAt(355, 162, 725, 241)
-        assertSmallButtonAt("Sort the list", 954, 139, 1080, 265)
+        title().assertTextEquals("Cities").assertAt(466, 162, 614, 241)
+        onNodeWithContentDescription("Sort by").assertAt(828, 139, 954, 265)
+        onNodeWithContentDescription("Add custom city").assertAt(954, 139, 1080, 265)
         onAllNodesWithContentDescription("Back").assertCountEquals(0)
         // The red of the German flag, which is 40 dp wide.
         val red = listOf(40, 43, 145, 149).map { picture.getPixel(it, 643) == 0xFFDD0000.toInt() }
@@ -157,8 +161,6 @@ class CitiesLayoutTest {
         onNodeWithText("All cities").assertAt(42, 1761, 1038, 1813)
         cityTile("Bergdorf").assertRowAt(1824, 2050)
         cityTile("Aba").assertRowAt(2050, 2275)
-        assertSmallButtonAt("Add custom city", 912, 1812, 1038, 1938)
-        assertSmallButtonAt("Show map", 912, 1970, 1038, 2096)
     }
 
     @Test
@@ -169,22 +171,19 @@ class CitiesLayoutTest {
         app.insets = keyboard(height = 2400 - 1517, statusBar = 128, navigationBar = 63)
         waitForIdle()
         picture("cities-en-light-08")
-        onNodeWithText("Search city or country (11 found)").assertExists()
-        onNode(hasSetTextAction()).assertAt(21, 296, 1059, 443)
+        onNode(hasSetTextAction()).assert(hasStateDescription("11 results")).assertAt(21, 296, 1059, 443)
         cityTile("Atlanta").assertRowAt(443, 669)
         cityTile("Baltimore").assertRowAt(669, 895)
         cityTile("Boston").assertRowAt(895, 1120)
         cityTile("Charlotte").assertRowAt(1120, 1346)
         cityTile("Columbus").assertAt(0, null, 1080, 1517)
-        assertSmallButtonAt("Add custom city", 912, 1192, 1038, 1318)
-        assertSmallButtonAt("Show map", 912, 1349, 1038, 1475)
     }
 
     @Test
     fun `in the dark in German`() = uiTest(language = "de", isDark = true) {
         showCities("Städte", statusBar = 128, navigationBar = 63)
         picture("cities-de-dark-07")
-        onNodeWithText("Städte verwalten").assertAt(312, 162, 768, 241)
+        title().assertTextEquals("Städte").assertAt(450, 162, 630, 241)
         favorite("Mama", "Zum Sortieren ziehen").assertRowAt(737, 963)
         favorite("Havanna", "Zum Sortieren ziehen").assertRowAt(963, 1152)
         cityTile("Bergdorf").assertRowAt(1824, 2050)
@@ -194,14 +193,12 @@ class CitiesLayoutTest {
     fun `with large letters`() = uiTest(language = "de", fontScale = 2f) {
         val app = showCities("Städte", statusBar = 128, navigationBar = 63)
         picture("cities-de-font2-07")
-        onNodeWithText("Städte verwalten").assertAt(235, 148, 845, 255)
+        title().assertAt(419, 148, 661, 255)
         onNode(hasSetTextAction()).assertAt(21, 296, 1059, 490)
         onNodeWithText("Deine Städte").assertAt(42, 532, 1038, 629)
         favorite("Berlin", "Zum Sortieren ziehen").assertRowAt(640, 1010)
         favorite("Mama", "Zum Sortieren ziehen").assertRowAt(1010, 1574)
         favorite("Havanna", "Zum Sortieren ziehen").assertRowAt(1574, 1945)
-        assertSmallButtonAt("Eigene Stadt hinzufügen", 912, 1799, 1038, 1925)
-        assertSmallButtonAt("Karte anzeigen", 912, 1956, 1038, 2082)
 
         onNode(hasSetTextAction()).performClick()
         onNode(hasSetTextAction()).performTextInput("york")
@@ -216,14 +213,13 @@ class CitiesLayoutTest {
     fun `on a narrow phone`() = uiTest(Screen.Narrow) {
         val app = showCities("Cities", statusBar = 90, navigationBar = 63)
         picture("cities-en-320-07")
-        onNodeWithText("Manage cities").assertAt(235, 124, 605, 203)
+        title().assertAt(346, 124, 494, 203)
         onNode(hasSetTextAction()).assertAt(21, 258, 819, 405)
         favorite("Berlin").assertRowAt(510, 736)
         favorite("Mama").assertRowAt(736, 962)
         favorite("Havana").assertRowAt(962, 1151)
         favorite("Kathmandu").assertRowAt(1151, 1455)
         favorite("Reykjavik").assertAt(0, null, 840, 1680)
-        assertSmallButtonAt("Add custom city", 672, 1092, 798, 1218)
 
         onNode(hasSetTextAction()).performClick()
         onNode(hasSetTextAction()).performTextInput("york")
@@ -235,33 +231,6 @@ class CitiesLayoutTest {
     }
 
     @Test
-    fun `with the message of a tapped city`() = uiTest(Screen.Narrow) {
-        showCities("Cities", statusBar = 90, navigationBar = 63, time = "06:35")
-        onNodeWithContentDescription("Show map").performClick()
-        waitForIdle()
-        val before = picture("cities-en-320-12")
-        val marker = tapOnMap(LogicData.city("Copenhagen"), center = LogicData.city("Berlin"))
-        val after = picture("cities-en-320-12b")
-        val (x, y) = marker.x.roundToInt() to marker.y.roundToInt()
-        assertNotEquals("the city is highlighted", before.getPixel(x, y), after.getPixel(x, y))
-        onNodeWithText("Copenhagen · 07:35").assertAt(63, 1292 + 37, null, 1418 - 37)
-        onNode(hasText("Add") and hasClickAction()).assertAt(612, 1292 + 10, 809, 1418 - 10)
-        assertSmallButtonAt("Add custom city", 672, 966, 798, 1092)
-        assertSmallButtonAt("Show list", 672, 1124, 798, 1250)
-    }
-
-    @Test
-    fun `with a message in large letters`() = uiTest(language = "de", fontScale = 2f) {
-        showCities("Städte", statusBar = 128, navigationBar = 63, time = "06:35")
-        onNodeWithContentDescription("Karte anzeigen").performClick()
-        tapOnMap(LogicData.city("Berlin"), center = LogicData.city("Berlin"), sortLabel = "Liste sortieren")
-        picture("cities-de-font2-12b")
-        onNode(hasText("Entfernen") and hasClickAction()).assertAt(606, 1976 + 10, 1049, 2102 - 10)
-        assertSmallButtonAt("Eigene Stadt hinzufügen", 912, 1628, 1038, 1754)
-        assertSmallButtonAt("Liste anzeigen", 912, 1786, 1038, 1912)
-    }
-
-    @Test
     fun `beside the map on a tablet`() = uiTest(Screen.Tablet) {
         showCities("Cities", statusBar = 85, navigationBar = 120)
         val picture = picture("cities-en-tablet-07")
@@ -269,7 +238,9 @@ class CitiesLayoutTest {
         for ((x, red) in listOf(921 to 0xE9, 922 to 0xD8, 923 to 0xD8, 924 to 0xE9)) {
             assertEquals("at $x", red.toFloat(), Color.red(picture.getPixel(x, 700)).toFloat(), 1f)
         }
-        onNodeWithText("Manage cities").assertAt(1220, 111, 1502, 171)
+        title().assertAt(1305, 111, 1417, 171)
+        onNodeWithContentDescription("Sort by").assertAt(2368, 93, 2464, 189)
+        onNodeWithContentDescription("Add custom city").assertAt(2464, 93, 2560, 189)
         onNode(hasSetTextAction()).assertAt(178, 213, 906, 325)
         onNodeWithText("Your cities").assertAt(194, 357, 890, 397)
         favorite("Berlin").assertRowAt(405, 549)
@@ -277,40 +248,41 @@ class CitiesLayoutTest {
         favorite("Bergdorf").assertRowAt(1153, 1297)
         onNodeWithText("All cities").assertAt(194, 1329, 890, 1369)
         cityTile("Bergdorf").assertRowAt(1377, 1549)
-        onNodeWithContentDescription("Add custom city").assertAt(2416, 1336, 2528, 1448)
     }
 
-    /** A choice of the open menu, which is a window of its own. */
-    private fun PageTest.assertChoice(label: String, top: Int, bottom: Int) {
-        val node = onNode(hasText(label) and hasClickAction()).fetchSemanticsNode()
+    /** What is in the open menu, which is a window of its own. */
+    private fun PageTest.assertEntry(label: String, left: Int, top: Int, right: Int, bottom: Int) {
+        val node = onNode(hasText(label) and hasAnyAncestor(isPopup())).fetchSemanticsNode()
         assertEquals("height of $label", (bottom - top).toFloat(), node.boundsInRoot.height, 2f)
         assertEquals("top of $label", top.toFloat(), node.positionOnScreen.y, 4f)
-        assertEquals("left of $label", 324f, node.positionOnScreen.x, 4f)
-        assertEquals("width of $label", 1059f - 324f, node.boundsInRoot.width, 2f)
+        assertEquals("left of $label", left.toFloat(), node.positionOnScreen.x, 4f)
+        assertEquals("width of $label", (right - left).toFloat(), node.boundsInRoot.width, 2f)
     }
 
     @Test
     fun `the menu with the orders`() = uiTest {
         showCities("Cities", statusBar = 128, navigationBar = 63)
-        onNodeWithContentDescription("Sort the list").performClick()
+        onNodeWithContentDescription("Sort by").performClick()
         waitForIdle()
         screenshot("cities-en-light-09", onNode(isPopup()))
-        assertChoice("Sort by city", 170, 317)
-        assertChoice("Sort by country", 317, 464)
-        assertChoice("Sort by UTC timezone", 464, 611)
-        assertChoice("Sort by continent/region", 611, 758)
+        assertEntry("Sort by", 513, 170, 954, 296)
+        assertEntry("City", 513, 296, 954, 443)
+        assertEntry("Country", 513, 443, 954, 590)
+        assertEntry("UTC offset", 513, 590, 954, 737)
+        assertEntry("Continent", 513, 737, 954, 884)
     }
 
     @Test
-    fun `the menu with the orders in large letters`() = uiTest(language = "de", fontScale = 2f) {
-        showCities("Städte", statusBar = 128, navigationBar = 63)
-        onNodeWithContentDescription("Liste sortieren").performClick()
+    fun `the menu with the orders in large letters`() = uiTest(Screen.Narrow, fontScale = 2f) {
+        showCities("Cities", statusBar = 90, navigationBar = 63)
+        onNodeWithContentDescription("Sort by").performClick()
         waitForIdle()
-        screenshot("cities-de-font2-09", onNode(isPopup()))
-        assertChoice("Nach Stadt sortieren", 170, 406)
-        assertChoice("Nach Land sortieren", 406, 643)
-        assertChoice("Nach UTC-Zeitzone sortieren", 643, 976)
-        assertChoice("Nach Kontinent/Region sortieren", 976, 1212)
+        screenshot("cities-en-320-font2-09", onNode(isPopup()))
+        assertEntry("Sort by", 126, 132, 714, 258)
+        assertEntry("City", 126, 258, 714, 405)
+        assertEntry("Country", 126, 405, 714, 552)
+        assertEntry("UTC offset", 126, 552, 714, 699)
+        assertEntry("Continent", 126, 699, 714, 846)
     }
 
     /** There is no picture of the Flutter app in this position. */
@@ -318,8 +290,6 @@ class CitiesLayoutTest {
     fun `beside the map on a phone in landscape`() = uiTest(Screen.Landscape) {
         val app = showCities("Cities", statusBar = 63, navigationBar = 63)
         picture("cities-en-land-07")
-        val map = onNodeWithContentDescription("Add custom city").fetchSemanticsNode().boundsInRoot
-        assertTrue("the button is on the map", map.left > list().fetchSemanticsNode().boundsInRoot.right)
         onNode(hasSetTextAction()).performClick()
         onNode(hasSetTextAction()).performTextInput("york")
         app.insets = keyboard(height = 560, statusBar = 63, navigationBar = 63)
@@ -364,12 +334,6 @@ class CitiesLayoutTest {
         waitForIdle()
         val tinted = color()
         assertNotEquals(before, tinted)
-        // As in the Flutter app, which only looks when the list is scrolled.
-        onNodeWithContentDescription("Show map").performClick()
-        waitForIdle()
-        assertEquals(tinted, color())
-        onNodeWithContentDescription("Show list").performClick()
-        waitForIdle()
         scrollDown()
         list().performTouchInput { repeat(3) { swipeDown() } }
         waitForIdle()

@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -132,10 +134,10 @@ class WorldClockAppTest {
         assertShows("Berlin", 1)
 
         openTab("Settings")
-        onNodeWithText("Widget Settings").performScrollTo().performClick()
-        onNodeWithText("Widget transparency").assertIsDisplayed()
+        onNodeWithText("Widget settings").performScrollTo().performClick()
+        onNodeWithText("Background opacity").assertIsDisplayed()
         tapFavorite(app, 1)
-        onNodeWithText("Widget transparency").assertDoesNotExist()
+        onNodeWithText("Background opacity").assertDoesNotExist()
         assertShows("Tokyo", 2)
 
         shown("☁️ Cloudy +20°C").performClick()
@@ -164,8 +166,8 @@ class WorldClockAppTest {
         val app = startApp()
         openTab("Cities")
         onAllNodesWithText("Berlin", substring = true).onFirst().performClick()
-        onNodeWithText("Your own name").assertIsDisplayed()
-        onNode(hasSetTextAction() and !hasText("Search city", substring = true)).performTextReplacement("Oma")
+        onNodeWithText("Custom name").assertIsDisplayed()
+        onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Oma")
         tapFavorite(app, 1)
         onNodeWithText("Oma").assertIsDisplayed()
         onNodeWithText("Cancel").performClick()

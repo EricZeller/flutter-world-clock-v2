@@ -130,6 +130,9 @@ class CitiesState(
      */
     private var order by mutableStateOf(Order(CitySort.City, emptyList()), referentialEqualityPolicy())
 
+    /** The order chosen, which is not stored. */
+    val sort: CitySort get() = order.sort
+
     /** All cities in the order chosen, in which a name of the user's own does not count. */
     private val sortedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
         val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
@@ -145,10 +148,6 @@ class CitiesState(
         if (isSearching) cityRows(visibleCities)
         else cityRows(visibleCities, favorites, suggestion)
     }
-
-    /** Whether the map takes the place of the list, where there is room for only one of them. */
-    var isMapShown: Boolean by mutableStateOf(false)
-        private set
 
     /** The city last tapped on the map. */
     var tappedCity: City? by mutableStateOf(null, referentialEqualityPolicy())
@@ -171,6 +170,25 @@ class CitiesState(
         favorites = stored
         order = sorted
         isLoaded = true
+    }
+
+    /**
+     * Reads the cities again, which another tab has changed. The order stays, as that can only be done to
+     * custom cities. What is changed here in the meantime is not lost.
+     */
+    suspend fun reload() {
+        takeBackMapTap()
+        do {
+            val before = edits
+            val all = repository.loadAllCities()
+            val stored = repository.loadFavorites()
+            val isCurrent = edits == before
+            if (isCurrent) {
+                cities = all
+                favorites = stored
+                isLoaded = true
+            }
+        } while (!isCurrent)
     }
 
     suspend fun sortBy(sort: CitySort) {
@@ -258,11 +276,6 @@ class CitiesState(
     private fun timeIn(city: City): String =
         names.zones.formatTime(city.timeZone, clock(), use24Hour(), showSeconds = false)
 
-    fun toggleMap() {
-        takeBackMapTap()
-        isMapShown = !isMapShown
-    }
-
     /**
      * Takes back the message of a city tapped on the map, whose button would
      * add a city as it was before it was edited or deleted.
@@ -344,7 +357,11 @@ class CitiesState(
 
     private suspend fun storeCustomCities() = repository.saveCustomCities(cities.filter { it.isCustom })
 
+    /** Counts what was stored. */
+    private var edits = 0
+
     private fun store(write: suspend () -> Unit) {
+        edits++
         writes.launch {
             write()
             screen.onFavoritesChanged()

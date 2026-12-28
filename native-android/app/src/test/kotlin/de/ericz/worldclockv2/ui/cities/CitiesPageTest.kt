@@ -3,18 +3,28 @@ package de.ericz.worldclockv2.ui.cities
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -99,12 +109,11 @@ class CitiesPageTest {
     }
 
     @Test
-    fun `a city tapped on the map is added on request only`() = uiTest {
+    fun `a city tapped on the map is added on request only`() = uiTest(Screen.Tablet) {
         val app = TestApp(this, cities = listOf(City.Berlin, cairo))
         showCities(app)
-        onNodeWithContentDescription("Show map").performClick()
 
-        tapOnMap(cairo, center = City.Berlin)
+        tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
         assertEquals("the tap alone adds nothing", listOf(City.Berlin), app.container.cities.loadFavorites())
         mainClock.advanceTimeBy(60_000)
@@ -117,7 +126,7 @@ class CitiesPageTest {
         mainClock.advanceTimeBy(4_600)
         onAllNodesWithText("Cairo added · 13:21").assertCountEquals(0)
 
-        tapOnMap(cairo, center = City.Berlin)
+        tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Remove").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
@@ -125,31 +134,34 @@ class CitiesPageTest {
     }
 
     @Test
-    fun `another tapped city takes the place of the one before`() = uiTest {
+    fun `another tapped city takes the place of the one before`() = uiTest(Screen.Tablet) {
         val app = TestApp(this, cities = listOf(City.Berlin, cairo))
         showCities(app)
-        onNodeWithContentDescription("Show map").performClick()
-        tapOnMap(cairo, center = City.Berlin)
-        tapOnMap(City.Berlin, center = City.Berlin)
+        tapOnMap(cairo, center = City.Berlin, left = besideTheList)
+        tapOnMap(City.Berlin, center = City.Berlin, left = besideTheList)
         onNodeWithText("Berlin · 12:20").assertIsDisplayed()
         onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
         onNodeWithText("Remove").performClick()
         onNodeWithText("At least one city must stay").assertIsDisplayed()
-
-        onNodeWithContentDescription("Show list").performClick()
-        onNodeWithText("At least one city must stay").assertIsDisplayed()
     }
 
     @Test
-    fun `the message of a tapped city is gone with the map`() = uiTest {
-        showCities(TestApp(this, cities = listOf(City.Berlin, cairo)))
-        onNodeWithContentDescription("Show map").performClick()
-        tapOnMap(cairo, center = City.Berlin)
+    fun `what another tab changed is shown and takes back the tapped city`() = uiTest(Screen.Tablet) {
+        val app = TestApp(this, cities = listOf(City.Berlin, cairo))
+        var revision by mutableIntStateOf(0)
+        showCities(app, favoritesRevision = { revision })
+        tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
-        onNodeWithContentDescription("Show list").performClick()
+
+        app.store {
+            saveFavorites(listOf(cairo, City.Berlin, zuhause))
+            saveCustomCities(listOf(zuhause))
+        }
+        revision++
         waitForIdle()
         onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
-        assertEquals(listOf("Berlin"), favoriteNames())
+        assertEquals(listOf("Cairo", "Berlin", "Zuhause"), favoriteNames())
+        assertEquals(listOf("Berlin", "Cairo", "Zuhause"), listedNames())
     }
 
     @Test
@@ -189,7 +201,7 @@ class CitiesPageTest {
             lateinit var view: View
             setAppContent(TestApp(this, preferences = favorites(*stored))) {
                 view = LocalView.current
-                CitiesPage(onFavoritesChanged = {}, computation = EmptyCoroutineContext)
+                CitiesPage(favoritesRevision = 0, onFavoritesChanged = {}, computation = EmptyCoroutineContext)
             }
             waitForIdle()
             action()
@@ -200,7 +212,7 @@ class CitiesPageTest {
     }
 
     private fun PageTest.sortBy(label: String) {
-        onNodeWithContentDescription("Sort the list").performClick()
+        onNodeWithContentDescription("Sort by").performClick()
         onNode(hasText(label) and hasClickAction()).performClick()
         waitForIdle()
     }
@@ -214,7 +226,7 @@ class CitiesPageTest {
             light,
             feedback(City.Berlin, tokyo) { onAllNodesWithContentDescription("Remove")[0].performClick() },
         )
-        assertEquals(light, feedback(City.Berlin) { sortBy("Sort by country") })
+        assertEquals(light, feedback(City.Berlin) { sortBy("Country") })
         assertEquals(
             light,
             feedback(City.Berlin) { onNodeWithContentDescription("Add custom city").performClick() },
@@ -222,9 +234,8 @@ class CitiesPageTest {
     }
 
     @Test
-    fun `the last city, the map and a tapped favorite cannot be felt`() {
+    fun `the last city and a tapped favorite cannot be felt`() {
         assertNull(feedback(City.Berlin) { onNodeWithContentDescription("Remove").performClick() })
-        assertNull(feedback(City.Berlin) { onNodeWithContentDescription("Show map").performClick() })
         assertNull(feedback(City.Berlin) { handle(0).performClick() })
     }
 
@@ -237,13 +248,8 @@ class CitiesPageTest {
             mainClock.advanceTimeBy(2_000)
             onAllNodesWithText(label).assertCountEquals(0)
         }
-        for (label in listOf("Show map", "Add custom city", "Sort the list", "Show menu", "Remove")) {
-            assertTells(label)
-        }
+        for (label in listOf("Add custom city", "Sort by", "Show menu", "Remove")) assertTells(label)
         assertEquals("nothing else happened", listOf("Berlin"), favoriteNames())
-        onNodeWithContentDescription("Show map").performClick()
-        assertTells("Show list")
-        onNodeWithContentDescription("Show list").assertIsDisplayed()
     }
 
     // The place of a tapped city
@@ -322,16 +328,17 @@ class CitiesPageTest {
     @Test
     fun `search filters the list`() = uiTest {
         showCities(TestApp(this))
-        onNodeWithText("Search city or country (2 found)").assertExists()
-        onNodeWithContentDescription("Search for city").assertExists()
+        val field = onNode(hasSetTextAction())
+        onNodeWithText("Search city or country").assertExists()
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         search("japan")
-        onNodeWithText("Search city or country (1 found)").assertExists()
+        field.assert(hasStateDescription("1 result"))
         onAllNodesWithText("Berlin").assertCountEquals(0)
         onNodeWithText("Tokyo").assertIsDisplayed()
         onAllNodesWithText("Your cities").assertCountEquals(0)
         onAllNodesWithText("All cities").assertCountEquals(0)
         search("nowhere")
-        onNodeWithText("Search city or country (0 found)").assertExists()
+        field.assert(hasStateDescription("0 results"))
     }
 
     @Test
@@ -359,13 +366,18 @@ class CitiesPageTest {
         val stored = app.stored.all.toMap()
         assertEquals(listOf("Berlin", "New York", "Tokyo"), listedNames())
         val orders = mapOf(
-            "Sort by country" to listOf("Berlin", "Tokyo", "New York"),
-            "Sort by UTC timezone" to listOf("New York", "Berlin", "Tokyo"),
-            "Sort by continent/region" to listOf("New York", "Tokyo", "Berlin"),
-            "Sort by city" to listOf("Berlin", "New York", "Tokyo"),
+            "Country" to listOf("Berlin", "Tokyo", "New York"),
+            "UTC offset" to listOf("New York", "Berlin", "Tokyo"),
+            "Continent" to listOf("New York", "Tokyo", "Berlin"),
+            "City" to listOf("Berlin", "New York", "Tokyo"),
         )
         for ((label, names) in orders) {
             sortBy(label)
+            onNodeWithContentDescription("Sort by").performClick()
+            val marked = onAllNodes(isToggleable() and isOn() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+            assertEquals("the mark of the order", listOf(label), marked.flatMap { it.texts })
+            onNode(hasText(label) and hasClickAction()).performClick()
+            waitForIdle()
             assertEquals(label, names, listedNames())
             assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
         }
@@ -404,14 +416,14 @@ class CitiesPageTest {
     fun `in German the search finds German names`() = uiTest(language = "de") {
         showGerman()
         search("deutschland")
-        onNodeWithText("Stadt oder Land suchen (2 gefunden)").assertExists()
+        onNode(hasSetTextAction()).assert(hasStateDescription("2 Treffer"))
         assertEquals(listOf("Berlin", "München"), listedNames())
         search("Muenchen")
-        onNodeWithText("Stadt oder Land suchen (1 gefunden)").assertExists()
+        onNode(hasSetTextAction()).assert(hasStateDescription("1 Treffer"))
         search("munich")
         assertEquals("found by its English name", listOf("München"), listedNames())
         search("germany")
-        onNodeWithText("Stadt oder Land suchen (2 gefunden)").assertExists()
+        onNode(hasSetTextAction()).assert(hasStateDescription("2 Treffer"))
         search("atlantis")
         assertEquals(listOf("Zuhause"), listedNames())
     }
@@ -529,15 +541,13 @@ class CitiesPageTest {
     }
 
     @Test
-    fun `no city is suggested while searching or on the map`() = uiTest(language = "en-rDE") {
+    fun `no city is suggested while searching`() = uiTest(language = "en-rDE") {
         showIn({ "Europe/Berlin" }, tokyo)
         onNode(hasSetTextAction()).performTextInput("ber")
         assertSuggested(null)
         assertEquals(listOf("Berlin"), listedNames())
         onNode(hasSetTextAction()).performTextClearance()
         assertSuggested("Berlin")
-        onNodeWithContentDescription("Show map").performClick()
-        assertSuggested(null)
     }
 
     // Custom cities
@@ -567,26 +577,22 @@ class CitiesPageTest {
     // The layout
 
     @Test
-    fun `the search and the map stay when the layout changes`() = uiTest {
+    fun `the search stays when the layout changes`() = uiTest {
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo, newYork))
         app.size = DpSize(480.dp, 840.dp)
         showCities(app)
         search("Tok")
-        onNodeWithContentDescription("Show map").performClick()
-        app.size = DpSize(1024.dp, 768.dp)
-        waitForIdle()
-        onNode(hasSetTextAction() and hasText("Tok")).assertIsDisplayed()
-        assertEquals(listOf("Tokyo"), listedNames())
-        onAllNodesWithContentDescription("Show list").assertCountEquals(0)
-        onNodeWithContentDescription("Add custom city").assertIsDisplayed()
-        app.size = DpSize(480.dp, 840.dp)
-        waitForIdle()
-        onNodeWithContentDescription("Show list").performClick()
-        onNode(hasSetTextAction() and hasText("Tok")).assertIsDisplayed()
+        for (size in listOf(DpSize(1024.dp, 768.dp), DpSize(480.dp, 840.dp))) {
+            app.size = size
+            waitForIdle()
+            onNode(hasSetTextAction() and hasText("Tok")).assertIsDisplayed()
+            assertEquals(listOf("Tokyo"), listedNames())
+            onNodeWithContentDescription("Add custom city").assertIsDisplayed()
+        }
     }
 
     @Test
-    fun `the list keeps its place when the map comes beside it or in its place`() = uiTest(Screen.Tablet) {
+    fun `the list keeps its place when the map comes beside it`() = uiTest(Screen.Tablet) {
         val app = TestApp(this, cities = manyCities)
         // On this screen both sizes have the same density.
         app.size = DpSize(480.dp, 800.dp)
@@ -602,48 +608,47 @@ class CitiesPageTest {
         assertPlace("beside the map")
         app.size = DpSize(480.dp, 800.dp)
         assertPlace("without the map")
-        onNodeWithContentDescription("Show map").performClick()
-        waitForIdle()
-        onNodeWithContentDescription("Show list").performClick()
-        assertPlace("in place of the map")
     }
 
     @Test
-    fun `messages and the keyboard move the buttons up`() = uiTest {
-        val app = TestApp(this)
+    fun `messages stay above the bar and the keyboard, where the list ends as well`() = uiTest {
+        val app = TestApp(this, cities = manyCities)
         val pixels = density.density
         app.insets = keyboard(height = 0, navigationBar = (100 * pixels).toInt())
         showCities(app)
         val screen = window().getUnclippedBoundsInRoot().height.value
+        assertEquals("the list goes on behind the bar", screen, list().getUnclippedBoundsInRoot().bottom.value, 0.5f)
 
-        // A small button is 40 dp high in a place of 48 dp.
-        fun assertButtonsAbove(covered: Int) = assertEquals(
-            screen - covered - 16 - 4,
-            onNodeWithContentDescription("Show map").getUnclippedBoundsInRoot().bottom.value,
-            0.5f,
-        )
-        assertButtonsAbove(100)
-
-        onNodeWithContentDescription("Remove").performClick()
-        waitForIdle()
-        val message = onNodeWithText("At least one city must stay").getUnclippedBoundsInRoot()
-        assertTrue("above the bar", message.bottom.value <= screen - 100)
-        assertButtonsAbove(100 + 48)
+        fun assertMessageAbove(covered: Int) {
+            onNodeWithContentDescription("Remove").performClick()
+            waitForIdle()
+            val message = onNodeWithText("At least one city must stay").getUnclippedBoundsInRoot()
+            assertEquals(screen - covered - 10 - 14, message.bottom.value, 1f)
+        }
+        assertMessageAbove(100)
         mainClock.advanceTimeBy(5_000)
-        assertButtonsAbove(100)
 
         app.insets = keyboard(height = (300 * pixels).toInt(), navigationBar = (100 * pixels).toInt())
         waitForIdle()
-        assertButtonsAbove(300)
+        assertMessageAbove(300)
         assertEquals("the list ends there", screen - 300, list().getUnclippedBoundsInRoot().bottom.value, 0.5f)
     }
 
     @Test
-    fun `the last cities can be scrolled out from under the buttons`() = uiTest {
-        showCities(TestApp(this, cities = manyCities))
-        scrollList(10_000.dp)
-        val last = cityTile("City 30").getUnclippedBoundsInRoot()
-        assertEquals(240f, (window().getUnclippedBoundsInRoot().height - last.bottom).value, 0.5f)
+    fun `the last cities can be scrolled out from under the bar`() = uiTest {
+        val app = TestApp(this, cities = manyCities)
+        val pixels = density.density
+        app.insets = keyboard(height = 0, navigationBar = (100 * pixels).toInt())
+        showCities(app)
+        fun assertRoomBelowTheLast(room: Float) {
+            waitForIdle()
+            scrollList(10_000.dp)
+            val last = cityTile("City 30").getUnclippedBoundsInRoot()
+            assertEquals(room, (window().getUnclippedBoundsInRoot().height - last.bottom).value, 0.5f)
+        }
+        assertRoomBelowTheLast(100f + 24f)
+        app.insets = keyboard(height = (300 * pixels).toInt(), navigationBar = (100 * pixels).toInt())
+        assertRoomBelowTheLast(300f + 24f)
     }
 
     // Screen readers

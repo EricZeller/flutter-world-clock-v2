@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class Tab { Clocks, Cities, Settings }
+enum class Tab { Clocks, Map, Cities, Settings }
 
 /**
  * Which tab is shown and what the tabs have to know about each other.
@@ -22,6 +22,14 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
 
     /** Incremented to have the clocks read the favorites again. */
     var favoritesRevision by mutableIntStateOf(0)
+        private set
+
+    /** Incremented to have the map read the cities again, which another tab has changed. */
+    var mapRevision by mutableIntStateOf(0)
+        private set
+
+    /** The same for the list of cities. */
+    var citiesRevision by mutableIntStateOf(0)
         private set
 
     /** Incremented when the settings were left, also for another app. */
@@ -67,8 +75,11 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
         favoritesRevision++
     }
 
-    fun onFavoritesChanged() {
+    /** The tab [from] has stored favorites or custom cities. */
+    fun onFavoritesChanged(from: Tab) {
         favoritesEdited = true
+        if (from != Tab.Map) mapRevision++
+        if (from != Tab.Cities) citiesRevision++
         // Saving took longer than changing the tab.
         if (selected == Tab.Clocks) reloadEditedFavorites()
     }
@@ -80,12 +91,11 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
     /**
      * Shows the clocks for the city of a tapped widget, once [closeAll] has
      * closed what is open above the tabs. Returns `false` if the tap is to be
-     * ignored: a city or name that is being entered in the cities
-     * ([isEntryOpen]) is not thrown away, and the settings stay while a changed
-     * server is not saved.
+     * ignored: a city or name that is being entered ([isEntryOpen]) is not
+     * thrown away, and the settings stay while a changed server is not saved.
      */
     fun openForTap(isEntryOpen: Boolean, closeAll: () -> Unit): Boolean {
-        if (selected == Tab.Cities && isEntryOpen) return false
+        if (isEntryOpen) return false
         closeAll()
         select(Tab.Clocks)
         return selected == Tab.Clocks

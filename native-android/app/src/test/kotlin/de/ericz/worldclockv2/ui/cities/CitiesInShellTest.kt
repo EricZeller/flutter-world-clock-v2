@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -102,7 +103,7 @@ class CitiesInShellTest {
         )
         openCities()
         // Beside the rail, the list and the lines that part them.
-        tapOnMap(cabin, center = City.Berlin, left = (80 + 1 + 380 + 1).dp)
+        tapOnMap(cabin, center = City.Berlin, left = 81.dp + besideTheList)
         onNodeWithText("Cabin · 12:20").assertIsDisplayed()
         onNodeWithText("Add").assertIsDisplayed()
 
@@ -186,7 +187,8 @@ class CitiesInShellTest {
         openCities()
         onNode(hasContentDescription("Show all cities")).assertExists("the clocks are still there")
         val (shown, hidden) = nodes().partition { it.layoutInfo.isPlaced }
-        assertTrue("Manage cities" in shown.map { it.spoken() })
+        val title = shown.single { SemanticsProperties.Heading in it.config }
+        assertEquals("Cities", title.spoken())
         assertEquals(emptyList<String>(), hidden.mapNotNull { it.spoken() })
     }
 

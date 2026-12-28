@@ -132,7 +132,7 @@ class CountryOptionsReferenceTest {
         val hints = mapOf(
             "en" to "Pick a country first",
             "de" to "Wähle zuerst ein Land",
-            "fr" to "Choisissez d’abord un pays",
+            "fr" to "Choisissez d'abord un pays",
         )
         for ((language, rows) in LogicReference.load("dialogs_editing").map("shown")) {
             for (row in rows.jsonArray.map { (it as JsonArray).map { value -> value.text } }) {
