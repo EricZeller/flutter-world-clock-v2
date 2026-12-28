@@ -54,7 +54,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
-import de.ericz.worldclockv2.ui.theme.ProvideTextScale
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 import kotlin.math.ceil
@@ -114,24 +113,22 @@ fun AppMenu(
         // The page can be used again while the menu fades.
         properties = PopupProperties(focusable = isOpen),
     ) {
-        ProvideTextScale {
-            CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
-                MenuSurface(
-                    progress = { progress.value },
-                    itemCount = items.size,
-                    modifier = Modifier.heightIn(max = with(density) { space.height.toDp() }),
-                ) {
-                    items.forEachIndexed { index, item ->
-                        MenuEntry(
-                            item = item,
-                            labelWeight = labelWeight,
-                            onClick = {
-                                onDismiss()
-                                item.onClick()
-                            }.takeIf { isOpen },
-                            modifier = Modifier.graphicsLayer { alpha = itemAlpha(progress.value, index, items.size) },
-                        )
-                    }
+        CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
+            MenuSurface(
+                progress = { progress.value },
+                itemCount = items.size,
+                modifier = Modifier.heightIn(max = with(density) { space.height.toDp() }),
+            ) {
+                items.forEachIndexed { index, item ->
+                    MenuEntry(
+                        item = item,
+                        labelWeight = labelWeight,
+                        onClick = {
+                            onDismiss()
+                            item.onClick()
+                        }.takeIf { isOpen },
+                        modifier = Modifier.graphicsLayer { alpha = itemAlpha(progress.value, index, items.size) },
+                    )
                 }
             }
         }

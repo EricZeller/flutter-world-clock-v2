@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.ui.components
 
 import android.os.Build
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Ease
 import androidx.compose.animation.core.LinearEasing
@@ -63,11 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
-import de.ericz.worldclockv2.ui.theme.ProvideTextScale
+import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -89,46 +88,32 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     LaunchedEffect(motion) { motion.open() }
     TrackModal(motion::close)
 
+    val isDark = ThemeExtras.isDark
     // Of the page, as the window of the sheet only learns its own after it was drawn once.
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Dialog(
         onDismissRequest = motion::close,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        // The sheet darkens the page itself, as far as it is open.
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, scrimAlpha = 0f),
     ) {
-        PlainWindow()
-        ProvideTextScale {
-            CompositionLocalProvider(
-                LocalPageInsets provides WindowInsets(0),
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    Scrim(motion)
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) { Sheet(motion, content) }
-                    BlackNavigationBar(insets)
-                }
-            }
+        val window = (LocalView.current.parent as DialogWindowProvider).window
+        SideEffect {
+            window.setWindowAnimations(0)
+            window.setSystemBarIcons(isDark)
         }
-    }
-}
-
-/** Neither darkens the page nor moves by itself, and leaves the icons of the system bars as they are. */
-@Composable
-private fun PlainWindow() {
-    val window = (LocalView.current.parent as DialogWindowProvider).window
-    val page = LocalActivity.current?.window
-    SideEffect {
-        window.setDimAmount(0f)
-        window.setWindowAnimations(0)
-        if (page != null) {
-            val icons = WindowCompat.getInsetsController(page, page.decorView)
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = icons.isAppearanceLightStatusBars
-                isAppearanceLightNavigationBars = icons.isAppearanceLightNavigationBars
+        CompositionLocalProvider(
+            LocalPageInsets provides WindowInsets(0),
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                Scrim(motion)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                    contentAlignment = Alignment.BottomCenter,
+                ) { Sheet(motion, content) }
+                BlackNavigationBar(insets)
             }
         }
     }
