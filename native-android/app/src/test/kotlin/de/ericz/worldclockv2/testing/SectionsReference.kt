@@ -40,13 +40,24 @@ class SectionsReference(name: String) {
     val isDark = values["isDark"]?.jsonPrimitive?.boolean == true
     val fontScale = values.getValue("fontScale").jsonPrimitive.float
     val statusBar = values.getValue("top").jsonPrimitive.int
+
+    /** On the clocks; the forecast was opened without a connection on all devices. */
     val isOffline = values["isOffline"]?.jsonPrimitive?.boolean == true
+
+    /** On the clocks: Berlin with its weather, or another city without any. */
+    val city: City by lazy { values["city"]?.let { LogicData.city(it.jsonPrimitive.content) } ?: berlin }
+
+    /** From where to where the page of the city reaches on the screen. */
+    val page: Pair<Int, Int> get() {
+        val (left, right) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
+        return left to right
+    }
 
     /** When the picture was taken, on the clocks of Berlin and of the device. */
     val time: Instant =
         Instant.parse("2026-12-28T${values["time"]?.jsonPrimitive?.content ?: "07:33:00"}+01:00")
 
-    fun elements(page: String): List<Element> = values.getValue(page).jsonArray.map { element ->
+    fun elements(page: String): List<Element> = values[page]?.jsonArray.orEmpty().map { element ->
         val (left, top, right, bottom) = element.jsonArray.take(4).map { it.jsonPrimitive.int }
         Element(element.jsonArray[4].jsonPrimitive.content, left, top, right, bottom)
     }
@@ -89,6 +100,12 @@ fun AndroidComposeUiTest<ComponentActivity>.elements(): List<Element> =
                 bounds.bottom.roundToInt(),
             )
         }
+
+/** The upper edge of the element [label] in pixels, also if it is out of sight. */
+@OptIn(ExperimentalTestApi::class)
+fun AndroidComposeUiTest<ComponentActivity>.topOf(label: String): Float =
+    onAllNodes(SemanticsMatcher("is labeled $label") { it.label == label }).fetchSemanticsNodes().first()
+        .positionInRoot.y
 
 private val SemanticsNode.label: String
     get() {
