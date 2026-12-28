@@ -38,12 +38,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MapPaintingReferenceTest {
-    private val reference = mapReference("map_painting")
-
     @Test
     fun `draws the dots of Dart by day and night, in and outside of the strip`() {
         val nearest = NearestCities(bundledCities)
-        for (entry in reference.getValue("land").objects) {
+        for (entry in mapReference("map_land").getValue("land").objects) {
             val (width, height) = entry.getValue("size").doubles()
             val scale = entry.number("scale")
             val now = Instant.parse(entry.text("now"))
@@ -84,7 +82,7 @@ class MapPaintingReferenceTest {
         val cabin = city("Cabin", "Europe/Oslo", latitude = 47.0, longitude = 17.0, isCustom = true)
         val cities = MapCities(bundledCities + cabin)
         val labels = MapLabels(cities, City::name, LabelLayouts(measurer, density))
-        for (entry in reference.getValue("markers").objects) {
+        for (entry in mapReference("map_markers").getValue("markers").objects) {
             val viewer = MapViewer()
             viewer.resize(MapSize(400.0, 800.0), cityPosition(City.Berlin))
             viewer.zoomTo(entry.number("drawnScale"), entry.number("x"), entry.number("y"))
