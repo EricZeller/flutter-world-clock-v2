@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
@@ -31,14 +32,20 @@ class WorldMap extends StatefulWidget {
   final ValueChanged<City> onCityTap;
 
   @override
-  State<WorldMap> createState() => _WorldMapState();
+  State<WorldMap> createState() => WorldMapState();
 }
 
-class _WorldMapState extends State<WorldMap> {
+class WorldMapState extends State<WorldMap>
+    with SingleTickerProviderStateMixin {
   /// How close (in logical pixels on screen) a tap must be to a marker.
   static const tapRadius = 24.0;
 
   final _controller = TransformationController();
+  late final _resetController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  Animation<Matrix4>? _resetAnimation;
   double _scale = 1.0;
 
   /// How far the map zooms in: enough to tell cities 20 km apart on a
@@ -61,6 +68,10 @@ class _WorldMapState extends State<WorldMap> {
     _controller.addListener(() {
       final scale = _controller.value.getMaxScaleOnAxis();
       if ((scale - _scale).abs() > .05) setState(() => _scale = scale);
+    });
+    _resetController.addListener(() {
+      final animation = _resetAnimation;
+      if (animation != null) _controller.value = animation.value;
     });
   }
 
@@ -106,6 +117,7 @@ class _WorldMapState extends State<WorldMap> {
   @override
   void dispose() {
     _sunTimer?.cancel();
+    _resetController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -119,10 +131,37 @@ class _WorldMapState extends State<WorldMap> {
   }
 
   void _centerOnSelectedCity(Size viewport, Size mapSize) {
+    final target = _defaultMatrix(viewport, mapSize);
+    if (target != null) _controller.value = target;
+  }
+
+  /// Smoothly resets zoom to `1.0` and re-centers on the first selected city.
+  void resetView() {
+    final viewport = _viewport;
+    if (viewport == null || viewport.isEmpty) return;
+    final target = _defaultMatrix(viewport, mapSizeFor(viewport));
+    if (target == null) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _resetController.stop();
+      _controller.value = target;
+      return;
+    }
+    _resetAnimation = Matrix4Tween(
+      begin: _controller.value.clone(),
+      end: target,
+    ).animate(CurvedAnimation(
+      parent: _resetController,
+      curve: Curves.easeOutCubic,
+    ));
+    _resetController.forward(from: 0);
+  }
+
+  Matrix4? _defaultMatrix(Size viewport, Size mapSize) {
+    if (widget.selectedCities.isEmpty) return null;
     final point = MapProjection(
       mapSize,
     ).project(cityPosition(widget.selectedCities.first));
-    _centerOn(point, 1, viewport, mapSize);
+    return _matrixFor(point, 1, viewport, mapSize);
   }
 
   /// Keeps the zoom and the place in the middle when the size of the map
@@ -146,6 +185,10 @@ class _WorldMapState extends State<WorldMap> {
   /// Shows [point] of the map in the middle of [viewport], or as close to it
   /// as its edges allow.
   void _centerOn(Offset point, double scale, Size viewport, Size mapSize) {
+    _controller.value = _matrixFor(point, scale, viewport, mapSize);
+  }
+
+  Matrix4 _matrixFor(Offset point, double scale, Size viewport, Size mapSize) {
     // math.min: rounding can make the map a hair narrower than the viewport,
     // and clamp() throws if its lower limit ends up above the upper one.
     final dx = (viewport.width / 2 - point.dx * scale)
@@ -154,7 +197,7 @@ class _WorldMapState extends State<WorldMap> {
     final dy = (viewport.height / 2 - point.dy * scale)
         .clamp(math.min(0.0, viewport.height - mapSize.height * scale), 0.0)
         .toDouble();
-    _controller.value = Matrix4.translationValues(dx, dy, 0)
+    return Matrix4.translationValues(dx, dy, 0)
       ..scaleByDouble(scale, scale, 1, 1);
   }
 
@@ -164,6 +207,7 @@ class _WorldMapState extends State<WorldMap> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.biggest;
+        if (viewport.isEmpty) return const SizedBox.shrink();
         final mapSize = mapSizeFor(viewport);
         final previous = _viewport;
         if (viewport != previous) {
@@ -178,48 +222,54 @@ class _WorldMapState extends State<WorldMap> {
           }
         }
 
-        return InteractiveViewer(
-          transformationController: _controller,
-          constrained: false,
-          minScale: 1.0,
-          maxScale: maxMapScale,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) {
-              final city = nearestCity(details.localPosition, mapSize);
-              if (city != null) widget.onCityTap(city);
-            },
-            child: SizedBox.fromSize(
-              size: mapSize,
-              child: Stack(
-                children: [
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: mapSize,
-                      painter: LandPainter(
-                        sun: _sun,
-                        color: colorScheme.primary,
-                        scale: _scale,
-                        strip: _strip,
-                        stripColor: colorScheme.tertiary,
+        return Semantics(
+          label: AppLocalizations.of(context)?.worldMap,
+          child: InteractiveViewer(
+            transformationController: _controller,
+            onInteractionStart: (_) => _resetController.stop(),
+            constrained: false,
+            minScale: 1.0,
+            maxScale: maxMapScale,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // Not a button of the size of the world, see the label below.
+              excludeFromSemantics: true,
+              onTapUp: (details) {
+                final city = nearestCity(details.localPosition, mapSize);
+                if (city != null) widget.onCityTap(city);
+              },
+              child: SizedBox.fromSize(
+                size: mapSize,
+                child: Stack(
+                  children: [
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: mapSize,
+                        painter: LandPainter(
+                          sun: _sun,
+                          color: colorScheme.primary,
+                          scale: _scale,
+                          strip: _strip,
+                          stripColor: colorScheme.tertiary,
+                        ),
                       ),
                     ),
-                  ),
-                  CustomPaint(
-                    size: mapSize,
-                    painter: MarkerPainter(
-                      cities: widget.cities,
-                      selectedCities: widget.selectedCities.toSet(),
-                      highlighted: widget.highlighted,
-                      nameOf: PlaceNames.of(context).name,
-                      language: Localizations.localeOf(context).languageCode,
-                      scale: _scale,
-                      markerColor: colorScheme.secondary,
-                      labelBackground: colorScheme.inverseSurface,
-                      labelColor: colorScheme.onInverseSurface,
+                    CustomPaint(
+                      size: mapSize,
+                      painter: MarkerPainter(
+                        cities: widget.cities,
+                        selectedCities: widget.selectedCities.toSet(),
+                        highlighted: widget.highlighted,
+                        nameOf: PlaceNames.of(context).name,
+                        language: Localizations.localeOf(context).languageCode,
+                        scale: _scale,
+                        markerColor: colorScheme.secondary,
+                        labelBackground: colorScheme.inverseSurface,
+                        labelColor: colorScheme.onInverseSurface,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

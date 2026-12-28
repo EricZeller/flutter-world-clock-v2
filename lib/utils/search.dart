@@ -69,13 +69,14 @@ String searchTextOf(Iterable<String> parts) {
   return german == folded ? folded : '$folded $german';
 }
 
-/// `New-York`, `Berlin, Germany` and `Washington, D.C.` are searched as they
-/// are spoken. Sorting does not leave these out.
+/// `New-York`, `Berlin, Germany`, `Washington, D.C.` and `(USA)` are searched
+/// as they are spoken. Sorting does not leave these out.
 String _withoutPunctuation(String text) =>
-    text.replaceAll(RegExp('[,-]'), ' ').replaceAll('.', '');
+    text.replaceAll(RegExp('[,()-]'), ' ').replaceAll('.', '');
 
 /// What is typed instead of a name, and the name it stands for. Such a short
-/// word only counts as a whole: `usa` is also in Jerusalem.
+/// word only counts at the start of a word: `usa` is in Jerusalem and `uk` in
+/// Bukavu, while `st` still finds Stockholm and `uk` finds Ukraine.
 const _abbreviations = {
   'usa': 'united states',
   'us': 'united states',
@@ -93,7 +94,7 @@ bool matchesSearch(String searchText, String query) =>
     .every((word) => switch (_abbreviations[word]) {
           null => searchText.contains(word),
           final name =>
-            searchText.contains(name) || ' $searchText '.contains(' $word '),
+            searchText.contains(name) || ' $searchText '.contains(' $word'),
         });
 
 /// Orders names alphabetically, ignoring case and diacritics, so that

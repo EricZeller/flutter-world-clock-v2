@@ -7,12 +7,13 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
 import 'package:world_clock_v2/pages/location/anchored_scroll_controller.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
+import 'package:world_clock_v2/pages/map/map_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_widgets.dart';
 import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/widgets/floating_tab_bar.dart';
 
-/// Top-level adaptive navigation shell hosting Clocks, Cities, and Settings.
+/// Top-level adaptive navigation shell hosting Clocks, Map, Cities, and Settings.
 ///
 /// Uses a floating pill bottom bar on compact screens (`< 600 dp`) and a
 /// Material 3 [NavigationRail] on medium and expanded screens (`>= 600 dp`).
@@ -35,15 +36,21 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const _railBreakpoint = 600.0;
+  static const _clocksTab = 0;
+  static const _mapTab = 1;
+  static const _citiesTab = 2;
+  static const _settingsTab = 3;
 
-  int _selectedTab = 0;
+  int _selectedTab = _clocksTab;
 
   /// The tabs opened so far; the others are not built yet.
-  final Set<int> _openedTabs = {0};
+  final Set<int> _openedTabs = {_clocksTab};
 
   /// Whether the home page does not know the latest favorites yet.
   bool _favoritesEdited = false;
   final ValueNotifier<int> _reloadCounter = ValueNotifier<int>(0);
+  final ValueNotifier<int> _mapReloadCounter = ValueNotifier<int>(0);
+  final ValueNotifier<int> _citiesReloadCounter = ValueNotifier<int>(0);
   int _settingsRevision = 0;
 
   /// The city the home page is to show next.
@@ -54,6 +61,7 @@ class _AppShellState extends State<AppShell> {
   /// keeps cities that are gone.
   int _restores = 0;
 
+  final _mapScrollController = ScrollController();
   final _citiesScrollController = AnchoredScrollController();
   final _settingsScrollController = ScrollController();
 
@@ -76,6 +84,9 @@ class _AppShellState extends State<AppShell> {
     _taps.cancel();
     _tappedCity.dispose();
     _reloadCounter.dispose();
+    _mapReloadCounter.dispose();
+    _citiesReloadCounter.dispose();
+    _mapScrollController.dispose();
     _citiesScrollController.dispose();
     _settingsScrollController.dispose();
     super.dispose();
@@ -96,29 +107,29 @@ class _AppShellState extends State<AppShell> {
       return true;
     });
     // A city or name that is being entered in Cities is not thrown away.
-    if (_selectedTab == 1 && top is RawDialogRoute) return;
+    if (_selectedTab == _citiesTab && top is RawDialogRoute) return;
     navigator.popUntil((route) => route.isFirst);
-    _selectTab(0);
+    _selectTab(_clocksTab);
     // Settings keeps its tab while the server is not saved.
-    if (_selectedTab == 0) _tappedCity.value = city;
+    if (_selectedTab == _clocksTab) _tappedCity.value = city;
   }
 
   void _selectTab(int index) {
     if (index == _selectedTab) return;
-    final leavingSettings = _selectedTab == 2;
+    final leavingSettings = _selectedTab == _settingsTab;
     if (leavingSettings && !_settingsKey.currentState!.confirmLeave()) return;
     setState(() {
       _selectedTab = index;
       _openedTabs.add(index);
       if (leavingSettings) _settingsRevision++;
     });
-    if (index == 0) _reloadEditedFavorites();
+    if (index == _clocksTab) _reloadEditedFavorites();
   }
 
   void _onInactive() {
     _reloadEditedFavorites();
     // The widgets show the temperature in the unit that was just chosen.
-    if (_selectedTab == 2) setState(() => _settingsRevision++);
+    if (_selectedTab == _settingsTab) setState(() => _settingsRevision++);
   }
 
   /// The home page reloads the favorites when it is shown or the app is
@@ -130,19 +141,22 @@ class _AppShellState extends State<AppShell> {
     _reloadCounter.value++;
   }
 
-  void _onFavoritesChanged() {
+  void _onFavoritesChanged({required int fromTab}) {
     if (!mounted) return;
     _favoritesEdited = true;
+    if (fromTab != _mapTab) _mapReloadCounter.value++;
+    if (fromTab != _citiesTab) _citiesReloadCounter.value++;
     // Saving took longer than changing the tab.
-    if (_selectedTab == 0) _reloadEditedFavorites();
+    if (_selectedTab == _clocksTab) _reloadEditedFavorites();
   }
 
   /// Each tab has its own, so a tap on the iOS status bar scrolls only the
   /// shown one. The clocks keep the one of the route, which the keyboard
   /// scrolls while nothing has the focus.
   ScrollController _scrollControllerOf(int tab) => switch (tab) {
-        0 => PrimaryScrollController.of(context),
-        1 => _citiesScrollController,
+        _clocksTab => PrimaryScrollController.of(context),
+        _mapTab => _mapScrollController,
+        _citiesTab => _citiesScrollController,
         _ => _settingsScrollController,
       };
 
@@ -170,7 +184,7 @@ class _AppShellState extends State<AppShell> {
       index: _selectedTab,
       children: [
         _tab(
-          0,
+          _clocksTab,
           HomePage(
             key: ValueKey(_restores),
             embedded: true,
@@ -180,16 +194,25 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
         _tab(
-          1,
+          _mapTab,
+          MapPage(
+            key: ValueKey(_restores),
+            reloadSignal: _mapReloadCounter,
+            onFavoritesChanged: () => _onFavoritesChanged(fromTab: _mapTab),
+          ),
+        ),
+        _tab(
+          _citiesTab,
           LocationPage(
             key: ValueKey(_restores),
             embedded: true,
-            onFavoritesChanged: _onFavoritesChanged,
+            reloadSignal: _citiesReloadCounter,
+            onFavoritesChanged: () => _onFavoritesChanged(fromTab: _citiesTab),
             scrollController: _citiesScrollController,
           ),
         ),
         _tab(
-          2,
+          _settingsTab,
           SettingsPage(
             key: _settingsKey,
             embedded: true,
@@ -235,13 +258,18 @@ class _AppShellState extends State<AppShell> {
                         ),
                 destinations: [
                   NavigationRailDestination(
-                    icon: const Icon(Icons.schedule_outlined),
-                    selectedIcon: const Icon(Icons.schedule),
+                    icon: const Icon(Icons.watch_later_outlined),
+                    selectedIcon: const Icon(Icons.watch_later),
                     label: Text(l10n.navClocks),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.public_outlined),
-                    selectedIcon: const Icon(Icons.public),
+                    icon: const Icon(Icons.explore_outlined),
+                    selectedIcon: const Icon(Icons.explore),
+                    label: Text(l10n.navMap),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.place_outlined),
+                    selectedIcon: const Icon(Icons.place),
                     label: Text(l10n.navCities),
                   ),
                   NavigationRailDestination(
@@ -299,13 +327,18 @@ class _AppShellState extends State<AppShell> {
                 onSelected: _selectTab,
                 items: [
                   FloatingTabItem(
-                    icon: Icons.schedule_outlined,
-                    selectedIcon: Icons.schedule,
+                    icon: Icons.watch_later_outlined,
+                    selectedIcon: Icons.watch_later,
                     label: l10n.navClocks,
                   ),
                   FloatingTabItem(
-                    icon: Icons.public_outlined,
-                    selectedIcon: Icons.public,
+                    icon: Icons.explore_outlined,
+                    selectedIcon: Icons.explore,
+                    label: l10n.navMap,
+                  ),
+                  FloatingTabItem(
+                    icon: Icons.place_outlined,
+                    selectedIcon: Icons.place,
                     label: l10n.navCities,
                   ),
                   FloatingTabItem(

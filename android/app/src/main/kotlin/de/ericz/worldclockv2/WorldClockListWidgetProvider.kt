@@ -1,14 +1,15 @@
 package de.ericz.worldclockv2
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
+import kotlin.math.min
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -30,11 +31,15 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
         widgetData: SharedPreferences
     ) {
         val now = System.currentTimeMillis()
-        val rows = rows(widgetData.getString("favorites", null)) ?: storedFavorites(context)
+        val rows = rows(widgetData.stringOrNull("favorites")) ?: storedFavorites(context)
+        val fontScale = context.resources.configuration.fontScale
         for (appWidgetId in appWidgetIds) {
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             fun views(heightKey: String) = list(
-                context, widgetData, rows.take(rowsFitting(options.getInt(heightKey))), now
+                context,
+                widgetData,
+                rows.take(rowsFitting(options.getInt(heightKey), fontScale)),
+                now
             )
             // The launcher shows the one for its own orientation.
             appWidgetManager.updateAppWidget(
@@ -45,9 +50,45 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
                 )
             )
         }
-        rows.mapNotNull { it.offsets.nextChange(now) }
-            .minOrNull()
-            ?.let { scheduleUpdate(context, appWidgetManager, it) }
+        syncSchedule(context, appWidgetManager, rows, now)
+    }
+
+    private fun syncSchedule(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        rows: List<Row>,
+        now: Long
+    ) {
+        val activeIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+        if (activeIds.isEmpty()) {
+            cancelScheduledUpdate(context)
+            return
+        }
+        val next = rows.mapNotNull { it.offsets.nextChange(now) }.minOrNull()
+        if (next != null) {
+            scheduleUpdate(context, appWidgetManager, next)
+        } else {
+            cancelScheduledUpdate(context)
+        }
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val activeIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+        if (activeIds.isEmpty()) {
+            cancelScheduledUpdate(context)
+            return
+        }
+        val data = HomeWidgetPlugin.getData(context)
+        val now = System.currentTimeMillis()
+        val rows = rows(data.stringOrNull("favorites")) ?: storedFavorites(context)
+        syncSchedule(context, appWidgetManager, rows, now)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelScheduledUpdate(context)
     }
 
     /** A widget that was resized may have room for more or fewer cities. */
@@ -67,10 +108,10 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
 
     /** The favorites as HomeWidgetService stores them, or `null` without any. */
     private fun rows(stored: String?): List<Row>? = objects(stored)
-        .filter { it.has("name") && it.has("timeZone") }
+        .filter { !it.isNull("name") && !it.isNull("timeZone") }
         .map {
             Row(
-                it.optString("id"),
+                if (it.isNull("id")) "" else it.optString("id"),
                 it.getString("name"),
                 it.getString("timeZone"),
                 ZoneOffsets(it.optJSONObject("offsets"))
@@ -84,14 +125,19 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
      */
     private fun storedFavorites(context: Context): List<Row> = objects(
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getString("flutter.favoriteCities", null)
+            .stringOrNull("flutter.favoriteCities")
     )
-        .filter { it.has("name") && it.has("timeZone") }
+        .filter { !it.isNull("name") && !it.isNull("timeZone") }
         .map {
+            val name = it.getString("name")
+            val country = if (it.isNull("country")) "" else it.optString("country")
+            val timeZone = it.getString("timeZone")
+            val isCustom = it.optBoolean("isCustom", false)
+            val label = if (it.isNull("label")) "" else it.optString("label")
             Row(
-                "",
-                it.optString("label").ifBlank { it.getString("name") },
-                it.getString("timeZone"),
+                "$name|$country|$timeZone|$isCustom",
+                label.ifBlank { name },
+                timeZone,
                 ZoneOffsets(null)
             )
         }
@@ -100,13 +146,17 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
     private fun objects(stored: String?): List<JSONObject> = try {
         val list = JSONArray(stored ?: "[]")
         (0 until list.length()).mapNotNull(list::optJSONObject)
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
         emptyList()
     }
 
     // The rows share the height, so without a known one all of them are shown.
-    private fun rowsFitting(height: Int): Int =
-        if (height == 0) MAX_ROWS else (height / ROW_HEIGHT_DP).coerceIn(2, MAX_ROWS)
+    private fun rowsFitting(height: Int, fontScale: Float): Int {
+        if (height == 0) return MAX_ROWS
+        val available = (height - VERTICAL_PADDING_DP).coerceAtLeast(0)
+        val scale = min(fontScale, MAX_FONT_SCALE).coerceAtLeast(0.5f)
+        return (available / (ROW_HEIGHT_DP * scale)).toInt().coerceIn(2, MAX_ROWS)
+    }
 
     private fun list(
         context: Context,
@@ -118,7 +168,7 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
             setInt(
                 R.id.widget_background_view,
                 "setColorFilter",
-                Color.parseColor(data.getString("bgColor", "#042c4d"))
+                data.colorOr("bgColor", DEFAULT_BG_COLOR)
             )
             setInt(
                 R.id.widget_background_view,
@@ -138,8 +188,8 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
         val timeZone = row.offsets.clockZone(row.timeZone, now)
         val use24Hour = data.use24Hour()
         val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
-        val primaryColor = Color.parseColor(data.getString("primaryColor", "#FFFFFF"))
-        val secondaryColor = Color.parseColor(data.getString("secondaryColor", "#0aaea6"))
+        val primaryColor = data.colorOr("primaryColor", DEFAULT_PRIMARY_COLOR)
+        val secondaryColor = data.colorOr("secondaryColor", DEFAULT_SECONDARY_COLOR)
         return RemoteViews(context.packageName, R.layout.world_clock_list_widget_row).apply {
             setTextViewText(R.id.widget_row_city, row.name)
             setTextColor(R.id.widget_row_city, secondaryColor)
@@ -172,5 +222,7 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
         // Keep in sync with HomeWidgetService.maxListed.
         const val MAX_ROWS = 5
         const val ROW_HEIGHT_DP = 34
+        // 6dp top + 6dp bottom padding in world_clock_list_widget.xml.
+        const val VERTICAL_PADDING_DP = 12
     }
 }

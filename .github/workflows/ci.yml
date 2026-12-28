@@ -24,7 +24,7 @@ jobs:
       - name: Get Flutter version from pubspec.yaml
         id: flutter_version
         run: |
-          FLUTTER_VERSION=$(grep '^  flutter:' pubspec.yaml | awk '{print $2}' | tr -d '^"')
+          FLUTTER_VERSION=$(grep '^  flutter:' pubspec.yaml | head -n 1 | awk '{print $2}' | tr -d '^"')
           echo "flutter_version=${FLUTTER_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Flutter
@@ -57,7 +57,15 @@ jobs:
       - name: Check version and release notes
         if: github.event_name == 'pull_request'
         run: |
-          git fetch --depth=1 origin main
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --no-tags --unshallow origin "${{ github.base_ref }}"
+          else
+            git fetch --no-tags origin "${{ github.base_ref }}"
+          fi
+          if git diff --quiet FETCH_HEAD...HEAD -- pubspec.yaml; then
+            echo "pubspec.yaml is unchanged relative to ${{ github.base_ref }}."
+            exit 0
+          fi
           tool/check_release.sh "$(git show FETCH_HEAD:pubspec.yaml | sed -n 's/^version: *//p')"
 
       - name: Analyze

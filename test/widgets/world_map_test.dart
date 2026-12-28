@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -380,6 +381,100 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(transform(tester).getTranslation().x, closeTo(0, 0.001));
+  });
+
+  testWidgets('highlighted city is painted on top of co-located favorites',
+      (tester) async {
+    final first = _city('Alpha', 'Europe/Berlin');
+    final second = _city('Beta', 'Europe/Berlin');
+    final recorded = <String>[];
+    final painter = MarkerPainter(
+      cities: [first, second],
+      selectedCities: {first, second},
+      highlighted: first,
+      nameOf: (city) {
+        recorded.add(city.name);
+        return city.name;
+      },
+      language: 'en',
+      scale: 1,
+      markerColor: Colors.blue,
+      labelBackground: Colors.black,
+      labelColor: Colors.white,
+    );
+    final recorder = PictureRecorder();
+    painter.paint(Canvas(recorder), const Size(800, 400));
+    recorder.endRecording().dispose();
+
+    expect(recorded, ['Beta', 'Alpha'],
+        reason: 'highlighted city is drawn last even when listed first');
+  });
+
+  testWidgets('handles empty viewport and empty selectedCities without error',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox.shrink(
+        child: WorldMap(
+          cities: cities,
+          selectedCities: const [],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox(
+        width: 400,
+        height: 400,
+        child: WorldMap(
+          cities: cities,
+          selectedCities: const [],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resetView smoothly returns zoom to 1.0 on the first favorite',
+      (tester) async {
+    final mapKey = GlobalKey<WorldMapState>();
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox(
+        width: 400,
+        height: 400,
+        child: WorldMap(
+          key: mapKey,
+          cities: cities,
+          selectedCities: [City.berlin],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+
+    final viewer =
+        tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+    final initial = viewer.transformationController!.value.clone();
+    viewer.transformationController!.value = Matrix4.identity()
+      ..scaleByDouble(4.0, 4.0, 1.0, 1.0);
+    await tester.pump();
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(4.0, 0.01),
+    );
+
+    mapKey.currentState!.resetView();
+    await tester.pumpAndSettle();
+
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(1.0, 0.01),
+    );
+    expect(
+      viewer.transformationController!.value.getTranslation().x,
+      closeTo(initial.getTranslation().x, 1.0),
+    );
   });
 }
 

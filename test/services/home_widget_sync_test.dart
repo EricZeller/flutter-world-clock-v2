@@ -272,5 +272,37 @@ void main() {
     await sync(tester, weather: FakeWttr(offline: true).service);
 
     expect(widget.weather(7), ('📡', '', 'Connection error'));
+    expect(widget.weatherParts(7).single.containsKey('until'), isFalse);
+  });
+
+  testWidgets('loading status expires quickly so it cannot get stuck',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    final wttr = FakeWttr()..hold = Completer();
+
+    await sync(tester, weather: wttr.service);
+
+    final part = widget.weatherParts().single;
+    expect(widget.weather(), ('🛰️', '', 'Loading...'));
+    expect(
+      part['until'],
+      (part['from'] as int) + HomeWidgetSync.loadingDuration.inMilliseconds,
+    );
+
+    wttr.hold!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    expect(widget.weatherParts().first.containsKey('until'), isFalse);
+  });
+
+  testWidgets('drops a stale own-name when a widget city is no longer a favorite',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install()..installedWidgetIds = [7];
+    final repository = CityRepository();
+    await repository.saveFavorites([City.berlin]);
+    await repository.saveWidgetCity(7, tokyo.withLabel('Mama'));
+
+    await sync(tester);
+
+    expect(widget.current['city_7'], 'Tokyo');
   });
 }

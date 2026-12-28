@@ -9,7 +9,7 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get appTitle => 'Horloge Mondiale v2';
+  String get appTitle => 'World Clock v2';
 
   @override
   String get settings => 'Paramètres';
@@ -25,7 +25,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String localTime(String time) {
-    return 'Heure locale : $time';
+    return 'Heure locale : $time';
   }
 
   @override
@@ -38,10 +38,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get apiError => 'Météo indisponible';
 
   @override
-  String get searchCity => 'Rechercher une ville';
+  String get searchCity => 'Rechercher ville ou pays';
 
   @override
-  String get aboutThisApp => 'À propos de cette application';
+  String get aboutThisApp => 'À propos';
 
   @override
   String get license => 'Licence';
@@ -51,38 +51,35 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String currentVersion(String version) {
-    return 'Version actuelle : v$version';
+    return 'Version actuelle : v$version';
   }
 
   @override
   String get defaultTheme => 'Thème par défaut';
 
   @override
-  String get customMaterialColor => 'Couleur Material personnalisée';
+  String get customMaterialColor => 'Couleur personnalisée';
 
   @override
   String get selectColor => 'Sélectionner la couleur';
 
   @override
-  String get showSeconds => 'Afficher les secondes';
+  String get use24hrFormat => 'Format 24 heures';
 
   @override
-  String get worldClock => 'Horloge mondiale';
+  String get showSecondsCities => 'Secondes des villes';
 
   @override
-  String get local => 'Locale';
-
-  @override
-  String get use24hrFormat => 'Utiliser le format 24h';
+  String get showSecondsLocal => 'Secondes de l\'heure locale';
 
   @override
   String get useFahrenheit => 'Utiliser °F';
 
   @override
-  String get displayMoreInfo => 'Plus d\'infos sur l\'écran d\'accueil';
+  String get displayMoreInfo => 'Afficher plus d\'informations';
 
   @override
-  String get widgetSettings => 'Paramètres du Widget';
+  String get widgetSettings => 'Paramètres du widget';
 
   @override
   String get widgetPreview => 'Aperçu';
@@ -91,16 +88,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get widgetLayout => 'Disposition';
 
   @override
-  String get layoutDetailed => 'Détaillé';
+  String get layoutDetailed => 'Détaillée';
 
   @override
-  String get layoutCompact => 'Compact';
+  String get layoutCompact => 'Compacte';
 
   @override
-  String get widgetTransparency => 'Transparence du widget';
+  String get widgetTransparency => 'Opacité du fond';
 
   @override
-  String get setWttrServer => 'Définir son propre serveur wttr.in';
+  String get setWttrServer => 'Serveur wttr.in personnalisé';
+
+  @override
+  String get saveServer => 'Enregistrer le serveur';
+
+  @override
+  String get resetServer => 'Rétablir wttr.in';
 
   @override
   String get invalidUrl => 'URL invalide';
@@ -119,22 +122,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get saveChangesPrompt =>
-      'Veuillez enregistrer les modifications apportées au serveur wttr.in';
-
-  @override
-  String get apiUpdateNotice =>
-      'L\'API se mettra à jour dans un maximum de 30 secondes.';
+      'Enregistrez le nouveau serveur wttr.in ou réinitialisez-le avant de quitter les paramètres.';
 
   @override
   String get serverSuccessNotice =>
-      'Serveur wttr.in configuré. \nVeuillez vérifier l\'écran d\'accueil pour vous assurer que le nouveau serveur fonctionne correctement. \nL\'API se mettra à jour dans un maximum de 30 secondes.';
+      'La météo vient désormais de ce serveur. Ouvrez Horloges pour vérifier qu\'il fonctionne.';
 
   @override
   String get ok => 'OK';
 
   @override
   String get aboutDescription =>
-      'Horloge Mondiale est une application Flutter qui affiche l\'heure et la météo actuelles pour diverses villes. L\'application utilise le thème Material You pour offrir une expérience utilisateur moderne et personnalisable.\nConsultez les nombreux paramètres pour une expérience encore plus personnalisée.';
+      'World Clock affiche l\'heure et la météo de vos villes. Ses couleurs suivent celles de votre appareil ou la couleur que vous choisissez.';
 
   @override
   String get licenseDescription =>
@@ -142,7 +141,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get contactDescription =>
-      'Si vous avez des questions ou des suggestions, n\'hésitez pas à me contacter via GitHub ou à ouvrir un ticket sur le dépôt de cette application.';
+      'Si vous avez des questions ou des suggestions, écrivez-moi sur GitHub ou ouvrez un ticket dans le dépôt de l\'application.';
 
   @override
   String get dataSources => 'Sources des données';
@@ -153,11 +152,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get geoNamesCredit =>
-      'Villes avec leurs coordonnées, populations et noms dans d’autres langues. CC BY 4.0';
+      'Villes avec leurs coordonnées, populations et noms dans d\'autres langues. CC BY 4.0';
 
   @override
   String get cldrCredit =>
-      'Noms des pays et des villes dans d’autres langues. Unicode License v3';
+      'Noms des pays et des villes dans d\'autres langues. Unicode License v3';
 
   @override
   String get timeZonesCredit => 'Fuseaux horaires des pays. Domaine public';
@@ -166,7 +165,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get flagsCredit => 'Drapeaux';
 
   @override
-  String get weatherCredit => 'Météo, du serveur choisi dans les réglages';
+  String get weatherCredit => 'Météo, du serveur choisi dans les paramètres';
 
   @override
   String get fontsCredit =>
@@ -176,20 +175,26 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openWebsite => 'Ouvrir le site web';
 
   @override
-  String get sortByCity => 'Trier par ville';
+  String get sortByCity => 'Ville';
 
   @override
-  String get sortByCountry => 'Trier par pays';
+  String get sortByCountry => 'Pays';
 
   @override
-  String get sortByUtc => 'Trier par fuseau horaire UTC';
+  String get sortByUtc => 'Décalage UTC';
 
   @override
-  String get sortByContinent => 'Trier par continent/région';
+  String get sortByContinent => 'Continent';
 
   @override
   String searchHint(int count) {
-    return 'Rechercher une ville ou un pays ($count trouvés)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count résultats',
+      one: '$count résultat',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -208,14 +213,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ianaTimeZone => 'Fuseau horaire IANA';
 
   @override
-  String get pickCountryFirst => 'Choisissez d’abord un pays';
+  String get pickCountryFirst => 'Choisissez d\'abord un pays';
 
   @override
   String get timeZoneNotInCountry => 'Pas un fuseau horaire de ce pays';
 
   @override
   String get customCityOfflineHint =>
-      'L’heure fonctionne hors ligne. La météo peut être indisponible si wttr.in ne connaît pas cette ville.';
+      'L\'heure fonctionne hors ligne. La météo peut être indisponible si wttr.in ne connaît pas cette ville.';
 
   @override
   String get add => 'Ajouter';
@@ -233,6 +238,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get edit => 'Modifier';
+
+  @override
+  String get save => 'Enregistrer';
 
   @override
   String get ownName => 'Nom personnalisé';
@@ -255,13 +263,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeLight => 'Clair';
 
   @override
-  String get sortList => 'Trier la liste';
+  String get sortList => 'Trier par';
 
   @override
   String get showList => 'Afficher la liste';
 
   @override
   String get showMap => 'Afficher la carte';
+
+  @override
+  String get worldMap => 'Carte du monde. La liste contient les mêmes villes.';
 
   @override
   String lastUpdated(String time) {
@@ -310,9 +321,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get showSingleCity => 'Afficher une seule ville';
 
   @override
-  String feelsLike(String temperature) {
-    return 'Ressenti $temperature';
-  }
+  String get feelsLike => 'Ressenti';
 
   @override
   String get humidity => 'Humidité';
@@ -336,7 +345,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String uvIndexValue(String index, String risk) {
-    return 'UV $index · $risk';
+    return '$index · $risk';
   }
 
   @override
@@ -421,18 +430,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get widgetCity => 'Ville du widget';
 
   @override
-  String offsetChangeToday(String change) {
-    return 'Changement d\'heure aujourd\'hui : $change';
+  String offsetChangeToday(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Aujourd\'hui, on avance l\'heure de $amount',
+      'other': 'Aujourd\'hui, on recule l\'heure de $amount',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeTomorrow(String change) {
-    return 'Changement d\'heure demain : $change';
+  String offsetChangeTomorrow(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Demain, on avance l\'heure de $amount',
+      'other': 'Demain, on recule l\'heure de $amount',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeInDays(int days, String change) {
-    return 'Changement d\'heure dans $days jours : $change';
+  String offsetChangeInDays(int days, String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Dans $days jours, on avance l\'heure de $amount',
+      'other': 'Dans $days jours, on recule l\'heure de $amount',
+    });
+    return '$_temp0';
   }
 
   @override
@@ -440,17 +461,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String differenceChangeToday(String difference) {
-    return 'Décalage horaire dès aujourd\'hui : $difference';
+    return 'Décalage horaire dès aujourd\'hui : $difference';
   }
 
   @override
   String differenceChangeTomorrow(String difference) {
-    return 'Décalage horaire dès demain : $difference';
+    return 'Décalage horaire dès demain : $difference';
   }
 
   @override
   String differenceChangeInDays(int days, String difference) {
-    return 'Décalage horaire dans $days jours : $difference';
+    return 'Décalage horaire dans $days jours : $difference';
   }
 
   @override
@@ -481,11 +502,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backupExportFailed => 'Impossible d\'exporter la sauvegarde.';
 
   @override
-  String get backupImportConfirmTitle => 'Restaurer la sauvegarde ?';
+  String get backupImportConfirmTitle => 'Restaurer la sauvegarde ?';
 
   @override
   String backupImportConfirmBody(int favorites, int custom) {
-    return 'Cela remplace vos villes et paramètres actuels par ceux de la sauvegarde.\n\nFavoris : $favorites\nVilles personnalisées : $custom';
+    return 'Cela remplace vos villes et paramètres actuels par ceux de la sauvegarde.\n\nVos villes : $favorites\nVilles personnalisées : $custom';
   }
 
   @override
@@ -549,6 +570,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get navClocks => 'Horloges';
+
+  @override
+  String get navMap => 'Carte';
+
+  @override
+  String get resetMapZoom => 'Réinitialiser la vue';
 
   @override
   String get navCities => 'Villes';

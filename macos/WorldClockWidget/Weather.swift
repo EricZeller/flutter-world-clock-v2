@@ -80,8 +80,8 @@ struct Weather: Codable, Sendable {
     private static func description(_ json: [String: Any], lang: String?) -> String {
         for key in [lang.map { "lang_\($0)" }, "weatherDesc"].compactMap({ $0 }) {
             let values = json[key] as? [[String: Any]]
-            let text = "\(values?.first?["value"] ?? "")"
-                .trimmingCharacters(in: .whitespaces)
+            guard let raw = values?.first?["value"] as? String else { continue }
+            let text = raw.trimmingCharacters(in: .whitespaces)
             if !text.isEmpty { return text }
         }
         return ""
