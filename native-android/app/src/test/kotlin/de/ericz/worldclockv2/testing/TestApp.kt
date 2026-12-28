@@ -192,7 +192,8 @@ fun WithDevice(app: TestApp, content: @Composable () -> Unit) {
         DeviceConfigurationOverride.WindowSize(it) then DeviceConfigurationOverride.ForcedSize(it)
     } ?: none
     val insets = app.insets?.let { DeviceConfigurationOverride.WindowInsets(it) } ?: none
-    DeviceConfigurationOverride(size then insets) {
+    // The other way round the insets would bring the size of the screen back.
+    DeviceConfigurationOverride(insets then size) {
         CompositionLocalProvider(LocalLifecycleOwner provides app.lifecycleOwner, content = content)
     }
 }
