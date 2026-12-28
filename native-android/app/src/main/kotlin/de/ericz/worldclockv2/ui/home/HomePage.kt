@@ -76,7 +76,7 @@ fun HomePage(
     val state = remember(container, taps) {
         HomeState(container.cities, container.settings, container.homeWidgets, taps, container.scope)
     }
-    val syncWidgets = keepCurrent(state, taps, favoritesRevision, settingsRevision, onShowWidgetCity)
+    val syncWidgets = keepUpToDate(state, taps, favoritesRevision, settingsRevision, onShowWidgetCity)
 
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
@@ -85,6 +85,8 @@ fun HomePage(
     val isSplit = width >= splitViewWidth
     val isCompact = width < railWidth
     val insets = pageInsets()
+    // On wider screens the page ends above the system bar instead.
+    val bottomInset = if (isCompact) insets.asPaddingValues().calculateBottomPadding() else 0.dp
     // As in Flutter whatever was moved last decides, so the bar stays tinted
     // when the overview is left while it is scrolled.
     var isScrolledUnder by remember { mutableStateOf(false) }
@@ -129,10 +131,8 @@ fun HomePage(
                     favorites = favorites,
                     state = state,
                     isOverview = isOverview,
-                    bottomInset =
-                        if (isCompact) insets.asPaddingValues().calculateBottomPadding() else 0.dp,
-                    overviewPadding =
-                        if (isCompact) insets.asPaddingValues().calculateBottomPadding() + 32.dp else 96.dp,
+                    bottomInset = bottomInset,
+                    overviewPadding = if (isCompact) bottomInset + 32.dp else 96.dp,
                     onSelected = { index ->
                         onTap(index)
                         container.settings.setHomeOverview(false)
@@ -153,7 +153,7 @@ fun HomePage(
  * Returns what updates them.
  */
 @Composable
-private fun keepCurrent(
+private fun keepUpToDate(
     state: HomeState,
     taps: MutableStateFlow<Uri?>,
     favoritesRevision: Int,

@@ -219,10 +219,21 @@ class HomeLayoutTest {
         }
 
     @Test
+    fun `phone in landscape, dark and German`() =
+        page("de-land-dark", 8, top = 63, bottom = 63, Screen.Landscape, "de", isDark = true, start = 97.dp) {
+            assertAt(hasText("World Clock v2"), 1138, 100, 1517, 173)
+            assertAt(hasContentDescription("Menü anzeigen") and hasClickAction(), 2274, 74, 2400, 200, false)
+            // Flutter counts the space around the row to it.
+            assertAt(hasText("Berlin") and isSelectable(), 255 + 21, 231 + 5, 1147 - 21, 423 - 5, false)
+            assertAt(hasText("Mama") and isSelectable(), 255 + 21, 423 + 5, 1147 - 21, 614 - 5, false)
+            assertAt(hasText("Deutschland, UTC+01:00"), 1454, 601, 2096, 669)
+            assertAt(hasText("07:33:08") and !hasAnyAncestor(isSelectable()), 1342, 677, 2208, 977)
+        }
+
+    @Test
     fun `tablet`() = page("en-tablet", second = 6, top = 85, bottom = 121, Screen.Tablet, start = 81.dp) {
         fun row(city: String) = hasText(city) and isSelectable()
         assertAt(hasText("World Clock v2"), 1216, 113, 1506, 169)
-        // Flutter counts the space around the row to it.
         assertAt(row("Berlin"), 162 + 16, 213 + 4, 842 - 16, 359 - 4, useUnmergedTree = false)
         assertAt(row("Mama"), 162 + 16, 359 + 4, 842 - 16, 545 - 4, useUnmergedTree = false)
         assertAt(row("Bergdorf"), 162 + 16, 983 + 4, 842 - 16, 1129 - 4, useUnmergedTree = false)
