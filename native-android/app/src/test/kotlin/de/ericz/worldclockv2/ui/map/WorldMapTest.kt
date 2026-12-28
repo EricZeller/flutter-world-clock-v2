@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,16 +19,18 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTrackpadInput
 import androidx.compose.ui.test.pinch
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -37,6 +40,8 @@ import de.ericz.worldclockv2.model.City
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -72,10 +77,13 @@ class WorldMapTest {
     private val state = WorldMapState(landMask) { now }
     private val viewer = state.viewer
 
+    private lateinit var scope: CoroutineScope
+
     private val map get() = compose.onNodeWithTag("map")
 
     private fun showMap() {
         compose.setContent {
+            scope = rememberCoroutineScope()
             CompositionLocalProvider(
                 LocalDensity provides Density(pixelRatio),
                 // Android's touch slop, which is 16 pixels in Robolectric.
@@ -516,11 +524,45 @@ class WorldMapTest {
         assertNotEquals(shown, suns.last())
     }
 
+    /** Not a button of the size of the world. */
     @Test
-    fun `screen readers do not find anything on the map`() {
+    fun `screen readers hear what the map is and find no button there`() {
         showMap()
-        val tree = compose.onRoot(useUnmergedTree = true).printToString()
-        assertFalse(tree, "Text" in tree || "ContentDescription" in tree || "OnClick" in tree)
+        map.assertContentDescriptionEquals("World map. The list has the same cities.").assertHasNoClickAction()
+        map.onChildren().assertCountEquals(0)
+    }
+
+    @Test
+    fun `an empty place and a map without selected cities cause no errors`() {
+        selected = emptyList()
+        size = DpSize.Zero
+        showMap()
+        assertEquals(MapSize(0.0, 0.0), viewer.viewport)
+
+        change { size = DpSize(400.dp, 400.dp) }
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+        change { selected = listOf(tokyo) }
+        change { size = DpSize(500.dp, 400.dp) }
+        // What was in the middle stays there, which the west end of the map does not allow.
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+
+        change { size = DpSize(0.dp, 400.dp) }
+        assertEquals("as big as it was last", MapSize(500.0, 400.0), viewer.viewport)
+        change { size = DpSize(400.dp, 400.dp) }
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+    }
+
+    @Test
+    fun `goes back to the first selected city on request`() {
+        showMap()
+        val before = placeOf(City.Berlin)
+        change { viewer.zoomTo(4.0, 0.0, 0.0) }
+        assertEquals(4.0, viewer.scale, 0.0)
+
+        change { scope.launch { state.resetView(cityPosition(City.Berlin)) } }
+        assertEquals(1.0, viewer.scale, 0.0)
+        assertEquals(before.x, placeOf(City.Berlin).x, 0.01f)
+        assertEquals(before.y, placeOf(City.Berlin).y, 0.01f)
     }
 
     private fun TimeStrip.contains(city: City) =

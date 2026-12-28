@@ -42,7 +42,9 @@ fun MapPage(
                         label = stringResource(R.string.reset_map_zoom),
                         onClick = {
                             haptics.lightImpact()
-                            scope.launch { map.resetView(cityPosition(state.favorites.first())) }
+                            state.favorites.firstOrNull()?.let { first ->
+                                scope.launch { map.resetView(cityPosition(first)) }
+                            }
                         },
                     )
                     AddCityButton(state)

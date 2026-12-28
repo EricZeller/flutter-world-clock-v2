@@ -20,11 +20,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.core.view.ViewConfigurationCompat
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.subsolarPoint
+import de.ericz.worldclockv2.ui.LocalAppContainer
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -34,11 +39,11 @@ import kotlinx.coroutines.withContext
 /**
  * Dot matrix world map with day and night shading. The map keeps its
  * proportions, covers the available space and can be panned and zoomed; it
- * opens centered on the selected city and stays there when its size changes.
+ * opens centered on the first selected city and stays there when its size
+ * changes.
  *
- * Screen readers pass over it: all of its cities are in the list as well. In
- * the Flutter app they stop at it, but only find something without a name. A
- * tap on that counts for the middle of the whole map, whatever is on screen.
+ * Screen readers only hear that it is there and get to none of its cities,
+ * which are all in the list as well.
  *
  * It is never skipped, because Compose would take [cities] with an edited
  * city for the same as before if that city [equals][City.equals] the old one.
@@ -50,7 +55,7 @@ import kotlinx.coroutines.withContext
 fun WorldMap(
     /** The same list as long as nothing changed, since the map is prepared anew for another one. */
     cities: List<City>,
-    /** Highlighted cities, at least one; the map opens centered on the first one. */
+    /** Highlighted cities; the map opens centered on the first one, without any at its north west corner. */
     selectedCities: List<City>,
     /**
      * The city last tapped, highlighted as well, along with the land where it
@@ -91,6 +96,7 @@ fun WorldMap(
     }
     LaunchedEffect(state) { state.prepareZoom() }
 
+    val description = stringResource(R.string.world_map)
     val color = MaterialTheme.colorScheme.primary
     val stripColor = MaterialTheme.colorScheme.tertiary
     val markerColors = MarkerColors(
@@ -101,14 +107,16 @@ fun WorldMap(
     Spacer(
         modifier
             .fillMaxSize()
+            .semantics { contentDescription = description }
             .clipToBounds()
             .onSizeChanged { size ->
                 val pixels = density.density.toDouble()
                 val viewport = MapSize(size.width / pixels, size.height / pixels)
-                viewer.resize(viewport, cityPosition(selectedCities.first()))
+                viewer.resize(viewport, selectedCities.firstOrNull()?.let(::cityPosition))
             }
             .mapGestures(viewer, wheelStep) { onTap(it) }
             .drawBehind {
+                if (size.isEmpty()) return@drawBehind
                 val canvas = drawContext.canvas.nativeCanvas
                 canvas.save()
                 canvas.scale(density.density, density.density)
@@ -122,7 +130,8 @@ fun WorldMap(
 @Composable
 fun rememberWorldMapState(): WorldMapState {
     val assets = LocalContext.current.assets
-    return remember { WorldMapState(LandMask.of(assets)) }
+    val clock = LocalAppContainer.current.clock
+    return remember { WorldMapState(LandMask.of(assets), clock) }
 }
 
 /** What the map keeps from one composition to the next. */

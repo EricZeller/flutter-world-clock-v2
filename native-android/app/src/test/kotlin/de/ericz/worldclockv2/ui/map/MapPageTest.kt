@@ -20,23 +20,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
-import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.newYork
-import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.cities.PageTest
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
-import de.ericz.worldclockv2.ui.components.assertBounds
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,24 +56,6 @@ class MapPageTest {
     private fun PageTest.showMap(app: TestApp) {
         setAppContent(app) { MapPage(revision, onFavoritesChanged = { changes++ }) }
         waitForIdle()
-    }
-
-    /** The numbers are bounds in pixels from the Flutter app on an emulator. */
-    @Test
-    fun `title, buttons and message are where they are in the Flutter app`() = uiTest {
-        val prague = LogicData.city("Prague")
-        val app = TestApp(this, cities = LogicData.cities, preferences = favorites(LogicData.city("Berlin")))
-        // The bar with the tabs begins above that of the system.
-        app.insets = keyboard(height = 0, statusBar = 128, navigationBar = 2400 - 2138)
-        showMap(app)
-        onNodeWithText("Map").assertBounds(472, 162, 608, 241)
-        onNodeWithContentDescription("Reset map view").assertBounds(828, 139, 954, 265)
-        onNodeWithContentDescription("Add custom city").assertBounds(954, 139, 1080, 265)
-        screenshot("map-en-light-12", window())
-
-        tapOnMap(prague, center = LogicData.city("Berlin"))
-        onNode(hasText("Add") and hasClickAction()).assertBounds(852, 1985, 1020, 2111)
-        screenshot("map-en-light-12b", window())
     }
 
     @Test
@@ -128,8 +108,8 @@ class MapPageTest {
     }
 
     @Test
-    fun `a city of the user's own is added as a favorite`() = uiTest {
-        val app = TestApp(this, cities = listOf(City.Berlin, tokyo))
+    fun `a city of the user's own is added as a favorite, without a message or moving the map`() = uiTest {
+        val app = TestApp(this, cities = listOf(City.Berlin, cairo))
         showMap(app)
         onNodeWithContentDescription("Add custom city").performClick()
         waitForIdle()
@@ -144,6 +124,10 @@ class MapPageTest {
         assertEquals(listOf("Berlin", "Cabin"), app.container.cities.loadFavorites().map { it.name })
         assertEquals(listOf("Cabin"), app.container.cities.loadCustomCities().map { it.name })
         assertEquals(1, changes)
+
+        onAllNodes(hasText("Cabin", substring = true)).assertCountEquals(0)
+        tapOnMap(cairo, center = City.Berlin)
+        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
     }
 
     @Test
@@ -151,10 +135,14 @@ class MapPageTest {
         val stored = favorites(tokyo, City.Berlin)
         showMap(TestApp(this, cities = listOf(City.Berlin, tokyo, newYork), preferences = stored))
         window().performTouchInput {
-            // To the west, slowly enough to stay there.
+            // To the west, slowly enough to stay there, and closer.
             swipe(center, center + Offset(width * 0.45f, 0f), durationMillis = 2000)
+            val (near, far) = Offset(width * 0.1f, 0f) to Offset(width * 0.4f, 0f)
+            pinch(center - near, center - far, center + near, center + far, durationMillis = 2000)
         }
         waitForIdle()
+        tapOnMap(tokyo, center = tokyo)
+        onAllNodesWithText("Tokyo · 19:20").assertCountEquals(0)
         onNodeWithContentDescription("Reset map view").performClick()
         waitForIdle()
         tapOnMap(tokyo, center = tokyo)

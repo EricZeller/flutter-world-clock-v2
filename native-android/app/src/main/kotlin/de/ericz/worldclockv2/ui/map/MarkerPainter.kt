@@ -10,8 +10,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.AppFont
 
 /** The colors of the markers and their labels. */
 data class MarkerColors(val marker: Color, val labelBackground: Color, val label: Color)
@@ -32,13 +33,7 @@ data class MarkerColors(val marker: Color, val labelBackground: Color, val label
 class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabels) {
     private val cities = markers.cities
 
-    /** Draws the selected cities and the highlighted one last so they are on top. */
     fun DrawScope.drawMarkers(viewer: MapViewer, colors: MarkerColors) {
-        drawMarkers(viewer, colors, isOnTop = false)
-        drawMarkers(viewer, colors, isOnTop = true)
-    }
-
-    private fun DrawScope.drawMarkers(viewer: MapViewer, colors: MarkerColors, isOnTop: Boolean) {
         val originX = viewer.x
         val originY = viewer.y
         val scale = viewer.scale
@@ -47,8 +42,7 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
         val growth = (scale / drawnScale).toFloat()
         val haloReach = HALO_RADIUS.toPx() * growth
         val labelReach = (LABEL_START + LABEL_PADDING * 2 + MAX_LABEL_WIDTH).toPx() * growth
-        for (index in cities.all.indices) {
-            if (markers.isOnTop[index] != isOnTop) continue
+        for (index in markers.order) {
             val position = cities.positions[index]
             val mapX = projection.x(position.longitude)
             val x = ((originX + scale * mapX) * density).toFloat()
@@ -59,18 +53,20 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
             if (x < -labelReach || x > size.width + reachOnRight) continue
             if (y < -haloReach || y > size.height + haloReach) continue
             val city = cities.all[index]
-            if (!isMarkerVisible(city, isOnTop, drawnScale)) continue
-            val isLabeled = isLabelVisible(city, isOnTop, drawnScale)
+            val isSelected = markers.isSelected[index]
+            if (!isMarkerVisible(city, isSelected, drawnScale)) continue
+            val isLabeled = isLabelVisible(city, isSelected, drawnScale)
             withTransform({
                 translate(x, y)
                 scale(growth, growth, Offset.Zero)
             }) {
-                drawMarker(city, isOnTop, colors)
-                if (isLabeled) drawLabel(labels.of(index, isOnTop), isOnTop, room, colors)
+                drawMarker(city, isSelected, colors)
+                if (isLabeled) drawLabel(labels.of(index, isSelected), isSelected, room, colors)
             }
         }
     }
 
+    /** Only the user's own cities have a ring, so they stand out. */
     private fun DrawScope.drawMarker(city: City, isSelected: Boolean, colors: MarkerColors) {
         val radius = when {
             isSelected -> 6.dp
@@ -84,7 +80,9 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
             else -> 0.75f
         }
         if (isSelected) drawCircle(colors.marker.copy(alpha = 0.25f), HALO_RADIUS.toPx(), Offset.Zero)
-        drawCircle(colors.labelBackground, (radius + 1.5.dp).toPx(), Offset.Zero)
+        if (isSelected || city.isCustom) {
+            drawCircle(colors.labelBackground, (radius + 1.5.dp).toPx(), Offset.Zero)
+        }
         drawCircle(colors.marker.copy(alpha = alpha), radius.toPx(), Offset.Zero)
     }
 
@@ -138,8 +136,8 @@ class MapLabels(
 
 /**
  * Lays out each name once. The labels do not follow the text size of the
- * device and have the font of the system instead of the app's, both as in the
- * Flutter app: a painter there knows neither unless it is told.
+ * device, as in the Flutter app: a painter there does not know it unless it is
+ * told.
  */
 class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
     private val density = Density(density.density, fontScale = 1f)
@@ -161,14 +159,12 @@ class LabelLayouts(private val measurer: TextMeasurer, density: Density) {
 
     private companion object {
         val plainStyle = TextStyle(
-            fontFamily = FontFamily.SansSerif,
+            fontFamily = AppFont.RedHatDisplay.family,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
+            // Places letters between pixels like Flutter, not at whole ones.
+            textMotion = TextMotion.Animated,
         )
-        val selectedStyle = TextStyle(
-            fontFamily = FontFamily.SansSerif,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        val selectedStyle = plainStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }

@@ -20,13 +20,29 @@ class MapCities(private val source: List<City>) {
         cities === source && cities.size == all.size && all.indices.all { cities[it] === all[it] }
 }
 
-/** The markers of [cities], with the selected ones and the highlighted one on top of the others. */
+/** The markers of [cities], of which the selected ones and the highlighted one stand out. */
 class MapMarkers(val cities: MapCities, selected: Collection<City>, private val highlighted: City?) {
-    val isOnTop: BooleanArray = selected.toSet().let { selected ->
-        BooleanArray(cities.all.size) { index ->
-            val city = cities.all[index]
-            city in selected || city == highlighted
+    /** Whether each city is a selected one or the highlighted one. */
+    val isSelected: BooleanArray
+
+    /**
+     * The cities in the order they are drawn: the selected ones on top of the
+     * others, and the highlighted one on top of all, so that no favorite close
+     * to it covers its name.
+     */
+    val order: IntArray
+
+    init {
+        val favorites = selected.toSet()
+        val layers = cities.all.map { city ->
+            when (city) {
+                highlighted -> 2
+                in favorites -> 1
+                else -> 0
+            }
         }
+        isSelected = BooleanArray(layers.size) { layers[it] > 0 }
+        order = layers.indices.sortedBy { layers[it] }.toIntArray()
     }
 
     /**
@@ -39,7 +55,7 @@ class MapMarkers(val cities: MapCities, selected: Collection<City>, private val 
         val closest = mutableListOf<City>()
         var distance = TAP_RADIUS / scale
         for ((index, city) in cities.all.withIndex()) {
-            if (!isMarkerVisible(city, isOnTop[index], scale)) continue
+            if (!isMarkerVisible(city, isSelected[index], scale)) continue
             val position = projection.project(cities.positions[index])
             val current = hypot(position.x - place.x, position.y - place.y)
             if (current < distance) {
