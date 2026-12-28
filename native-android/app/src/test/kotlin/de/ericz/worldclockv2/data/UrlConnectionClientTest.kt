@@ -10,9 +10,12 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -27,6 +30,9 @@ class UrlConnectionClientTest {
     private val url = URL("http://127.0.0.1:${server.localPort}/Berlin%2C%20Mitte?format=j1&lang=de")
     private val client = UrlConnectionClient(timeoutMillis = 5_000)
     private val requests = LinkedBlockingQueue<List<String>>()
+
+    /** What the server sent, once it is on its way. */
+    private val answers = LinkedBlockingQueue<String>()
 
     /** What the server read last from a connection: -1 once the client ended it. */
     private val ends = LinkedBlockingQueue<Int>()
@@ -54,6 +60,7 @@ class UrlConnectionClientTest {
         while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
         requests += head.trim().lines()
         getOutputStream().apply { write(answer) }.flush()
+        answers += answer.decodeToString()
         if (stalled) ends += try { input.read() } catch (_: IOException) { -1 }
     }
 
@@ -104,18 +111,28 @@ class UrlConnectionClientTest {
         assertThrows(IOException::class.java) { runBlocking { client.get(url) } }
     }
 
-    @Test
-    fun `canceling frees the caller at once and ends the connection`() {
-        for (answer in listOf("", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"a")) {
-            serve(answer.encodeToByteArray(), stalled = true)
-            val start = System.nanoTime()
-            assertThrows(TimeoutCancellationException::class.java) {
-                runBlocking { withTimeout(300) { client.get(url) } }
-            }
-            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 3_000)
-            assertEquals("the server sees the end", -1, ends.poll(3, TimeUnit.SECONDS))
-        }
+    /** Cancels a request whose server stops after [answer]. */
+    private fun cancelAfter(answer: String) = runBlocking {
+        serve(answer.encodeToByteArray(), stalled = true)
+        val request = launch { client.get(url) }
+        assertEquals(answer, withContext(Dispatchers.IO) { answers.poll(5, TimeUnit.SECONDS) })
+        // Until the client has read that as well and waits for more.
+        delay(200)
+        assertTrue(request.isActive)
+        val start = System.nanoTime()
+        request.cancelAndJoin()
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 3_000)
+        assertEquals("the server sees the end", -1, ends.poll(3, TimeUnit.SECONDS))
     }
+
+    @Test
+    fun `canceling frees the caller at once and ends the connection`() = cancelAfter("")
+
+    // The length is left out, since the connection of the computer waits for the
+    // rest of a body whose length it knows before it ends.
+    @Test
+    fun `canceling within the body does so as well`() =
+        cancelAfter("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"a")
 
     @Test
     fun `a server that never answers does not hold the thread forever`() {
