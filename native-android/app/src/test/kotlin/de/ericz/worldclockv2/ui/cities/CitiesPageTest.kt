@@ -1,7 +1,9 @@
 package de.ericz.worldclockv2.ui.cities
 
+import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,23 +23,27 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.resourcesIn
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
-import kotlinx.serialization.json.JsonArray
+import java.util.Locale
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,8 +66,8 @@ class CitiesPageTest {
         longitude = 31.24,
     )
 
-    private fun customCities(vararg cities: City) =
-        mapOf<String, Any>(CityRepository.CUSTOM_CITIES to JsonArray(cities.map(City::toJson)).toString())
+    /** A custom city of an older version, without a country. */
+    private val zuhause = City("Zuhause", "", "Asia/Tokyo", "", "+09:00", "Zuhause", isCustom = true)
 
     @Test
     fun `shows the stored city as favorite`() = uiTest {
@@ -86,6 +93,7 @@ class CitiesPageTest {
         cityTile("Berlin").performClick()
         assertEquals(listOf("Tokyo"), favoriteNames())
         assertEquals(listOf(tokyo), app.container.cities.loadFavorites())
+        assertEquals("older versions read the first favorite", tokyo, app.container.cities.loadSelectedCity())
         assertEquals(2, changes)
     }
 
@@ -152,21 +160,89 @@ class CitiesPageTest {
     }
 
     @Test
-    fun `changed favorites and the button for a new city can be felt`() = uiTest {
-        lateinit var view: View
-        val app = TestApp(this)
-        setAppContent(app) {
-            view = LocalView.current
-            CitiesPage(onFavoritesChanged = {})
+    fun `favorites can be removed and reordered`() = uiTest {
+        val app = TestApp(
+            this,
+            cities = listOf(City.Berlin, tokyo, newYork),
+            preferences = favorites(City.Berlin, tokyo, newYork),
+        )
+        showCities(app)
+        onAllNodesWithContentDescription("Remove")[1].performClick()
+        waitForIdle()
+        assertEquals(listOf("Berlin", "New York"), favoriteNames())
+
+        handle(1).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -20.dp.toPx())) }
+            up()
         }
-        waitUntil { onAllNodes(hasText("Tokyo")).fetchSemanticsNodes().isNotEmpty() }
-        val none = shadowOf(view).lastHapticFeedbackPerformed()
+        waitForIdle()
+        assertEquals(listOf("New York", "Berlin"), favoriteNames())
+        assertEquals(listOf(newYork, City.Berlin), app.container.cities.loadFavorites())
+    }
+
+    /** The haptic feedback for what is done on a page with the favorites [stored]; `null` if there is none. */
+    private fun feedback(vararg stored: City, action: PageTest.() -> Unit): Int? {
+        var last = 0
+        uiTest {
+            lateinit var view: View
+            setAppContent(TestApp(this, preferences = favorites(*stored))) {
+                view = LocalView.current
+                CitiesPage(onFavoritesChanged = {}, computation = EmptyCoroutineContext)
+            }
+            waitForIdle()
+            action()
+            waitForIdle()
+            last = shadowOf(view).lastHapticFeedbackPerformed()
+        }
+        return last.takeIf { it >= 0 }
+    }
+
+    private fun PageTest.sortBy(label: String) {
+        onNodeWithContentDescription("Sort the list").performClick()
+        onNode(hasText(label) and hasClickAction()).performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun `changed favorites, another order and the button for a new city can be felt`() {
+        val light = HapticFeedbackConstants.VIRTUAL_KEY
+        assertEquals(light, feedback(City.Berlin) { cityTile("Tokyo").performClick() })
+        assertEquals(light, feedback(City.Berlin, tokyo) { cityTile("Tokyo").performClick() })
+        assertEquals(
+            light,
+            feedback(City.Berlin, tokyo) { onAllNodesWithContentDescription("Remove")[0].performClick() },
+        )
+        assertEquals(light, feedback(City.Berlin) { sortBy("Sort by country") })
+        assertEquals(
+            light,
+            feedback(City.Berlin) { onNodeWithContentDescription("Add custom city").performClick() },
+        )
+    }
+
+    @Test
+    fun `the last city, the map and a tapped favorite cannot be felt`() {
+        assertNull(feedback(City.Berlin) { onNodeWithContentDescription("Remove").performClick() })
+        assertNull(feedback(City.Berlin) { onNodeWithContentDescription("Show map").performClick() })
+        assertNull(feedback(City.Berlin) { handle(0).performClick() })
+    }
+
+    @Test
+    fun `a long press on a button tells what it does`() = uiTest {
+        showCities(TestApp(this, preferences = customCities(zuhause)))
+        fun assertTells(label: String) {
+            onNodeWithContentDescription(label).performTouchInput { longClick() }
+            onNodeWithText(label).assertIsDisplayed()
+            mainClock.advanceTimeBy(2_000)
+            onAllNodesWithText(label).assertCountEquals(0)
+        }
+        for (label in listOf("Show map", "Add custom city", "Sort the list", "Show menu", "Remove")) {
+            assertTells(label)
+        }
+        assertEquals("nothing else happened", listOf("Berlin"), favoriteNames())
         onNodeWithContentDescription("Show map").performClick()
-        onNodeWithContentDescription("Show list").performClick()
-        onNodeWithContentDescription("Remove").performClick()
-        assertEquals("neither the map nor the last city", none, shadowOf(view).lastHapticFeedbackPerformed())
-        onNodeWithContentDescription("Add custom city").performClick()
-        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
+        assertTells("Show list")
+        onNodeWithContentDescription("Show list").assertIsDisplayed()
     }
 
     // The place of a tapped city
@@ -242,15 +318,11 @@ class CitiesPageTest {
 
     // The search and the order
 
-    private fun PageTest.search(text: String) {
-        onNode(hasSetTextAction()).performTextReplacement(text)
-        waitForIdle()
-    }
-
     @Test
     fun `search filters the list`() = uiTest {
         showCities(TestApp(this))
         onNodeWithText("Search city or country (2 found)").assertExists()
+        onNodeWithContentDescription("Search for city").assertExists()
         search("japan")
         onNodeWithText("Search city or country (1 found)").assertExists()
         onAllNodesWithText("Berlin").assertCountEquals(0)
@@ -277,16 +349,26 @@ class CitiesPageTest {
 
     @Test
     fun `sorts all cities by what is chosen in the menu`() = uiTest {
-        showCities(TestApp(this, cities = listOf(City.Berlin, newYork, tokyo)))
+        val app = TestApp(
+            this,
+            cities = listOf(City.Berlin, newYork, tokyo),
+            preferences = favorites(tokyo, City.Berlin),
+        )
+        showCities(app)
+        val stored = app.stored.all.toMap()
         assertEquals(listOf("Berlin", "New York", "Tokyo"), listedNames())
-        onNodeWithContentDescription("Sort the list").performClick()
-        for (label in listOf("Sort by city", "Sort by country", "Sort by UTC timezone", "Sort by continent/region")) {
-            onNode(hasText(label) and hasClickAction()).assertIsDisplayed()
+        val orders = mapOf(
+            "Sort by country" to listOf("Berlin", "Tokyo", "New York"),
+            "Sort by UTC timezone" to listOf("New York", "Berlin", "Tokyo"),
+            "Sort by continent/region" to listOf("New York", "Tokyo", "Berlin"),
+            "Sort by city" to listOf("Berlin", "New York", "Tokyo"),
+        )
+        for ((label, names) in orders) {
+            sortBy(label)
+            assertEquals(label, names, listedNames())
+            assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
         }
-        onNode(hasText("Sort by UTC timezone") and hasClickAction()).performClick()
-        waitForIdle()
-        assertEquals(listOf("New York", "Berlin", "Tokyo"), listedNames())
-        assertEquals(listOf("Berlin"), favoriteNames())
+        assertEquals("the order is not kept", stored, app.stored.all)
     }
 
     // In German
@@ -312,7 +394,8 @@ class CitiesPageTest {
     @Test
     fun `in German the cities are shown with their German names`() = uiTest(language = "de") {
         showGerman()
-        assertEquals("the custom city as entered", listOf("Zuhause", "Berlin", "München", "Tokio"), listedNames())
+        val names = listOf("Zuhause", "Berlin", "München", "Tokio")
+        assertEquals("the custom city as entered", names, listedNames())
         onAllNodesWithText("Munich").assertCountEquals(0)
     }
 
@@ -353,7 +436,12 @@ class CitiesPageTest {
     fun `the city of the device's time zone is suggested and added on request`() = uiTest(language = "en-rDE") {
         val app = showIn({ "Europe/Berlin" }, tokyo)
         assertSuggested("Berlin")
-        assertTrue(onNodeWithText("Your time zone").top() < onNodeWithText("Your cities").top())
+        val card = onNodeWithText("Your time zone").getUnclippedBoundsInRoot()
+        assertTrue(card.top < onNodeWithText("Your cities").top())
+        assertEquals("beside the edge", 8f, card.left.value, 0.5f)
+        assertEquals(8f, (window().getUnclippedBoundsInRoot().right - card.right).value, 0.5f)
+        val field = onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertEquals("below the search", 8f, (card.top - field.bottom).value, 0.5f)
 
         onNodeWithContentDescription("Add").performClick()
         assertSuggested(null)
@@ -389,7 +477,31 @@ class CitiesPageTest {
     }
 
     @Test
+    fun `the suggested city follows the country of the device`() = uiTest(language = "en-rDE") {
+        val app = showIn({ "Europe/Berlin" }, tokyo)
+        assertSuggested("Berlin")
+        app.leave()
+        // The app keeps running when the language of the device changes.
+        runOnUiThread {
+            val resources = checkNotNull(activity).resources
+            val configuration = Configuration(resources.configuration)
+            configuration.setLocale(Locale.forLanguageTag("en-JP"))
+            @Suppress("DEPRECATION")
+            resources.updateConfiguration(configuration, resources.displayMetrics)
+        }
+        app.comeBack()
+        waitForIdle()
+        assertSuggested(null)
+    }
+
+    @Test
     fun `no city is guessed in another country than the device's`() = uiTest(language = "en-rUS") {
+        showIn({ "Europe/Berlin" }, tokyo)
+        assertSuggested(null)
+    }
+
+    @Test
+    fun `no city is guessed in a language without a country`() = uiTest(language = "en") {
         showIn({ "Europe/Berlin" }, tokyo)
         assertSuggested(null)
     }
@@ -429,11 +541,10 @@ class CitiesPageTest {
 
     // Custom cities
 
-    private val zuhause = City("Zuhause", "", "Asia/Tokyo", "", "+09:00", "Zuhause", isCustom = true)
-
     @Test
     fun `deleting the selected custom city falls back to Berlin`() = uiTest {
-        val app = TestApp(this, preferences = customCities(zuhause) + favorites(zuhause))
+        val selected = mapOf(CityRepository.SELECTED_CITY to zuhause.toJson().toString())
+        val app = TestApp(this, preferences = customCities(zuhause) + selected)
         app.store {
             saveWidgetCity(7, zuhause)
             saveWidgetCity(9, tokyo)
@@ -521,7 +632,8 @@ class CitiesPageTest {
             preferences = favorites(City.Berlin, tokyo, newYork),
         )
         showCities(app)
-        fun favorite(index: Int) = onAllNodes(hasContentDescription("Drag to reorder"))[index].fetchSemanticsNode()
+        fun favorite(index: Int) =
+            onAllNodes(hasContentDescription("Drag to reorder"))[index].fetchSemanticsNode()
         fun actions(index: Int) = favorite(index).config[SemanticsActions.CustomActions]
         assertEquals(listOf("Move down", "Move to the end"), actions(0).map { it.label })
         assertEquals(
@@ -539,10 +651,41 @@ class CitiesPageTest {
         assertEquals(listOf(tokyo, City.Berlin, newYork), app.container.cities.loadFavorites())
 
         assertEquals(listOf("Tokyo", "Japan, UTC+09:00"), favorite(0).texts)
-        assertEquals(listOf("Edit", "Drag to reorder"), favorite(0).config[SemanticsProperties.ContentDescription])
+        val labels = favorite(0).config[SemanticsProperties.ContentDescription]
+        assertEquals(listOf("Edit", "Drag to reorder"), labels)
         assertEquals(
             listOf("Tokyo", "Japan, UTC+09:00 \nAsia/Tokyo"),
             cityTile("Tokyo").fetchSemanticsNode().texts,
         )
+    }
+
+    @Test
+    fun `the actions that move a favorite have the names of Flutter`() {
+        val names = mapOf(
+            "en" to listOf("Move to the start", "Move up", "Move down", "Move to the end"),
+            "de" to listOf(
+                "An den Anfang verschieben",
+                "Nach oben verschieben",
+                "Nach unten verschieben",
+                "An das Ende verschieben",
+            ),
+            "es" to listOf("Mover al principio", "Mover hacia arriba", "Mover hacia abajo", "Mover al final"),
+            "fr" to listOf(
+                "Déplacer vers le début",
+                "Déplacer vers le haut",
+                "Déplacer vers le bas",
+                "Déplacer vers la fin",
+            ),
+            "pt" to listOf("Mover para o início", "Mover para cima", "Mover para baixo", "Mover para o final"),
+        )
+        val actions = listOf(
+            R.string.reorder_to_start,
+            R.string.reorder_up,
+            R.string.reorder_down,
+            R.string.reorder_to_end,
+        )
+        for ((language, expected) in names) {
+            assertEquals(expected, actions.map(resourcesIn(language)::getString))
+        }
     }
 }
