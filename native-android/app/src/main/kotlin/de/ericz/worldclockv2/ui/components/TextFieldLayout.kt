@@ -23,7 +23,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The parts of an [AppTextField] in the order [TextFieldLayout] gets them. */
-internal enum class FieldSlot { Line, Leading, Label, Hint, Input, Below, Counter }
+internal enum class FieldSlot { Line, Leading, Label, Hint, Input, Below }
 
 private typealias FieldSlots<T> = List<List<T>>
 
@@ -83,10 +83,8 @@ internal data class TextFieldLayout(
         val label = slot(FieldSlot.Label)?.measure(upTo(labelSpace(width, leading, share)))
         labelWidth.intValue = label?.width ?: 0
 
-        val counter = slot(FieldSlot.Counter)?.measure(upTo(width.toFloat()))
-        val belowSpace = width - 2 * side.toPx() - (counter?.let { it.width + counterGap.toPx() } ?: 0f)
-        val below = slot(FieldSlot.Below)?.measure(upTo(belowSpace))
-        val belowHeight = max(below?.height ?: 0, counter?.height ?: 0)
+        val below = slot(FieldSlot.Below)?.measure(upTo(width - 2 * side.toPx()))
+        val belowHeight = below?.height ?: 0
         val belowTotal = if (belowHeight == 0) 0f else belowGap.toPx() + belowHeight
 
         val labelLine = if (label == null || isOutlined) 0f else labelHeight.toPx()
@@ -113,9 +111,7 @@ internal data class TextFieldLayout(
             if (label != null) placeLabel(label, start, boxHeight, share)
             hint?.place(start.roundToInt(), inputY.roundToInt())
             input.place(start.roundToInt(), inputY.roundToInt())
-            val belowY = (boxHeight + belowGap.toPx()).roundToInt()
-            below?.place(side.roundToPx(), belowY)
-            counter?.place((width - side.toPx() - counter.width).roundToInt(), belowY)
+            below?.place(side.roundToPx(), (boxHeight + belowGap.toPx()).roundToInt())
         }
     }
 
@@ -181,7 +177,6 @@ private val iconGap = 4.dp
 /** The least height of a field, for fingers. */
 private val minHeight = 48.dp
 private val belowGap = 4.dp
-private val counterGap = 16.dp
 
 /** Behind the last letter, for the caret. */
 private val caretSpace = 3.dp
