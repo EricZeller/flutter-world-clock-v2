@@ -2,6 +2,9 @@ package de.ericz.worldclockv2.ui.cities
 
 import android.content.Context
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,12 +25,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.FakePreferences
 import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.WithDevice
+import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
@@ -54,11 +59,34 @@ import org.robolectric.annotation.Config
 class CitiesInShellTest {
     private lateinit var view: View
 
-    private fun PageTest.showShell(app: TestApp, container: AppContainer = app.container) = setContent {
+    private fun PageTest.showShell(
+        app: TestApp,
+        container: AppContainer = app.container,
+        isOpen: () -> Boolean = { true },
+    ) = setContent {
         WithDevice(app) {
             view = LocalView.current
-            WorldClockApp(container, app.taps, configuredWidgetId = null, onWidgetConfigured = {})
+            if (isOpen()) WorldClockApp(container, app.taps, configuredWidgetId = null, onWidgetConfigured = {})
         }
+    }
+
+    /** The services of [app] with Berlin and Tokyo, where everything stored goes through [storage]. */
+    private fun containerWith(
+        storage: HeldDispatcher,
+        app: TestApp,
+        preferences: Map<String, Any> = emptyMap(),
+    ): AppContainer {
+        val cities = JsonArray(listOf(City.Berlin, tokyo).map(City::toJson)).toString()
+        val stored = preferences.map { (key, value) -> FlutterPreferences.PREFIX + key to value }
+        return AppContainer(
+            context = ApplicationProvider.getApplicationContext<Context>(),
+            http = FakeWttr(),
+            clock = { app.now },
+            readAsset = { path -> if (path == CityRepository.CITIES_ASSET) cities else "{}" },
+            preferences = FakePreferences(*stored.toTypedArray()),
+            storage = storage,
+            files = storage,
+        )
     }
 
     private fun PageTest.openTab(label: String) {
@@ -140,17 +168,7 @@ class CitiesInShellTest {
     fun `a custom city dialog that loads slowly stays in its tab`() = uiTest {
         val app = TestApp(this)
         val storage = HeldDispatcher()
-        val cities = JsonArray(listOf(City.Berlin.toJson())).toString()
-        val container = AppContainer(
-            context = ApplicationProvider.getApplicationContext<Context>(),
-            http = FakeWttr(),
-            clock = { app.now },
-            readAsset = { path -> if (path == CityRepository.CITIES_ASSET) cities else "{}" },
-            preferences = FakePreferences(),
-            storage = storage,
-            files = storage,
-        )
-        showShell(app, container)
+        showShell(app, containerWith(storage, app))
         openCities()
 
         storage.isHeld = true
@@ -165,6 +183,47 @@ class CitiesInShellTest {
         onNodeWithContentDescription("Add custom city").performClick()
         waitForIdle()
         onNodeWithText("Add custom city").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a city still being saved when the tab is changed comes to the clocks`() = uiTest {
+        val app = TestApp(this)
+        val storage = HeldDispatcher()
+        showShell(app, containerWith(storage, app))
+        openCities()
+
+        storage.isHeld = true
+        cityTile("Tokyo").performClick()
+        openTab("Clocks")
+        onNodeWithContentDescription("City 1 of 2").assertDoesNotExist()
+        storage.isHeld = false
+        waitForIdle()
+        onNodeWithContentDescription("City 1 of 2").assertIsDisplayed()
+    }
+
+    /** It is stored in several steps, of which none may be lost. */
+    @Test
+    fun `a custom city still being deleted when the app is closed is deleted from everything stored`() = uiTest {
+        val app = TestApp(this)
+        val storage = HeldDispatcher()
+        val home = custom(country = "Japan", flag = "jp.webp", name = "Home")
+        val container = containerWith(storage, app, customCities(home) + favorites(home, tokyo))
+        container.cities.saveWidgetCity(7, home)
+        var isOpen by mutableStateOf(true)
+        showShell(app, container) { isOpen }
+        openCities()
+
+        storage.isHeld = true
+        onNode(hasContentDescription("Show menu") and isPlaced).performClick()
+        onNode(hasText("Delete") and hasClickAction()).performClick()
+        waitForIdle()
+        isOpen = false
+        waitForIdle()
+        storage.isHeld = false
+        waitForIdle()
+        assertEquals(listOf(tokyo), container.cities.loadFavorites())
+        assertEquals(emptyList<City>(), container.cities.loadCustomCities())
+        assertEquals(emptyMap<Int, City>(), container.cities.loadWidgetCities())
     }
 
     @Test
