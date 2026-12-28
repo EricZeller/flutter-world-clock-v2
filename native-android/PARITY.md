@@ -25,7 +25,7 @@ Everything the Flutter app (World Clock v2, `de.ericz.worldclockv2`, 1.14.1+41) 
 - Emulators with Android 9, 14 and 17, with the release build: every page next to the Flutter app in eleven combinations of language, theme, screen and font size; the update over the data and widgets of 1.14.1 (Android 14) and of 2de90ab (Android 17); backups in both directions; widgets, gestures, keyboard, languages, TalkBack.
 - Moto g35 5G with Android 16, as an app of its own beside the published one: start, memory and frames next to the Flutter app.
 - Not checked: an installation from Google Play, whose key differs from that of the APK on GitHub, and the drafts of the workflows.
-- The whole app was reviewed in 22 parts, up to the state of pull request 86, and each finding was checked by a second reviewer. What only the native app had wrong is repaired, and so are faults of the original that end the app, lose data or leave a widget wrong; they are marked "Not copied" under Suspected bugs. The others are listed there and kept.
+- The whole app was reviewed in 22 parts, up to the state of pull request 86, and each finding was checked a second time. What only the native app had wrong is repaired, and so are faults of the original that end the app, lose data or leave a widget wrong; they are marked "Not copied" under Suspected bugs. The others are listed there and kept.
 
 ### Pull request 85
 
