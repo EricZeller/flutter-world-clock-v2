@@ -202,10 +202,9 @@ void main() {
   testWidgets('components', (tester) async {
     final tiles = <Object>[];
     for (final (index, tile) in _tiles.indexed) {
-      // Every word fits on a line. One that does not goes to a line of its own
-      // on Android, while Flutter starts it on the line before.
       for (final (width, scale) in [
-        (387.0, 1.0), (296.0, 1.0), (680.0, 1.0), (387.0, 1.3), (387.0, 2.0), //
+        (387.0, 1.0), (296.0, 1.0), (680.0, 1.0), //
+        (387.0, 1.3), (387.0, 2.0), (296.0, 2.0), //
       ]) {
         await pump(
           tester,

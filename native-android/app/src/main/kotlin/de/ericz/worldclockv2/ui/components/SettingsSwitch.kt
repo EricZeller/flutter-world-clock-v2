@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -72,31 +73,34 @@ fun SettingsSwitch(
     val scope = rememberCoroutineScope()
     val travel = with(LocalDensity.current) { SwitchLook.travel.toPx() }
     val look = SwitchLook(MaterialTheme.colorScheme, painterResource(onIcon), painterResource(offIcon))
-    Spacer(
-        modifier
-            .toggleable(value, interactions, indication = null, role = Role.Switch) { change(it) }
-            .draggable(
-                state = rememberDraggableState { delta ->
-                    scope.launch { progress.snapTo((progress.value + delta / travel).coerceIn(0f, 1f)) }
-                },
-                orientation = Orientation.Horizontal,
-                interactionSource = interactions,
-                onDragStarted = { followsFinger = true },
-                onDragStopped = { if (progress.value >= 0.5f != value) change(!value) },
-            )
-            .size(60.dp, 48.dp)
-            .drawBehind {
-                val moment = SwitchMoment(
-                    progress = progress.value,
-                    press = press.value,
-                    isOn = value,
-                    isMoving = progress.isRunning,
-                    followsFinger = followsFinger,
-                    isFocused = isFocused,
+    // Flutter's switch only vibrates.
+    SoundEffectOnInteraction(enabled = false) {
+        Spacer(
+            modifier
+                .toggleable(value, interactions, indication = null, role = Role.Switch) { change(it) }
+                .draggable(
+                    state = rememberDraggableState { delta ->
+                        scope.launch { progress.snapTo((progress.value + delta / travel).coerceIn(0f, 1f)) }
+                    },
+                    orientation = Orientation.Horizontal,
+                    interactionSource = interactions,
+                    onDragStarted = { followsFinger = true },
+                    onDragStopped = { if (progress.value >= 0.5f != value) change(!value) },
                 )
-                with(look) { draw(moment) }
-            },
-    )
+                .size(60.dp, 48.dp)
+                .drawBehind {
+                    val moment = SwitchMoment(
+                        progress = progress.value,
+                        press = press.value,
+                        isOn = value,
+                        isMoving = progress.isRunning,
+                        followsFinger = followsFinger,
+                        isFocused = isFocused,
+                    )
+                    with(look) { draw(moment) }
+                },
+        )
+    }
 }
 
 private const val TOGGLE_MILLIS = 300
