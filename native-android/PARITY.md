@@ -20,7 +20,7 @@ Everything the Flutter app (World Clock v2, `de.ericz.worldclockv2`, 1.14.1+41) 
 
 2026-12-28: finished. Everything the shipped app does is ported. The rows are done, except for those whose box E is open: there the row says what could not be seen on a device and only the test shows. Of the 501 Dart tests each has a Kotlin counterpart or a reason why it needs none.
 
-- 1375 unit and UI tests are green and lint has no errors. The results of the Dart code (times, sun, search, sorting, place names, weather, backups, preferences, widget data, positions, colors, map) are recorded as files, and the Kotlin tests compare their own with them.
+- 1377 unit and UI tests are green and lint has no errors. The results of the Dart code (times, sun, search, sorting, place names, weather, backups, preferences, widget data, positions, colors, map) are recorded as files, and the Kotlin tests compare their own with them.
 - Emulators with Android 9, 14 and 17, with the release build: every page next to the Flutter app in eleven combinations of language, theme, screen and font size; the update over the data and widgets of 1.14.1 (Android 14) and of 2de90ab (Android 17); backups in both directions; widgets, gestures, keyboard, languages, TalkBack.
 - Moto g35 5G with Android 16, as an app of its own beside the published one: start, memory and frames next to the Flutter app.
 - Not checked: an installation from Google Play, whose key differs from that of the APK on GitHub, and the drafts of the workflows.
@@ -99,7 +99,6 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - On a screen 320 dp wide with a text scale of 1.3, the French "Aujourd'hui" in the forecast takes two lines instead of three.
 - What is pressed has the grey of the splash of the Flutter app, which lays a second grey over it while the finger stays; in the light theme that is about 8 of 255 darker. Holding the switch of a setting highlights the whole tile only in the Flutter app. On the rail the wave in the primary color stays as long as the finger, in the Flutter app 0.6 seconds.
 - Before Android 12 the end of a list glows, as everywhere on those versions; the Flutter app stretches it on all.
-- Before Android 15 the menus for theme and color are laid out without the navigation bar and a cutout at the side: in landscape beside a cutout they open a little too far to the left (calculated, not seen).
 - The indicator of pull to refresh is that of Material for Compose with the colors and the movement of Flutter: 40 instead of 41 dp, and its arrow is drawn a little differently.
 
 ## App start, theme and colors

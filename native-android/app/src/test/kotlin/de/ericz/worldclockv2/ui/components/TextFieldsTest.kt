@@ -26,6 +26,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.isSilentStop
 import de.ericz.worldclockv2.testing.layoutsOf
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
@@ -112,7 +114,8 @@ class TextFieldsTest {
                 state,
                 modifier,
                 label = "Search city",
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), "Search for city") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                leadingIconName = "Search for city",
             )
         }
         assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
@@ -212,6 +215,20 @@ class TextFieldsTest {
         waitForIdle()
         onNodeWithText("Spain (mainland)").assertExists()
         onNodeWithText("Not a time zone of this country").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an icon is read on its own if it has a name, and else no stop for screen readers`() = uiTest {
+        var name by mutableStateOf<String?>(null)
+        showField(232.dp) { modifier ->
+            val icon = @Composable { Icon(painterResource(R.drawable.ic_search), null) }
+            AppTextField(state, modifier, label = "City", leadingIcon = icon, leadingIconName = name)
+        }
+        onAllNodes(isSilentStop).assertCountEquals(0)
+
+        name = "Search"
+        onNodeWithContentDescription("Search").assert(hasSetTextAction().not())
+        onAllNodes(isSilentStop).assertCountEquals(0)
     }
 
     /** As in a dialog for which the keyboard leaves too little room. */
