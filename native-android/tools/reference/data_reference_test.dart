@@ -14,10 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
+import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
 import 'package:world_clock_v2/utils/weather_symbols.dart';
 
@@ -30,6 +32,12 @@ const _folder = 'native-android/app/src/test/resources/reference';
 
 void _write(String name, Object json) => File('$_folder/$name.json')
     .writeAsStringSync('${const JsonEncoder.withIndent(' ').convert(json)}\n');
+
+void _emptyPreferences() {
+  // This is a test as well, although not in the folder of the tests.
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+}
 
 /// The result of [read], or `null` if it throws.
 T? _orNull<T>(T Function() read) {
@@ -99,6 +107,16 @@ void main() {
     expect(backup.favorites, _backup(appVersion: '').favorites);
     expect(backup.favorites[2].label, 'Oma "Lotti"\n👵🏽');
     expect(backup.settings.themeMode, ThemeMode.dark);
+  });
+
+  test('preferences', () async {
+    _write('data_preferences', {
+      'settings': await _stored(_changeSettings),
+      'restored settings': await _stored(
+        () => SettingsProvider().applyBackup(_backup(appVersion: '').settings),
+      ),
+      'cities': await _stored(_changeCities),
+    });
   });
 
   testWidgets('widgets', (tester) async {
@@ -270,6 +288,72 @@ const _zones = [
   'tab\there', '~moon', ':help', '@github', 'e\u0301',
 ];
 
+/// What [change] stores, with the types that the plugin gets the values in.
+Future<Map<String, Object?>> _stored(Future<void> Function() change) async {
+  _emptyPreferences();
+  final store = _TypedStore();
+  SharedPreferencesStorePlatform.instance = store;
+  await change();
+  return store.values;
+}
+
+class _TypedStore extends InMemorySharedPreferencesStore {
+  _TypedStore() : super.empty();
+
+  final values = <String, List<Object>>{};
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    values[key] = [valueType, value];
+    return super.setValue(valueType, key, value);
+  }
+}
+
+Future<void> _changeSettings() async {
+  final settings = SettingsProvider();
+  await settings.load();
+  await settings.setThemeMode(ThemeMode.dark);
+  await settings.setUse24hr(false);
+  await settings.setShowSeconds(false);
+  await settings.setShowSecondsLocal(true);
+  await settings.setShowMoreInfo(false);
+  await settings.setShowSunTimes(false);
+  await settings.setShowMoonPhase(false);
+  await settings.setShowTimeDiff(false);
+  await settings.setShowCalendarWeek(false);
+  await settings.setShowUtcOffset(true);
+  await settings.setShowIanaZone(true);
+  await settings.setShowDayOfYear(true);
+  await settings.setShowCoordinates(true);
+  await settings.setUseFahrenheit(true);
+  await settings.setUseCustomColor(true);
+  await settings.setColorIndex(18);
+  await settings.setWttrServer('https://weather.example.org');
+  await settings.setWidgetOpacity(0.1 + 0.2);
+  await settings.setWidgetLayout('compact');
+  await settings.setHomeOverview(true);
+}
+
+Future<void> _changeCities() async {
+  final bundled = _bundledCities();
+  City city(String name) => bundled.firstWhere((city) => city.name == name);
+  final village = _backup(appVersion: '').customCities.single;
+  final cities = FakeCityRepository(bundled);
+  await cities.saveCustomCities([village]);
+  await cities.saveFavorites([city('New York'), city('Munich').withLabel('Oma "Lotti"\n👵🏽'), village]);
+  await cities.saveCurrentIndex(2);
+  await cities.saveWidgetCity(7, city('Tokyo'));
+  await cities.saveWidgetCity(12, village);
+  await cities.saveWidgetCity(9, city('Berlin'));
+  await cities.removeWidgetCities([9]);
+  await cities.replaceWidgetCity(village, city('Oslo').withLabel('Süd'));
+}
+
+List<City> _bundledCities() => [
+      for (final city in jsonDecode(File('assets/data/cities.json').readAsStringSync()) as List)
+        City.fromJson(city),
+    ];
+
 typedef _WidgetSync = ({
   String name,
   String language,
@@ -336,14 +420,11 @@ const _widgetSyncs = <_WidgetSync>[
 
 /// What the app hands to the home screen widgets.
 Future<Map<String, Object?>> _syncWidgets(WidgetTester tester, _WidgetSync sync) async {
-  final bundled = [
-    for (final city in jsonDecode(File('assets/data/cities.json').readAsStringSync()) as List)
-      City.fromJson(city),
-  ];
+  final bundled = _bundledCities();
   final repository = FakeCityRepository(bundled);
   final widgets = HomeWidgetRecorder.install()
     ..installedWidgetIds = [5, ...sync.widgets.keys];
-  SharedPreferences.setMockInitialValues({});
+  _emptyPreferences();
   City city(String text) {
     final [name, ...label] = text.split(':');
     final city = bundled.firstWhere((city) => city.name == name);
@@ -650,7 +731,7 @@ Iterable<(String, String)> _backupSources() sync* {
 
 /// The text of the weather cache after each of three downloads.
 Future<List<String>> _storedCaches() async {
-  SharedPreferences.setMockInitialValues({});
+  _emptyPreferences();
   var now = DateTime(2026, 10, 3, 12);
   final service = WeatherService(
     clock: () => now,

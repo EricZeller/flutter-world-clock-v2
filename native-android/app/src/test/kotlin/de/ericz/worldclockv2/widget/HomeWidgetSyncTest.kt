@@ -5,8 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.res.Configuration
-import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
@@ -22,6 +20,7 @@ import de.ericz.worldclockv2.testing.FakePreferences
 import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.repositoryFile
+import de.ericz.worldclockv2.testing.resourcesIn
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.int
@@ -33,7 +32,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -74,14 +72,8 @@ class HomeWidgetSyncTest {
         return AppContainer(context, http, { now }, readAsset, store, backgroundScope, dispatcher, dispatcher)
     }
 
-    private fun resources(language: String): Resources {
-        val configuration = Configuration(context.resources.configuration)
-        configuration.setLocale(Locale.forLanguageTag(language))
-        return context.createConfigurationContext(configuration).resources
-    }
-
     private suspend fun AppContainer.sync(language: String = "en", download: Boolean = true) =
-        homeWidgetSync.sync(resources(language), LogicData.placeNames(language)::name, colors, download).join()
+        homeWidgetSync.sync(resourcesIn(language), LogicData.placeNames(language)::name, colors, download).join()
 
     private fun placeWidgets(vararg ids: Int, provider: Class<*> = WorldClockWidgetProvider::class.java) {
         val shadow = shadowOf(AppWidgetManager.getInstance(context))
@@ -133,7 +125,7 @@ class HomeWidgetSyncTest {
             app.settings.setUse24Hour(false)
             val (background, primary, secondary) = sample.getValue("colors").jsonArray.map { it.int!!.toInt() }
             app.homeWidgetSync.sync(
-                resources(language), LogicData.placeNames(language)::name,
+                resourcesIn(language), LogicData.placeNames(language)::name,
                 WidgetColors(background, primary, secondary),
             ).join()
 
@@ -276,7 +268,7 @@ class HomeWidgetSyncTest {
         wttr.offline = false
         wttr.status = 500
         app.sync("de")
-        assertEquals(listOf("🛜", "", resources("de").getString(R.string.api_error)), weather(7))
+        assertEquals(listOf("🛜", "", resourcesIn("de").getString(R.string.api_error)), weather(7))
     }
 
     // Beyond the Dart tests
@@ -316,7 +308,7 @@ class HomeWidgetSyncTest {
             if (url.path == "/Tokyo") throw IOException("lost") else HttpResponse(200, body)
         })
         app.cities.saveWidgetCity(7, tokyo)
-        val sync = app.homeWidgetSync.sync(resources("en"), { it.name }, colors)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
         runCurrent()
         assertEquals(listOf("/Berlin", "/Tokyo"), asked)
         answer.complete(Unit)
@@ -329,8 +321,8 @@ class HomeWidgetSyncTest {
     fun `syncs run one after another with the settings of their time`() = runTest {
         val wttr = FakeWttr().apply { hold = CompletableDeferred() }
         val app = app(wttr)
-        val first = app.homeWidgetSync.sync(resources("de"), { "first" }, colors)
-        val second = app.homeWidgetSync.sync(resources("en"), { "second" }, colors.copy(primary = 0))
+        val first = app.homeWidgetSync.sync(resourcesIn("de"), { "first" }, colors)
+        val second = app.homeWidgetSync.sync(resourcesIn("en"), { "second" }, colors.copy(primary = 0))
         runCurrent()
         assertEquals("the second waits", 1, wttr.requests.size)
         app.settings.setUseFahrenheit(true)
@@ -350,7 +342,7 @@ class HomeWidgetSyncTest {
     @Test
     fun `an error is only logged and does not stop later syncs`() = runTest {
         val app = app()
-        app.homeWidgetSync.sync(resources("en"), { error("no name") }, colors).join()
+        app.homeWidgetSync.sync(resourcesIn("en"), { error("no name") }, colors).join()
         assertTrue(written().isEmpty())
         app.sync()
         assertEquals("Berlin", written()["city"])

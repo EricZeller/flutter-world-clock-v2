@@ -213,9 +213,14 @@ class WeatherServiceTest {
 
     @Test
     fun `a redirect that leads nowhere is a network failure`() = runTest {
-        for (location in listOf(null, "/again", "ftp://example.org/x", "unknown://x")) {
-            val result = serviceFor { HttpResponse(302, location = location) }.refresh(request())
+        for ((location, requests) in listOf(null to 1, "/again" to 2, "ftp://example.org/x" to 1, "unknown://x" to 1)) {
+            var asked = 0
+            val result = serviceFor {
+                asked++
+                HttpResponse(302, location = location)
+            }.refresh(request())
             assertEquals("$location", WeatherFailure.Network, result.failure)
+            assertEquals("$location", requests, asked)
         }
     }
 

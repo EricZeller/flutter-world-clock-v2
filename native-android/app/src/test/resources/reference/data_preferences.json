@@ -1,0 +1,196 @@
+{
+ "settings": {
+  "flutter.themeMode": [
+   "String",
+   "Dark"
+  ],
+  "flutter.use24hr": [
+   "Bool",
+   false
+  ],
+  "flutter.showSeconds": [
+   "Bool",
+   false
+  ],
+  "flutter.showSecondsLocal": [
+   "Bool",
+   true
+  ],
+  "flutter.spMoreInfo": [
+   "Bool",
+   false
+  ],
+  "flutter.showSunTimes": [
+   "Bool",
+   false
+  ],
+  "flutter.showMoonPhase": [
+   "Bool",
+   false
+  ],
+  "flutter.showTimeDiff": [
+   "Bool",
+   false
+  ],
+  "flutter.showCalendarWeek": [
+   "Bool",
+   false
+  ],
+  "flutter.showUtcOffset": [
+   "Bool",
+   true
+  ],
+  "flutter.showIanaZone": [
+   "Bool",
+   true
+  ],
+  "flutter.showDayOfYear": [
+   "Bool",
+   true
+  ],
+  "flutter.showCoordinates": [
+   "Bool",
+   true
+  ],
+  "flutter.useFahrenheit": [
+   "Bool",
+   true
+  ],
+  "flutter.useCustomColor": [
+   "Bool",
+   true
+  ],
+  "flutter.colorIndex": [
+   "Int",
+   18
+  ],
+  "flutter.customColor": [
+   "Int",
+   4284513675
+  ],
+  "flutter.wttrServer": [
+   "String",
+   "https://weather.example.org"
+  ],
+  "flutter.widgetOpacity": [
+   "Double",
+   0.30000000000000004
+  ],
+  "flutter.widgetLayout": [
+   "String",
+   "compact"
+  ],
+  "flutter.homeOverview": [
+   "Bool",
+   true
+  ]
+ },
+ "restored settings": {
+  "flutter.themeMode": [
+   "String",
+   "Dark"
+  ],
+  "flutter.useCustomColor": [
+   "Bool",
+   true
+  ],
+  "flutter.colorIndex": [
+   "Int",
+   2
+  ],
+  "flutter.customColor": [
+   "Int",
+   4288423856
+  ],
+  "flutter.use24hr": [
+   "Bool",
+   false
+  ],
+  "flutter.showSeconds": [
+   "Bool",
+   false
+  ],
+  "flutter.showSecondsLocal": [
+   "Bool",
+   true
+  ],
+  "flutter.spMoreInfo": [
+   "Bool",
+   false
+  ],
+  "flutter.showSunTimes": [
+   "Bool",
+   false
+  ],
+  "flutter.showMoonPhase": [
+   "Bool",
+   false
+  ],
+  "flutter.showTimeDiff": [
+   "Bool",
+   false
+  ],
+  "flutter.showCalendarWeek": [
+   "Bool",
+   false
+  ],
+  "flutter.showUtcOffset": [
+   "Bool",
+   true
+  ],
+  "flutter.showIanaZone": [
+   "Bool",
+   true
+  ],
+  "flutter.showDayOfYear": [
+   "Bool",
+   true
+  ],
+  "flutter.showCoordinates": [
+   "Bool",
+   true
+  ],
+  "flutter.useFahrenheit": [
+   "Bool",
+   true
+  ],
+  "flutter.homeOverview": [
+   "Bool",
+   true
+  ],
+  "flutter.wttrServer": [
+   "String",
+   "https://weather.example.org"
+  ],
+  "flutter.widgetOpacity": [
+   "Double",
+   0.0004
+  ],
+  "flutter.widgetLayout": [
+   "String",
+   "compact"
+  ]
+ },
+ "cities": {
+  "flutter.customCities": [
+   "String",
+   "[{\"name\":\"Dörfchen / \\\"Süd\\\" \\\\ 1\",\"country\":\"\",\"timeZone\":\"Europe/London\",\"flag\":\"\",\"utc\":\"+01:00\",\"weatherZone\":\"Dörfchen\",\"latitude\":51.4778,\"longitude\":-0.0005,\"isCustom\":true}]"
+  ],
+  "flutter.favoriteCities": [
+   "String",
+   "[{\"name\":\"New York\",\"country\":\"United States\",\"timeZone\":\"America/New_York\",\"flag\":\"us.webp\",\"utc\":\"-04:00\",\"weatherZone\":\"40.71,-74.01\",\"latitude\":40.71,\"longitude\":-74.01,\"population\":8804190,\"isCustom\":false},{\"name\":\"Munich\",\"country\":\"Germany\",\"timeZone\":\"Europe/Berlin\",\"flag\":\"de.webp\",\"utc\":\"+02:00\",\"weatherZone\":\"48.14,11.58\",\"latitude\":48.14,\"longitude\":11.58,\"population\":1505005,\"isCustom\":false,\"label\":\"Oma \\\"Lotti\\\"\\n👵🏽\"},{\"name\":\"Dörfchen / \\\"Süd\\\" \\\\ 1\",\"country\":\"\",\"timeZone\":\"Europe/London\",\"flag\":\"\",\"utc\":\"+01:00\",\"weatherZone\":\"Dörfchen\",\"latitude\":51.4778,\"longitude\":-0.0005,\"isCustom\":true}]"
+  ],
+  "flutter.selectedOption": [
+   "String",
+   "{\"name\":\"New York\",\"country\":\"United States\",\"timeZone\":\"America/New_York\",\"flag\":\"us.webp\",\"utc\":\"-04:00\",\"weatherZone\":\"40.71,-74.01\",\"latitude\":40.71,\"longitude\":-74.01,\"population\":8804190,\"isCustom\":false}"
+  ],
+  "flutter.currentCityIndex": [
+   "Int",
+   2
+  ],
+  "flutter.widgetCities": [
+   "String",
+   "{\"7\":{\"name\":\"Tokyo\",\"country\":\"Japan\",\"timeZone\":\"Asia/Tokyo\",\"flag\":\"jp.webp\",\"utc\":\"+09:00\",\"weatherZone\":\"35.69,139.69\",\"latitude\":35.69,\"longitude\":139.69,\"population\":9733276,\"capital\":true,\"isCustom\":false},\"12\":{\"name\":\"Oslo\",\"country\":\"Norway\",\"timeZone\":\"Europe/Oslo\",\"flag\":\"no.webp\",\"utc\":\"+02:00\",\"weatherZone\":\"59.91,10.75\",\"latitude\":59.91,\"longitude\":10.75,\"population\":1082575,\"capital\":true,\"isCustom\":false,\"label\":\"Süd\"}}"
+  ]
+ }
+}

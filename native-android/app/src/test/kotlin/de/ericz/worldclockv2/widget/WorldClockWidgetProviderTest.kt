@@ -1,0 +1,452 @@
+package de.ericz.worldclockv2.widget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.os.Build
+import android.os.Looper
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextClock
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.MainActivity
+import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.WorldClockWidgetProvider
+import de.ericz.worldclockv2.testing.DataReference
+import de.ericz.worldclockv2.util.boolean
+import de.ericz.worldclockv2.util.isAbsent
+import de.ericz.worldclockv2.util.string
+import java.time.Duration
+import java.time.Instant
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** What the widget with one city draws, which has no test in the Flutter app. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [24, 28, 35])
+class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::class.java) {
+    private val clocks = listOf(R.id.widget_time, R.id.widget_time_compact, R.id.widget_date)
+
+    // The widget asks the device for the time, so not the clock but the
+    // weather is moved: what is an hour old here is as after an hour.
+    private val now: Instant = Instant.now()
+
+    /** What the app stored [age] ago: the weather of then and from 1:30 and 4:30 hours after it. */
+    private fun weather(age: Duration = Duration.ZERO): String = HomeWidgetService.encodeWeather(
+        listOf(
+            WidgetWeather(now - age, "☀️", "20°", "☀️ Sunny +20°C"),
+            WidgetWeather(now - age + hours(1, 30), "☁️", "19°", "☁️ Cloudy +19°C"),
+            WidgetWeather(now - age + hours(4, 30), "🌙", "-2°", "🌙 Clear -2°C"),
+        ),
+    )
+
+    private fun hours(hours: Long, minutes: Long = 0): Duration = Duration.ofHours(hours).plusMinutes(minutes)
+
+    private fun View.shownWeather(): String? = find<TextView>(R.id.widget_weather_icon)
+        .takeIf { it.visibility == View.VISIBLE }?.text?.toString()
+
+    private fun View.city(): String {
+        val names = listOf(R.id.widget_city, R.id.widget_city_compact).map { find<ImageView>(it).contentDescription }
+        assertEquals(names[0], names[1])
+        return "${names[0]}"
+    }
+
+    private fun View.zone(): String {
+        val zones = clocks.map { find<TextClock>(it).timeZone }
+        assertEquals("all clocks show the same place", 1, zones.toSet().size)
+        return zones.first()
+    }
+
+    @Test
+    fun `shows Berlin without weather before the app was opened`() {
+        val view = draw()
+        assertEquals("Berlin", view.city())
+        assertEquals("Europe/Berlin", view.zone())
+        assertNull(view.shownWeather())
+        assertNull(view.find<View>(R.id.widget_weather_icon).contentDescription)
+        assertEquals(View.VISIBLE, view.find<View>(R.id.widget_detailed_layout).visibility)
+        assertEquals(View.GONE, view.find<View>(R.id.widget_compact_layout).visibility)
+        assertEquals("#ff042c4d" to 204, view.background())
+        for (id in clocks) assertEquals("#ffffffff", hex(view.find<TextView>(id).currentTextColor))
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `shows what the Flutter app stored, without the app being opened after the update`() {
+        val written = DataReference.load("data_widgets").getValue("syncs").jsonArray.first().jsonObject
+            .getValue("written").jsonObject.filterValues { !it.isAbsent }
+        val fetchedAt = Instant.parse("2026-10-03T15:20:00.123Z")
+        for ((key, value) in written) {
+            write(key to (value.string ?: value.boolean), "home_widget.double.$key" to false)
+        }
+        // As if the weather had been downloaded just now.
+        for (key in written.keys.filter { it.startsWith("weather") }) {
+            val moved = Regex("\"from\":(\\d+)").replace(data.getString(key, null)!!) { match ->
+                "\"from\":${match.groupValues[1].toLong() + now.toEpochMilli() - fetchedAt.toEpochMilli()}"
+            }
+            write(key to moved)
+        }
+        val others = draw(5)
+        assertEquals("New York", others.city())
+        assertEquals("America/New_York", others.zone())
+        assertEquals("☁️ 20°", others.shownWeather())
+        assertEquals("☁️ Cloudy +20°C", others.find<View>(R.id.widget_weather_icon).contentDescription)
+        assertEquals("#ffeaddff" to 89, others.background())
+        assertEquals("#ff4f378b", hex(others.find<TextView>(R.id.widget_time).currentTextColor))
+        assertEquals(View.VISIBLE, others.find<View>(R.id.widget_compact_layout).visibility)
+        assertEquals("hh:mm a", others.find<TextClock>(R.id.widget_time_compact).format24Hour)
+
+        val own = draw(12)
+        assertEquals("Tante", own.city())
+        assertEquals("Australia/Adelaide", own.zone())
+    }
+
+    @Test
+    fun `a widget with its own city shows it, all others the first favorite`() {
+        write(
+            "city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(),
+            "city_7" to "Paris", "timeZone_7" to "Europe/Paris",
+            "weather_7" to HomeWidgetService.encodeWeather(
+                listOf(WidgetWeather(now, "🛜", "", "🛜 Connection error")),
+            ),
+            // Without a name this is no own city.
+            "timeZone_8" to "Europe/Rome",
+        )
+        place(6, 7, 8)
+        update(6, 7, 8)
+        val (first, own, nameless) = listOf(6, 7, 8).map { shadowOf(manager).getViewFor(it) }
+        assertEquals("Paris", own.city())
+        assertEquals("Europe/Paris", own.zone())
+        assertEquals("an icon alone has no space behind it", "🛜", own.shownWeather())
+        assertEquals("🛜 Connection error", own.find<View>(R.id.widget_weather_icon).contentDescription)
+        for (view in listOf(first, nameless)) {
+            assertEquals("Tokyo", view.city())
+            assertEquals("Asia/Tokyo", view.zone())
+            assertEquals("☀️ 20°", view.shownWeather())
+        }
+    }
+
+    @Test
+    fun `what an own city lacks comes from the first favorite`() {
+        write("city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(), "city_7" to "Paris")
+        val view = draw(7)
+        assertEquals("Paris", view.city())
+        assertEquals("Asia/Tokyo", view.zone())
+        assertEquals("☀️ 20°", view.shownWeather())
+    }
+
+    @Test
+    fun `a blank name becomes Berlin`() {
+        write("city" to "  ")
+        assertEquals("Berlin", draw().city())
+    }
+
+    @Test
+    fun `the layout is compact or detailed`() {
+        for ((layout, isCompact) in listOf("compact" to true, "detailed" to false, "huge" to false, null to false)) {
+            write("widgetLayout" to layout)
+            val view = draw()
+            val (visible, gone) = listOf(R.id.widget_compact_layout, R.id.widget_detailed_layout)
+                .let { if (isCompact) it else it.reversed() }
+            assertEquals(layout, View.VISIBLE, view.find<View>(visible).visibility)
+            assertEquals(layout, View.GONE, view.find<View>(gone).visibility)
+        }
+    }
+
+    @Test
+    fun `the clock follows the setting of the app, not that of the device`() {
+        for ((stored, use24Hour) in listOf(true to true, false to false, "false" to false, "x" to true, null to true)) {
+            write("use24hr" to stored)
+            val view = draw()
+            val format = if (use24Hour) "HH:mm" else "hh:mm a"
+            for (id in listOf(R.id.widget_time, R.id.widget_time_compact)) {
+                assertEquals("$stored", format, view.find<TextClock>(id).format12Hour)
+                assertEquals("$stored", format, view.find<TextClock>(id).format24Hour)
+            }
+            assertEquals("EEE, d. MMM", view.find<TextClock>(R.id.widget_date).format24Hour)
+            assertEquals(if (use24Hour) 25f else 19f, view.find<TextView>(R.id.widget_time_compact).textSize)
+            // Newer versions shrink the time themselves.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                assertEquals(if (use24Hour) 32f else 22f, view.find<TextView>(R.id.widget_time).textSize)
+            }
+        }
+    }
+
+    @Test
+    fun `an update of the same widget replaces everything`() {
+        write("use24hr" to false, "widgetLayout" to "compact", "weather" to weather(), "city" to "Tokyo")
+        val view = draw()
+        write("use24hr" to true, "widgetLayout" to null, "weather" to null, "city" to "Paris")
+        update(7)
+        assertSame("Android keeps the views", view, shadowOf(manager).getViewFor(7))
+        assertEquals("Paris", view.city())
+        assertNull(view.shownWeather())
+        assertEquals("HH:mm", view.find<TextClock>(R.id.widget_time).format12Hour)
+        assertEquals(25f, view.find<TextView>(R.id.widget_time_compact).textSize)
+        assertEquals(View.VISIBLE, view.find<View>(R.id.widget_detailed_layout).visibility)
+    }
+
+    @Test
+    fun `takes the colors of the app`() {
+        write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
+        val view = draw()
+        assertEquals("#ff112233" to 204, view.background())
+        for (id in clocks + R.id.widget_weather_icon) {
+            assertEquals("#ff445566", hex(view.find<TextView>(id).currentTextColor))
+        }
+    }
+
+    @Test
+    fun `unreadable colors fall back to those of the first start`() {
+        for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
+            write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
+            write("widgetOpacity" to "0.5", key to "blueish")
+            assertEquals(key, "#ff042c4d" to 204, draw().background())
+        }
+    }
+
+    @Test
+    fun `reads the opacity in every form it was stored in`() {
+        for ((stored, alpha) in listOf(
+            "0.35" to 89, "1.0" to 255, "0.0004" to 26, "0.0" to 26, "7" to 255, "half" to 204, "" to 204,
+            0.5f to 128, 1 to 255, 0L to 26, true to 204, null to 204,
+            // A double as older versions of the plugin stored it.
+            java.lang.Double.doubleToRawLongBits(0.5) to 255,
+        )) {
+            write("widgetOpacity" to stored)
+            assertEquals("$stored", alpha, draw().background().second)
+        }
+    }
+
+    // The weather over time
+
+    @Test
+    fun `shows the weather of the time, and none once the forecast is over`() {
+        for ((age, shown) in listOf(
+            hours(0) to "☀️ 20°",
+            hours(1, 29) to "☀️ 20°",
+            hours(1, 31) to "☁️ 19°",
+            hours(4, 29) to "☁️ 19°",
+            hours(4, 31) to "🌙 -2°",
+            hours(7, 29) to "🌙 -2°",
+            hours(7, 31) to null,
+            hours(100) to null,
+        )) {
+            write("weather" to weather(age))
+            assertEquals("after $age", shown, draw().shownWeather())
+        }
+    }
+
+    @Test
+    fun `the first weather also counts before its time, in case the clock was set back`() {
+        write("weather" to weather(age = hours(-5)))
+        assertEquals("☀️ 20°", draw().shownWeather())
+    }
+
+    @Test
+    fun `an alarm that does not wake the phone is set for the next change of the weather`() {
+        for ((age, next) in listOf(
+            hours(-5) to hours(0),
+            hours(0) to hours(1, 30),
+            hours(1, 31) to hours(4, 30),
+            // Then the forecast is over.
+            hours(4, 31) to hours(7, 30),
+        )) {
+            write("weather" to weather(age))
+            draw()
+            val alarm = alarms.scheduledAlarms.single()
+            assertEquals(AlarmManager.RTC, alarm.getType())
+            assertEquals("after $age", (now - age + next).toEpochMilli(), alarm.getTriggerAtMs())
+            assertEquals("without the permission for exact alarms", 600_000, alarm.windowLengthMs)
+        }
+    }
+
+    @Test
+    fun `no alarm is set once the forecast is over`() {
+        write("weather" to weather(age = hours(7, 31)))
+        draw()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `the alarm draws the widgets again`() {
+        write("weather" to weather())
+        val view = draw()
+        val alarm = alarms.scheduledAlarms.single()
+        write("weather" to weather(age = hours(1, 31)))
+        alarms.fireAlarm(alarm)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("☁️ 19°", view.shownWeather())
+        assertEquals(
+            "the next alarm is set",
+            (now - hours(1, 31) + hours(4, 30)).toEpochMilli(),
+            alarms.scheduledAlarms.single().getTriggerAtMs(),
+        )
+    }
+
+    @Test
+    fun `the alarm is for the widget whose weather changes first, and updates all`() {
+        write(
+            "weather" to weather(age = hours(0)),
+            "city_7" to "Paris", "weather_7" to weather(age = hours(1)),
+            // This one is no longer on the home screen.
+            "city_9" to "Rome", "weather_9" to weather(age = hours(1, 20)),
+        )
+        place(6, 7)
+        update(6)
+        val alarm = alarms.scheduledAlarms.single()
+        assertEquals((now + hours(0, 30)).toEpochMilli(), alarm.getTriggerAtMs())
+
+        @Suppress("DEPRECATION")
+        val operation = shadowOf(alarm.operation)
+        assertTrue(operation.isBroadcast)
+        assertTrue(operation.flags and PendingIntent.FLAG_IMMUTABLE != 0)
+        val intent = operation.savedIntent
+        assertEquals(WorldClockWidgetProvider::class.java.name, intent.component!!.className)
+        assertEquals(AppWidgetManager.ACTION_APPWIDGET_UPDATE, intent.action)
+        assertEquals(listOf(6, 7), intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.sorted())
+    }
+
+    @Test
+    fun `unreadable weather is none, also that of version 1_14 and older`() {
+        for (stored in listOf(
+            "☀️ Sunny +20°C", "", "[", "{}", "[]", "[1]", """[{"from": 1}]""", "null",
+            """[{"from": "soon", "icon": "☀️", "temperature": "20°", "text": ""}]""",
+        )) {
+            write("weather" to stored)
+            assertNull(stored, draw().shownWeather())
+        }
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    // Taps
+
+    @Test
+    fun `a tap opens the city of the widget in the app`() {
+        for (id in listOf(7, 42)) {
+            val intent = draw(id).find<View>(android.R.id.background).tap()
+            assertEquals(MainActivity::class.java.name, intent.component!!.className)
+            assertEquals("es.antonborri.home_widget.action.LAUNCH", intent.action)
+            assertEquals("worldclock://widget/$id", intent.dataString)
+            assertEquals(intent.data, WidgetIntents.tappedUri(intent))
+        }
+    }
+
+    // Removed and restored widgets
+
+    /** IDs of the widgets with an own city. */
+    private fun ownCities(): Set<Int> =
+        data.all.keys.mapNotNull { it.substringAfter("city_", "").toIntOrNull() }.toSet()
+
+    @Test
+    fun `a deleted widget takes its own city with it`() {
+        for (id in listOf(7, 8, 77)) {
+            write("city_$id" to "Paris", "weather_$id" to weather(), "timeZone_$id" to "Europe/Paris")
+        }
+        write("city" to "Tokyo", "weather" to weather())
+        send(AppWidgetManager.ACTION_APPWIDGET_DELETED) { putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7) }
+        assertEquals(
+            setOf("city", "weather", "city_8", "weather_8", "timeZone_8", "city_77", "weather_77", "timeZone_77"),
+            data.all.keys,
+        )
+    }
+
+    private fun restore(old: IntArray, new: IntArray) {
+        place(*new)
+        send(AppWidgetManager.ACTION_APPWIDGET_RESTORED) {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS, old)
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, new)
+        }
+    }
+
+    private fun widgetCities(): Map<String, String> {
+        val stored = JSONObject(appData.getString("flutter.widgetCities", null)!!)
+        return stored.keys().asSequence().associateWith { stored.getJSONObject(it).getString("name") }
+    }
+
+    @Test
+    fun `a restored widget keeps its own city under its new ID`() {
+        write("city" to "Tokyo", "timeZone" to "Asia/Tokyo")
+        val weather = weather()
+        write("city_7" to "Paris", "timeZone_7" to "Europe/Paris", "weather_7" to weather, "city_9" to "Rome")
+        appData.edit().putString(
+            "flutter.widgetCities",
+            """{"7": {"name": "Paris"}, "9": {"name": "Rome"}, "30": {"name": "Oslo"}}""",
+        ).commit()
+        restore(old = intArrayOf(7, 8, 9), new = intArrayOf(20, 21, 22))
+
+        assertEquals(setOf(20, 22), ownCities())
+        assertEquals(weather, data.getString("weather_20", null))
+        assertEquals("Europe/Paris", data.getString("timeZone_20", null))
+        assertFalse(data.contains("weather_22"))
+        assertEquals(mapOf("30" to "Oslo", "20" to "Paris", "22" to "Rome"), widgetCities())
+        // Android has the widgets drawn right afterwards.
+        assertEquals("Paris", shadowOf(manager).getViewFor(20).city())
+        assertEquals("Tokyo", shadowOf(manager).getViewFor(21).city())
+    }
+
+    @Test
+    fun `old and new IDs of restored widgets may overlap`() {
+        write("city_1" to "Paris", "city_2" to "Rome", "city_3" to "Oslo")
+        appData.edit().putString(
+            "flutter.widgetCities",
+            """{"1": {"name": "Paris"}, "2": {"name": "Rome"}, "3": {"name": "Oslo"}}""",
+        ).commit()
+        // 1 becomes 2, 2 becomes 3, 4 without an own city becomes 1, and 3
+        // stays on the old phone.
+        restore(old = intArrayOf(1, 2, 4), new = intArrayOf(2, 3, 1))
+        assertEquals(setOf(2, 3), ownCities())
+        assertEquals("Paris", data.getString("city_2", null))
+        assertEquals("Rome", data.getString("city_3", null))
+        assertEquals(mapOf("2" to "Paris", "3" to "Rome"), widgetCities())
+    }
+
+    @Test
+    fun `what an earlier widget left under a new ID does not come back`() {
+        write("city" to "Tokyo", "city_20" to "Rome", "weather_20" to weather(), "timeZone_20" to "Europe/Rome")
+        appData.edit().putString("flutter.widgetCities", """{"20": {"name": "Rome"}}""").commit()
+        restore(old = intArrayOf(7), new = intArrayOf(20))
+        assertEquals(setOf("city"), data.all.keys)
+        assertTrue(widgetCities().isEmpty())
+        assertEquals("Tokyo", shadowOf(manager).getViewFor(20).city())
+    }
+
+    @Test
+    fun `restored widgets that swap their IDs swap their cities`() {
+        write("city_1" to "Paris", "city_2" to "Rome")
+        restore(old = intArrayOf(1, 2), new = intArrayOf(2, 1))
+        assertEquals("Rome", data.getString("city_1", null))
+        assertEquals("Paris", data.getString("city_2", null))
+        assertFalse("nothing is made up", appData.contains("flutter.widgetCities"))
+    }
+
+    @Test
+    fun `broken widget cities of the app do not stop the restore`() {
+        write("city_1" to "Paris")
+        appData.edit().putString("flutter.widgetCities", "[broken").commit()
+        restore(old = intArrayOf(1), new = intArrayOf(5))
+        assertEquals("[broken", appData.getString("flutter.widgetCities", null))
+        assertEquals("Paris", shadowOf(manager).getViewFor(5).city())
+    }
+
+    @Test
+    fun `finds data under the name with the package`() {
+        context.getSharedPreferences("${context.packageName}.HomeWidgetPreferences", Context.MODE_PRIVATE)
+            .edit().putString("city", "Lima").commit()
+        assertEquals("Lima", draw().city())
+        write("use24hr" to true)
+        assertEquals("only without the usual data", "Berlin", draw().city())
+    }
+}
