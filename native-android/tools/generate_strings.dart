@@ -31,6 +31,7 @@ const overrides = {
 const frameworkMessages = {
   'back': 'backButtonTooltip',
   'show_menu': 'showMenuTooltip',
+  'refresh': 'refreshIndicatorSemanticLabel',
 };
 
 final _placeholder = RegExp(r'\{(\w+)\}');

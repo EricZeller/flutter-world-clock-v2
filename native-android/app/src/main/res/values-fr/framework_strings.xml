@@ -4,4 +4,5 @@
 <resources>
     <string name="back">Retour</string>
     <string name="show_menu">Afficher le menu</string>
+    <string name="refresh">Actualiser</string>
 </resources>
