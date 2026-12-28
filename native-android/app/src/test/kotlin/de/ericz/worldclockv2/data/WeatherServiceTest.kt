@@ -35,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -292,6 +293,23 @@ class WeatherServiceTest {
         // The full cache stays small enough to keep in the preferences.
         val size = prefs.getString(WeatherService.CACHE_KEY)!!.encodeToByteArray().size
         assertTrue("$size bytes", size < 256 * 1024)
+    }
+
+    @Test
+    fun `the cache is read again only once it has changed`() = runTest {
+        val service = serviceFor(FakeWttr())
+        service.refresh(request())
+        val read = service.readCache()
+        assertNotNull(service.loadCached(request()))
+        assertSame(read, service.readCache())
+
+        val stored = prefs.getString(WeatherService.CACHE_KEY)!!
+        prefs.setString(WeatherService.CACHE_KEY, stored.replace("Cloudy", "Foggy"))
+        assertEquals("Foggy", service.loadCached(request())!!.current.description)
+        prefs.setString(WeatherService.CACHE_KEY, "{")
+        assertNull(service.loadCached(request()))
+        prefs.setString(WeatherService.CACHE_KEY, stored)
+        assertEquals("Cloudy", service.loadCached(request())!!.current.description)
     }
 
     @Test
