@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -38,6 +37,7 @@ import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.FactList
 import de.ericz.worldclockv2.ui.components.InfoChip
+import de.ericz.worldclockv2.ui.components.SteadyTime
 import de.ericz.worldclockv2.ui.components.rememberSecondTick
 import de.ericz.worldclockv2.ui.currentSettings
 import de.ericz.worldclockv2.ui.map.cityPosition
@@ -75,11 +75,12 @@ internal fun State<Instant>.rememberMinute(): State<Instant> =
 private fun DeviceClock(second: State<Instant>, deviceOffset: (Instant) -> Duration) {
     val settings = currentSettings()
     val time = deviceWallClock(second.value, deviceOffset)
-    Text(
+    SteadyTime(
         stringResource(R.string.local_time, formatClock(time, settings.use24Hour, settings.showSecondsLocal)),
-        color = MaterialTheme.colorScheme.primary,
-        textAlign = TextAlign.Center,
         style = bodyText(30f),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        textAlign = TextAlign.Center,
     )
 }
 

@@ -109,7 +109,7 @@ class HomeMenuTest {
 
     @Test
     fun `is as large as in the Flutter app`() {
-        for (name in listOf("en-light", "de-dark", "de-font2", "fr-320-font13", "en-land", "en-tablet")) {
+        for (name in listOf("en-light", "de-dark", "en-320-font2", "en-700", "en-land", "en-tablet")) {
             val reference = SectionsReference(name)
             uiTest(reference.screen, reference.language, reference.isDark, reference.fontScale) {
                 openMenu(

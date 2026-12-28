@@ -95,9 +95,11 @@ class SunTimesChipTest {
     }
 
     @Test
-    fun `says that only the sunset is known`() = uiTest {
-        val times = SunTimes(sunrise = null, sunset, isPolarDay = false)
-        assertChip(times, "18:39", R.drawable.ic_nights_stay_rounded, "Sunset")
+    fun `says that only the sunset is known`() {
+        for (isPolarDay in listOf(false, true)) {
+            val times = SunTimes(sunrise = null, sunset, isPolarDay)
+            uiTest { assertChip(times, "18:39", R.drawable.ic_wb_twilight_rounded, "Sunset") }
+        }
     }
 
     @Test

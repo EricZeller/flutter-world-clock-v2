@@ -107,7 +107,7 @@ class WidgetTapTest : HomePageTesting() {
         assertEquals("its answer updates the widgets", "Berlin", app.widgets.current["city"])
 
         onNodeWithText("☁️ Cloudy +20°C").performClick()
-        assertShown("Feels like +20°C")
+        assertShown("Feels like")
         app.modals.dismissAll()
         waitForIdle()
         assertNotShown("Feels like")

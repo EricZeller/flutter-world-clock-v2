@@ -23,8 +23,8 @@ import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 /**
- * Small quiet label with an [icon] for extra info on the home screen and in the forecast, or with
- * an emoji as its [symbol] instead. The [tooltip] says what the [label] is; it is shown on tap.
+ * Small quiet label with an [icon] for extra info on the home screen, or with an emoji as its [symbol]
+ * instead. The [tooltip] says what the [label] is; it is shown on tap.
  */
 @Composable
 fun InfoChip(
@@ -51,7 +51,7 @@ private fun Chip(label: String, @DrawableRes icon: Int?, symbol: String?, modifi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (symbol != null) {
-            Text(symbol, style = textStyle(TextRole.BodyMedium, height = 1f))
+            Emoji(symbol, textStyle(TextRole.BodyMedium, height = 1f))
         } else {
             Icon(
                 painter = painterResource(checkNotNull(icon)),
