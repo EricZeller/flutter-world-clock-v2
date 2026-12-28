@@ -48,4 +48,8 @@ object WidgetIntents {
         intent?.takeIf { it.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE }
             ?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+
+    /** Tells the launcher that the city of the widget was chosen. */
+    fun configurationResult(widgetId: Int?): Intent =
+        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 }
