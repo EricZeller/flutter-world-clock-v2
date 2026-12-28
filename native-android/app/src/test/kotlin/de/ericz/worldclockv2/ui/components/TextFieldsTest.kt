@@ -1,10 +1,12 @@
 package de.ericz.worldclockv2.ui.components
 
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
@@ -37,6 +39,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.layoutsOf
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
@@ -51,8 +55,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /** The positions are those in the reference screenshots of the Flutter app. */
 @OptIn(ExperimentalTestApi::class)
@@ -207,6 +214,23 @@ class TextFieldsTest {
         onNodeWithText("Not a time zone of this country").assertDoesNotExist()
     }
 
+    /** As in a dialog for which the keyboard leaves too little room. */
+    @Test
+    fun `the helper text keeps its lines where not all of them fit`() = uiTest {
+        val helper = "Shown in place of the name in all lists and on the home screen"
+        var room by mutableStateOf(Dp.Unspecified)
+        showField(232.dp) { modifier ->
+            Box(Modifier.heightIn(max = room)) { AppTextField(state, modifier, helper = helper, helperMaxLines = 3) }
+        }
+        fun lines() = layoutsOf(helper).single().lineCount
+        assertEquals(2, lines())
+
+        room = 24.dp
+        waitForIdle()
+        assertEquals(room.value, onNodeWithTag("field").getBoundsInRoot().height.value, 0.5f)
+        assertEquals(2, lines())
+    }
+
     @Test
     fun `takes no more characters than allowed`() = uiTest {
         showField(232.dp) { AppTextField(state, it, maxLength = 5) }
@@ -262,6 +286,47 @@ class TextFieldsTest {
         input().performImeAction()
         input().assertIsNotFocused()
         assertEquals(1, done)
+    }
+
+    /** Flutter does not open it again either, although the field is still the one in use. */
+    @Test
+    @Config(sdk = [28])
+    fun `the keyboard stays closed when the app is opened again, until the field is tapped`() = uiTest {
+        showField(232.dp) { AppTextField(state, it) }
+        val keyboard = checkNotNull(activity).getSystemService(InputMethodManager::class.java)
+        val window = checkNotNull(activity).window.decorView
+        fun isKeyboardShown(): Boolean {
+            waitForIdle()
+            return shadowOf(keyboard).isSoftInputVisible
+        }
+        fun isEditable() = onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+        fun focusWindow(isFocused: Boolean) =
+            runOnUiThread { Shadow.extract<ShadowViewRootImpl>(window.parent).callWindowFocusChanged(isFocused) }
+        focusWindow(true)
+        input().performClick()
+        assertEquals("tapped", true, isKeyboardShown())
+        assertEquals(true, isEditable())
+
+        focusWindow(false)
+        assertEquals("left", false, isKeyboardShown())
+        assertEquals("left, so that Android does not open the keyboard by itself", false, isEditable())
+        focusWindow(true)
+        assertEquals("opened again", false, isKeyboardShown())
+        assertEquals(true, isEditable())
+        input().assertIsFocused()
+
+        // Not the second tap of a double tap.
+        mainClock.advanceTimeBy(1000)
+        input().performClick()
+        assertEquals("tapped again", true, isKeyboardShown())
+        input().performTextInput("a")
+        assertEquals("a", state.text.toString())
+        input().performImeAction()
+        assertEquals("done", false, isKeyboardShown())
+
+        // A dialog gives the focus to its field without a tap.
+        input().requestFocus()
+        assertEquals("focused", true, isKeyboardShown())
     }
 
     @Test

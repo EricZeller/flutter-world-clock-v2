@@ -16,6 +16,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -46,6 +47,7 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.cities.isPlaced
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.components.screenEdges
 import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
@@ -568,6 +570,17 @@ internal fun UiTest.tab(label: String): SemanticsNodeInteraction = onNode(isTab 
 @OptIn(ExperimentalTestApi::class)
 internal fun UiTest.openTab(label: String) {
     tab(label).performClick()
+    waitForIdle()
+    if (label == "Cities") waitForCities()
+}
+
+/**
+ * They are sorted in another thread, for which no test waits by itself. Until then only Berlin is there.
+ * The switches of the settings, which stay when they are hidden, do not count.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun UiTest.waitForCities() {
+    waitUntil(timeoutMillis = 30_000) { onAllNodes(isToggleable() and isPlaced).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
 }
 

@@ -305,14 +305,18 @@ class FloatingTabBarTest {
         show()
         val pressed = designReference("navigation").getValue("pressed").jsonObject
         fun press(label: String): List<String> {
-            val spots = listOf(besideTheText(label), boundsOf(label).topLeft + Offset(5f, 5f))
-            return pressedColors(onNodeWithText(label), onNodeWithTag("page"), spots)
+            val inside = List(8) { besideTheText(label) + Offset(it % 4 * 4f, it / 4 * 4f) }
+            val corner = boundsOf(label).topLeft + Offset(5f, 5f)
+            val colors = pressedColors(onNodeWithText(label), onNodeWithTag("page"), inside + corner)
+            return listOf(averageColor(colors.dropLast(1)), colors.last())
         }
         val (cities, corner) = press("Cities")
+        val surface = "ffe3eae7"
         val expected = pressed.getValue("bar").text
-        // The grey of the theme is a little lighter than what stays in Flutter.
-        assertTrue("$cities instead of $expected", colorDifference(cities, expected) <= 6)
-        assertEquals("ffe3eae7", corner)
+        // The wave is strongest for a few frames only, which the pictures can miss. InkWellTest looks at that.
+        val visible = 5..colorDifference(surface, expected)
+        assertTrue("$cities instead of $expected", colorDifference(cities, surface) in visible)
+        assertEquals(surface, corner)
         assertEquals(pressed.getValue("selected in the bar").text, press("Clocks").first())
     }
 

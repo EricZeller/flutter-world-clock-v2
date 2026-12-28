@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -20,12 +21,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -36,8 +37,8 @@ import kotlinx.coroutines.launch
  * afterwards. [base] is told whether it is covered, to pause its clocks.
  *
  * The transition is the one of Flutter's Material pages: both move by a
- * quarter of the width, the new one fades in, the old one out. The back
- * gesture plays it in reverse under the finger.
+ * quarter of the width, the new one fades in, the old one out. A back gesture
+ * moves only [page], see [BackGesture]. [onBack] has to take it away.
  */
 @Composable
 fun <T : Any> PageHost(
@@ -49,46 +50,60 @@ fun <T : Any> PageHost(
 ) {
     val state = remember { SeekableTransitionState<T?>(null) }
     val transition = rememberTransition(state, label = "page")
-    val currentPage by rememberUpdatedState(page)
+    val gesture = remember { BackGesture() }
     val scope = rememberCoroutineScope()
     // Still drawn while it leaves.
     var drawn by remember { mutableStateOf(page) }
 
     LaunchedEffect(page) {
-        if (page != null) drawn = page
-        state.animateTo(page)
-        if (page == null) drawn = null
+        if (page != null) {
+            gesture.reset()
+            drawn = page
+            state.animateTo(page)
+        } else {
+            if (gesture.isActive) {
+                state.snapTo(null)
+                gesture.leave()
+            } else {
+                state.animateTo(null)
+            }
+            drawn = null
+            gesture.reset()
+        }
     }
-    PredictiveBackHandler(enabled = page != null) { progress ->
+    PredictiveBackHandler(enabled = page != null) { events ->
+        var start: BackEventCompat? = null
         try {
-            progress.collect { event -> state.seekTo(event.progress, targetState = null) }
+            events.collect { event -> gesture.follow(start ?: event.also { start = it }, event) }
             onBack()
         } catch (e: CancellationException) {
             // This coroutine has ended with the gesture.
-            scope.launch { state.animateTo(currentPage) }
+            scope.launch { gesture.takeBack() }
             throw e
         }
     }
 
     val isCovered = transition.currentState != null && transition.targetState != null
+    val view = LocalView.current
+    val corners = remember(gesture.isActive) { displayCorners(view) }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         // Its place in the tree must not change, or it would start anew.
-        Box(Modifier.placedIf(!isCovered).pageMotion(transition, hiddenShift = -SHIFT) { it == null }) {
-            base(page != null)
-        }
+        Box(
+            if (gesture.isActive) Modifier
+            else Modifier.placedIf(!isCovered).pageMotion(transition, hiddenShift = -SHIFT) { it == null },
+        ) { base(page != null) }
         drawn?.let { shown ->
             key(shown) {
-                Box(
-                    Modifier
-                        .pageMotion(transition, hiddenShift = SHIFT) { it != null }
-                        .blockTouchesBelow(),
-                ) { content(shown) }
+                val motion =
+                    if (gesture.isActive) Modifier.graphicsLayer { with(gesture) { place(corners) } }
+                    else Modifier.pageMotion(transition, hiddenShift = SHIFT) { it != null }
+                Box(motion.blockTouchesBelow()) { content(shown) }
             }
         }
     }
 }
 
-private const val DURATION_MILLIS = 450
+internal const val PAGE_MILLIS = 450
 private const val SHIFT = 0.25f
 
 private val firstHalf = CubicBezierEasing(0.05f / 0.166666f, 0f, 0.133333f / 0.166666f, 0.06f / 0.4f)
@@ -111,14 +126,14 @@ private fun <T> Modifier.pageMotion(
     isShown: (T) -> Boolean,
 ): Modifier {
     val shift by transition.animateFloat(
-        transitionSpec = { tween(DURATION_MILLIS, easing = emphasized) },
+        transitionSpec = { tween(PAGE_MILLIS, easing = emphasized) },
         label = "shift",
     ) { if (isShown(it)) 0f else hiddenShift }
     val alpha by transition.animateFloat(
         transitionSpec = {
             // The new page has faded in after three quarters, the old one out after one.
             val share = if (isShown(targetState)) 0.75f else 0.25f
-            tween((DURATION_MILLIS * share).toInt(), easing = LinearEasing)
+            tween((PAGE_MILLIS * share).toInt(), easing = LinearEasing)
         },
         label = "alpha",
     ) { if (isShown(it)) 1f else 0f }

@@ -6,6 +6,7 @@ Everything the Flutter app (World Clock v2, `de.ericz.worldclockv2`, 1.14.1+41) 
 
 - One row is one thing to check: 405 rows in 27 tables. IDs are stable; never renumber them, add new ones at the end of a table.
 - **T**: the Kotlin test named in the row is green. **E**: seen working on the emulator. A row is done when both boxes are ticked.
+- A "–" in place of a box means there is nothing to tick: the row describes code that the shipped app cannot reach, or something that only Flutter has. "Not seen on the emulator" in the column "Kotlin test" says why E is still open or what it stands on instead.
 - Rows marked with \* have no UI of their own. They only need the test; tick E together with T.
 - "none" in the column "Dart test" means the Dart tests do not cover the row; it needs a new Kotlin test or, for pure looks, a screenshot comparison.
 - The column "Dart test" lists the tests that touch a row; often they check only part of it. Tick T only when the Kotlin test covers the whole text of the row.
@@ -69,6 +70,8 @@ What the native app does in another way than the Flutter app. Nothing of it was 
 - The home screen widgets are updated as soon as their data are written, the Flutter app waits 100 ms. When the theme changes they are updated once with the final colors, in the Flutter app with every frame of the 200 ms fade.
 - Closing the quick settings counts as a return to the app, so a lost connection is tried again at once. While a sheet, dialog or menu is open, the native app notices that only when it is closed, the Flutter app at once.
 - Pull to refresh asks the server when the finger is lifted, the Flutter app 150 ms later.
+- When a menu or a dialog closes, the Flutter app opens the keyboard again if a field was used before; natively it stays closed until the field is tapped.
+- On Android 9 the Enter key of a connected keyboard does nothing in a text field, while the check mark of the keyboard on the screen works. In the Flutter app both do. (Seen with Gboard 7.1; on Android 14 and 17 the key works.)
 - The search also lower-cases the capitals of scripts that Unicode got after version 5.1, such as Cherokee. A search text of nothing but a byte order mark or a next line character finds nothing; for Dart it is blank and lists all cities.
 - A backup, a cached report or an answer whose JSON is nested deeper than a few hundred levels counts as broken; Dart reads it. No real file is nested like that.
 - The plugin of the Flutter app refuses to store a text that starts with one of its marks for doubles, lists and big integers; the native app stores it, and it counts as missing when it is read. The app has no such text to store.

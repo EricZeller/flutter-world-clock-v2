@@ -10,6 +10,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 import org.robolectric.RuntimeEnvironment
 
 /** The devices of the reference screenshots; a pixel here is a pixel there. */
@@ -24,6 +25,9 @@ enum class Screen(private val size: String, private val orientation: String, pri
         "$language-$size-$orientation-${if (isDark) "night" else "notnight"}-$density"
 }
 
+/** The minute that is the default is too short for some tests when many run at the same time. */
+val patience = 5.minutes
+
 /** A Compose UI test on a [screen] in a [language]; needs Robolectric with native graphics for [screenshot]. */
 @OptIn(ExperimentalTestApi::class)
 fun uiTest(
@@ -35,7 +39,7 @@ fun uiTest(
 ) {
     RuntimeEnvironment.setQualifiers(screen.qualifiers(language, isDark))
     RuntimeEnvironment.setFontScale(fontScale)
-    runAndroidComposeUiTest<ComponentActivity> { test() }
+    runAndroidComposeUiTest<ComponentActivity>(testTimeout = patience) { test() }
 }
 
 /** Writes what [node] shows to `app/build/screenshots/<name>.png`. A dialog is a root of its own. */
