@@ -3,6 +3,8 @@ package de.ericz.worldclockv2.ui.settings
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -51,8 +53,16 @@ internal fun WttrServerTile(state: SettingsPageState, modifier: Modifier = Modif
     )
 }
 
+/** In Flutter a list tile gives all icon buttons in it the color of its icons, even a filled one. */
 @Composable
 private fun SaveButton(onClick: () -> Unit) {
     val name = stringResource(R.string.save_server)
-    Tooltip(name) { FilledIconButton(onClick) { Icon(painterResource(R.drawable.ic_save_outlined), name) } }
+    val colors = IconButtonDefaults.filledIconButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Tooltip(name) {
+        FilledIconButton(onClick, colors = colors) {
+            Icon(painterResource(R.drawable.ic_save_outlined), name)
+        }
+    }
 }

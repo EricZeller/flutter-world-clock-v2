@@ -229,6 +229,7 @@ class SettingsPageTest {
         assertEquals(colors.primary, colorAt(2.dp, 20.dp))
         assertEquals(colors.primary, colorAt(20.dp, 2.dp))
         assertNotEquals(colors.primary, colorAt(4.dp, 4.dp))
+        assertEquals("the left edge of the icon", colors.onSurfaceVariant, colorAt(12.dp, 20.dp))
     }
 
     @Test
