@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -16,8 +17,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.ThemeExtras
 import java.io.IOException
 
 /** The bundled flag pictures, `flags/de.webp`. */
@@ -51,5 +56,14 @@ fun Flag(flag: String, modifier: Modifier = Modifier, width: Dp = 40.dp) {
                 contentScale = ContentScale.FillBounds,
             )
         }
+    }
+}
+
+/** The flag of [city], or a star for a custom city without one. */
+@Composable
+fun CityFlag(city: City, modifier: Modifier = Modifier) {
+    if (city.flag.isNotEmpty()) return Flag(city.flag, modifier)
+    Box(modifier.width(40.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_star_rounded), contentDescription = null, tint = ThemeExtras.iconColor)
     }
 }
