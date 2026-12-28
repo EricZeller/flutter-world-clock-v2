@@ -52,6 +52,9 @@ class MapViewer {
     /** Whether the map moves on by itself after a gesture, see [onFrame]. */
     val isMoving: Boolean get() = inertia != null
 
+    /** Whether fingers move the map. */
+    val isHeld: Boolean get() = gesture != null
+
     /**
      * Shows the map in a [viewport] of another size: its whole height or
      * width, with [center] in the middle as far as the edges allow.
