@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2.ui.components
 
-import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.background
@@ -8,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,15 +42,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.red
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.designReference
+import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -71,6 +76,7 @@ class FloatingTabBarTest {
     private val taps = mutableListOf<Int>()
     private var tapsBehind = 0
     private lateinit var view: View
+    private lateinit var colors: ColorScheme
 
     private fun UiTest.show(edges: WindowInsetsCompat = phoneEdges) = setContent {
         // The insets reset what is around them, and a language counts from the start only.
@@ -78,6 +84,7 @@ class FloatingTabBarTest {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges) then device) {
                 view = LocalView.current
                 WorldClockTheme(teal) {
+                    colors = MaterialTheme.colorScheme
                     val items = appTabs()
                     labels = items.map { it.label }
                     Box(Modifier.testTag("page").fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -162,7 +169,7 @@ class FloatingTabBarTest {
                         val space = 4 * density.density
                         val message = "$language, $width, x$scale: $label at ${text.boundsInRoot} in $tab"
                         assertTrue(message, text.boundsInRoot.isWithin(tab.deflate(space - 1)))
-                        assertEquals(message, 1, text.lineCount())
+                        assertEquals(message, 1, text.textLayout().lineCount)
                     }
                 }
             }
@@ -231,27 +238,84 @@ class FloatingTabBarTest {
     }
 
     @Test
-    fun `the color of a tab fades and its icon and text change at once`() = uiTest {
+    fun `the color of a tab changes frame by frame as in the Flutter app`() = uiTest {
         show()
-        mainClock.autoAdvance = false
-        runOnIdle {
-            selected = 1
-            Snapshot.sendApplyNotifications()
-        }
-        mainClock.advanceTimeBy(100)
-        val between = picture("tab_bar_change")
-        mainClock.advanceTimeBy(200)
-        val end = picture("tab_bar_changed")
-        assertEquals("ffcce8e2", end.colorOf("Cities"))
-        assertEquals("ffe3eae7", end.colorOf("Clocks"))
-        for (label in listOf("Cities", "Clocks")) {
-            assertTrue(between.colorOf(label), between.colorOf(label) !in setOf("ffcce8e2", "ffe3eae7"))
-        }
+        val spots = listOf(besideTheText("Cities"), besideTheText("Clocks"))
+        assertFrames("bar", change = { selected = 1 }) { onNodeWithTag("page").colorsAt(spots) }
     }
 
-    /** The color of a tab, left of its text. */
-    private fun Bitmap.colorOf(label: String): String {
-        val left = if (label == "Clocks") 74 else 385
-        return getPixel(left + 40, 2221).toHexString()
+    @Test
+    fun `icon and text of a tab change at once`() = uiTest {
+        show()
+        mainClock.autoAdvance = false
+        // Between the hole of the gear and its teeth, where the outlined one is empty.
+        val gear = boundsOf("Settings").let { Offset(it.center.x + 11, it.top + 45) }
+        assertText("Clocks", FontWeight.Bold, colors.onSecondaryContainer)
+        assertText("Settings", FontWeight.Medium, colors.onSurfaceVariant)
+        assertEquals(listOf("ffe3eae7"), onNodeWithTag("page").colorsAt(listOf(gear)))
+
+        runOnIdle {
+            selected = 2
+            Snapshot.sendApplyNotifications()
+        }
+        mainClock.advanceTimeByFrame()
+        assertText("Clocks", FontWeight.Medium, colors.onSurfaceVariant)
+        assertText("Settings", FontWeight.Bold, colors.onSecondaryContainer)
+        assertEquals(listOf("ff334b47"), onNodeWithTag("page").colorsAt(listOf(gear)))
     }
+
+    /** The numbers are from the screenshot of the Flutter app, in pixels from the first tab. */
+    @Test
+    fun `shapes, border, shadow and icons are those of the Flutter app`() = uiTest {
+        show()
+        val picture = picture("tab_bar_shapes")
+        val tab = boundsOf("Clocks")
+        val (top, bottom) = listOf(tab.top.toInt(), tab.bottom.toInt())
+        fun firstX(y: Int, isPart: (String) -> Boolean) =
+            (0 until picture.width).first { isPart(picture.getPixel(it, y).toHexString()) }.toFloat()
+
+        // The page is green, the bar and its border are nearly grey.
+        fun isGrey(color: String): Boolean {
+            val channels = color.drop(2).chunked(2).map { it.hexToInt() }
+            return channels.max() - channels.min() < 16
+        }
+        for ((row, x) in listOf(-12 to 111, -6 to 97, 0 to 87, 20 to 68, 40 to 57, 68 to 52)) {
+            assertEquals("the round end of the bar, row $row", x.toFloat(), firstX(top + row, ::isGrey), 2f)
+        }
+        for ((row, x) in listOf(1 to 124, 4 to 114, 8 to 106, 16 to 94, 28 to 84, 44 to 76, 63 to 73)) {
+            val start = firstX(top + row) { colorDifference(it, "ffcce8e2") <= 6 }
+            assertEquals("the round corner of the tab, row $row", x.toFloat(), start, 2f)
+        }
+        val downwards = mapOf(
+            8 to "ffe3eae7", 14 to "ffd1dad7",
+            17 to "ff95e5d7", 20 to "ff96e6d9", 23 to "ff98e8db", 26 to "ff99ebdd",
+            29 to "ff9beddf", 32 to "ff9cefe1", 35 to "ff9df0e3", 38 to "ff9ef1e3",
+        )
+        for ((row, color) in downwards) {
+            val actual = picture.getPixel(560, bottom + row).toHexString()
+            assertTrue("bar, border and shadow, row $row: $actual", colorDifference(actual, color) <= 2)
+        }
+        val icon = (0 until picture.width / 3).filter { picture.getPixel(it, top + 45).red < 0x90 }
+        assertEquals("the left of the clock", tab.center.x - 24.5f, icon.first().toFloat(), 1f)
+        assertEquals("the right of the clock", tab.center.x + 22.5f, icon.last().toFloat(), 1f)
+    }
+
+    @Test
+    fun `a pressed tab is grey between its round ends, but not the selected one`() = uiTest {
+        show()
+        val pressed = designReference("navigation").getValue("pressed").jsonObject
+        fun press(label: String): List<String> {
+            val spots = listOf(besideTheText(label), boundsOf(label).topLeft + Offset(5f, 5f))
+            return pressedColors(onNodeWithText(label), onNodeWithTag("page"), spots)
+        }
+        val (cities, corner) = press("Cities")
+        val expected = pressed.getValue("bar").text
+        // The grey of the theme is a little lighter than what stays in Flutter.
+        assertTrue("$cities instead of $expected", colorDifference(cities, expected) <= 6)
+        assertEquals("ffe3eae7", corner)
+        assertEquals(pressed.getValue("selected in the bar").text, press("Clocks").first())
+    }
+
+    private fun UiTest.besideTheText(label: String) =
+        boundsOf(label).centerLeft + Offset(14 * density.density, 0f)
 }

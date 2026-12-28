@@ -194,10 +194,11 @@ private fun RailDestination(item: TabItem, isSelected: Boolean, onClick: () -> U
         animationSpec = tween(durationMillis = 200, easing = LinearEasing),
         label = "selection",
     )
-    val opacity by animateFloatAsState(
+    // The indicator does not fade: the old one is gone after half the time, still almost as wide as before.
+    val presence by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "opacity",
+        label = "presence",
     )
     val interactions = remember { MutableInteractionSource() }
     Column(
@@ -213,14 +214,16 @@ private fun RailDestination(item: TabItem, isSelected: Boolean, onClick: () -> U
                     .matchParentSize()
                     .graphicsLayer {
                         scaleX = 0.4f + 0.6f * emphasized.transform(selection)
-                        alpha = opacity
+                        alpha = if (presence > 0f) 1f else 0f
                     }
                     .background(colors.secondaryContainer, CircleShape),
             )
+            // The grey of everything that is pressed, and a wave in the primary color.
             Spacer(
                 Modifier
                     .matchParentSize()
                     .clip(CircleShape)
+                    .indication(interactions, LocalIndication.current)
                     .indication(interactions, ripple(color = colors.primary)),
             )
             Icon(
