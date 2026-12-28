@@ -378,6 +378,19 @@ class TextFieldsTest {
     }
 
     @Test
+    fun `a right click on the field is no tap`() = uiTest {
+        var taps = 0
+        showField(232.dp) { AppTextField(state, it, onTap = { taps++ }) }
+        input().performMouseInput { rightClick(center) }
+        waitForIdle()
+        assertEquals(0, taps)
+
+        mainClock.advanceTimeBy(1000)
+        input().performMouseInput { click(center) }
+        assertEquals(1, taps)
+    }
+
+    @Test
     fun `tells about taps on the field, but not on its icon`() = uiTest {
         var taps = 0
         showField(232.dp) { modifier ->

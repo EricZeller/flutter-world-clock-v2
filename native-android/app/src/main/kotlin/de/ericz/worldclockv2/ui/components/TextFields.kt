@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -526,7 +527,7 @@ private fun Counter(length: Int, maxLength: Int, isFocused: Boolean, color: Colo
 
 /**
  * Tells about taps, which the field itself uses up. The second of two quick ones, which selects a
- * word, does not count.
+ * word, does not count, nor does a right click.
  */
 @Composable
 private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
@@ -535,6 +536,7 @@ private fun Modifier.observeTaps(onTap: () -> Unit): Modifier {
         var lastTap: Long? = null
         awaitEachGesture {
             awaitFirstDown(pass = PointerEventPass.Initial)
+            if (currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
             val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 waitForUpOrCancellation(PointerEventPass.Initial)
             } ?: return@awaitEachGesture
