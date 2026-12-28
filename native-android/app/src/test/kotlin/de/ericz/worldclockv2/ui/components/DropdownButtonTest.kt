@@ -32,10 +32,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.uiTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +99,20 @@ class DropdownButtonTest {
         assertEquals(1, sounds)
         assertEquals(listOf("Dark"), chosen)
         onNodeWithText("Default theme").assertTextEquals("Default theme", "Dark")
+    }
+
+    @Test
+    fun `the menu can be seen in a list tile`() = uiTest {
+        showTile()
+        val page = screenshot("dropdown_closed")
+        button("System").performClick()
+        waitForIdle()
+        // Compose keeps a popup that is placed nowhere transparent, although tests can use it.
+        val menu = screenshot("dropdown_open", onNode(isPopup()))
+        val selected = item("System").fetchSemanticsNode().boundsInRoot
+        val x = selected.right.toInt() - 9
+        val y = selected.center.y.toInt()
+        assertNotEquals(page.getPixel(x, y), menu.getPixel(x, y))
     }
 
     @Test
