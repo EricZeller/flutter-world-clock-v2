@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,42 +21,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.shell.TrackModal
-import de.ericz.worldclockv2.ui.theme.ProvideTextScale
 import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import de.ericz.worldclockv2.ui.theme.scaledWithText
+import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 
 /** Tells the user something, with a button to close it. */
 @Composable
 fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
     onDismiss = onDismiss,
     title = { Text(title) },
+    actions = {
+        ElevatedButton(onClick = withClickSound(onDismiss), contentPadding = buttonPadding()) { Text("OK") }
+    },
     content = if (text.isEmpty()) null else ({ Text(text) }),
-    actions = { ElevatedButton(onClick = withClickSound(onDismiss)) { Text("OK") } },
+    name = title,
 )
 
 /**
  * Flutter's `AlertDialog`, opened like with `showDialog`: as wide as its content needs, but at
  * least 280 dp wide and 40 dp away from the sides. The [actions] are in a row at the end, or below
- * each other if they are too wide for that.
+ * each other if they are too wide for that. Screen readers announce the [name] when it opens.
  */
 @Composable
 fun AppDialog(
@@ -63,38 +67,38 @@ fun AppDialog(
     title: @Composable () -> Unit,
     actions: @Composable () -> Unit,
     content: (@Composable () -> Unit)? = null,
+    name: String = "",
 ) {
     TrackModal(onDismiss)
     val isDark = ThemeExtras.isDark
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            windowTitle = name,
+            scrimAlpha = SCRIM_ALPHA,
+        ),
     ) {
         val window = (LocalView.current.parent as DialogWindowProvider).window
         SideEffect {
-            window.setDimAmount(SCRIM_OPACITY)
             window.setWindowAnimations(R.style.DialogAnimation)
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = !isDark
-                isAppearanceLightNavigationBars = !isDark
-            }
+            window.setSystemBarIcons(isDark)
         }
-        ProvideTextScale {
-            CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-                        .safeDrawingPadding()
-                        .padding(horizontal = 40.dp, vertical = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) { DialogSurface(title, content, actions) }
-            }
+        CompositionLocalProvider(LocalPageInsets provides WindowInsets(0)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                    .safeDrawingPadding()
+                    .padding(horizontal = 40.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) { DialogSurface(title, content, actions) }
         }
     }
 }
 
-private const val SCRIM_OPACITY = 0.54f
+private const val SCRIM_ALPHA = 0.54f
 
 @Composable
 private fun DialogSurface(
@@ -140,10 +144,29 @@ private fun Slot(style: TextStyle, modifier: Modifier, content: @Composable () -
 
 /** The [padding], down to a third of it with large fonts. */
 @Composable
-private fun scaledPadding(padding: Dp): Dp {
-    val textScale = with(LocalDensity.current) { 14.sp.toDp() } / 14.dp
-    return padding * (1 - (textScale.coerceIn(1f, 2f) - 1) * 2 / 3)
+@ReadOnlyComposable
+private fun scaledPadding(padding: Dp): Dp = padding * (1 - (textScale().coerceIn(1f, 2f) - 1) * 2 / 3)
+
+/**
+ * The space beside the text of Flutter's elevated and filled buttons, which is less with large
+ * fonts.
+ */
+@Composable
+@ReadOnlyComposable
+fun buttonPadding(): PaddingValues {
+    val scale = textScale()
+    return PaddingValues(
+        horizontal = when {
+            scale <= 1 -> 24.dp
+            scale < 2 -> lerp(24.dp, 12.dp, scale - 1)
+            else -> lerp(12.dp, 6.dp, (scale - 2).coerceAtMost(1f))
+        },
+    )
 }
+
+@Composable
+@ReadOnlyComposable
+private fun textScale(): Float = scaledWithText(14f) / 14.dp
 
 /** Flutter's `OverflowBar`. */
 @Composable
