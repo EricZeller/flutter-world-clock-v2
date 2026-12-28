@@ -146,6 +146,7 @@ class HomeLooksTest : HomePageTesting() {
     @Test
     fun `AM and PM are small`() = uiTest {
         showPage(TestApp(this, preferences = mapOf("use24hr" to false)))
+        screenshot("home/looks-12h")
         assertLooks(
             "12:20:30" to TextLook(80f, colors.onPrimaryContainer),
             "PM" to TextLook(28f, colors.onPrimaryContainer),
@@ -154,10 +155,12 @@ class HomeLooksTest : HomePageTesting() {
 
     @Test
     fun `the name is smaller in a low window`() {
-        for ((height, size) in listOf(480 to 55f, 479 to 40f)) uiTest {
-            val app = TestApp(this)
-            app.size = DpSize(411.dp, height.dp)
+        val windows = listOf(DpSize(411.dp, 480.dp) to 55f, DpSize(411.dp, 479.dp) to 40f, DpSize(800.dp, 360.dp) to 40f)
+        for ((window, size) in windows) uiTest {
+            val app = TestApp(this, preferences = favorites(City.Berlin, tokyo))
+            app.size = window
             showPage(app)
+            screenshot("home/looks-low-${window.height.value.toInt()}")
             assertLooks("Berlin" to TextLook(size, colors.onPrimaryContainer, font = AppFont.Pacifico))
         }
     }
