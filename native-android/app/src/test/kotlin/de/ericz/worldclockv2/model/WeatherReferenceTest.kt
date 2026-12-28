@@ -1,6 +1,6 @@
 package de.ericz.worldclockv2.model
 
-import de.ericz.worldclockv2.DataReference
+import de.ericz.worldclockv2.testing.DataReference
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.int

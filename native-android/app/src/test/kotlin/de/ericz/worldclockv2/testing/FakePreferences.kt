@@ -1,4 +1,4 @@
-package de.ericz.worldclockv2
+package de.ericz.worldclockv2.testing
 
 import android.content.SharedPreferences
 
