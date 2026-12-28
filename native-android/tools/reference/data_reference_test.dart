@@ -568,7 +568,7 @@ Map<String, Object?> _restored(String source) {
   } on BackupException catch (e) {
     return {
       'error': e.error.name,
-      if (e.schemaVersion case final version?) 'schemaVersion': version,
+      'schemaVersion': ?e.schemaVersion,
     };
   }
 }
