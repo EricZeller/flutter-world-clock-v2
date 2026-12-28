@@ -38,7 +38,8 @@ import kotlinx.coroutines.withContext
 /**
  * Dot matrix world map with day and night shading. The map keeps its
  * proportions, covers the available space and can be panned and zoomed; it
- * opens centered on the selected city and stays there when its size changes.
+ * opens centered on the first selected city and stays there when its size
+ * changes.
  *
  * Screen readers only hear that it is there and get to none of its cities,
  * which are all in the list as well.
@@ -53,7 +54,7 @@ import kotlinx.coroutines.withContext
 fun WorldMap(
     /** The same list as long as nothing changed, since the map is prepared anew for another one. */
     cities: List<City>,
-    /** Highlighted cities, at least one; the map opens centered on the first one. */
+    /** Highlighted cities; the map opens centered on the first one, without any at its north west corner. */
     selectedCities: List<City>,
     /**
      * The city last tapped, highlighted as well, along with the land where it
@@ -110,10 +111,11 @@ fun WorldMap(
             .onSizeChanged { size ->
                 val pixels = density.density.toDouble()
                 val viewport = MapSize(size.width / pixels, size.height / pixels)
-                viewer.resize(viewport, cityPosition(selectedCities.first()))
+                viewer.resize(viewport, selectedCities.firstOrNull()?.let(::cityPosition))
             }
             .mapGestures(viewer, wheelStep) { onTap(it) }
             .drawBehind {
+                if (size.isEmpty()) return@drawBehind
                 val canvas = drawContext.canvas.nativeCanvas
                 canvas.save()
                 canvas.scale(density.density, density.density)

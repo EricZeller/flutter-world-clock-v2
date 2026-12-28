@@ -526,6 +526,26 @@ class WorldMapTest {
         map.onChildren().assertCountEquals(0)
     }
 
+    @Test
+    fun `an empty place and a map without selected cities cause no errors`() {
+        selected = emptyList()
+        size = DpSize.Zero
+        showMap()
+        assertEquals(MapSize(0.0, 0.0), viewer.viewport)
+
+        change { size = DpSize(400.dp, 400.dp) }
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+        change { selected = listOf(tokyo) }
+        change { size = DpSize(500.dp, 400.dp) }
+        // What was in the middle stays there, which the west end of the map does not allow.
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+
+        change { size = DpSize(0.dp, 400.dp) }
+        assertEquals("as big as it was last", MapSize(500.0, 400.0), viewer.viewport)
+        change { size = DpSize(400.dp, 400.dp) }
+        assertView(scale = 1.0, x = 0.0, y = 0.0)
+    }
+
     private fun TimeStrip.contains(city: City) =
         cityPosition(city).let { contains(it.latitude, it.longitude) }
 }
