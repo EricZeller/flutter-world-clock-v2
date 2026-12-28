@@ -236,6 +236,35 @@ class BackupTest {
         assertEquals(Settings(widgetOpacity = 1.0), backup.settings)
     }
 
+    // Port of "accepts local, LAN and IPv6 wttrServer URLs and rejects invalid ones". By the
+    // owner's decision the native app only takes encrypted ones.
+    @Test
+    fun `takes servers in the network at home and refuses what is no address`() {
+        fun server(url: String) = backupOf(
+            "favorites" to list(berlin()), "settings" to buildJsonObject { put("wttrServer", url) },
+        ).settings.wttrServer
+        for (host in listOf("localhost:8002", "wttr:8002", "[::1]:8002", "example.org:65535")) {
+            assertEquals("https://$host", server("https://$host"))
+            assertEquals(host, Settings.DEFAULT_WTTR_SERVER, server("http://$host"))
+        }
+        for (url in listOf(
+            "https://${"a".repeat(2048)}.org", "https://example.org:0", "https://example.org:65536",
+            "https://example.org:99999", "ftp://wttr.in", "https://", "https://a b", "wttr.in",
+            "https://user:pass@example.org", "https://wttr.in/",
+        )) {
+            assertEquals(url, Settings.DEFAULT_WTTR_SERVER, server(url))
+        }
+    }
+
+    @Test
+    fun `an opacity that is no real number gives the default one`() {
+        for (opacity in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            val widget = JsonObject(mapOf("opacity" to JsonPrimitive(opacity)))
+            val settings = JsonObject(mapOf("widget" to widget))
+            assertEquals(Settings(), backupOf("favorites" to list(berlin()), "settings" to settings).settings)
+        }
+    }
+
     @Test
     fun `rejects invalid JSON and non-object roots`() {
         for (source in listOf("{broken", "[1, 2, 3]")) {
