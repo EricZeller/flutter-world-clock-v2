@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,11 +59,11 @@ import de.ericz.worldclockv2.ui.components.AppSheet
 import de.ericz.worldclockv2.ui.components.InfoChip
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.Tooltip
-import de.ericz.worldclockv2.ui.components.breakableAtHyphens
 import de.ericz.worldclockv2.ui.currentSettings
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.bodyText
+import de.ericz.worldclockv2.ui.theme.breakingAtHyphens
 import de.ericz.worldclockv2.ui.theme.textStyle
 import de.ericz.worldclockv2.util.DateNames
 import de.ericz.worldclockv2.util.uvIndexText
@@ -99,12 +98,9 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
     val canScroll by remember { derivedStateOf { scroll.maxValue > 0 } }
 
     Column(Modifier.verticalScroll(scroll, enabled = canScroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-        val name = LocalPlaceNames.current.name(city)
         Text(
-            breakableAtHyphens(name),
-            // Screen readers get the name as it is.
-            Modifier.semantics { text = AnnotatedString(name) },
-            style = bodyText(28f, font = AppFont.Pacifico),
+            LocalPlaceNames.current.name(city),
+            style = bodyText(28f, font = AppFont.Pacifico).breakingAtHyphens(),
         )
         // For a misspelled name wttr.in answers with some other place.
         if (city.isCustom && report.place != null) {

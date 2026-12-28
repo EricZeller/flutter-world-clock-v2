@@ -14,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.then
@@ -122,7 +121,9 @@ class TestApp(
 
     /**
      * The size of the window, the screen's own by default. A test that changes
-     * it has to set it before the content, which otherwise starts anew.
+     * it has to set it before the content, which otherwise starts anew. If it
+     * is larger than the screen, the app has a lower density than the test,
+     * whose fingers then move further than their dp say.
      */
     var size by mutableStateOf<DpSize?>(null)
 
@@ -193,9 +194,7 @@ fun AndroidComposeUiTest<ComponentActivity>.setAppContent(app: TestApp, content:
 @Composable
 fun WithDevice(app: TestApp, content: @Composable () -> Unit) {
     val none = DeviceConfigurationOverride { it() }
-    val size = app.size?.let {
-        DeviceConfigurationOverride.WindowSize(it) then DeviceConfigurationOverride.ForcedSize(it)
-    } ?: none
+    val size = app.size?.let { DeviceConfigurationOverride.WindowSize(it) } ?: none
     val insets = app.insets?.let { DeviceConfigurationOverride.WindowInsets(it) } ?: none
     // The other way round the insets would bring the size of the screen back.
     DeviceConfigurationOverride(insets then size) {

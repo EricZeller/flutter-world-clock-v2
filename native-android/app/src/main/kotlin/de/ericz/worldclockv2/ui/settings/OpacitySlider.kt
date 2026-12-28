@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -76,9 +77,15 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
         label = "held",
     )
     var width by remember { mutableIntStateOf(0) }
+    var isUnfinished by remember { mutableStateOf(false) }
     val moveTo = { newPosition: Float ->
+        isUnfinished = true
         state.value = newPosition
         onChange(newPosition * (MAX_OPACITY - MIN_OPACITY) + MIN_OPACITY)
+    }
+    val finish = {
+        isUnfinished = false
+        onChanged()
     }
     val currentMoveTo by rememberUpdatedState(moveTo)
     val thumbPx = with(LocalDensity.current) { thumbSize.toPx() }
@@ -90,6 +97,8 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
             currentMoveTo(((press.pressPosition.x - thumbPx / 2) / (width - thumbPx)).coerceIn(0f, 1f))
         }
     }
+    // If that finger then scrolls the page after all, Compose does not report an end.
+    LaunchedEffect(isHeld) { if (!isHeld && isUnfinished) finish() }
     val percent = "${(position * 100).roundToInt()}%"
     Slider(
         state = state,
@@ -97,7 +106,7 @@ internal fun OpacitySlider(opacity: Double, onChange: (Double) -> Unit, onChange
         modifier = Modifier
             .onSizeChanged { width = it.width }
             .semantics { stateDescription = percent },
-        onValueChangeFinished = onChanged,
+        onValueChangeFinished = finish,
         interactionSource = interactions,
         thumb = {
             // The line leaves room for the halo at both ends.

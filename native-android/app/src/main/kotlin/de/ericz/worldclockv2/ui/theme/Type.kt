@@ -150,11 +150,12 @@ internal fun Density.textStyle(
 }
 
 /**
- * Breaks a long title like "Widget-Einstellungen" after the hyphen, as Flutter does. Android otherwise
- * breaks it anywhere, as it leaves hyphens to the hyphenation. Without a language that has no other
- * places for them. Not for all texts, as Flutter does not break "UTC-10:00" in the details of a city.
+ * Breaks a long title like "Widget-Einstellungen" or "Port-au-Prince" after a hyphen, as Flutter does.
+ * Android otherwise breaks it anywhere, as it leaves hyphens to the hyphenation. Without a language that
+ * has no other places for them. Not for all texts, as Flutter does not break "UTC-10:00" in the details
+ * of a city.
  */
-private fun TextStyle.breakingAtHyphens() = copy(hyphens = Hyphens.Auto, localeList = LocaleList("und"))
+fun TextStyle.breakingAtHyphens() = copy(hyphens = Hyphens.Auto, localeList = LocaleList("und"))
 
 internal fun Density.typography(maxScale: Float): Typography {
     fun style(role: TextRole) = textStyle(role, maxScale = maxScale)

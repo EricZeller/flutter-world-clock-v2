@@ -141,6 +141,17 @@ class CustomCityDialogTest {
     }
 
     @Test
+    fun `typing over the picked country takes it back and its time zones with it`() = uiTest {
+        showDialog()
+        find(DialogField.Country, "germ", "Germany")
+        field(DialogField.TimeZone).assertIsEnabled()
+
+        type(DialogField.Country, "Germa")
+        field(DialogField.TimeZone).assertIsNotEnabled()
+        onNodeWithText("Pick a country first").assertExists()
+    }
+
+    @Test
     fun `the picked zone tells where it applies`() = uiTest {
         showDialog()
         find(DialogField.Country, "spain", "Spain")

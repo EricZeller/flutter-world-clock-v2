@@ -45,6 +45,7 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.components.screenEdges
 import de.ericz.worldclockv2.ui.settings.rememberSettingsPageState
 import org.junit.Assert.assertEquals
@@ -498,6 +499,15 @@ class AppShellTest {
 
             openTab("Cities")
             assertTrue(onNodeWithContentDescription("Show map").getUnclippedBoundsInRoot().bottom < bar.top)
+
+            // A message moves the buttons up and belongs to its tab.
+            onNodeWithContentDescription("Show map").performClick()
+            tapOnMap(City.Berlin, center = City.Berlin)
+            val message = shown("Berlin · 12:20").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(message.bottom < bar.top)
+            assertTrue(onNodeWithContentDescription("Show list").getUnclippedBoundsInRoot().bottom < message.top)
+            openTab("Clocks")
+            assertEquals(0, countShown("Berlin · 12:20"))
         }
     }
 
