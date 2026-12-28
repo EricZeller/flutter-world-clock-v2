@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
@@ -123,7 +124,7 @@ private fun BarDestination(item: TabItem, isSelected: Boolean, onClick: () -> Un
         modifier.selectable(isSelected, interactions, indication = null, role = Role.Tab, onClick = onClick),
     ) {
         // Below the color of the tab, so the selected one shows none.
-        Spacer(Modifier.matchParentSize().clip(CircleShape).indication(interactions, ripple()))
+        Spacer(Modifier.matchParentSize().clip(CircleShape).indication(interactions, LocalIndication.current))
         Column(
             Modifier
                 .fillMaxWidth()
