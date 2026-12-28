@@ -217,8 +217,10 @@ private fun CityListPane(
     }
 }
 
+/** The map opens on the first favorite and then stays where it is, so it comes once those are loaded. */
 @Composable
 private fun CityMap(state: CitiesState, modifier: Modifier = Modifier) {
+    if (!state.isLoaded) return Spacer(modifier)
     val names = LocalPlaceNames.current
     WorldMap(
         cities = state.namedCities,

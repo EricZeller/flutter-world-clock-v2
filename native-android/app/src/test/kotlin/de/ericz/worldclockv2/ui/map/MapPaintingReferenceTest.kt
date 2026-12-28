@@ -129,7 +129,7 @@ private val labelBackground = Color(0xffaabbcc)
 private class Sketch : Canvas() {
     class Dots(val color: String, val opacity: Int, val width: Float, val points: FloatArray)
 
-    /** A circle, or the bubble of a label with where it begins and the radius of its corners. */
+    /** A circle, or the bubble of a label with its end beside the marker and the radius of its corners. */
     class Shape(val color: String, val opacity: Int, val x: Float, val y: Float, val radius: Float)
 
     val dots = mutableListOf<Dots>()
@@ -154,7 +154,7 @@ private class Sketch : Canvas() {
 
     override fun drawRoundRect(
         left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint,
-    ) = note(left, (top + bottom) / 2, rx, paint)
+    ) = note(if (left > 0) left else right, (top + bottom) / 2, rx, paint)
 
     private fun note(x: Float, y: Float, radius: Float, paint: Paint) {
         val (dx, dy, scale) = place

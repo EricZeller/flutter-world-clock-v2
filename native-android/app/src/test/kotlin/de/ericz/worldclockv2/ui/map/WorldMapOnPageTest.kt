@@ -55,9 +55,9 @@ class WorldMapOnPageTest {
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
-    /** As in the Flutter app: the map is there before the favorites are loaded. */
+    /** The Flutter app does not wait for the favorites and stays on Berlin. */
     @Test
-    fun `opens on Berlin beside the list, whatever the first favorite is`() = uiTest(Screen.Tablet) {
+    fun `opens on the first favorite beside the list as well, once it is known`() = uiTest(Screen.Tablet) {
         val stored = favorites(tokyo, City.Berlin)
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo), preferences = stored)
         val loading = Waiting()
@@ -68,8 +68,8 @@ class WorldMapOnPageTest {
         runOnIdle { loading.goOn() }
         waitForIdle()
         assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
-        tapOnMap(City.Berlin, center = City.Berlin, left = (380 + 1).dp)
-        onNodeWithText("Berlin · 12:20").assertIsDisplayed()
+        tapOnMap(tokyo, center = tokyo, left = (380 + 1).dp)
+        onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
     @Test

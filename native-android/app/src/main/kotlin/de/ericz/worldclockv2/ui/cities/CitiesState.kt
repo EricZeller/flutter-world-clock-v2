@@ -87,7 +87,9 @@ class CitiesState(
     private val deviceOffset: (Instant) -> Duration = ::deviceTimeZoneOffset,
     private val computation: CoroutineContext = Dispatchers.Default,
 ) {
-    private var isLoaded = false
+    /** Whether the stored cities are there; until then Berlin stands for the favorites. */
+    var isLoaded: Boolean by mutableStateOf(false)
+        private set
 
     /** All bundled and custom cities. */
     var cities: List<City> by mutableStateOf(emptyList(), referentialEqualityPolicy())

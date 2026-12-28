@@ -211,6 +211,8 @@ void main() {
         ])
           for (final name in const [null, 'Dortmund'])
             _paintedMarkers(scale, drawnScale, x, y, name),
+        // At the right edge, where the name is on the left.
+        _paintedMarkers(1.0, 1.0, -1600.0, 0.0, 'Funafuti'),
       ],
     });
   });
@@ -741,7 +743,8 @@ class Sketch implements Canvas {
   final points = <(Paint, Float32List)>[];
 
   /// Circles with their color, center and radius, and the bubbles of labels
-  /// with their color, where they begin and the radius of their corners.
+  /// with their color, their end beside the marker, which does not depend on
+  /// the font, and the radius of their corners.
   final shapes = <(Color, Offset, double)>[];
   Offset _origin = Offset.zero;
   double _scale = 1;
@@ -757,7 +760,7 @@ class Sketch implements Canvas {
   @override
   void drawRRect(RRect rrect, Paint paint) => shapes.add((
     paint.color,
-    _origin + Offset(rrect.left, rrect.center.dy) * _scale,
+    _origin + Offset(rrect.left > 0 ? rrect.left : rrect.right, rrect.center.dy) * _scale,
     rrect.tlRadiusX * _scale,
   ));
 

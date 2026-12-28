@@ -50,9 +50,13 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
         for (index in cities.all.indices) {
             if (markers.isOnTop[index] != isOnTop) continue
             val position = cities.positions[index]
-            val x = ((originX + scale * projection.x(position.longitude)) * density).toFloat()
+            val mapX = projection.x(position.longitude)
+            val x = ((originX + scale * mapX) * density).toFloat()
             val y = ((originY + scale * projection.y(position.latitude)) * density).toFloat()
-            if (x < -labelReach || x > size.width + haloReach) continue
+            // How far it is to the east end of the map.
+            val room = ((projection.size.width - mapX) * drawnScale * density).toFloat()
+            val reachOnRight = if (room * growth < labelReach) labelReach else haloReach
+            if (x < -labelReach || x > size.width + reachOnRight) continue
             if (y < -haloReach || y > size.height + haloReach) continue
             val city = cities.all[index]
             if (!isMarkerVisible(city, isOnTop, drawnScale)) continue
@@ -62,7 +66,7 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
                 scale(growth, growth, Offset.Zero)
             }) {
                 drawMarker(city, isOnTop, colors)
-                if (isLabeled) drawLabel(labels.of(index, isOnTop), isOnTop, colors)
+                if (isLabeled) drawLabel(labels.of(index, isOnTop), isOnTop, room, colors)
             }
         }
     }
@@ -84,15 +88,23 @@ class MarkerPainter(private val markers: MapMarkers, private val labels: MapLabe
         drawCircle(colors.marker.copy(alpha = alpha), radius.toPx(), Offset.Zero)
     }
 
-    private fun DrawScope.drawLabel(label: TextLayoutResult, isSelected: Boolean, colors: MarkerColors) {
+    /** To the right of the marker, or to the left where the map ends within [room] pixels, as in Fiji. */
+    private fun DrawScope.drawLabel(
+        label: TextLayoutResult,
+        isSelected: Boolean,
+        room: Float,
+        colors: MarkerColors,
+    ) {
         val padding = LABEL_PADDING.toPx()
         val paddingAbove = 2.dp.toPx()
-        val left = LABEL_START.toPx()
+        val width = label.size.width + 2 * padding
+        val start = LABEL_START.toPx()
+        val left = if (start + width <= room) start else -start - width
         val top = -label.size.height / 2f - paddingAbove
         drawRoundRect(
             color = colors.labelBackground.copy(alpha = if (isSelected) 0.9f else 0.7f),
             topLeft = Offset(left, top),
-            size = Size(label.size.width + 2 * padding, label.size.height + 2 * paddingAbove),
+            size = Size(width, label.size.height + 2 * paddingAbove),
             cornerRadius = CornerRadius(6.dp.toPx()),
         )
         drawText(label, colors.label, Offset(left + padding, top + paddingAbove))

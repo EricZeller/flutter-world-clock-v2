@@ -348,33 +348,77 @@ class WorldMapTest {
         assertEquals(emptyList<City>(), tapped)
     }
 
-    @Test
-    fun `every change of the size centers the map again`() {
-        selected = listOf(tokyo)
-        showMap()
-        change { viewer.zoomTo(6.0, -3000.0, -500.0) }
-        change { size = DpSize(800.dp, 400.dp) }
-        assertEquals(MapSize(1000.0, 400.0), viewer.projection.size)
-        assertView(scale = 1.0, x = 800.0 - 1000, y = 0.0)
-        assertEquals(1.0, viewer.drawnScale, 0.0)
-
-        change { selected = listOf(City.Berlin) }
-        assertView(scale = 1.0, x = 800.0 - 1000, y = 0.0)
-        change { size = DpSize(300.dp, 400.dp) }
-        assertEquals("on the city selected first by now", 150f, placeOf(City.Berlin).x, 0.01f)
+    /** Moves the map until [city] is in the middle of the screen. */
+    private fun lookAt(city: City, scale: Double) {
+        val place = viewer.projection.project(cityPosition(city))
+        val screen = viewer.viewport
+        viewer.zoomTo(scale, screen.width / 2 - scale * place.x, screen.height / 2 - scale * place.y)
     }
 
     @Test
-    fun `another size of display centers the map again as well`() {
+    fun `keeps the zoom and the place when its size changes`() {
         showMap()
-        change { viewer.zoomTo(6.0, -3000.0, -500.0) }
+        change { lookAt(tokyo, scale = 6.0) }
+        // Another favorite does not move it either.
+        change { selected = listOf(funafuti) }
+        for (changed in listOf(DpSize(400.dp, 480.dp), DpSize(401.dp, 480.dp), DpSize(900.dp, 700.dp))) {
+            change { size = changed }
+            assertEquals("$changed", 6.0, viewer.scale, 0.0)
+            assertEquals("$changed", changed.width.value / 2, placeOf(tokyo).x, 0.01f)
+            assertEquals("$changed", changed.height.value / 2, placeOf(tokyo).y, 0.01f)
+        }
+    }
+
+    @Test
+    fun `another size of display changes nothing either`() {
+        showMap()
+        change { lookAt(tokyo, scale = 6.0) }
         change {
             size = DpSize(200.dp, 400.dp)
             pixelRatio = 2f
         }
         assertEquals(MapSize(200.0, 400.0), viewer.viewport)
-        assertEquals(1.0, viewer.scale, 0.0)
-        assertEquals(100f, placeOf(City.Berlin).x, 0.01f)
+        assertEquals(6.0, viewer.scale, 0.0)
+        assertEquals(100f, placeOf(tokyo).x, 0.01f)
+        assertEquals(200f, placeOf(tokyo).y, 0.01f)
+    }
+
+    /** In the Flutter app the east end of the map moves Tokyo out of sight, as if the user had done it. */
+    @Test
+    fun `is where it was once the keyboard has come and gone`() {
+        selected = listOf(tokyo)
+        val whole = DpSize(899.dp, 743.dp)
+        size = whole
+        showMap()
+        val (x, y) = viewer.x to viewer.y
+        assertTrue("the end of the map keeps Tokyo from the middle", placeOf(tokyo).x > 899f / 2 + 1)
+        repeat(3) {
+            change { size = whole.copy(height = 363.dp) }
+            change { size = whole }
+        }
+        assertView(scale = 1.0, x, y)
+
+        // Unless the map was moved meanwhile.
+        change { size = whole.copy(height = 363.dp) }
+        change { lookAt(City.Berlin, scale = 3.0) }
+        change { size = whole }
+        assertEquals(899f / 2, placeOf(City.Berlin).x, 0.01f)
+    }
+
+    @Test
+    fun `taps go through cities at the same place in turn`() {
+        val (kassel, fulda) = listOf("Kassel", "Fulda").map { city(it, "Europe/Berlin", isCustom = true) }
+        cities = listOf(kassel, tokyo, fulda)
+        selected = listOf(kassel)
+        showMap()
+        repeat(3) {
+            touch { click(placeOf(kassel)) }
+            change { highlighted = tapped.last() }
+        }
+        assertEquals(listOf("Kassel", "Fulda", "Kassel"), tapped.map { it.name })
+        change { highlighted = tokyo }
+        touch { click(placeOf(kassel)) }
+        assertEquals("the first one after a city elsewhere", kassel, tapped.last())
     }
 
     @Test
@@ -417,6 +461,21 @@ class WorldMapTest {
         change { cities = listOf(City.Berlin, cabin(100.0)) }
         compose.waitUntil { state.strip?.contains(0.0, 100.0) == true }
         assertFalse(state.strip!!.contains(50.0, -10.0))
+    }
+
+    @Test
+    fun `the strip is found again when the map is shown again, as clocks may have changed`() {
+        val johannesburg = city("Johannesburg", "Africa/Johannesburg")
+        cities = listOf(City.Berlin, johannesburg)
+        highlighted = City.Berlin
+        showMap()
+        compose.waitUntil { state.strip != null }
+        assertTrue("as late as in Berlin in summer", state.strip!!.contains(johannesburg))
+
+        change { isActive = false }
+        now = Instant.parse("2026-11-03T12:00:00Z")
+        change { isActive = true }
+        compose.waitUntil { !state.strip!!.contains(johannesburg) }
     }
 
     @Test
