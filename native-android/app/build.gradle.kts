@@ -151,6 +151,17 @@ androidComponents {
     }
 }
 
+/** The tests compare the app with these files, so they have to run again when one of them changes. */
+tasks.withType<Test>().configureEach {
+    val flutter = rootProject.layout.projectDirectory.dir("..")
+    inputs.files(
+        flutter.dir("lib/l10n"),
+        flutter.file("lib/data/place_names.g.dart"),
+        flutter.dir("android/app/src/main"),
+        flutter.dir("fonts"),
+    ).withPropertyName("flutterSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 

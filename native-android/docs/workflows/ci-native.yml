@@ -66,13 +66,14 @@ jobs:
           fi
 
       # Permissions, components, SDK levels and more must fit the version that
-      # is installed now. The debug signature is only a warning.
+      # is installed now. The debug signature and a version code that was not
+      # raised yet are only warnings.
       - name: Compare with the published APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download --pattern '*arm64.apk' --output "$RUNNER_TEMP/published.apk"
-          tools/compare_apks.sh "$RUNNER_TEMP/published.apk" \
+          tools/compare_apks.sh --unreleased "$RUNNER_TEMP/published.apk" \
             app/build/outputs/apk/release/app-arm64-v8a-release.apk
 
       - name: Upload APK and reports

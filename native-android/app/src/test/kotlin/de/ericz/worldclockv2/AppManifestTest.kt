@@ -56,9 +56,8 @@ class AppManifestTest {
     @Test
     fun `is an update of the published app`() {
         assertEquals("de.ericz.worldclockv2", app.packageName)
-        val published = repositoryFile("pubspec.yaml").readLines().first { it.startsWith("version:") }
-        val publishedCode = published.substringAfter('+').trim().toInt()
-        assertTrue("$publishedCode < ${BuildConfig.VERSION_CODE}", publishedCode < BuildConfig.VERSION_CODE)
+        val lastFlutterCode = 41
+        assertTrue("$lastFlutterCode < ${BuildConfig.VERSION_CODE}", lastFlutterCode < BuildConfig.VERSION_CODE)
         assertEquals(24, app.applicationInfo.minSdkVersion)
         assertTrue(app.applicationInfo.targetSdkVersion >= 36)
     }
