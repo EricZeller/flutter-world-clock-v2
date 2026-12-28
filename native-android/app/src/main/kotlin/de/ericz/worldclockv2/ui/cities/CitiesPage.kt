@@ -216,7 +216,7 @@ private fun CityListPane(
 private fun CityMap(state: CitiesState, modifier: Modifier = Modifier) {
     val names = LocalPlaceNames.current
     WorldMap(
-        cities = state.cities,
+        cities = state.namedCities,
         selectedCities = state.favorites,
         highlighted = state.tappedCity,
         nameOf = remember(names) { names::name },

@@ -66,8 +66,8 @@ class CitiesDialogsTest {
         click("OK")
 
         assertEquals(listOf("Berlin", "Mama"), favoriteNames())
-        onNodeWithText("Tokyo, Japan, UTC+09:00").assertIsDisplayed()
-        assertTrue("the list of all cities has the name of the city", isFavorite("Tokyo"))
+        onAllNodesWithText("Tokyo, Japan, UTC+09:00", substring = true).assertCountEquals(2)
+        assertTrue("in the list of all cities as well", isFavorite("Mama"))
         assertEquals(listOf(null, "Mama"), app.container.cities.loadFavorites().map { it.label })
         assertEquals("Mama", app.container.cities.loadWidgetCities()[7]!!.label)
         assertEquals(1, changes)
@@ -95,7 +95,19 @@ class CitiesDialogsTest {
         enterName("Papa")
         click("Cancel")
         assertEquals(listOf("Mama"), favoriteNames())
+        assertTrue(isFavorite("Mama"))
         assertEquals("Mama", app.container.cities.loadFavorites().single().label)
+    }
+
+    @Test
+    fun `a name of the user's own finds the city as well`() = uiTest {
+        showCities(TestApp(this, preferences = favorites(City.Berlin, tokyo.withLabel("Mama"))))
+        for (query in listOf("mama", "tokyo")) {
+            search(query)
+            assertEquals(query, listOf("Mama"), listedNames())
+            assertTrue(query, isFavorite("Mama"))
+            onNodeWithText("Tokyo, Japan, UTC+09:00", substring = true).assertIsDisplayed()
+        }
     }
 
     @Test

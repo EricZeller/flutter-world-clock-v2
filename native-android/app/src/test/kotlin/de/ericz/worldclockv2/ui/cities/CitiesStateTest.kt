@@ -371,7 +371,8 @@ class CitiesStateTest {
         assertEquals(listOf(null, "Mama"), state.favorites.map { it.label })
         val row = state.rows.filterIsInstance<CityRow.Favorite>().last()
         assertEquals("Mama", state.names.name(row.city))
-        assertEquals("the list has the name of the city", listOf("Berlin", "Tokyo"), state.listed())
+        assertEquals("at the place of Tokyo", listOf("Berlin", "Mama"), state.listed())
+        assertEquals("on the map as well", listOf(null, "Mama"), state.namedCities.map { it.label })
         assertTrue(tokyo in state.favorites)
         assertEquals(listOf(null, "Mama"), repository.loadFavorites().map { it.label })
         assertEquals("Mama", repository.loadWidgetCities()[7]!!.label)
@@ -380,6 +381,25 @@ class CitiesStateTest {
             listOf(CityRepository.FAVORITES, CityRepository.SELECTED_CITY, CityRepository.WIDGET_CITIES),
             writes,
         )
+    }
+
+    /** It prepares itself anew for each, which takes a while. */
+    @Test
+    fun `the map gets another list only when a city or a name changes`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo))
+        repository.saveFavorites(listOf(City.Berlin, tokyo.withLabel("Mama")))
+        val state = open(repository)
+        val cities = state.namedCities
+        query = "ber"
+        state.sortBy(CitySort.Country)
+        state.moveFavorite(0, 1)
+        state.toggleFavorite(City.Berlin)
+        assertSame(cities, state.namedCities)
+
+        state.rename(state.favorites.single(), "Papa")
+        assertEquals(listOf(null, "Papa"), state.namedCities.map { it.label })
+        state.saveCustomCity(editing = null, custom())
+        assertEquals(listOf("Berlin", "Tokyo", "Zuhause"), state.namedCities.map { it.name })
     }
 
     @Test

@@ -73,7 +73,7 @@ class WorldMapOnPageTest {
     }
 
     @Test
-    fun `calls a city as the language of the app does, not as the user`() = uiTest(language = "de") {
+    fun `calls a city as the user does`() = uiTest(language = "de") {
         val cologne = LogicData.city("Cologne")
         val stored = favorites(cologne.withLabel("Mama und Papa"))
         showCities(TestApp(this, cities = listOf(cologne), preferences = stored))
@@ -95,7 +95,7 @@ class WorldMapOnPageTest {
 
         val fonts = createFontFamilyResolver(ApplicationProvider.getApplicationContext<Context>())
         val measurer = TextMeasurer(fonts, LocaleList("de"), density, LayoutDirection.Ltr)
-        val name = LabelLayouts(measurer, density).of("Köln", isSelected = true)
+        val name = LabelLayouts(measurer, density).of("Mama und Papa", isSelected = true)
         assertEquals(with(density) { name.size.width + 10.dp.toPx() }, end - label, 2f)
     }
 

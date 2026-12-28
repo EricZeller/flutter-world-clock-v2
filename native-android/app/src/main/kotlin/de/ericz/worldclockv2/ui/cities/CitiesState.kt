@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.CountryZone
@@ -95,6 +96,14 @@ class CitiesState(
     var favorites: List<City> by mutableStateOf(listOf(City.Berlin), referentialEqualityPolicy())
         private set
 
+    /** The names the user gave favorites, by the ID of the city. */
+    private val ownNames: Map<String, String> by derivedStateOf(structuralEqualityPolicy()) {
+        favorites.mapNotNull { city -> city.label?.let { city.id to it } }.toMap()
+    }
+
+    /** [cities] with the names the user gave the favorites, for the map. */
+    val namedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) { withOwnNames(cities) }
+
     private var deviceCity: City? by mutableStateOf(null)
 
     /** The city of the device's time zone, suggested while it is no favorite. */
@@ -119,10 +128,15 @@ class CitiesState(
      */
     private var order by mutableStateOf(Order(CitySort.City, emptyList()), referentialEqualityPolicy())
 
+    /** All cities in the order chosen, in which a name of the user's own does not count. */
+    private val sortedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
+        val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
+        withOwnNames(custom + order.bundled)
+    }
+
     /** The cities listed: in the order chosen, only those the search finds. */
     val visibleCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
-        val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
-        filterCities(custom + order.bundled, query(), this.names, now)
+        filterCities(sortedCities, query(), this.names, now)
     }
 
     val rows: List<CityRow> by derivedStateOf(referentialEqualityPolicy()) {
@@ -140,6 +154,12 @@ class CitiesState(
 
     var dialog: CitiesDialog? by mutableStateOf(null)
         private set
+
+    private fun withOwnNames(cities: List<City>): List<City> {
+        val ownNames = ownNames
+        return if (ownNames.isEmpty()) cities
+        else cities.map { city -> ownNames[city.id]?.let(city::withLabel) ?: city }
+    }
 
     suspend fun load() {
         val all = repository.loadAllCities()
@@ -178,7 +198,7 @@ class CitiesState(
 
     /** Works out what the cities are found by, so the first letter shows its results as fast as the others. */
     suspend fun prepareSearch() {
-        val all = cities
+        val all = namedCities
         val names = names
         withContext(computation) { all.forEach(names::searchText) }
     }
