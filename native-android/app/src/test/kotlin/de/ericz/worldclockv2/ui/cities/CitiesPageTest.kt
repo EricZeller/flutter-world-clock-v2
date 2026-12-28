@@ -20,7 +20,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
@@ -370,13 +369,13 @@ class CitiesPageTest {
         onNodeWithText("Search city or country").assertExists()
         field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         search("japan")
-        field.assert(hasStateDescription("1 result"))
+        onNodeWithText("1 result").assertExists()
         onAllNodesWithText("Berlin").assertCountEquals(0)
         onNodeWithText("Tokyo").assertIsDisplayed()
         onAllNodesWithText("Your cities").assertCountEquals(0)
         onAllNodesWithText("All cities").assertCountEquals(0)
         search("nowhere")
-        field.assert(hasStateDescription("0 results"))
+        onNodeWithText("0 results").assertExists()
     }
 
     @Test
@@ -454,14 +453,14 @@ class CitiesPageTest {
     fun `in German the search finds German names`() = uiTest(language = "de") {
         showGerman()
         search("deutschland")
-        onNode(hasSetTextAction()).assert(hasStateDescription("2 Treffer"))
+        onNodeWithText("2 Treffer").assertExists()
         assertEquals(listOf("Berlin", "München"), listedNames())
         search("Muenchen")
-        onNode(hasSetTextAction()).assert(hasStateDescription("1 Treffer"))
+        onNodeWithText("1 Treffer").assertExists()
         search("munich")
         assertEquals("found by its English name", listOf("München"), listedNames())
         search("germany")
-        onNode(hasSetTextAction()).assert(hasStateDescription("2 Treffer"))
+        onNodeWithText("2 Treffer").assertExists()
         search("atlantis")
         assertEquals(listOf("Zuhause"), listedNames())
     }

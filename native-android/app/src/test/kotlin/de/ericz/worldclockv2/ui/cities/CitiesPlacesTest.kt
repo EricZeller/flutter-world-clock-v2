@@ -10,12 +10,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -177,7 +177,7 @@ class CitiesPlacesTest {
             picture("${reference.name}-08")
             assertPlaces(reference.elements("search"))
             val results = if (reference.language == "de") "11 Treffer" else "11 results"
-            onNode(hasSetTextAction()).assert(hasStateDescription(results))
+            onNodeWithText(results).assertExists()
         }
 
     @Test

@@ -36,7 +36,6 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.isSilentStop
 import de.ericz.worldclockv2.testing.layoutsOf
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
@@ -114,7 +114,7 @@ class TextFieldsTest {
 
     /** Where a picture of the Flutter app has it, in pixels. */
     @Test
-    fun `the number of results is at the end of the line and read as the state of the field`() = uiTest {
+    fun `the number of results is at the end of the line and read after the field`() = uiTest {
         var results by mutableIntStateOf(11)
         setContent {
             WorldClockTheme(Settings()) { Box(Modifier.testTag("field")) { SearchField(state, results) } }
@@ -123,7 +123,8 @@ class TextFieldsTest {
         onAllNodesWithContentDescription("Search", substring = true).assertCountEquals(0)
 
         input().performTextInput("york")
-        input().assert(hasStateDescription("11 results"))
+        onNodeWithText("11 results").assert(hasSetTextAction().not())
+        onAllNodes(isSilentStop).assertCountEquals(0)
         val picture = screenshot("dialogs/field_results", onNodeWithTag("field"))
         val dark = (picture.width / 2 until picture.width - 30).filter { x ->
             (60 until 120).any { y -> Color(picture.getPixel(x, y)).luminance() < 0.4f }
@@ -133,9 +134,9 @@ class TextFieldsTest {
         assertEquals(1017f, dark.last().toFloat(), 8f)
 
         results = 1
-        input().assert(hasStateDescription("1 result"))
+        onNodeWithText("1 result").assertExists()
         results = 0
-        input().assert(hasStateDescription("0 results"))
+        onNodeWithText("0 results").assertExists()
     }
 
     @Test
@@ -144,7 +145,7 @@ class TextFieldsTest {
         state.setTextAndPlaceCursorAtEnd("nowhere")
         for ((language, text) in texts) uiTest(language = language) {
             setContent { WorldClockTheme(Settings()) { SearchField(state, results = 0) } }
-            input().assert(hasStateDescription(text))
+            onNodeWithText(text).assertExists()
         }
     }
 
@@ -155,7 +156,8 @@ class TextFieldsTest {
                 state,
                 modifier,
                 label = "Search city",
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), "Search city or country") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                leadingIconName = "Search city or country",
             )
         }
         assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
@@ -253,6 +255,20 @@ class TextFieldsTest {
         waitForIdle()
         onNodeWithText("Spain (mainland)").assertExists()
         onNodeWithText("Not a time zone of this country").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an icon is read on its own if it has a name, and else no stop for screen readers`() = uiTest {
+        var name by mutableStateOf<String?>(null)
+        showField(232.dp) { modifier ->
+            val icon = @Composable { Icon(painterResource(R.drawable.ic_search), null) }
+            AppTextField(state, modifier, label = "City", leadingIcon = icon, leadingIconName = name)
+        }
+        onAllNodes(isSilentStop).assertCountEquals(0)
+
+        name = "Search"
+        onNodeWithContentDescription("Search").assert(hasSetTextAction().not())
+        onAllNodes(isSilentStop).assertCountEquals(0)
     }
 
     /** As in a dialog for which the keyboard leaves too little room. */

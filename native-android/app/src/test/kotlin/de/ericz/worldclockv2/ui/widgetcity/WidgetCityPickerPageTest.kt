@@ -26,7 +26,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -115,7 +114,7 @@ class WidgetCityPickerPageTest {
 
         val field = onNode(hasSetTextAction() and hasText("Stadt oder Land suchen"))
         field.performTextInput("deutschland")
-        onNode(hasSetTextAction()).assert(hasStateDescription("1 Treffer"))
+        onNodeWithText("1 Treffer").assertExists()
         onNodeWithText("Berlin").assertIsDisplayed()
         onNodeWithText("Tokio").assertDoesNotExist()
         onNodeWithText("Deine Städte").assertDoesNotExist()
@@ -223,7 +222,7 @@ class WidgetCityPickerPageTest {
         onAllNodesWithText("Tokyo, Japan, UTC+09:00").assertCountEquals(2)
 
         onNode(hasSetTextAction()).performTextInput("mama")
-        onNode(hasSetTextAction()).assert(hasStateDescription("1 result"))
+        onNodeWithText("1 result").assertExists()
         onNode(hasText("Mama") and hasClickAction()).assertIsDisplayed()
         onNodeWithText("Berlin").assertDoesNotExist()
     }

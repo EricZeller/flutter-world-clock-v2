@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
+import de.ericz.worldclockv2.testing.readingOrder
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.cities.pressBack
@@ -119,6 +120,16 @@ class AppMenuTest {
         onAllNodesWithText("Edit").assertCountEquals(0)
         assertEquals(false, activity!!.isFinishing)
         assertEquals(emptyList<String>(), chosen)
+    }
+
+    @Test
+    fun `screen readers read all entries before the way out`() = uiTest {
+        showButton(item("About"), item("Source Code"), item("Report a bug"))
+        val order = readingOrder(
+            window = { onNode(isRoot() and hasAnyDescendant(isPopup())) },
+            opens = { onNodeWithContentDescription("Show menu").performClick() },
+        )
+        assertEquals(listOf("About", "Source Code", "Report a bug", "Dismiss"), order)
     }
 
     @Test

@@ -75,15 +75,17 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.maxTextLength
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -112,7 +114,8 @@ enum class FieldBorder { Outline, Underline }
  * keyboard leaves the field and calls [onDone].
  *
  * @param maxLength in characters; only the red caret of a text that is longer already tells about it
- * @param suffix at the end of the line, about what is typed there; for screen readers the state of the field
+ * @param suffix at the end of the line, about what is typed there; read by screen readers after the field
+ * @param leadingIconName read by screen readers on its own, not as a part of the field
  * @param labelMaxLines a label of more than one line is not cut off with an ellipsis
  * @param verticalPadding above and below the text of a field with [FieldBorder.Underline]
  * @param trailingPadding around the [trailingIcon], which is a button of 48 dp
@@ -132,6 +135,7 @@ fun AppTextField(
     maxLength: Int? = null,
     suffix: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    leadingIconName: String? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -163,7 +167,6 @@ fun AppTextField(
                 .semantics {
                     if (description.isNotEmpty()) hintText = description
                     if (error != null) error(error)
-                    if (suffix != null) stateDescription = suffix
                     semantics()
                 },
             enabled = enabled,
@@ -187,7 +190,7 @@ fun AppTextField(
                     border = border,
                     trailingWidth = if (trailingIcon == null) 0.dp else 48.dp + trailingPadding * 2,
                     verticalPadding = verticalPadding,
-                    leading = leadingIcon?.let { { LeadingIcon(look.leadingIcon, it) } },
+                    leading = leadingIcon?.let { { LeadingIcon(leadingIconName, look.leadingIcon, it) } },
                     label = label?.let {
                         {
                             val isAbove = isFocused || state.text.isNotEmpty()
@@ -370,11 +373,16 @@ private fun DrawScope.drawOutline(color: Color, width: Float, labelWidth: Int, l
 }
 
 @Composable
-private fun LeadingIcon(color: Color, icon: @Composable () -> Unit) = Box(
+private fun LeadingIcon(name: String?, color: Color, icon: @Composable () -> Unit) = Box(
     modifier = Modifier
         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-        // Read on its own, not as a part of the field.
-        .semantics(mergeDescendants = true) {},
+        .then(
+            if (name == null) Modifier
+            else Modifier.semantics(mergeDescendants = true) {
+                contentDescription = name
+                role = Role.Image
+            },
+        ),
     contentAlignment = Alignment.Center,
 ) { CompositionLocalProvider(LocalContentColor provides color, content = icon) }
 
@@ -444,7 +452,8 @@ private fun Input(isFocused: Boolean, modifier: Modifier, input: @Composable () 
 @Composable
 private fun Suffix(text: String, color: Color) = Text(
     text = text,
-    modifier = Modifier.clearAndSetSemantics {},
+    // Read on its own, not as a part of the field.
+    modifier = Modifier.semantics(mergeDescendants = true) {},
     color = color,
     softWrap = false,
     maxLines = 1,
