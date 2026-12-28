@@ -50,7 +50,7 @@ The branch `feat/native-better-widgets` adds what the owner asked for after the 
 - 1766 unit and UI tests are green there and lint has no errors. The branch needs no new permission and has no new exported component; `tools/compare_apks.sh` finds nothing to complain about against 1.14.1.
 - Android 14: after the update from 1.14.1 the widgets had their weather within 3 to 7 seconds without the app being opened, also from a forecast 5 hours old without a connection. One job per update, nothing is asked while the weather is younger than an hour, doze and the battery saver hold the job back, and 89 seconds after a restart it ran once.
 - Android 9 and 14: both layouts and clocks from 272 down to 137 dp. Android 17: the three buttons of the navigation bar can be read on all tabs in both themes, also after a rotation.
-- Known limit: Android gives the jobs of a newly installed app that was never opened no quota. A widget placed then shows the time and city, but its weather came only after 2 to 3 minutes on Android 17 and later than 4 minutes on Android 14. An update is not affected.
+- Known limit: Android gives the jobs of a newly installed app that was never opened no quota. A widget placed then shows the time and city, but its weather came only after 2 to 3 minutes on Android 17 and not within 7 minutes on Android 14. An update is not affected.
 - Not checked: the new widgets on a real phone.
 
 ## Decisions
