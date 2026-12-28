@@ -66,6 +66,19 @@ class TextResourcesTest {
     }
 
     @Test
+    fun `every translation uses the placeholders of the English text`() {
+        // `{time}`, or `{count, plural, ...}` for a plural.
+        fun placeholdersOf(text: String) =
+            Regex("""\{(\w+)[,}]""").findAll(text).map { it.groupValues[1] }.toSet()
+        for (language in LogicData.languages) {
+            for ((key, text) in messages(language)) {
+                assertTrue("$key in $language", text.isNotBlank())
+                assertEquals("$key in $language", placeholdersOf(english.getValue(key)), placeholdersOf(text))
+            }
+        }
+    }
+
+    @Test
     fun `every text is the one of the Flutter app, with its placeholders filled`() {
         var compared = 0
         for (language in LogicData.languages) {
