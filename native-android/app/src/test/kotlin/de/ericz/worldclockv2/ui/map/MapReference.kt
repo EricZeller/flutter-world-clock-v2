@@ -4,7 +4,6 @@ import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
 import java.io.File
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
@@ -36,7 +35,7 @@ val landMask = LandMask(File("src/main/assets/${LandMask.ASSET}").readBytes())
 val timeZones = TimeZones(File("../../assets/${TimeZones.ASSET}").readBytes())
 
 val bundledCities: List<City> =
-    (Json.parseToJsonElement(File("../../assets/data/cities.json").readText()) as JsonArray).map(City::fromJson)
+    Json.parseToJsonElement(File("../../assets/data/cities.json").readText()).jsonArray.map(City::fromJson)
 
 fun city(
     name: String,

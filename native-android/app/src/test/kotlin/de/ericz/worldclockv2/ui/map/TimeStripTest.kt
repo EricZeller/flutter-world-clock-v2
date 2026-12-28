@@ -2,11 +2,13 @@ package de.ericz.worldclockv2.ui.map
 
 import de.ericz.worldclockv2.model.City
 import java.time.Instant
+import java.util.IdentityHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTime
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -92,13 +94,10 @@ class TimeStripTest {
     @Test
     fun `finds the nearest of the bundled cities like Dart`() {
         val nearest = NearestCities(bundledCities)
-        val indexes = bundledCities.withIndex().associate { (index, city) -> System.identityHashCode(city) to index }
+        val indexes = IdentityHashMap<City, Int>()
+        bundledCities.forEachIndexed { index, city -> indexes[city] = index }
         val rows = List(COARSE_ROWS) { row ->
-            hash(
-                List(COARSE_COLUMNS) { column ->
-                    indexes.getValue(System.identityHashCode(nearest.at(row * COARSE_COLUMNS + column)))
-                },
-            )
+            hash(List(COARSE_COLUMNS) { indexes.getValue(nearest.at(row * COARSE_COLUMNS + it)) })
         }
         val expected = mapReference("map_cities").getValue("nearestRowHashes").jsonArray
         assertEquals(expected.map { it.jsonPrimitive.long }, rows)
@@ -112,8 +111,12 @@ class TimeStripTest {
             val now = strip.getValue("now").jsonPrimitive.content
             val city = bundledCities.first { it.name == name }
             val cells = nearest.stripOf(city, timeZones, Instant.parse(now)).cells
-            assertEquals("$name $now", strip.getValue("cells").jsonPrimitive.long, cells.count { it }.toLong())
-            assertEquals("$name $now", strip.getValue("hash").jsonPrimitive.long, hash(cells.map { if (it) 1 else 0 }))
+            assertEquals("$name $now", strip.getValue("cells").jsonPrimitive.int, cells.count { it })
+            assertEquals(
+                "$name $now",
+                strip.getValue("hash").jsonPrimitive.long,
+                hash(cells.map { if (it) 1 else 0 }),
+            )
         }
     }
 }

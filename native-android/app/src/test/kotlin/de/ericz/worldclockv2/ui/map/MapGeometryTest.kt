@@ -71,7 +71,12 @@ class MapGeometryTest {
         assertSame(coarse, landMask.at(FINE_LAND_FROM - 0.1))
         assertSame(fine, landMask.at(FINE_LAND_FROM))
         assertSame(fine, landMask.at(20.0))
-        assertEquals("the fine dots are as big at 3x as the coarse ones at 1x", coarse.step, fine.step * 3, 0.001)
+        assertEquals(
+            "the fine dots are as big at 3x as the coarse ones at 1x",
+            coarse.step,
+            fine.step * 3,
+            0.001,
+        )
     }
 
     @Test

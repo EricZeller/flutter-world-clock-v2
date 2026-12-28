@@ -5,13 +5,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui';
+import 'dart:ui' show GestureSettings;
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/widgets/world_map/land_mask.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
+import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_data.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
 
@@ -145,6 +148,510 @@ void main() {
       ],
     });
   });
+
+  testWidgets('centering', (tester) async {
+    final views = <Map<String, Object>>[];
+    for (final (physicalSize, pixelRatio) in const [
+      (Size(400, 800), 1.0),
+      (Size(1080, 2201), 2.625),
+      (Size(2400, 881), 2.625),
+      (Size(3120, 900), 3.5),
+      (Size(2560, 1500), 2.0),
+      (Size(700, 280), 1.0),
+    ]) {
+      for (final name in const ['Berlin', 'Tokyo', 'Honolulu', 'Wellington']) {
+        final city = bundledCities.firstWhere((city) => city.name == name);
+        final map = await MapDriver.show(
+          tester,
+          selected: city,
+          physicalSize: physicalSize,
+          pixelRatio: pixelRatio,
+        );
+        views.add({
+          'city': name,
+          'viewport': map._list(tester.view.physicalSize / pixelRatio),
+          'map': map._list(map.mapSize),
+          'view': map.view,
+        });
+      }
+    }
+    write('map_centering', {'views': views});
+  });
+
+  testWidgets('taps', (tester) async {
+    final small = bundledCities.firstWhere((city) => city.name == 'Dortmund');
+    final map = await MapDriver.show(tester, highlighted: small);
+    final taps = <Object>[];
+    for (final scale in const [1.0, 1.9, 2.0, 5.0, 12.0]) {
+      await map.zoom(scale);
+      for (var i = 0; i < 40; i++) {
+        // Up to 29 pixels off a city, in all directions.
+        final city = i == 0 ? small : bundledCities[i * 211 % 852];
+        final place =
+            MapProjection(map.mapSize).project(cityPosition(city)) +
+            Offset.fromDirection(i * 0.7, i * 7 % 30 / scale);
+        taps.add([scale, place.dx, place.dy, ?map.cityAt(place)?.name]);
+      }
+    }
+    write('map_taps', {
+      'highlighted': small.name,
+      'map': [map.mapSize.width, map.mapSize.height],
+      'taps': taps,
+    });
+  });
+
+  testWidgets('gestures', (tester) async {
+    final sequences = <String, Object>{};
+    for (final MapEntry(key: name, value: play) in gestures.entries) {
+      final map = await MapDriver.show(tester);
+      await play(map);
+      await map.settle();
+      sequences[name] = {'start': map.start, 'steps': map.steps};
+    }
+    write('map_gestures', {
+      'viewport': [400, 800],
+      'touchSlop': 8,
+      'sequences': sequences,
+    });
+  });
+}
+
+/// What fingers do on the map, by name. Positions are in a viewport of 400 by
+/// 800, times in milliseconds.
+final gestures = <String, Future<void> Function(MapDriver map)>{
+  'slow pan': (map) async {
+    await map.down(1, 200, 400);
+    await map.glide({1: const Offset(-60, 25)}, events: 30);
+    await map.wait(100);
+    await map.up(1);
+  },
+  'fling': (map) async {
+    await map.zoom(3);
+    await map.down(1, 300, 300);
+    await map.glide({1: const Offset(-150, 90)}, events: 10);
+    await map.up(1);
+  },
+  'fling against an edge': (map) async {
+    await map.zoom(1.5);
+    await map.down(1, 100, 200);
+    await map.glide({1: const Offset(90, 300)}, events: 8);
+    await map.up(1);
+  },
+  'fling faster than allowed': (map) async {
+    await map.zoom(15);
+    await map.down(1, 390, 700);
+    await map.glide({1: const Offset(-380, -600)}, events: 5);
+    await map.up(1);
+  },
+  'too slow for a fling': (map) async {
+    await map.down(1, 200, 400);
+    await map.glide({1: const Offset(-60, 0)}, events: 12);
+    await map.glide({1: const Offset(-2, 0)}, events: 14);
+    await map.up(1);
+  },
+  'lift without a move after the slop': (map) async {
+    await map.down(1, 200, 400);
+    await map.wait(8);
+    await map.move(1, const Offset(4, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(3, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(6, 0));
+    await map.wait(8);
+    await map.up(1);
+  },
+  'one long first move': (map) async {
+    await map.down(1, 200, 400);
+    await map.wait(8);
+    await map.move(1, const Offset(-40, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-40, 0));
+    await map.wait(8);
+    await map.move(1, const Offset(-40, 0));
+    await map.wait(8);
+    await map.up(1);
+  },
+  'drag during a fling': (map) async {
+    await map.zoom(4);
+    await map.down(1, 300, 300);
+    await map.glide({1: const Offset(-200, 0)}, events: 8);
+    await map.up(1);
+    await map.frames(4);
+    await map.down(1, 100, 500);
+    await map.frames(2);
+    await map.glide({1: const Offset(0, 40)}, events: 10);
+    await map.wait(60);
+    await map.up(1);
+  },
+  'cancel during a pan': (map) async {
+    await map.zoom(3);
+    await map.down(1, 300, 300);
+    await map.glide({1: const Offset(-150, 90)}, events: 10);
+    await map.cancel(1);
+  },
+  'pinch': (map) async {
+    await map.down(1, 150, 350);
+    await map.wait(16);
+    await map.down(2, 250, 450);
+    await map.glide({
+      1: const Offset(-80, -100),
+      2: const Offset(60, 120),
+    }, events: 20);
+    await map.up(2);
+    await map.up(1);
+  },
+  'pinch that rests before it ends': (map) async {
+    await map.down(1, 150, 350);
+    await map.down(2, 250, 450);
+    await map.glide({
+      1: const Offset(-80, -100),
+      2: const Offset(60, 120),
+    }, events: 20);
+    await map.wait(60);
+    await map.up(1);
+    await map.up(2);
+  },
+  'pinch with one finger at rest': (map) async {
+    await map.down(1, 150, 350);
+    await map.down(2, 250, 450);
+    await map.glide({2: const Offset(100, 200)}, events: 20);
+    await map.up(1);
+    await map.up(2);
+  },
+  'zoom in to the limit': (map) async {
+    await map.zoom(12);
+    await map.down(1, 190, 390);
+    await map.down(2, 210, 410);
+    await map.glide({
+      1: const Offset(-150, -200),
+      2: const Offset(150, 200),
+    }, events: 16);
+    await map.glide({
+      1: const Offset(120, 160),
+      2: const Offset(-120, -160),
+    }, events: 16);
+    await map.up(1);
+    await map.up(2);
+  },
+  'zoom out to the limit at an edge': (map) async {
+    await map.zoom(2);
+    await map.down(1, 20, 60);
+    await map.down(2, 380, 700);
+    await map.glide({
+      1: const Offset(150, 300),
+      2: const Offset(-150, -300),
+    }, events: 20);
+    await map.up(1);
+    await map.up(2);
+  },
+  'zoom out quickly': (map) async {
+    await map.zoom(9);
+    await map.down(1, 60, 200);
+    await map.down(2, 340, 600);
+    await map.glide({
+      1: const Offset(100, 140),
+      2: const Offset(-100, -140),
+    }, events: 8);
+    await map.up(2);
+    await map.up(1);
+  },
+  'two fingers side by side': (map) async {
+    await map.zoom(2);
+    await map.down(1, 150, 400);
+    await map.down(2, 250, 400);
+    await map.glide({
+      1: const Offset(60, 80),
+      2: const Offset(60, 80),
+    }, events: 16);
+    await map.up(1);
+    await map.up(2);
+  },
+  'pan, pinch and pan again': (map) async {
+    await map.down(1, 200, 300);
+    await map.glide({1: const Offset(-40, 10)}, events: 10);
+    await map.down(2, 260, 460);
+    await map.glide({
+      1: const Offset(-40, -60),
+      2: const Offset(50, 90),
+    }, events: 14);
+    await map.up(1);
+    await map.glide({2: const Offset(-70, -40)}, events: 12);
+    await map.up(2);
+  },
+  'a finger back on the map before the other moves': (map) async {
+    await map.down(1, 150, 350);
+    await map.down(2, 250, 450);
+    await map.glide({
+      1: const Offset(-40, -60),
+      2: const Offset(40, 60),
+    }, events: 12);
+    await map.up(1);
+    await map.wait(8);
+    await map.down(1, 100, 300);
+    await map.glide({
+      1: const Offset(40, 60),
+      2: const Offset(-20, -30),
+    }, events: 12);
+    await map.up(1);
+    await map.up(2);
+  },
+  'three fingers': (map) async {
+    await map.down(1, 150, 350);
+    await map.down(2, 250, 450);
+    await map.glide({
+      1: const Offset(-40, -60),
+      2: const Offset(40, 60),
+    }, events: 12);
+    await map.down(3, 320, 200);
+    await map.glide({
+      1: const Offset(-20, 0),
+      2: const Offset(0, 40),
+      3: const Offset(40, -60),
+    }, events: 12);
+    await map.up(2);
+    await map.up(1);
+    await map.up(3);
+  },
+  'taps': (map) async {
+    // Prague, 5 pixels off, and the Atlantic.
+    await map.tapCity('Prague', const Offset(5, 0));
+    await map.down(1, 30, 300);
+    await map.wait(30);
+    await map.up(1);
+    // As long as the finger rests, and with a move within the slop.
+    await map.down(1, 200, 175);
+    await map.wait(3000);
+    await map.move(1, const Offset(0, 7));
+    await map.up(1);
+  },
+  'tap with a second finger': (map) async {
+    await map.down(1, 200, 175);
+    await map.wait(20);
+    await map.down(2, 300, 500);
+    await map.wait(20);
+    await map.up(1);
+    await map.glide({2: const Offset(30, 0)}, events: 10);
+    await map.wait(60);
+    await map.up(2);
+  },
+  'tap during a fling': (map) async {
+    // Where Warsaw was when the finger touched it counts, not where it went.
+    await map.zoom(5, at: const Offset(200, 175));
+    await map.down(1, 300, 300);
+    await map.glide({1: const Offset(-200, 0)}, events: 8);
+    await map.up(1);
+    await map.frames(3);
+    await map.tapCity('Warsaw', const Offset(3, 2), frames: 3);
+  },
+  'canceled tap': (map) async {
+    await map.down(1, 200, 175);
+    await map.wait(20);
+    await map.cancel(1);
+  },
+  'mouse': (map) async {
+    await map.down(1, 200, 400, kind: PointerDeviceKind.mouse);
+    await map.glide({1: const Offset(-30, 5)}, events: 20);
+    await map.wait(60);
+    await map.up(1);
+    await map.scroll(120, 300, -64);
+    await map.frames(1);
+    await map.scroll(120, 300, -64);
+    await map.scroll(300, 700, 64);
+    await map.scroll(20, 20, 640);
+    await map.scroll(200, 400, -2000);
+    await map.frames(1);
+  },
+};
+
+/// Shows the real map and notes what it does with gestures.
+class MapDriver {
+  MapDriver._(this.tester);
+
+  static Future<MapDriver> show(
+    WidgetTester tester, {
+    City? selected,
+    City? highlighted,
+    Size physicalSize = const Size(400, 800),
+    double pixelRatio = 1,
+  }) async {
+    final map = MapDriver._(tester);
+    tester.view
+      ..physicalSize = physicalSize
+      ..devicePixelRatio = pixelRatio
+      // Android's touch slop of 8 dp instead of Flutter's 18.
+      ..gestureSettings = GestureSettings(physicalTouchSlop: 8 * pixelRatio);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorldMap(
+          key: UniqueKey(),
+          cities: bundledCities,
+          selectedCities: [selected ?? City.berlin],
+          highlighted: highlighted,
+          onCityTap: (city) => map._tapped = city.name,
+        ),
+      ),
+    );
+    map.start = map.view;
+    return map;
+  }
+
+  final WidgetTester tester;
+
+  /// The view before the first of the [steps].
+  late List<double> start;
+
+  /// What happened when and the [view] after it, for a tap also the city.
+  final steps = <List<Object>>[];
+  final _fingers = <int, TestGesture>{};
+  final _positions = <int, Offset>{};
+  int _time = 0;
+  String? _tapped;
+
+  TransformationController get _controller => tester
+      .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+      .transformationController!;
+
+  Size get mapSize => tester.getSize(
+    find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is LandPainter,
+    ),
+  );
+
+  /// The city that a tap on a [place] of the map is for.
+  City? cityAt(Offset place) =>
+      // The method is public, its class is not.
+      // ignore: avoid_dynamic_calls
+      (tester.state(find.byType(WorldMap)) as dynamic).nearestCity(
+            place,
+            mapSize,
+          )
+          as City?;
+
+  /// The zoom level and the place of the map's north west corner.
+  List<double> get view {
+    final matrix = _controller.value;
+    final translation = matrix.getTranslation();
+    return [
+      for (final value in [
+        matrix.getMaxScaleOnAxis(),
+        translation.x,
+        translation.y,
+      ])
+        double.parse(value.toStringAsFixed(6)),
+    ];
+  }
+
+  List<double> _list(Size size) => [size.width, size.height];
+
+  Duration get _timeStamp => Duration(milliseconds: _time);
+
+  void _note(String what, [List<Object> details = const []]) {
+    steps.add([what, _time, ...details, ...view, ?_tapped]);
+    _tapped = null;
+  }
+
+  /// Zooms with a place of the screen staying where it is.
+  Future<void> zoom(double scale, {Offset at = const Offset(200, 400)}) async {
+    final [_, x, y] = view;
+    _controller.value = Matrix4.translationValues(
+      at.dx - scale * (at.dx - x),
+      at.dy - scale * (at.dy - y),
+      0,
+    )..scaleByDouble(scale, scale, scale, 1);
+    await tester.pump();
+    start = view;
+  }
+
+  Future<void> wait(int milliseconds) async {
+    _time += milliseconds;
+    await tester.binding.delayed(Duration(milliseconds: milliseconds));
+  }
+
+  Future<void> down(
+    int id,
+    double x,
+    double y, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    final finger = _fingers[id] = await tester.createGesture(
+      pointer: 100 * steps.length + id,
+      kind: kind,
+    );
+    _positions[id] = Offset(x, y);
+    await finger.down(_positions[id]!, timeStamp: _timeStamp);
+    _note(kind == PointerDeviceKind.mouse ? 'mouse down' : 'down', [id, x, y]);
+  }
+
+  Future<void> move(int id, Offset by) async {
+    final position = _positions[id] = _positions[id]! + by;
+    await _fingers[id]!.moveTo(position, timeStamp: _timeStamp);
+    _note('move', [id, position.dx, position.dy]);
+  }
+
+  Future<void> up(int id) async {
+    await _fingers.remove(id)!.up(timeStamp: _timeStamp);
+    _note('up', [id]);
+  }
+
+  Future<void> cancel(int id) async {
+    await _fingers.remove(id)!.cancel(timeStamp: _timeStamp);
+    _note('cancel', [id]);
+  }
+
+  Future<void> scroll(double x, double y, double delta) async {
+    final mouse = TestPointer(9, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(Offset(x, y)));
+    await tester.sendEventToBinding(mouse.scroll(Offset(0, delta)));
+    _note('scroll', [x, y, delta]);
+    await tester.sendEventToBinding(mouse.removePointer());
+  }
+
+  /// Moves fingers at an even speed, an event every 8 and a frame every 16
+  /// milliseconds.
+  Future<void> glide(Map<int, Offset> ways, {required int events}) async {
+    for (var event = 1; event <= events; event++) {
+      await wait(8);
+      for (final MapEntry(key: id, value: way) in ways.entries) {
+        await move(id, way / events.toDouble());
+      }
+      if (event.isEven) await frames(1, every: 0);
+    }
+  }
+
+  /// Frames also tell the zoom level the map is drawn for.
+  Future<void> frames(int count, {int every = 16}) async {
+    for (var i = 0; i < count; i++) {
+      await wait(every);
+      await tester.pump();
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<LandPainter>()
+          .single;
+      steps.add(['frame', _time, ...view, painter.scale]);
+    }
+  }
+
+  /// Taps [offset] next to a city as it is on screen now.
+  Future<void> tapCity(String name, Offset offset, {int frames = 1}) async {
+    final city = bundledCities.firstWhere((city) => city.name == name);
+    final position = MatrixUtils.transformPoint(
+      _controller.value,
+      MapProjection(mapSize).project(cityPosition(city)),
+    );
+    await down(1, position.dx + offset.dx, position.dy + offset.dy);
+    await this.frames(frames);
+    await up(1);
+  }
+
+  /// Lets the map come to rest.
+  Future<void> settle() async {
+    do {
+      await frames(1);
+    } while (tester.binding.hasScheduledFrame);
+    await frames(1);
+  }
 }
 
 const grids = [('coarse', LandGrid.coarse), ('fine', LandGrid.fine)];
