@@ -217,7 +217,11 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
             write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
             write("widgetOpacity" to "0.5", key to "blueish")
-            assertEquals(key, "#ff042c4d" to 204, draw().background())
+            val view = draw()
+            assertEquals(key, "#ff042c4d" to 204, view.background())
+            for (id in clocks + R.id.widget_weather_icon) {
+                assertEquals(key, "#ffffffff", hex(view.find<TextView>(id).currentTextColor))
+            }
         }
     }
 

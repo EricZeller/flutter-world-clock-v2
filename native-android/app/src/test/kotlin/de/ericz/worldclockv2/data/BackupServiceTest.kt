@@ -193,6 +193,7 @@ class BackupServiceTest {
         )
         val e = assertThrows(BackupException::class.java) { runBlocking { App().backups.readBackup(file) } }
         assertEquals(BackupError.InvalidFormat, e.error)
+        assertEquals(5_242_880, BackupService.MAX_BACKUP_BYTES)
         assertEquals(BackupService.MAX_BACKUP_BYTES + 1L, read)
 
         val largest = ByteArray(BackupService.MAX_BACKUP_BYTES) { 32 }
