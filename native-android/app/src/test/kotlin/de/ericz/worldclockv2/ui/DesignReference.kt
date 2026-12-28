@@ -7,7 +7,10 @@ import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** What the Flutter app shows, written by `native-android/tools/reference/<name>_reference_test.dart`. */
+/**
+ * What the Flutter app shows, written by
+ * `native-android/tools/reference/<name>_reference_test.dart`.
+ */
 fun designReference(name: String): JsonObject {
     val file = checkNotNull(object {}.javaClass.getResource("/reference/$name.json")) { "No reference $name" }
     return Json.parseToJsonElement(file.readText()).jsonObject

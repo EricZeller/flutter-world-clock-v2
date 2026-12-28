@@ -1,7 +1,5 @@
-package de.ericz.worldclockv2
+package de.ericz.worldclockv2.testing
 
-import java.time.ZoneId
-import java.util.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -17,15 +15,4 @@ fun resourceText(path: String): String =
  */
 object DataReference {
     fun load(name: String): JsonObject = Json.parseToJsonElement(resourceText("/reference/$name.json")).jsonObject
-}
-
-/** Runs [block] as on a device in [zone]. */
-fun <T> withDeviceZone(zone: String, block: () -> T): T {
-    val before = TimeZone.getDefault()
-    TimeZone.setDefault(TimeZone.getTimeZone(ZoneId.of(zone)))
-    try {
-        return block()
-    } finally {
-        TimeZone.setDefault(before)
-    }
 }

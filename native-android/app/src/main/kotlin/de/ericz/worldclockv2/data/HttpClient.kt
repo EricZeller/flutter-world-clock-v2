@@ -22,7 +22,7 @@ fun interface HttpClient {
 }
 
 /** [HttpClient] with the connections of Android. */
-class UrlConnectionClient(private val timeoutMillis: Int) : HttpClient {
+class UrlConnectionClient(private val timeoutMillis: Int = WeatherService.TIMEOUT_MILLIS.toInt()) : HttpClient {
     private val io = Dispatchers.IO.asExecutor()
 
     override suspend fun get(url: URL): HttpResponse {

@@ -33,13 +33,12 @@ class TypeTest {
 
     @Test
     fun `the roles equal those of Flutter's text theme`() {
-        val roles = TextRole.entries.associate { role ->
-            role.flutterName to listOf(role.fontSize, role.height, role.letterSpacing, role.weight.weight.toFloat())
+        val expected = reference.getValue("roles").jsonObject
+            .mapValues { (_, role) -> role.jsonArray.map { it.number } }
+        val actual = TextRole.entries.associate {
+            it.flutterName to listOf(it.fontSize, it.height, it.letterSpacing, it.weight.weight.toFloat())
         }
-        assertEquals(
-            reference.getValue("roles").jsonObject.mapValues { (_, role) -> role.jsonArray.map { it.number } },
-            roles,
-        )
+        assertEquals(expected, actual)
     }
 
     @Test
@@ -50,7 +49,9 @@ class TypeTest {
         assertEquals("", failures.joinToString("\n"))
     }
 
-    /** Heights and baselines are exact; the letters can take up to a hundredth more or less space. */
+    /**
+     * Heights and baselines are exact; the letters can take up to a hundredth more or less space.
+     */
     private fun differenceTo(flutter: JsonObject, screenDensity: Float): String? {
         fun number(key: String) = flutter.getValue(key).number
         val density = TextScale(Density(screenDensity, number("scale")), linear = true)
@@ -58,12 +59,13 @@ class TypeTest {
             role = TextRole.entries.single { it.flutterName == flutter.getValue("role").text },
             fontSize = number("fontSize"),
             weight = FontWeight(number("weight").toInt()),
-            font = if (flutter.getValue("font").text == "Pacifico") AppFont.Pacifico else AppFont.RedHatDisplay,
+            font = AppFont.valueOf(flutter.getValue("font").text.replace(" ", "")),
             height = number("lineHeight"),
             letterSpacing = number("letterSpacing"),
         )
-        val maxWidth = flutter["maxWidth"]?.let { (it.number * screenDensity).roundToInt() } ?: Constraints.Infinity
-        val layout = TextMeasurer(fonts, LocaleList.current, density, LayoutDirection.Ltr, cacheSize = 0)
+        val maxWidth = flutter["maxWidth"]?.let { (it.number * screenDensity).roundToInt() }
+            ?: Constraints.Infinity
+        val layout = TextMeasurer(fonts, LocaleList("en"), density, LayoutDirection.Ltr, cacheSize = 0)
             .measure(flutter.getValue("text").text, style, constraints = Constraints(maxWidth = maxWidth))
 
         val lines = number("lines").toInt()
@@ -77,11 +79,12 @@ class TypeTest {
             .coerceIn(minOf(belowTop, aboveBottom), maxOf(belowTop, aboveBottom))
         // Android 15 leaves out the space after the last letter.
         val width = (number("width") - number("letterSpacing")) * screenDensity
-        val actual = "${layout.lineCount} lines, height ${layout.size.height}, baseline ${layout.firstBaseline}"
-        val expected = "$lines lines, height ${lineHeight * lines}, baseline ${baseline.toFloat()}"
+        val actual = Triple(layout.lineCount, layout.size.height, layout.firstBaseline)
+        val expected = Triple(lines, lineHeight * lines, baseline.toFloat())
         val widthDifference = layout.multiParagraph.maxIntrinsicWidth - width
         if (actual == expected && abs(widthDifference) <= 1 + width / 100) return null
-        return "$screenDensity $flutter\n  is $actual, width $widthDifference more\n  not $expected"
+        return "$screenDensity $flutter\n  lines, height and baseline are $actual, not $expected, " +
+            "width $widthDifference more"
     }
 
     private val TextRole.flutterName get() = name.replaceFirstChar { it.lowercase() }

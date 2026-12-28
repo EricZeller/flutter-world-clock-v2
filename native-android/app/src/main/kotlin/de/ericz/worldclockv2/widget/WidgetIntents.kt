@@ -40,12 +40,20 @@ object WidgetIntents {
         return PendingIntent.getActivity(context, 0, intent, flags, options.toBundle())
     }
 
-    /** What the widget that was tapped opens, or `null` if [intent] is no tap. */
-    fun tappedUri(intent: Intent?): Uri? = intent?.takeIf { it.action == LAUNCH_ACTION }?.data
+    /**
+     * What the widget that was tapped opens, or `null` if [intent] is no tap.
+     * One without data opens the first favorite.
+     */
+    fun tappedUri(intent: Intent?): Uri? =
+        intent?.takeIf { it.action == LAUNCH_ACTION }?.let { it.data ?: Uri.EMPTY }
 
     /** The widget whose city is to be chosen, if Android opened the app for that. */
     fun configuredWidgetId(intent: Intent?): Int? =
         intent?.takeIf { it.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE }
             ?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+
+    /** Tells the launcher that the city of the widget was chosen. */
+    fun configurationResult(widgetId: Int?): Intent =
+        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 }

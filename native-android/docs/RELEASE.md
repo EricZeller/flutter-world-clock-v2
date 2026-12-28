@@ -22,6 +22,11 @@ They are committed. After a change of the source, run from the root of the repos
 | Source | Command | Result |
 |---|---|---|
 | `lib/l10n/*.arb` | `dart run native-android/tools/generate_strings.dart` | `res/values*/strings.xml` |
+| `lib/data/place_names.g.dart` | `dart run native-android/tools/generate_place_names.dart` | `assets/place_names/` |
+| Dart package `intl` | `dart run native-android/tools/generate_date_names.dart` | `util/DateNamesData.kt` |
+| `lib/widgets/world_map/land_mask.dart` | `dart run native-android/tools/generate_land_mask.dart` | `assets/data/land_mask.bin` |
+| Icons used in `lib/` | `python3 native-android/tools/generate_icons.py` (needs fonttools) | `res/drawable/ic_*.xml` |
+| The Dart code itself | `flutter test native-android/tools/reference` | `app/src/test/resources/reference/`, the values the Kotlin tests compare with |
 
 ## Changing over from Flutter
 

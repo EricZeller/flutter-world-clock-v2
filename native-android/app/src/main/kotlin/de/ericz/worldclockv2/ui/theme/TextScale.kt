@@ -15,11 +15,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Scales the texts in [content] with the font size of the system as Flutter does, by at most [maxScale] as in
- * `MediaQuery.withClampedTextScaling`.
+ * Scales the texts in [content] with the font size of the system as Flutter does, by at most
+ * [maxScale] as in `MediaQuery.withClampedTextScaling`.
  *
- * A dialog, popup or sheet is a window of its own, in which Compose sets its own scale again. Its content
- * needs this once more.
+ * A dialog, popup or sheet is a window of its own, in which Compose sets its own scale again. Its
+ * content needs this once more.
  */
 @Composable
 fun ProvideTextScale(maxScale: Float = Float.POSITIVE_INFINITY, content: @Composable () -> Unit) {
@@ -34,8 +34,8 @@ fun ProvideTextScale(maxScale: Float = Float.POSITIVE_INFINITY, content: @Compos
 }
 
 /**
- * Before Android 14 the font size of the system enlarges all texts alike, and so does Flutter. Compose enlarges
- * big texts less on every version unless the scale is [linear].
+ * Before Android 14 the font size of the system enlarges all texts alike, and so does Flutter.
+ * Compose enlarges big texts less on every version unless the scale is [linear].
  */
 data class TextScale(
     private val system: Density,
