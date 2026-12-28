@@ -45,6 +45,7 @@ For the port:
 ## Deviations and findings
 
 - Widgets show the time by the zone rules of the phone, not by those of the app, also in the Flutter app: on Android 14 Havana is an hour off. TextClock can only do that; pull request 85 hands the widgets fixed offsets.
+- Beside the rail the Flutter app takes the room of the keyboard twice: on a phone in landscape nothing is left of the city list while searching. The native layout does not have this fault, and it was not copied. Pull request 85 fixes it in the Flutter app.
 
 ## App start, theme and colors
 
