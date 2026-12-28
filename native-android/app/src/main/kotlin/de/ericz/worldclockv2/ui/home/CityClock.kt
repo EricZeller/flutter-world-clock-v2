@@ -2,6 +2,7 @@ package de.ericz.worldclockv2.ui.home
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +30,9 @@ fun CityClock(city: City) {
     val names = LocalPlaceNames.current
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val now by rememberSecondTick(container.clock)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // As wide as the page, or the lines above the clock would follow its width,
+    // which changes with every digit, by a pixel.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         FitScaleDown(Modifier.padding(horizontal = 8.dp)) {
             Text(names.name(city), color = color, style = bodyText(55f, font = AppFont.Pacifico))
         }
