@@ -1,6 +1,6 @@
 package de.ericz.worldclockv2.util
 
-import de.ericz.worldclockv2.DataReference
+import de.ericz.worldclockv2.testing.DataReference
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject

@@ -1,0 +1,95 @@
+{
+  "format": "de.ericz.worldclockv2.backup",
+  "schemaVersion": 1,
+  "appVersion": "1.15.0",
+  "exportedAt": "2026-12-14T10:30:05.006007Z",
+  "data": {
+    "favorites": [
+      {
+        "name": "Berlin",
+        "country": "Germany",
+        "timeZone": "Europe/Berlin",
+        "flag": "de.webp",
+        "utc": "+02:00",
+        "weatherZone": "Berlin",
+        "latitude": null,
+        "longitude": null,
+        "isCustom": false
+      },
+      {
+        "name": "Tokyo",
+        "country": "Japan",
+        "timeZone": "Asia/Tokyo",
+        "flag": "jp.webp",
+        "utc": "+09:00",
+        "weatherZone": "35.69,139.69",
+        "latitude": 35.6895,
+        "longitude": 139.0,
+        "population": 9733276,
+        "capital": true,
+        "isCustom": false
+      },
+      {
+        "name": "Paris",
+        "country": "France",
+        "timeZone": "Europe/Paris",
+        "flag": "fr.webp",
+        "utc": "+02:00",
+        "weatherZone": "48.86,2.35",
+        "latitude": 48.85341,
+        "longitude": 2.3488,
+        "isCustom": false,
+        "label": "Oma \"Lotti\"\n👵🏽"
+      },
+      {
+        "name": "Dörfchen / \"Süd\" \\ 1",
+        "country": "",
+        "timeZone": "Europe/London",
+        "flag": "",
+        "utc": "+01:00",
+        "weatherZone": "Dörfchen",
+        "latitude": 51.4778,
+        "longitude": -0.0005,
+        "isCustom": true
+      }
+    ],
+    "currentCityIndex": 1,
+    "customCities": [
+      {
+        "name": "Dörfchen / \"Süd\" \\ 1",
+        "country": "",
+        "timeZone": "Europe/London",
+        "flag": "",
+        "utc": "+01:00",
+        "weatherZone": "Dörfchen",
+        "latitude": 51.4778,
+        "longitude": -0.0005,
+        "isCustom": true
+      }
+    ],
+    "settings": {
+      "themeMode": "dark",
+      "useCustomColor": true,
+      "colorIndex": 2,
+      "use24hr": false,
+      "showSeconds": false,
+      "showSecondsLocal": true,
+      "showMoreInfo": false,
+      "showSunTimes": false,
+      "showMoonPhase": false,
+      "showTimeDiff": false,
+      "showCalendarWeek": false,
+      "showUtcOffset": true,
+      "showIanaZone": true,
+      "showDayOfYear": true,
+      "showCoordinates": true,
+      "useFahrenheit": true,
+      "homeOverview": true,
+      "wttrServer": "https://weather.example.org",
+      "widget": {
+        "opacity": 0.0004,
+        "layout": "compact"
+      }
+    }
+  }
+}

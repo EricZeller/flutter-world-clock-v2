@@ -30,11 +30,10 @@ class MapMarkers(val cities: MapCities, selected: Collection<City>, highlighted:
     }
 
     /**
-     * The drawn marker closest to a [place] on a map of the size [map] within
-     * [TAP_RADIUS] on screen, if any.
+     * The marker closest to a [place] of the map within [TAP_RADIUS] on
+     * screen, if any is drawn there at the zoom level [scale].
      */
-    fun closestTo(place: MapPoint, map: MapSize, scale: Double): City? {
-        val projection = MapProjection(map)
+    fun closestTo(place: MapPoint, projection: MapProjection, scale: Double): City? {
         var closest: City? = null
         var distance = TAP_RADIUS / scale
         for ((index, city) in cities.all.withIndex()) {

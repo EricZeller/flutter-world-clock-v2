@@ -429,7 +429,11 @@ void main() {
             now = now.add(const Duration(days: 47, hours: 5, seconds: 3601))
           )
             if (subsolarPoint(now) case final sun)
-              [now.millisecondsSinceEpoch, sun.latitude, sun.longitude],
+              [
+                now.millisecondsSinceEpoch,
+                for (final degrees in [sun.latitude, sun.longitude])
+                  num.parse(degrees.toStringAsFixed(10)),
+              ],
         ],
         // D for day, T for twilight and N for night, city by city.
         'daylight': {
@@ -465,6 +469,21 @@ void main() {
                     times(sunTimes(point, noon), noon),
               ],
             ],
+        },
+        // All days of a year on which the sun only rises or only sets, by
+        // latitude, longitude and day.
+        'one of both': {
+          for (final latitude in _polarLatitudes)
+            for (var longitude = -180; longitude < 180; longitude += 20)
+              for (var day = 1; day <= 365; day++)
+                if (_solarNoon(day, longitude) case final noon)
+                  if (sunTimes((
+                        latitude: latitude,
+                        longitude: longitude.toDouble(),
+                      ), noon)
+                      case final sun
+                      when (sun.sunrise == null) != (sun.sunset == null))
+                    '$latitude $longitude $day': times(sun, noon),
         },
       },
       inputs: const [timeZoneAsset, citiesAsset],
@@ -647,6 +666,14 @@ const _polarPlaces = [
   ('Tromsø', 'Europe/Oslo', (latitude: 69.65, longitude: 18.96)),
   ('McMurdo', 'Pacific/Auckland', (latitude: -77.85, longitude: 166.67)),
 ];
+
+const _polarLatitudes = [
+  -88.5, -80.0, -72.25, -67.0, 66.6, 67.4, 70.0, 75.5, 83.0, 89.0, //
+];
+
+/// 12:00 on the [day] of 2026 by the mean sun at [longitude].
+DateTime _solarNoon(int day, int longitude) =>
+    DateTime.utc(2026, 1, day, 12).subtract(Duration(minutes: 4 * longitude));
 
 /// In both seasons, and when the year depends on the zone.
 final _deviceInstants = [

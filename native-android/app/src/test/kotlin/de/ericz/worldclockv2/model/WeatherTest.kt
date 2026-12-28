@@ -1,6 +1,6 @@
 package de.ericz.worldclockv2.model
 
-import de.ericz.worldclockv2.resourceText
+import de.ericz.worldclockv2.testing.resourceText
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.weatherSymbol
 import java.time.Instant

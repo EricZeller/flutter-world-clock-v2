@@ -32,7 +32,14 @@ import org.json.JSONObject
 /** Shows the time, date and weather of one city: its own or the first favorite. */
 class WorldClockWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val data = WidgetPreferences.of(context)
+        var data = WidgetPreferences.of(context)
+        if (data.all.isEmpty()) {
+            // Try with package prefix as well
+            data = context.getSharedPreferences(
+                "${context.packageName}.${WidgetPreferences.FILE}",
+                Context.MODE_PRIVATE
+            )
+        }
         val now = System.currentTimeMillis()
         for (appWidgetId in appWidgetIds) {
             // A widget with its own city has keys like "city_42"; all others

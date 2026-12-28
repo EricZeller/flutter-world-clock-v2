@@ -29,6 +29,7 @@ class PlaceNames private constructor(
     private val exonyms: Map<String, List<String>>,
 ) {
     private val searchTexts = ConcurrentHashMap<SearchKey, SearchTexts>()
+    private val sortableNames = ConcurrentHashMap<String, SortableName>()
 
     /**
      * The country of [city] in the language: Deutschland for Germany in German.
@@ -57,6 +58,14 @@ class PlaceNames private constructor(
     fun cityName(city: City): String =
         if (city.isCustom) city.name else cities[key(city)] ?: city.name
 
+    /** The [name] of [city] to sort by, folded only the first time. */
+    fun sortableName(city: City): SortableName = sortable(name(city))
+
+    /** The [country] of [city] to sort by, folded only the first time. */
+    fun sortableCountry(city: City): SortableName = sortable(country(city))
+
+    private fun sortable(name: String) = sortableNames.getOrPut(name) { SortableName(name) }
+
     /**
      * The country and current offset shown below a city, such as `Deutschland,
      * UTC+01:00` in winter. A city the user gave a name comes with its own:
@@ -81,10 +90,20 @@ class PlaceNames private constructor(
      */
     fun searchText(city: City, now: Instant): String {
         val key = SearchKey(city.name, city.country, city.timeZone, city.flag, city.isCustom)
-        val texts = searchTexts.getOrPut(key) { SearchTexts(city) }
+        val texts = searchTexts.getOrPut(key) { searchTextsOf(city) }
         val offset = foldForSearch(zones.liveUtcOffset(city.timeZone, now))
-        return if (texts.german == texts.plain) texts.plain + offset
+        return if (texts.german == null) texts.plain + offset
         else texts.plain + offset + " " + texts.german + offset
+    }
+
+    /** Folded once, since every letter typed into a search field looks through all cities. */
+    private fun searchTextsOf(city: City): SearchTexts {
+        val names = listOf(city.name) + otherNames(city)
+        val text = (names + city.country + country(city) + city.timeZone)
+            .filter { it.isNotEmpty() }
+            .joinToString("") { "$it " }
+        val plain = foldForSearch(text)
+        return SearchTexts(plain, german = foldForSearch(text, german = true).takeIf { it != plain })
     }
 
     /** All of a city that decides about its [SearchTexts]. */
@@ -97,17 +116,10 @@ class PlaceNames private constructor(
     )
 
     /**
-     * The two halves of [searchTextOf] for a city without its offset, the only
-     * part that changes. Folded once, since every letter typed into a search
-     * field looks through all cities.
+     * What [searchTextOf] makes of a city without its offset, the only part that
+     * changes: all names, and again with umlauts spelled out if there are any.
      */
-    private inner class SearchTexts(city: City) {
-        private val text = (listOf(city.name) + otherNames(city) + city.country + country(city) + city.timeZone)
-            .filter { it.isNotEmpty() }
-            .joinToString("") { "$it " }
-        val plain = foldForSearch(text)
-        val german = foldForSearch(text, german = true)
-    }
+    private class SearchTexts(val plain: String, val german: String?)
 
     companion object {
         private val translations = setOf("de", "es", "fr", "pt")

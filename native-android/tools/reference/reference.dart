@@ -4,9 +4,11 @@
 //
 //   flutter test native-android/tools/reference/logic_reference_test.dart
 //
-// They need no network and write the same files on every machine and in every
-// time zone. Run them again after a change of the Dart code or of the data in
-// assets/; the native tests name the data that changed since.
+// They need no network and write the same files in every time zone. On another
+// kind of computer the last digit of a sine can differ, and with it a time of
+// the sun by a millisecond, which the native tests allow for. Run them again
+// after a change of the Dart code or of the data in assets/; the native tests
+// name the data that changed since.
 import 'dart:convert';
 import 'dart:io';
 

@@ -110,7 +110,8 @@ class CitySortingTest {
     private val munich = city("Munich", "Germany", "Europe/Berlin", "+02:00", flag = "de.webp")
     private val berlinWithFlag = city("Berlin", "Germany", "Europe/Berlin", "+02:00", flag = "de.webp")
     private val beijing = city("Beijing", "China", "Asia/Shanghai", "+08:00", flag = "cn.webp")
-    private val saoTome = city("São Tomé", "Sao Tome and Principe", "Africa/Sao_Tome", "+00:00", flag = "st.webp")
+    private val saoTome =
+        city("São Tomé", "Sao Tome and Principe", "Africa/Sao_Tome", "+00:00", flag = "st.webp")
     private val withFlags = listOf(vienna, warsaw, munich, berlinWithFlag, beijing, saoTome)
 
     private fun foundIn(names: PlaceNames, query: String) = filterCities(withFlags, query, names, summer)
@@ -142,7 +143,8 @@ class CitySortingTest {
 
     @Test
     fun `sorting by country uses the German names`() {
-        fun sortedIn(names: PlaceNames) = sortCities(withFlags, CitySort.Country, names, summer).map { it.name }
+        fun sortedIn(names: PlaceNames) =
+            sortCities(withFlags, CitySort.Country, names, summer).map { it.name }
 
         assertEquals(
             listOf(
