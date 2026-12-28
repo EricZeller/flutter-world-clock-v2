@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -41,6 +43,7 @@ import de.ericz.worldclockv2.ui.text
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +90,25 @@ class TabRailTest {
         assertEquals("ffcce8e2", picture.getPixel(40, 133).toHexString())
         assertEquals("ffeff5f2", picture.getPixel(4, 40).toHexString())
     }
+
+    /**
+     * Compose rounds the heights within a tab one by one, so at 2.625 pixels per dp each is one higher than
+     * its 168 pixels in the Flutter app.
+     */
+    @Test
+    fun `is where it is in the Flutter app in smaller windows as well`() {
+        val devices = listOf(Triple(Screen.Medium, mediumEdges, 147), Triple(Screen.Landscape, uprightEdges, 84))
+        for ((screen, edges, top) in devices) uiTest(screen) {
+            show(edges)
+            listOf("Clocks", "Map", "Cities", "Settings").forEachIndexed { index, label ->
+                val expected = Rect(Offset(0f, top + 168f * index), Size(210f, 168f))
+                assertNull(label, onNodeWithText(label).fetchSemanticsNode().differenceTo(expected, slack = 1))
+            }
+        }
+    }
+
+    /** Of a phone on its side without a cutout. */
+    private val uprightEdges = screenEdges(statusBar = 63, navigationBar = 63)
 
     @Test
     fun `is as wide as the longest label with large texts`() =

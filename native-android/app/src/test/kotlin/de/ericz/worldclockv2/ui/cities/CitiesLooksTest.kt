@@ -8,10 +8,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -33,6 +37,7 @@ import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.offsetsOf
+import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
@@ -56,9 +61,8 @@ import org.robolectric.annotation.GraphicsMode
 class CitiesLooksTest {
     private lateinit var colors: ColorScheme
 
-    /** The page of a user in Germany, who gets Berlin suggested, with Tokyo and a city without a flag. */
-    private fun PageTest.showAll() {
-        val home = custom()
+    /** The page of a user in Germany, who gets Berlin suggested, with Tokyo and [home] as favorites. */
+    private fun PageTest.showAll(home: City = custom()) {
         setAppContent(TestApp(this, preferences = customCities(home) + favorites(tokyo, home))) {
             colors = MaterialTheme.colorScheme
             CitiesPage(0, {}, { offsetsOf("Europe/Berlin")(it) }, EmptyCoroutineContext)
@@ -156,12 +160,17 @@ class CitiesLooksTest {
             picture,
             "Sort by" to "sort",
             "Add" to "add_circle_outline",
-            "Edit" to "edit_outlined",
             "Remove" to "remove_circle_outline",
             "Drag to reorder" to "drag_handle",
             "Show menu" to "more_vert",
             "Add custom city" to "add_location_alt_outlined",
         )
+        // The pencil of 16 dp, 8 dp behind the name.
+        val name = onAllNodesWithText("Tokyo", useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        val (gap, pencil) = with(density) { 8.dp.toPx() to 16.dp.toPx() }
+        val end = Rect(Offset(name.right + gap, name.center.y - pencil / 2), Size(pencil, pencil))
+        assertEquals(listOf("ic_edit_outlined"), iconsLike(picture, end))
+
         // In the middle of the 48 dp at the start of the field.
         val field = onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
         val size = with(density) { 24.dp.toPx() }
@@ -175,9 +184,54 @@ class CitiesLooksTest {
         assertTrue("ic_done" in iconsLike(screenshot("cities-icons-menu", onNode(isPopup())), mark))
     }
 
+    /** The flag of Berlin in its card, a red stripe between a black and a golden one. */
     @Test
-    fun `a city without a flag has a star`() = uiTest(language = "en-rDE") {
+    fun `a flag is 40 dp wide`() = uiTest(language = "en-rDE") {
         showAll()
+        val card = onNodeWithText("Your time zone").getUnclippedBoundsInRoot()
+        val picture = picture("cities-flag", onRoot())
+        val (start, middle) = card.left + 16.dp to (card.top + card.bottom) / 2
+        val red = Color(0xFFDD0000)
+        for ((x, color) in listOf(
+            start - 0.5.dp to colors.surfaceContainerLow,
+            start + 0.5.dp to red,
+            start + 39.5.dp to red,
+            start + 40.5.dp to colors.surfaceContainerLow,
+        )) picture.assertColor(color, x, middle)
+    }
+
+    @Test
+    fun `a thin line parts the list from the map`() = uiTest(Screen.Tablet) {
+        showAll()
+        val picture = picture("cities-line", onRoot())
+        val line = colors.outlineVariant.copy(alpha = 0.4f).compositeOver(colors.surfaceContainer)
+        for ((x, color) in listOf(379.5.dp to colors.surfaceContainer, 380.dp to line, 380.5.dp to line)) {
+            picture.assertColor(color, x, 700.dp)
+        }
+    }
+
+    @Test
+    fun `long French words fit on a narrow phone with large letters`() =
+        uiTest(Screen.Narrow, language = "fr", fontScale = 1.3f) {
+            setAppContent(TestApp(this, cities = LogicData.cities)) {
+                CitiesPage(0, {}, computation = EmptyCoroutineContext)
+            }
+            waitForIdle()
+            search("e")
+            screenshot("cities/fr-320-font13-08")
+            val room = onNodeWithContentDescription("Trier par").getUnclippedBoundsInRoot().left -
+                onNodeWithText("Villes").getUnclippedBoundsInRoot().right
+            assertTrue("$room before the buttons", room >= 16.dp)
+        }
+
+    @Test
+    fun `a city without a flag has a star`() = assertStar(custom())
+
+    @Test
+    fun `a city whose flag the app does not have has a star`() = assertStar(custom(flag = "nonexistent.webp"))
+
+    private fun assertStar(home: City) = uiTest(language = "en-rDE") {
+        showAll(home)
         val row = onNode(hasText("Zuhause") and hasContentDescription("Drag to reorder"))
             .fetchSemanticsNode().boundsInRoot
         // In the middle of the 40 dp that a flag takes, which start 16 dp from the edge.

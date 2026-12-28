@@ -1,8 +1,12 @@
 package de.ericz.worldclockv2.ui.cities
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -10,7 +14,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -238,5 +245,87 @@ class CitiesDialogsTest {
         showCities(TestApp(this, preferences = customCities(custom())))
         editCustomCity()
         assertEquals(listOf("Berlin"), favoriteNames())
+    }
+
+    // Custom cities and names of the user's own
+
+    /** Opens the dialog of a custom city by its menu and gives the city another [name]. */
+    private fun PageTest.changeName(menu: SemanticsNodeInteraction, name: String) {
+        menu.performClick()
+        waitForIdle()
+        click("Edit")
+        enterName(name)
+        onNode((hasText("Add") or hasText("Save")) and hasClickAction()).performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun `a custom city with a name of the user's own can be edited and deleted`() = uiTest {
+        val cabin = custom(country = "Germany", timeZone = "Europe/Berlin", flag = "de.webp", name = "Cabin")
+        val app = TestApp(
+            this,
+            // Only a restored backup has such a favorite.
+            preferences = customCities(cabin) + favorites(City.Berlin, cabin.withLabel("Retreat")),
+        )
+        var revision by mutableIntStateOf(0)
+        showCities(app, favoritesRevision = { revision })
+        assertEquals(listOf("Berlin", "Retreat"), favoriteNames())
+        changeName(onNodeWithContentDescription("Show menu"), "Chalet")
+        assertEquals(listOf("Chalet"), app.container.cities.loadCustomCities().map { it.name })
+        assertEquals(listOf("Berlin", "Chalet"), favoriteNames())
+
+        val chalet = app.container.cities.loadCustomCities().single()
+        app.store { saveFavorites(listOf(City.Berlin, chalet.withLabel("Alps"))) }
+        revision++
+        waitForIdle()
+        assertEquals(listOf("Berlin", "Alps"), favoriteNames())
+        onNodeWithContentDescription("Show menu").performClick()
+        waitForIdle()
+        click("Delete")
+        assertEquals(emptyList<City>(), app.container.cities.loadCustomCities())
+        assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
+        onAllNodesWithText("Alps").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a custom city that gets the name of a favorite updates that one in its place`() = uiTest {
+        val home = custom(country = "Japan", name = "Home")
+        val office = custom(country = "Japan", flag = "jp.webp", name = "Office")
+        val app = TestApp(
+            this,
+            preferences = customCities(home, office) + favorites(home.withLabel("My Home"), City.Berlin),
+        )
+        showCities(app)
+        // That of the last custom city, which is the one that is no favorite.
+        changeName(onAllNodesWithContentDescription("Show menu").onLast(), "Home")
+        val favorites = app.container.cities.loadFavorites()
+        assertEquals(listOf(home, City.Berlin), favorites)
+        assertEquals("jp.webp", favorites.first().flag)
+        assertEquals("My Home", favorites.first().label)
+        assertEquals(listOf("My Home", "Berlin"), favoriteNames())
+        assertEquals("once in the list", listOf("My Home", "Berlin", "Tokyo"), listedNames())
+    }
+
+    @Test
+    fun `cities of the same name in two countries have names of their own`() = uiTest {
+        val india = bundled("Hyderabad", "India", "Asia/Kolkata", "in.webp", "+05:30")
+        val pakistan = bundled("Hyderabad", "Pakistan", "Asia/Karachi", "pk.webp", "+05:00")
+        val app = TestApp(this, cities = listOf(india, pakistan), preferences = favorites(india, pakistan))
+        showCities(app)
+        fun nameInList(country: String) =
+            onNode(hasText(country, substring = true) and isToggleable()).fetchSemanticsNode().texts.first()
+
+        fun rename(index: Int, name: String) {
+            onAllNodes(hasContentDescription("Drag to reorder"))[index].performClick()
+            waitForIdle()
+            enterName(name)
+            click("OK")
+        }
+        rename(0, "Work")
+        assertEquals("Work" to "Hyderabad", nameInList("India") to nameInList("Pakistan"))
+        rename(0, "")
+        rename(1, "Work")
+        assertEquals("Hyderabad" to "Work", nameInList("India") to nameInList("Pakistan"))
+        assertEquals(listOf(null, "Work"), app.container.cities.loadFavorites().map { it.label })
     }
 }
