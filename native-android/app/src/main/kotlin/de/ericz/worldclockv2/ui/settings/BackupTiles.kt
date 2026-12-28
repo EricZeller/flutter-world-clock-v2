@@ -1,6 +1,8 @@
 package de.ericz.worldclockv2.ui.settings
 
 import android.util.Log
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -13,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import de.ericz.worldclockv2.R
@@ -86,16 +89,10 @@ internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onR
             onNotice(importFailure(e))
             return
         }
-        val isConfirmed = RestoreQuestion(backup).run {
-            question = this
-            try {
-                answer.await()
-            } finally {
-                question = null
-            }
-        }
-        if (!isConfirmed) return
+        val asked = RestoreQuestion(backup)
+        question = asked
         try {
+            if (!asked.answer.await()) return
             backups.restoreBackup(backup)
         } catch (e: CancellationException) {
             throw e
@@ -103,6 +100,9 @@ internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onR
             Log.w(TAG, "Could not restore the backup", e)
             onNotice(Notice(R.string.backup_import, R.string.backup_restore_failed))
             return
+        } finally {
+            // Not before: a city chosen while the backup is stored would bring the old list back.
+            question = null
         }
         // The backup may have brought another server.
         container.weather.forgetServerFailures()
@@ -142,16 +142,22 @@ private fun RestoreDialog(backup: AppBackup, onAnswer: (Boolean) -> Unit) {
     val server = backup.settings.wttrServer
     val contents =
         stringResource(R.string.backup_import_confirm_body, backup.favorites.size, backup.customCities.size)
-    // It gets the names of all cities, so it never changes unnoticed.
+    val currentServer = currentSettings().wttrServer
+    // It gets the names of all cities, so it never changes unnoticed. Still said once it is stored.
     val newServer =
-        if (server == currentSettings().wttrServer) null
+        if (remember(backup) { server == currentServer }) null
         else stringResource(R.string.backup_import_server, server)
     val widgets = stringResource(R.string.backup_import_widgets)
     val title = stringResource(R.string.backup_import_confirm_title)
     AppDialog(
         onDismiss = { onAnswer(false) },
         title = { Text(title) },
-        content = { Text(listOfNotNull(contents, newServer, widgets).joinToString("\n\n")) },
+        content = {
+            Text(
+                listOfNotNull(contents, newServer, widgets).joinToString("\n\n"),
+                Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
         actions = {
             TextButton(onClick = { onAnswer(false) }, contentPadding = textButtonPadding()) {
                 Text(stringResource(R.string.cancel))

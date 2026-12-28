@@ -84,7 +84,8 @@ fun SettingsSwitch(
                     orientation = Orientation.Horizontal,
                     interactionSource = interactions,
                     onDragStarted = { followsFinger = true },
-                    onDragStopped = { if (progress.value >= 0.5f != value) change(!value) },
+                    // After the last movement, which waits in the scope as well.
+                    onDragStopped = { scope.launch { if (progress.value >= 0.5f != value) change(!value) } },
                 )
                 .size(60.dp, 48.dp)
                 .drawBehind {

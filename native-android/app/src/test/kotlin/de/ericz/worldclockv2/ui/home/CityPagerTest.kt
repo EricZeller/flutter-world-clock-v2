@@ -1,22 +1,30 @@
 package de.ericz.worldclockv2.ui.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.uiTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -140,6 +148,36 @@ class CityPagerTest {
         waitForIdle()
         assertEquals(listOf(1), built)
         assertEquals(listOf(1), changes)
+    }
+
+    @Test
+    fun `goes on to a whole page if its width changes on the way`() = uiTest {
+        var width by mutableStateOf(400.dp)
+        setContent {
+            val size = Modifier.width(width).fillMaxHeight()
+            CityPager(0, count = 4, onPageChanged = { changes += it }, size) { index ->
+                DisposableEffect(Unit) {
+                    built += index
+                    onDispose { built -= index }
+                }
+                Text("page $index", Modifier.fillMaxSize())
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onRoot().performTouchInput { drag(-0.2f, millis = 100) }
+        mainClock.advanceTimeBy(32)
+        assertEquals("less than half of the way", emptyList<Int>(), changes)
+        val underway = onNodeWithText("page 1").getBoundsInRoot().left
+        assertTrue("$underway", underway in 200.dp..390.dp)
+
+        width = 250.dp
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(listOf(1), built)
+        val page = onNodeWithText("page 1").getBoundsInRoot()
+        assertEquals(0f, page.left.value, 0.5f)
+        assertEquals(250f, page.width.value, 0.5f)
     }
 
     @Test

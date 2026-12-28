@@ -119,11 +119,11 @@ internal fun PageTest.find(field: DialogField, query: String, label: String) {
 
 /** Presses the key with this code of Android on a keyboard, which the window of the dialog gets first. */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.press(keyCode: Int) {
+internal fun PageTest.press(keyCode: Int, metaState: Int = 0) {
     runOnUiThread {
         val dialog = ShadowDialog.getLatestDialog()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            dialog.dispatchKeyEvent(KeyEvent(action, keyCode))
+            dialog.dispatchKeyEvent(KeyEvent(0, 0, action, keyCode, 0, metaState))
         }
     }
     waitForIdle()
