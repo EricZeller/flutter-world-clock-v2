@@ -8,7 +8,6 @@ import androidx.compose.ui.res.stringResource
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.components.MenuButton
 import de.ericz.worldclockv2.ui.components.MenuItem
-import de.ericz.worldclockv2.ui.components.Tooltip
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.openInCustomTab
 
@@ -18,13 +17,15 @@ private const val REPOSITORY = "https://github.com/EricZeller/flutter-world-cloc
 @Composable
 fun HomeMenu(onShowAbout: () -> Unit) {
     val context = LocalContext.current
-    val label = stringResource(R.string.show_menu)
-    val items = listOf(
-        entry(R.string.about, R.drawable.ic_info, onShowAbout),
-        entry(R.string.source_code, R.drawable.ic_code) { context.openInCustomTab(REPOSITORY) },
-        entry(R.string.report_bug, R.drawable.ic_bug_report) { context.openInCustomTab("$REPOSITORY/issues") },
+    MenuButton(
+        icon = R.drawable.ic_more_vert,
+        description = stringResource(R.string.show_menu),
+        items = listOf(
+            entry(R.string.about, R.drawable.ic_info, onShowAbout),
+            entry(R.string.source_code, R.drawable.ic_code) { context.openInCustomTab(REPOSITORY) },
+            entry(R.string.report_bug, R.drawable.ic_bug_report) { context.openInCustomTab("$REPOSITORY/issues") },
+        ),
     )
-    Tooltip(label) { MenuButton(R.drawable.ic_more_vert, label, items) }
 }
 
 @Composable
