@@ -6,12 +6,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -27,11 +31,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
@@ -44,12 +48,14 @@ import de.ericz.worldclockv2.testing.layoutsOf
 import de.ericz.worldclockv2.testing.looksOf
 import de.ericz.worldclockv2.testing.picture
 import de.ericz.worldclockv2.testing.resourceText
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.squareBefore
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.testing.withDeviceZone
 import de.ericz.worldclockv2.ui.theme.AppFont
+import de.ericz.worldclockv2.ui.theme.color.onAndroid
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
@@ -65,7 +71,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +98,8 @@ class ForecastSheetTest {
             }
         }
     }
+
+    private fun JsonObject.withUvIndex(value: Int) = JsonObject(this + ("uvIndex" to JsonPrimitive("$value")))
 
     private fun reportOf(vararg days: JsonObject) = WeatherReport.fromWttr(
         buildJsonObject {
@@ -131,6 +138,21 @@ class ForecastSheetTest {
     private fun AndroidComposeUiTest<ComponentActivity>.boundsOf(text: String) =
         onAllNodesWithText(text, substring = true, useUnmergedTree = true).onFirst().getBoundsInRoot()
 
+    /** What the sheet says about now, each label with its value. */
+    private fun AndroidComposeUiTest<ComponentActivity>.facts(): Map<String, String> =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+            .filter { SemanticsProperties.ContentDescription !in it.config }
+            .map { node -> node.config[SemanticsProperties.Text].map { it.text } }
+            .filter { it.size == 2 }
+            .associate { (label, value) -> label to value }
+
+    /** The symbols of now, the hours and the days, which screen readers do not get. */
+    private fun AndroidComposeUiTest<ComponentActivity>.symbols(): List<String> =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].single().text }
+            .filter { text -> text.isNotEmpty() && text.none(Char::isLetterOrDigit) }
+
     /** The tiles of the days with their texts. Unlike the hours they have the lowest and the highest temperature. */
     private fun AndroidComposeUiTest<ComponentActivity>.days(): List<List<String>> =
         onAllNodes(hasText("° / ", substring = true)).fetchSemanticsNodes().map { node ->
@@ -144,11 +166,22 @@ class ForecastSheetTest {
         onNodeWithText("2-day forecast").assertExists()
         assertEquals(
             listOf(
-                listOf("🌨", "Today", "", "-10° / 10°", "Chance of rain 0%"),
-                listOf("🌨", "Tomorrow", "", "-9° / 11°", "Chance of rain 0%"),
+                listOf("Today", "", "-10° / 10°", "Chance of rain 0%"),
+                listOf("Tomorrow", "", "-9° / 11°", "Chance of rain 0%"),
             ),
             days(),
         )
+    }
+
+    @Test
+    fun `says from a UV index of 3 on that protection is needed`() = uiTest {
+        showForecast(reportOf(day(0).withUvIndex(2), day(1).withUvIndex(3)))
+        assertEquals(
+            listOf(listOf("Chance of rain 0%"), listOf("Chance of rain 0%", "UV index 3 · moderate")),
+            days().map { it.drop(3) },
+        )
+        onAllNodesWithText("UV 2", useUnmergedTree = true).assertCountEquals(0)
+        onAllNodesWithText("UV 3", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
@@ -167,18 +200,20 @@ class ForecastSheetTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a day without hours has no weather of its own`() = uiTest {
         showForecast(reportOf(JsonObject(day(0) + ("hourly" to JsonArray(emptyList()))), day(1)))
-        assertEquals(listOf("✨", "Today", "-10° / 10°", "Chance of rain 0%"), days().first())
+        assertEquals(listOf("Today", "-10° / 10°", "Chance of rain 0%"), days().first())
+        assertEquals("now, the hour of tomorrow and the days", listOf("🌨", "🌨", "✨", "🌨"), symbols())
         val (today, tomorrow) = listOf("Today", "Tomorrow").map { onNodeWithText(it).getBoundsInRoot().height.value }
-        assertEquals("one line", 56f, today, 0.5f)
-        assertEquals("two lines", 72f, tomorrow, 0.5f)
+        assertEquals("as high as the symbol", 56f, today, 0.7f)
+        assertEquals("as high as two lines", 59f, tomorrow, 0.7f)
     }
 
     @Test
     fun `names the day after tomorrow in the app language`() = uiTest(language = "de") {
         showForecast(reportOf(day(0), day(1), day(2)))
-        assertEquals(listOf("Heute", "Morgen", "Montag"), days().map { it[1] })
+        assertEquals(listOf("Heute", "Morgen", "Montag"), days().map { it.first() })
         onNodeWithText("3-Tage-Vorhersage").assertExists()
     }
 
@@ -186,30 +221,38 @@ class ForecastSheetTest {
     fun `shows the weather of now, the hours and the days`() = uiTest {
         showForecast()
         onNodeWithText("Berlin").assertExists()
-        // The symbols of the hours and days are part of their tiles.
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("☁️"))))
-            .assertCountEquals(1)
-        onNodeWithText("+20°C").assertExists()
+        onAllNodesWithText("+20°C").assertCountEquals(2)
         onNodeWithText("Cloudy").assertExists()
-        // It says itself what it is.
-        onNode(hasText("Feels like +20°C") and SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
-            .assertExists()
-        onNode(hasText("60%") and hasStateDescription("Humidity")).assertExists()
-        onNode(hasText("5 km/h") and hasStateDescription("Wind")).assertExists()
+        assertEquals(
+            listOf(
+                "Feels like" to "+20°C",
+                "Humidity" to "60%",
+                "Wind" to "5 km/h",
+                "UV index" to "0 · low",
+                "Sunrise & sunset" to "07:11 – 18:39",
+                "Moon phase" to "🌗 Last quarter · 53%",
+            ),
+            facts().toList(),
+        )
         // It is 12:20, so the slot of 12:00 is running.
         onNode(hasText("12:00") and hasText("18°") and hasContentDescription("Chance of rain 18%")).assertExists()
-        onAllNodesWithText("09:00").assertCountEquals(0)
         onNodeWithText("3-day forecast").assertExists()
-        assertEquals(listOf("15° / 20°", "15° / 21°", "13° / 22°"), days().map { it[3] })
+        assertEquals(
+            listOf(
+                listOf("Today", "Overcast", "15° / 20°", "Chance of rain 27%"),
+                listOf("Tomorrow", "Overcast", "15° / 21°", "Chance of rain 25%"),
+                listOf("Monday", "Sunny", "13° / 22°", "Chance of rain 10%"),
+            ),
+            days(),
+        )
         onNodeWithText("Last updated", substring = true).assertExists()
     }
 
     @Test
-    fun `shows the UV index and the moon phase`() = uiTest {
+    fun `screen readers do not hear the symbols`() = uiTest {
         showForecast()
-        onNode(hasText("UV 0 · low") and hasStateDescription("UV index")).assertExists()
-        onNode(hasText("Last quarter · 53%") and hasStateDescription("Moon phase")).assertExists()
-        assertEquals(listOf("UV 2 · low", "UV 2 · low", "UV 1 · low"), days().map { it.last() })
+        assertEquals("now, eight hours and three days", 12, symbols().size)
+        for (symbol in symbols().distinct()) onAllNodesWithText(symbol).assertCountEquals(0)
     }
 
     @Test
@@ -220,8 +263,8 @@ class ForecastSheetTest {
                 JsonObject(day - "uvIndex").with("astronomy") { JsonObject(it - "moon_phase" - "moon_illumination") }
             }
         showForecast(WeatherReport.fromWttr(answer, fetchedAt))
-        onNodeWithText("60%").assertExists()
-        assertEquals("15° / 20°", days().first()[3])
+        assertEquals(setOf("Feels like", "Humidity", "Wind", "Sunrise & sunset"), facts().keys)
+        assertEquals("15° / 20°", days().first()[2])
         onAllNodesWithText("UV", substring = true).assertCountEquals(0)
         onAllNodesWithContentDescription("UV", substring = true).assertCountEquals(0)
         onAllNodesWithText("quarter", substring = true).assertCountEquals(0)
@@ -236,23 +279,23 @@ class ForecastSheetTest {
                 .with("astronomy") { JsonObject(it + ("sunset" to JsonPrimitive("03:00 PM"))) }
         }
         showForecast(WeatherReport.fromWttr(answer, fetchedAt))
-        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("☀️"))))
-            .assertCountEquals(1)
-        for ((hour, symbol) in listOf("12:00" to "☀️", "15:00" to "☀️", "18:00" to "☀️", "21:00" to "🌙")) {
-            onNode(hasText(hour) and hasText(symbol)).assertExists(hour)
-        }
-        assertEquals("at midday", listOf("☀️", "☀️", "☀️"), days().map { it.first() })
+        val now = listOf("☀️")
+        // From 12:00 to 18:00, from 21:00 to 06:00 and at 09:00.
+        val hours = listOf("☀️", "☀️", "☀️") + listOf("🌙", "🌙", "🌙", "🌙") + "☀️"
+        val daysAtMidday = listOf("☀️", "☀️", "☀️")
+        assertEquals(now + hours + daysAtMidday, symbols())
     }
 
     @Test
     fun `follows the units and the clock format`() = uiTest {
         showForecast(preferences = mapOf("useFahrenheit" to true, "use24hr" to false))
-        onNodeWithText("+68°F").assertExists()
-        onNodeWithText("Feels like +68°F").assertExists()
-        onNodeWithText("3 mph").assertExists()
+        onAllNodesWithText("+68°F").assertCountEquals(2)
         onNodeWithText("12 PM").assertExists()
         onNodeWithText("3 PM").assertExists()
-        onNodeWithText("07:11 AM – 06:39 PM").assertExists()
+        assertEquals(
+            listOf("+68°F", "3 mph", "07:11 AM – 06:39 PM"),
+            listOf("Feels like", "Wind", "Sunrise & sunset").map(facts()::get),
+        )
     }
 
     /** They belong to the weather here and not to the extra info of the page. */
@@ -261,8 +304,7 @@ class ForecastSheetTest {
         showForecast(
             preferences = mapOf("spMoreInfo" to false, "showSunTimes" to false, "showMoonPhase" to false),
         )
-        onNodeWithText("07:11 – 18:39").assertExists()
-        onNodeWithText("Last quarter · 53%").assertExists()
+        assertEquals(listOf("Sunrise & sunset", "Moon phase"), facts().keys.toList().takeLast(2))
     }
 
     @Test
@@ -281,8 +323,7 @@ class ForecastSheetTest {
                 City("Hamburgg", "Germany", "Europe/Berlin", "de.webp", "+02:00", "Hamburgg", isCustom = isCustom),
             )
             onAllNodesWithText("Weather for Steinrode").assertCountEquals(if (isCustom) 1 else 0)
-            // Those of the place that was found, or of the time zone.
-            onAllNodesWithText(" – ", substring = true).assertCountEquals(1)
+            assertTrue("of the place that was found, or of the city", "Sunrise & sunset" in facts())
         }
     }
 
@@ -329,18 +370,16 @@ class ForecastSheetTest {
     @Test
     fun `eight hours scroll sideways`() = uiTest {
         showForecast()
-        fun hours() = onAllNodes(hasText(":00", substring = true)).fetchSemanticsNodes()
-            .sortedBy { it.boundsInRoot.left }
-            .map { it.config[SemanticsProperties.Text].first().text }
-        val first = hours()
-        assertFalse("$first", "09:00" in first)
+        val hours = listOf("12:00", "15:00", "18:00", "21:00", "00:00", "03:00", "06:00", "09:00")
+        val tiles = onAllNodes(hasText(":00", substring = true)).fetchSemanticsNodes()
+        assertEquals(hours, tiles.map { it.config[SemanticsProperties.Text].first().text })
+        onNodeWithText("12:00").assertIsDisplayed()
+        onNodeWithText("09:00").assertIsNotDisplayed()
         onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
             .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(10_000f, 0f)) }
         waitForIdle()
-        assertEquals(
-            listOf("12:00", "15:00", "18:00", "21:00", "00:00", "03:00", "06:00", "09:00"),
-            (first + hours()).distinct(),
-        )
+        onNodeWithText("12:00").assertIsNotDisplayed()
+        onNodeWithText("09:00").assertIsDisplayed()
     }
 
     @Test
@@ -365,7 +404,8 @@ class ForecastSheetTest {
                 "Berlin" to TextLook(28f, colors.onSurface, font = AppFont.Pacifico),
                 "+20°C" to TextLook(36f, colors.onSurface),
                 "Cloudy" to title,
-                "60%" to TextLook(14f, colors.onPrimaryContainer, FontWeight.Medium),
+                "Humidity" to TextLook(16f, colors.onSurface),
+                "60%" to TextLook(16f, colors.onSurface, FontWeight.SemiBold),
                 "Next hours" to title,
                 "12:00" to TextLook(12f, colors.onSurface, FontWeight.Medium),
                 "18°" to temperature,
@@ -374,24 +414,16 @@ class ForecastSheetTest {
                 "Today" to TextLook(16f, colors.onPrimaryContainer, FontWeight.Bold),
                 "Overcast" to TextLook(14f, colors.onPrimaryContainer),
                 "15° / 20°" to temperature,
-                "UV 2" to fact,
+                "27%" to fact,
                 "Last updated 12:20" to TextLook(12f, colors.onSurfaceVariant),
             )
             assertEquals("now, hours and days", listOf(48f, 24f, 28f), looksOf("☁️").map { it.size }.distinct())
 
             with(picture("sections/looks-forecast", onNode(isDialog()))) {
-                val chips = mapOf(
-                    "Feels like +20°C" to R.drawable.ic_thermostat_rounded,
-                    "60%" to R.drawable.ic_water_drop_outlined,
-                    "5 km/h" to R.drawable.ic_air_rounded,
-                    "UV 0 · low" to R.drawable.ic_wb_sunny_rounded,
-                    "07:11 – 18:39" to R.drawable.ic_wb_twilight_rounded,
-                )
-                for ((text, icon) in chips) {
-                    assertIcon(icon, colors.primary, boundsOf(text).squareBefore(18.dp, gap = 8.dp))
+                for (chance in listOf("18%", "27%")) {
+                    val umbrella = boundsOf(chance).squareBefore(12.dp, gap = 2.dp)
+                    assertIcon(R.drawable.ic_umbrella_rounded, colors.primary, umbrella)
                 }
-                assertIcon(R.drawable.ic_umbrella_rounded, colors.primary, boundsOf("18%").squareBefore(12.dp, 2.dp))
-                assertIcon(R.drawable.ic_wb_sunny_rounded, colors.primary, boundsOf("UV 2").squareBefore(12.dp, 2.dp))
                 val updated = boundsOf("Last updated").squareBefore(14.dp, gap = 4.dp)
                 assertIcon(R.drawable.ic_update_rounded, colors.onSurfaceVariant, updated)
 
@@ -407,12 +439,50 @@ class ForecastSheetTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `snow and a lost connection have icons of their own`() = uiTest {
-        showForecast(reportOf(day(1, snow = 58)), isOffline = true)
+    fun `snow, strong sun and a lost connection have icons of their own`() = uiTest {
+        showForecast(reportOf(day(1, snow = 58).withUvIndex(3)), isOffline = true)
+        onAllNodesWithContentDescription("Connection error").assertCountEquals(1)
+        assertLooks("UV 3" to TextLook(12f, colors.primary, FontWeight.SemiBold))
         with(picture("sections/looks-forecast-snow", onNode(isDialog()))) {
             assertIcon(R.drawable.ic_ac_unit_rounded, colors.primary, boundsOf("58%").squareBefore(12.dp, gap = 2.dp))
+            assertIcon(R.drawable.ic_wb_sunny_rounded, colors.primary, boundsOf("UV 3").squareBefore(12.dp, gap = 2.dp))
             val updated = boundsOf("Last updated").squareBefore(14.dp, gap = 4.dp)
             assertIcon(R.drawable.ic_cloud_off_rounded, colors.onSurfaceVariant, updated)
         }
     }
+
+    /** Before Android 14 the largest font enlarges the big texts more. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `on a narrow screen with large letters nothing runs over`() {
+        val days = arrayOf(day(0, snow = 100).withUvIndex(11), day(1, rain = 100).withUvIndex(11))
+        for (version in listOf(33, 35)) onAndroid(version) {
+            uiTest(Screen.Narrow, fontScale = 2f) {
+                showForecast(reportOf(*days), isOffline = true)
+                onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                    .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, 100_000f)) }
+                waitForIdle()
+                screenshot("sections/forecast-narrow-$version", onNode(isDialog()))
+                val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+                    .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text to it.bounds() }
+                val tiles = onAllNodes(hasText("° / ", substring = true)).fetchSemanticsNodes().map { it.bounds() }
+                assertEquals(2, tiles.size)
+                for (tile in tiles) {
+                    val parts = texts.filter { (_, bounds) -> bounds.center.y in tile.top..tile.bottom }
+                    assertEquals("symbol, day, weather, temperatures, chance and UV index", 6, parts.size)
+                    val padding = 16 * density.density
+                    for ((text, bounds) in parts) assertTrue(
+                        "Android $version: $text at $bounds is not inside $tile",
+                        bounds.left >= tile.left + padding - 1 && bounds.right <= tile.right - padding + 1 &&
+                            bounds.top >= tile.top && bounds.bottom <= tile.bottom,
+                    )
+                }
+                assertEquals(colors.onSurface, looksOf("Feels like").single().color)
+                onAllNodesWithContentDescription("Connection error").assertCountEquals(1)
+            }
+        }
+    }
+
+    /** Also of what is out of sight. */
+    private fun SemanticsNode.bounds() = Rect(positionInRoot, size.toSize())
 }

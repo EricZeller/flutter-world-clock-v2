@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -58,7 +58,7 @@ fun SteadyTime(
     Text(
         text = invisible,
         modifier = modifier
-            .clearAndSetSemantics { this.text = AnnotatedString(text) }
+            .semantics { this.text = AnnotatedString(text) }
             .drawWithContent {
                 drawContent()
                 val place = layout ?: return@drawWithContent

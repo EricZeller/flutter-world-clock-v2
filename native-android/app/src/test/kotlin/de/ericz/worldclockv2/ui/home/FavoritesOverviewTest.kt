@@ -69,29 +69,31 @@ class FavoritesOverviewTest {
     @Test
     fun `lists the cities with time and difference to local time`() = uiTest {
         showOverview(noon)
-        assertRow("Berlin", "14:00:00", "Today · +02:00")
-        assertRow("Tokyo", "21:00:00", "Today · +09:00")
-        assertRow("New York", "08:00:00", "Today · -04:00")
+        assertRow("Berlin", "14:00", "Today · +02:00")
+        assertRow("Tokyo", "21:00", "Today · +09:00")
+        assertRow("New York", "08:00", "Today · -04:00")
     }
 
     @Test
-    fun `uses the clock format of the settings`() = uiTest {
-        showOverview(noon, preferences = mapOf("use24hr" to false, "showSeconds" to false))
-        assertRow("Berlin", "02:00 PM")
-        assertRow("Tokyo", "09:00 PM")
+    fun `uses the clock format of the settings, but never shows seconds`() {
+        for (showSeconds in listOf(true, false)) uiTest {
+            showOverview(noon, preferences = mapOf("use24hr" to false, "showSeconds" to showSeconds))
+            assertRow("Berlin", "02:00 PM")
+            assertRow("Tokyo", "09:00 PM")
+        }
     }
 
     @Test
     fun `says that it is still yesterday in the city`() = uiTest {
         showOverview(Instant.parse("2026-10-03T02:00:00Z"))
-        assertRow("New York", "22:00:00", "Yesterday · -04:00")
+        assertRow("New York", "22:00", "Yesterday · -04:00")
         assertRow("Tokyo", "Today · +09:00")
     }
 
     @Test
     fun `says that it is already tomorrow in the city`() = uiTest {
         showOverview(Instant.parse("2026-10-03T20:00:00Z"))
-        assertRow("Tokyo", "05:00:00", "Tomorrow · +09:00")
+        assertRow("Tokyo", "05:00", "Tomorrow · +09:00")
     }
 
     @Test
@@ -104,7 +106,7 @@ class FavoritesOverviewTest {
                 cities = listOf(kiritimati),
                 deviceOffset = offsetsOf("Pacific/Pago_Pago"),
             )
-            assertRow("Kiritimati", "00:30:00", "$day · +25:00")
+            assertRow("Kiritimati", "00:30", "$day · +25:00")
         }
     }
 
@@ -142,7 +144,7 @@ class FavoritesOverviewTest {
             City("Acapulco de Juárez", "Mexico", "America/Mexico_City", "mx.webp", "-06:00", "Acapulco")
         showOverview(noon, cities = listOf(acapulco), preferences = mapOf("use24hr" to false))
         val name = onNodeWithText("Acapulco de Juárez", useUnmergedTree = true).getBoundsInRoot()
-        val time = onNodeWithText("06:00:00 AM", useUnmergedTree = true).getBoundsInRoot()
+        val time = onNodeWithText("06:00 AM", useUnmergedTree = true).getBoundsInRoot()
         assertTrue("${name.width}", name.width > 60.dp)
         assertTrue("$time beside $name", time.left >= name.right)
         assertTrue("${time.right}", time.right <= 304.5.dp)
@@ -151,12 +153,11 @@ class FavoritesOverviewTest {
 
     @Test
     fun `the times tick`() = uiTest {
-        val app = TestApp(this, start = noon)
+        val app = TestApp(this, start = noon.minusSeconds(5))
         setAppContent(app) { FavoritesOverview(listOf(City.Berlin), onSelected = {}) }
-        mainClock.advanceTimeBy(3000)
-        assertRow("Berlin", "14:00:0${app.now.epochSecond % 60}")
-        mainClock.advanceTimeBy(1000)
-        assertRow("Berlin", "14:00:0${app.now.epochSecond % 60}")
+        assertRow("Berlin", "13:59")
+        mainClock.advanceTimeBy(6000)
+        assertRow("Berlin", "14:00")
     }
 
     @Test

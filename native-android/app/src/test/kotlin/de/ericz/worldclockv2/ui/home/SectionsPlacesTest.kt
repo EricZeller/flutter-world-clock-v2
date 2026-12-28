@@ -5,13 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -25,7 +27,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WeatherFailure
 import de.ericz.worldclockv2.testing.Element
 import de.ericz.worldclockv2.testing.SectionsReference
@@ -35,6 +36,7 @@ import de.ericz.worldclockv2.testing.elements
 import de.ericz.worldclockv2.testing.keyboard
 import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
+import de.ericz.worldclockv2.testing.topOf
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.testing.withDeviceZone
 import org.junit.Assert.assertTrue
@@ -63,78 +65,72 @@ class SectionsPlacesTest {
 
     @Test
     fun `the weather and the local time`() =
-        onDevices("en-light", "de-dark", "de-font2", "en-320", "en-tablet", "de-tablet-dark") { name, reference, app ->
+        onDevices("en-light", "de-dark", "en-320-font2", "en-700", "en-land", "en-tablet") { name, reference, app ->
             val expected = reference.elements("home")
-            val weather = expected.first()
+            val page = reference.page
+            val hasWeather = reference.city == SectionsReference.berlin
             setAppContent(app) {
-                Box(Modifier.testTag("page").fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer)) {
-                    // Where the page has them: in the middle of a phone, or of 600 dp beside the list of cities.
-                    val width = if (weather.left > 1000) 600.dp else 411.dp.takeIf { weather.right > 800 } ?: 320.dp
-                    val left = (weather.left + weather.right) / 2 - with(LocalDensity.current) { width.roundToPx() } / 2
+                val (width, end) = with(LocalDensity.current) { page.width.toDp() to page.bottom.toDp() }
+                Box(
+                    Modifier.testTag("page").fillMaxWidth().height(end).clipToBounds()
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                ) {
                     Column(
-                        Modifier.offset { IntOffset(left, weather.top) }.requiredWidth(width),
+                        Modifier.offset { IntOffset(page.left, expected.first().top) }
+                            .requiredWidth(width)
+                            .wrapContentHeight(Alignment.Top, unbounded = true),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         WeatherSection(
-                            SectionsReference.berlin,
-                            SectionsReference.report,
+                            reference.city,
+                            SectionsReference.report.takeIf { hasWeather },
                             if (reference.isOffline) WeatherFailure.Network else null,
                             isLoading = false,
                             onClick = {},
                         )
                         Spacer(Modifier.height(24.dp))
-                        LocalTimeSection(SectionsReference.berlin)
+                        LocalTimeSection(reference.city)
                     }
                 }
             }
             waitForIdle()
             screenshot("sections/home-$name", onNodeWithTag("page"))
-            assertSamePlaces(expected, elements())
+            val weather = expected.first()
+            assertSamePlaces(expected.drop(1) + if (hasWeather) weather else textOf(weather), elements())
         }
 
-    /** The chips are between the handle, the city, the weather of now and the title of the hours. */
-    private fun AndroidComposeUiTest<ComponentActivity>.chipsOf(reference: SectionsReference): List<Element> {
-        val nextHours = checkNotNull(activity).getString(R.string.next_hours)
-        return reference.elements("forecast").takeWhile { it.label != nextHours }.drop(5)
-    }
-
-    /**
-     * Compose begins every part of a chip at a whole pixel and Flutter does not. That adds up along a
-     * row of [chips], up to 2 pixels with each, and each of their rows is a pixel higher.
-     */
-    private fun toleranceFor(chips: List<Element>): (Element) -> Int {
-        val placeInRow = mutableMapOf<String, Int>()
-        var rows = 0
-        var place = 0
-        chips.forEachIndexed { index, chip ->
-            val isInSameRow = index > 0 && chip.left > chips[index - 1].left
-            if (!isInSameRow) rows++
-            place = if (isInSameRow) place + 1 else 1
-            placeInRow[chip.label] = place
-        }
-        return { element -> placeInRow[element.label]?.let { maxOf(6, 2 * it) } ?: maxOf(3, rows) }
+    /** Without weather the line is no button and only its text an element here, not the icon and the space around. */
+    private fun AndroidComposeUiTest<ComponentActivity>.textOf(line: Element): Element = with(density) {
+        line.copy(
+            left = line.left + (16 + 20 + 8).dp.roundToPx(),
+            top = line.top + 10.dp.roundToPx(),
+            right = line.right - 16.dp.roundToPx(),
+            bottom = line.bottom - 10.dp.roundToPx(),
+        )
     }
 
     @Test
     fun `the forecast`() = onDevices(
-        "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-land", "en-tablet", "de-tablet-dark",
+        "en-light", "de-dark", "en-320-font2", "en-700", "en-land", "en-tablet",
     ) { name, reference, app ->
         setAppContent(app) {
-            ForecastSheet(SectionsReference.berlin, SectionsReference.report, reference.isOffline, onDismiss = {})
+            ForecastSheet(SectionsReference.berlin, SectionsReference.report, isOffline = true, onDismiss = {})
         }
         waitForIdle()
         screenshot("sections/forecast-$name", onNode(isDialog()))
-        val tolerance = toleranceFor(chipsOf(reference))
-        assertSamePlaces(reference.elements("forecast"), elements(), tolerance)
+        assertSamePlaces(reference.elements("forecast"), elements())
 
-        // In French the first letters of "Aujourd'hui" just fit into a line here and just do not in
-        // Flutter, which counts the space behind the last one, so the day takes two lines and not three.
-        if (name in setOf("de-font2", "en-320")) {
+        if (reference.has("forecastEnd")) {
+            // Taken somewhere on the way to the end.
+            val scrolled = reference.elements("forecastEnd")
+            val handle = scrolled.first()
+            val first = scrolled.first { it.top > handle.bottom }
+            val distance = topOf(first.label) - first.top
             onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-                .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, 100_000f)) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, distance)) }
             waitForIdle()
             screenshot("sections/forecast-end-$name", onNode(isDialog()))
-            assertSamePlaces(reference.elements("forecastEnd"), elements(), tolerance)
+            assertSamePlaces(scrolled, elements())
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -56,6 +57,15 @@ class InfoChipTest {
         }
         onNodeWithText("08:17 – 15:59")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sunrise"))
+    }
+
+    @Test
+    fun `screen readers do not hear the emoji`() = uiTest {
+        setContent {
+            WorldClockTheme(Settings()) { InfoChip("Waning gibbous", symbol = "🌖", tooltip = "Moon phase") }
+        }
+        onNodeWithText("🌖", useUnmergedTree = true).assertExists()
+        onNodeWithText("Waning gibbous").assertTextEquals("Waning gibbous")
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -18,9 +19,12 @@ import androidx.compose.ui.unit.dp
  * has its value below the label.
  */
 @Composable
-fun FactList(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+fun FactList(
+    facts: List<Pair<String, String>>,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+) {
     val style = MaterialTheme.typography.bodyLarge
-    val color = MaterialTheme.colorScheme.onPrimaryContainer
     // Wider lines only move the value away from its label.
     Column(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         for ((label, value) in facts) {

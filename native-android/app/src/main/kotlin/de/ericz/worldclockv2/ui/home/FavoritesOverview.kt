@@ -165,7 +165,8 @@ private fun CityRow(
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    text = zones.formatTime(city.timeZone, now, settings.use24Hour, settings.showSeconds),
+                    // Seconds would leave no room for the names.
+                    text = zones.formatTime(city.timeZone, now, settings.use24Hour, showSeconds = false),
                     color = color,
                     style = bodyText(24f),
                 )
