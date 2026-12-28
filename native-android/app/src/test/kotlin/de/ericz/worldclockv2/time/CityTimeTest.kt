@@ -157,8 +157,9 @@ class CityTimeTest {
     @Test
     fun `wall clocks go to the second`() {
         val now = Instant.parse("2026-07-01T12:34:56.789Z")
-        assertEquals(LocalDateTime.parse("2026-07-01T14:34:56"), zones.wallClock("Europe/Berlin", now))
-        assertEquals(LocalDateTime.parse("2026-07-01T14:34:56"), deviceWallClock(now, offsetsOf("Europe/Berlin")))
+        val expected = LocalDateTime.parse("2026-07-01T14:34:56")
+        assertEquals(expected, zones.wallClock("Europe/Berlin", now))
+        assertEquals(expected, deviceWallClock(now, offsetsOf("Europe/Berlin")))
     }
 
     @Test
@@ -205,11 +206,13 @@ class CityTimeTest {
 
     @Test
     fun `finds the weeks New York is only five hours behind Berlin`() {
-        val spring = zones.nextDifferenceChange("America/New_York", Instant.parse("2027-03-10T12:00:00Z"), inBerlin)!!
+        fun next(now: String) = zones.nextDifferenceChange("America/New_York", Instant.parse(now), inBerlin)!!
+
+        val spring = next("2027-03-10T12:00:00Z")
         assertEquals(hours(-5), spring.difference)
         assertToTheMinute("when the clocks change in New York", "2027-03-14T07:00:00Z", spring.at)
 
-        val back = zones.nextDifferenceChange("America/New_York", Instant.parse("2027-03-16T12:00:00Z"), inBerlin)!!
+        val back = next("2027-03-16T12:00:00Z")
         assertEquals(hours(-6), back.difference)
         assertToTheMinute("when they change in Berlin", "2027-03-28T01:00:00Z", back.at)
     }
@@ -231,7 +234,8 @@ class CityTimeTest {
             "Asia/Tokyo" to "2026-10-01",
             "Asia/Tokyo" to "2026-12-24",
         )) {
-            assertNull("$zone $day", zones.nextDifferenceChange(zone, Instant.parse("${day}T00:00:00Z"), inBerlin))
+            val now = Instant.parse("${day}T00:00:00Z")
+            assertNull("$zone $day", zones.nextDifferenceChange(zone, now, inBerlin))
         }
     }
 
@@ -239,10 +243,11 @@ class CityTimeTest {
     fun `ignores the hour between two zones changing one after the other`() {
         // New York changes at 07:00 UTC, Chicago at 08:00.
         val change = Instant.parse("2027-03-14T07:00:00Z")
+        val inChicago = offsetsOf("America/Chicago")
         for (hour in 0L..<15 * 24) {
-            val now = Instant.parse("2027-03-01T00:00:00Z") + hours(hour)
+            val now = startOfMonth(2027, 3) + hours(hour)
             if (now == change) continue
-            assertNull("$now", zones.nextDifferenceChange("America/New_York", now, offsetsOf("America/Chicago")))
+            assertNull("$now", zones.nextDifferenceChange("America/New_York", now, inChicago))
         }
     }
 
@@ -282,12 +287,11 @@ class CityTimeTest {
      */
     @Test
     fun `announces no fall back in western Canada after July 2026`() {
+        val october = Instant.parse("2026-10-18T00:00:00Z")
+        val july = Instant.parse("2026-07-02T00:00:00Z")
         for (zone in listOf("America/Vancouver", "America/Edmonton", "America/Winnipeg", "America/Inuvik")) {
-            assertNull(zone, zones.nextOffsetChange(zone, Instant.parse("2026-10-18T00:00:00Z")))
-            assertNull(
-                zone,
-                zones.nextOffsetChange(zone, Instant.parse("2026-07-02T00:00:00Z"), within = Duration.ofDays(365)),
-            )
+            assertNull(zone, zones.nextOffsetChange(zone, october))
+            assertNull(zone, zones.nextOffsetChange(zone, july, within = Duration.ofDays(365)))
         }
     }
 
@@ -339,9 +343,10 @@ class CityTimeTest {
 
     @Test
     fun `a time that the clocks skip counts as the one after the gap`() {
-        fun clock(zone: String, local: String) = zones.formatTime(
-            zone, zones.find(zone).instantOf(LocalDateTime.parse(local)), use24Hour = true, showSeconds = false,
-        )
+        fun clock(zone: String, local: String): String {
+            val instant = zones.find(zone).instantOf(LocalDateTime.parse(local))
+            return time(zone, instant, use24Hour = true, showSeconds = false)
+        }
         assertEquals("03:30", clock("Europe/Berlin", "2026-03-29T02:30"))
         assertEquals("03:30", clock("America/New_York", "2026-03-08T02:30"))
         assertEquals("02:45", clock("Australia/Lord_Howe", "2026-10-04T02:15"))

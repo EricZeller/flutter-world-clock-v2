@@ -40,7 +40,7 @@ private fun Double.shortestDecimal(): BigDecimal {
     return (1..17).firstNotNullOf { digits ->
         listOf(RoundingMode.HALF_EVEN, RoundingMode.DOWN, RoundingMode.UP)
             .map { exact.round(MathContext(digits, it)) }
-            .firstOrNull { it.toDouble() == this }
+            .firstOrNull { it.toString().toDouble() == this }
     }
 }
 

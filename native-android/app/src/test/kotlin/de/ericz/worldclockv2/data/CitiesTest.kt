@@ -35,7 +35,8 @@ class CitiesTest {
     private fun identity(city: JsonObject) =
         "${city.text("name")}|${city.text("country")}|${city.text("timeZone")}"
 
-    private fun <T> repeated(values: List<T>) = values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    private fun <T> repeated(values: List<T>) =
+        values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
 
     @Test
     fun `are hundreds of cities in nearly every country`() {

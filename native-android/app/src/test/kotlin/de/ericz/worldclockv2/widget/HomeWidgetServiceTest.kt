@@ -1,0 +1,106 @@
+package de.ericz.worldclockv2.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.AppContainer
+import de.ericz.worldclockv2.MainActivity
+import de.ericz.worldclockv2.WorldClockListWidgetProvider
+import de.ericz.worldclockv2.WorldClockWidgetProvider
+import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakePreferences
+import de.ericz.worldclockv2.testing.FakeWttr
+import de.ericz.worldclockv2.testing.newYork
+import de.ericz.worldclockv2.testing.tokyo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The widgets on the home screen and what a tap on one of them opens. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [24, 28, 35])
+class HomeWidgetServiceTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val app = AppContainer(
+        context, FakeWttr(),
+        readAsset = { JsonArray(listOf(City.Berlin, tokyo, newYork).map(City::toJson)).toString() },
+        preferences = FakePreferences(), scope = CoroutineScope(Dispatchers.Unconfined),
+        storage = Dispatchers.Unconfined, files = Dispatchers.Unconfined,
+    )
+
+    // Port of "finds the city of the widget" in test/pages/widget_tap_test.dart.
+    @Test
+    fun `finds the city of the widget`() = runBlocking {
+        app.cities.saveFavorites(listOf(tokyo, City.Berlin))
+        app.cities.saveWidgetCity(42, newYork)
+        suspend fun cityOf(uri: String) = app.homeWidgets.cityOfTap(Uri.parse(uri), app.cities)
+
+        assertEquals(newYork, cityOf("worldclock://widget/42"))
+        assertEquals("a widget without its own city shows the first favorite", tokyo, cityOf("worldclock://widget/7"))
+        assertEquals(tokyo, cityOf(""))
+        assertEquals(tokyo, cityOf("worldclock://widget/x"))
+        assertEquals(City.Berlin, cityOf("worldclock://favorite/1"))
+        assertEquals("the list is older than the favorites", tokyo, cityOf("worldclock://favorite/9"))
+        assertEquals(tokyo, cityOf("worldclock://favorite/"))
+    }
+
+    @Test
+    fun `finds the widgets of both kinds`() {
+        assertEquals(emptyList<Int>(), app.homeWidgets.installedWidgetIds())
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        manager.bindAppWidgetId(3, ComponentName(context, WorldClockWidgetProvider::class.java))
+        manager.bindAppWidgetId(5, ComponentName(context, WorldClockListWidgetProvider::class.java))
+        assertEquals(listOf(3, 5), app.homeWidgets.installedWidgetIds())
+    }
+
+    // Intents
+
+    @Test
+    fun `only a tap on a widget opens a city`() {
+        val tap = Intent("es.antonborri.home_widget.action.LAUNCH", Uri.parse("worldclock://widget/7"))
+        assertEquals(Uri.parse("worldclock://widget/7"), WidgetIntents.tappedUri(tap))
+        assertNull(WidgetIntents.tappedUri(null))
+        assertNull(WidgetIntents.tappedUri(Intent(Intent.ACTION_MAIN)))
+        assertNull(WidgetIntents.tappedUri(Intent(Intent.ACTION_VIEW, Uri.parse("worldclock://widget/7"))))
+        // As the plugin of the Flutter app does it: the first favorite.
+        assertEquals(Uri.EMPTY, WidgetIntents.tappedUri(Intent("es.antonborri.home_widget.action.LAUNCH")))
+    }
+
+    @Test
+    fun `knows the widget that is configured`() {
+        fun configure(id: Int?) = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .apply { if (id != null) putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }
+        assertEquals(7, WidgetIntents.configuredWidgetId(configure(7)))
+        assertNull(WidgetIntents.configuredWidgetId(configure(null)))
+        assertNull(WidgetIntents.configuredWidgetId(configure(AppWidgetManager.INVALID_APPWIDGET_ID)))
+        assertNull(WidgetIntents.configuredWidgetId(configure(7).setAction(Intent.ACTION_MAIN)))
+        assertNull(WidgetIntents.configuredWidgetId(null))
+    }
+
+    @Test
+    fun `each widget has a tap of its own that nobody can change`() {
+        val first = WidgetIntents.launch(context, WidgetIntents.widgetUri(1))
+        assertEquals(first, WidgetIntents.launch(context, WidgetIntents.widgetUri(1)))
+        assertNotEquals(first, WidgetIntents.launch(context, WidgetIntents.widgetUri(2)))
+        assertNotEquals(first, WidgetIntents.launch(context, WidgetIntents.favoriteUri(1)))
+        val shadow = shadowOf(first)
+        assertTrue(shadow.isActivity)
+        assertTrue(shadow.flags and PendingIntent.FLAG_IMMUTABLE != 0)
+        assertEquals(ComponentName(context, MainActivity::class.java), shadow.savedIntent.component)
+        assertEquals("worldclock://widget/1", shadow.savedIntent.dataString)
+    }
+}

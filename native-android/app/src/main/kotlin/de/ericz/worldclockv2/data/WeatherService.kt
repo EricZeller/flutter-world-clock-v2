@@ -83,7 +83,7 @@ class WeatherService(
     private val scope: CoroutineScope,
     /** Runs one task after another, so no report is lost in the cache. */
     private val io: CoroutineDispatcher,
-    private val http: HttpClient = UrlConnectionClient(TIMEOUT_MILLIS.toInt()),
+    private val http: HttpClient,
     private val clock: () -> Instant = Instant::now,
 ) {
     // Requests that are running, so callers asking for the same place share one.

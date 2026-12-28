@@ -1,7 +1,8 @@
-// Prints for the time zone in the environment variable TZ which instant Dart
+// Writes for the time zone in the environment variable TZ which instant Dart
 // takes a local time for, around the changes of the clocks in 2026. Started by
 // data_reference_test.dart for each zone.
 import 'dart:convert';
+import 'dart:io';
 
 void main() {
   final times = <String, int>{};
@@ -19,5 +20,5 @@ void main() {
       times[text] = DateTime.parse(text).millisecondsSinceEpoch;
     }
   }
-  print(jsonEncode(times));
+  stdout.writeln(jsonEncode(times));
 }

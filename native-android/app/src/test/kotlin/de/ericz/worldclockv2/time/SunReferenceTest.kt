@@ -8,6 +8,7 @@ import de.ericz.worldclockv2.testing.text
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The sines of Dart and Java can differ in the last digit, so times may by a millisecond or two. */
@@ -48,7 +50,8 @@ class SunReferenceTest {
     fun `the sun of every city rises and sets when it does in Dart`() {
         val days = reference.list("days").map { Instant.ofEpochMilli(it.jsonPrimitive.long) }
         val expected = reference.map("cities")
-        assertEquals(LogicData.cities.map { "${it.name}|${CountryZone.countryCode(it.flag)}" }, expected.keys.toList())
+        val ids = LogicData.cities.map { "${it.name}|${CountryZone.countryCode(it.flag)}" }
+        assertEquals(ids, expected.keys.toList())
         for ((city, times) in LogicData.cities.zip(expected.values)) {
             for ((day, time) in days.zip(times.jsonArray)) {
                 assertTimes("$city on $day", time, LogicData.timeZones.citySunTimes(city, day)!!, day)
@@ -68,6 +71,28 @@ class SunReferenceTest {
                 assertTimes("$name on $day", expected, sunTimes(point, noon), noon)
             }
         }
+    }
+
+    @Test
+    fun `the sun only rises or only sets on the days it does in Dart`() {
+        val expected = reference.map("one of both")
+        val days = LinkedHashMap<String, Pair<SunTimes, Instant>>()
+        for (latitude in expected.keys.map { it.substringBefore(' ').toDouble() }.distinct()) {
+            for (longitude in -180..<180 step 20) {
+                for (day in 1..365) {
+                    val noon = LocalDate.ofYearDay(2026, day).atTime(12, 0).toInstant(ZoneOffset.UTC) -
+                        Duration.ofMinutes(4L * longitude)
+                    val times = sunTimes(LatLng(latitude, longitude.toDouble()), noon)
+                    if ((times.sunrise == null) != (times.sunset == null)) {
+                        days["$latitude $longitude $day"] = times to noon
+                    }
+                }
+            }
+        }
+        assertEquals(expected.keys.toList(), days.keys.toList())
+        assertTrue("only sunrises", days.values.any { (times) -> times.sunset == null })
+        assertTrue("only sunsets", days.values.any { (times) -> times.sunrise == null })
+        for ((day, found) in days) assertTimes(day, expected.getValue(day), found.first, found.second)
     }
 
     /** Compares with the sunrise and sunset in milliseconds after [from]. */

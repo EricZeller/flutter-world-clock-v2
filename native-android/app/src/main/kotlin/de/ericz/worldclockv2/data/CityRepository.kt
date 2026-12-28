@@ -1,13 +1,14 @@
 package de.ericz.worldclockv2.data
 
-import android.content.res.AssetManager
 import android.util.Log
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.CountryZone
 import de.ericz.worldclockv2.model.InvalidCityException
 import de.ericz.worldclockv2.util.StrictJson
-import kotlinx.coroutines.CoroutineDispatcher
+import de.ericz.worldclockv2.util.toDartJson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,9 +27,6 @@ class CityRepository(
     private val io: CoroutineDispatcher,
     private val readAsset: (String) -> String,
 ) {
-    constructor(prefs: FlutterPreferences, io: CoroutineDispatcher, assets: AssetManager) :
-        this(prefs, io, { name -> assets.open(name).bufferedReader().use { it.readText() } })
-
     private val bundledLock = Mutex()
     private var bundled: List<City>? = null
     private var bundledByIdentity: Map<City, City>? = null
@@ -110,7 +108,7 @@ class CityRepository(
         require(favorites.isNotEmpty()) { "at least one city must stay" }
         return write {
             val stored = setString(FAVORITES, favorites.toJson())
-            setString(SELECTED_CITY, favorites.first().toJson().toString()) && stored
+            setString(SELECTED_CITY, favorites.first().toJson().toDartJson()) && stored
         }
     }
 
@@ -157,10 +155,14 @@ class CityRepository(
      * start from the same old map and overwrite each other.
      */
     private suspend fun updateWidgetCities(update: (Map<Int, City>) -> Map<Int, City>?) {
-        widgetCitiesLock.withLock {
-            val updated = update(loadWidgetCities()) ?: return
-            val json = JsonObject(updated.entries.associate { (id, city) -> "$id" to city.toJson() })
-            write { setString(WIDGET_CITIES, json.toString()) }
+        withContext(NonCancellable) {
+            widgetCitiesLock.withLock {
+                val updated = update(loadWidgetCities())
+                if (updated != null) {
+                    val json = JsonObject(updated.entries.associate { (id, city) -> "$id" to city.toJson() })
+                    write { setString(WIDGET_CITIES, json.toDartJson()) }
+                }
+            }
         }
     }
 
@@ -197,10 +199,11 @@ class CityRepository(
         null
     }
 
+    /** What was begun to be stored is stored, also when the page that did so is closed. */
     private suspend fun write(change: FlutterPreferences.() -> Boolean): Boolean =
-        withContext(io) { prefs.change() }
+        withContext(NonCancellable + io) { prefs.change() }
 
-    private fun Iterable<City>.toJson(): String = JsonArray(map(City::toJson)).toString()
+    private fun Iterable<City>.toJson(): String = JsonArray(map(City::toJson)).toDartJson()
 
     companion object {
         private const val TAG = "CityRepository"

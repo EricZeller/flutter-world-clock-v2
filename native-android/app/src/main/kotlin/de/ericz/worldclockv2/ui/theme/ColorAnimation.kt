@@ -87,7 +87,7 @@ private fun mix(from: ColorScheme, to: ColorScheme, share: Float): ColorScheme {
 }
 
 /** Like Flutter's `Color.lerp`; Compose's own `lerp` takes another way through the colors. */
-private fun mix(from: Color, to: Color, share: Float) = Color(
+internal fun mix(from: Color, to: Color, share: Float) = Color(
     red = from.red + (to.red - from.red) * share,
     green = from.green + (to.green - from.green) * share,
     blue = from.blue + (to.blue - from.blue) * share,

@@ -1,0 +1,149 @@
+package de.ericz.worldclockv2.data
+
+import de.ericz.worldclockv2.testing.FakePreferences
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Port of test/services/settings_provider_test.dart. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsStoreTest {
+    private val store = FakePreferences()
+    private val double = FlutterPreferences.DOUBLE_PREFIX
+
+    private fun TestScope.load() =
+        SettingsStore(FlutterPreferences(store), backgroundScope, StandardTestDispatcher(testScheduler))
+
+    @Test
+    fun `has sensible defaults without stored values`() = runTest {
+        val settings = load().settings.value
+        assertEquals(ThemeMode.System, settings.themeMode)
+        assertTrue(settings.use24Hour)
+        assertTrue(settings.showSeconds)
+        assertFalse(settings.showSecondsLocal)
+        assertTrue(settings.showMoreInfo)
+        assertFalse(settings.useFahrenheit)
+        assertFalse(settings.useCustomColor)
+        assertEquals(0xFF3F51B5.toInt(), settings.customColor)
+        assertEquals(4, settings.colorIndex)
+        assertEquals("https://wttr.in", settings.wttrServer)
+        assertEquals(0.8, settings.widgetOpacity, 0.0)
+        assertEquals(WidgetLayout.Detailed, settings.widgetLayout)
+        assertFalse(settings.homeOverview)
+        assertTrue("reading stores nothing", store.values.isEmpty())
+    }
+
+    @Test
+    fun `loads values stored by previous app versions`() = runTest {
+        store.values += mapOf(
+            "flutter.themeMode" to "Dark",
+            "flutter.use24hr" to false,
+            "flutter.showSeconds" to false,
+            "flutter.showSecondsLocal" to true,
+            "flutter.spMoreInfo" to false,
+            "flutter.useFahrenheit" to true,
+            "flutter.useCustomColor" to true,
+            "flutter.customColor" to 0xFFF44336,
+            "flutter.colorIndex" to 0L,
+            "flutter.wttrServer" to "https://example.org",
+            "flutter.widgetOpacity" to "${double}0.5",
+            "flutter.widgetLayout" to "compact",
+        )
+        assertEquals(
+            Settings(
+                themeMode = ThemeMode.Dark,
+                use24Hour = false,
+                showSeconds = false,
+                showSecondsLocal = true,
+                showMoreInfo = false,
+                useFahrenheit = true,
+                useCustomColor = true,
+                customColor = 0xFFF44336.toInt(),
+                colorIndex = 0,
+                wttrServer = "https://example.org",
+                widgetOpacity = 0.5,
+                widgetLayout = WidgetLayout.Compact,
+            ),
+            load().settings.value,
+        )
+    }
+
+    @Test
+    fun `falls back to defaults for invalid stored values`() = runTest {
+        for (index in listOf(99L, 19L, -1L, Long.MAX_VALUE)) {
+            store.values += mapOf(
+                "flutter.themeMode" to "Purple",
+                "flutter.colorIndex" to index,
+                "flutter.widgetLayout" to "huge",
+                "flutter.widgetOpacity" to "0.5",
+                "flutter.use24hr" to "false",
+            )
+            assertEquals(Settings(), load().settings.value)
+        }
+    }
+
+    // The owner's decision for the native app: such a server is not asked any
+    // more, see WeatherService, but nothing the user has stored is changed.
+    @Test
+    fun `an http server of the Flutter app stays stored, though the app only loads over https`() = runTest {
+        store.values["flutter.wttrServer"] = "http://weather.example.org"
+        val settings = load()
+        assertEquals("http://weather.example.org", settings.settings.value.wttrServer)
+        settings.setUse24Hour(false)
+        runCurrent()
+        assertEquals("http://weather.example.org", store.values["flutter.wttrServer"])
+    }
+
+    @Test
+    fun `changes show at once and are stored afterwards, in their order`() = runTest {
+        val settings = load()
+        settings.setThemeMode(ThemeMode.Light)
+        settings.setWidgetOpacity(0.2)
+        settings.setWidgetOpacity(0.3)
+        settings.setColorIndex(9)
+        val shown = settings.settings.value
+        assertEquals(ThemeMode.Light, shown.themeMode)
+        assertEquals(0.3, shown.widgetOpacity, 0.0)
+        assertEquals(seedColors[9], shown.customColor)
+        assertTrue(store.values.isEmpty())
+        runCurrent()
+        assertEquals(
+            mapOf(
+                "flutter.themeMode" to "Light",
+                "flutter.widgetOpacity" to "${double}0.3",
+                "flutter.colorIndex" to 9L,
+                "flutter.customColor" to 0xFF4CAF50,
+            ),
+            store.values.toMap(),
+        )
+    }
+
+    @Test
+    fun `stored values survive a reload`() = runTest {
+        val settings = load()
+        settings.setThemeMode(ThemeMode.Dark)
+        settings.setColorIndex(2)
+        runCurrent()
+        assertEquals(settings.settings.value, load().settings.value)
+        assertEquals(seedColors[2], load().settings.value.customColor)
+    }
+
+    @Test
+    fun `tells if a restored setting could not be stored`() = runTest {
+        val restored = Settings(themeMode = ThemeMode.Dark, colorIndex = 1)
+        for (key in listOf(PrefKeys.THEME_MODE, PrefKeys.COLOR_INDEX, PrefKeys.WIDGET_LAYOUT)) {
+            store.failing = "flutter.$key"
+            assertFalse(key, load().replaceAll(restored))
+        }
+        store.failing = null
+        val settings = load()
+        assertTrue(settings.replaceAll(restored))
+        assertEquals(restored.copy(customColor = seedColors[1]), settings.settings.value)
+    }
+}

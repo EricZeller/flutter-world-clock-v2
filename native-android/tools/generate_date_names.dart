@@ -42,8 +42,17 @@ List<String> _names(String language) {
   // Together, since `MMM` alone stands for the names without a day: `Dez`
   // instead of `Dez.` in German.
   final short = DateFormat('EEE|MMM', language);
-  String list(Iterable<String> names) =>
-      'listOf(${names.map((name) => '"$name"').join(', ')})';
+  String list(Iterable<String> names) {
+    final quoted = names.map((name) => '"$name"').toList();
+    if (quoted.length == 7) return 'listOf(${quoted.join(', ')})';
+    return [
+      'listOf(',
+      '            ${quoted.take(6).join(', ')},',
+      '            ${quoted.skip(6).join(', ')},',
+      '        )',
+    ].join('\n');
+  }
+
   return [
     '    "$language" to DateNames(',
     '        weekdays = ${list(week.map(DateFormat.EEEE(language).format))},',

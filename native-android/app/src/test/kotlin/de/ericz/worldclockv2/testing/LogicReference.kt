@@ -50,7 +50,8 @@ class LogicReference private constructor(private val file: String, val values: J
             """
             |${wrong.size} of ${lines.size} groups differ from Dart: ${wrong.keys.take(20)}
             |First lines of $group here: ${wrong.getValue(group).take(3)}
-            |The lines are in app/build/reference/kotlin/$file/$key. This writes those of Dart to the same folder of dart:
+            |The lines are in app/build/reference/kotlin/$file/$key.
+            |This writes those of Dart to app/build/reference/dart/$file/$key:
             |REFERENCE_LINES='$group' $COMMAND
             """.trimMargin(),
         )

@@ -1,7 +1,7 @@
 package de.ericz.worldclockv2.util
 
-import de.ericz.worldclockv2.DataReference
-import de.ericz.worldclockv2.withDeviceZone
+import de.ericz.worldclockv2.testing.DataReference
+import de.ericz.worldclockv2.testing.withDeviceZone
 import java.time.Instant
 import java.time.LocalDateTime
 import kotlinx.serialization.json.jsonArray
