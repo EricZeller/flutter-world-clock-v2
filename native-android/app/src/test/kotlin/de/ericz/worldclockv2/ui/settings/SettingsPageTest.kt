@@ -303,20 +303,25 @@ class SettingsPageTest {
         assertEquals(master, tiles[tiles.size - infos.size - 1])
         fun left(title: String) = onNodeWithText(title, useUnmergedTree = true).getBoundsInRoot().left
         assertEquals("the titles are below each other", left(master), left("Moon phase"))
+        val changes = listOf<Settings.() -> Settings>(
+            { copy(showSunTimes = false) },
+            { copy(showMoonPhase = false) },
+            { copy(showTimeDiff = false) },
+            { copy(showCalendarWeek = false) },
+            { copy(showDayOfYear = true) },
+            { copy(showUtcOffset = true) },
+            { copy(showIanaZone = true) },
+            { copy(showCoordinates = true) },
+        )
+        var changed = Settings()
         for ((index, info) in infos.withIndex()) {
             val tile = onNodeWithText(info).performScrollTo()
             if (index < 4) tile.assertIsOn() else tile.assertIsOff()
             tile.performClick()
             if (index < 4) tile.assertIsOff() else tile.assertIsOn()
+            changed = changes[index](changed)
+            assertEquals("$info changes nothing else", changed, app.settings)
         }
-        val changed = app.settings
-        assertEquals(
-            Settings().copy(
-                showSunTimes = false, showMoonPhase = false, showTimeDiff = false, showCalendarWeek = false,
-                showDayOfYear = true, showUtcOffset = true, showIanaZone = true, showCoordinates = true,
-            ),
-            changed,
-        )
 
         onNodeWithText(master).clickSwitch()
         for (info in infos) onNodeWithText(info).assertDoesNotExist()

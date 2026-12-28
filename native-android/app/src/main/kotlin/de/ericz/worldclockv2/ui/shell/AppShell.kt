@@ -64,6 +64,7 @@ fun AppShell(
     onShowWidgetCity: (City) -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.onInactive() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.onActive() }
     // While a page is above the tabs, back closes that page.
     val isUncovered = LocalPageActive.current
     BackHandler(enabled = isUncovered && state.selected != Tab.Clocks) { state.select(Tab.Clocks) }

@@ -130,6 +130,16 @@ class AppShellTest {
     }
 
     @Test
+    fun `the rail replaces the bar from 600 dp on`() = uiTest {
+        val app = TestApp(this)
+        startShell(app, DpSize(599.dp, 840.dp))
+        fun bounds(label: String) = tab(label).getUnclippedBoundsInRoot()
+        assertTrue("the bar", bounds("Clocks").top > 700.dp && bounds("Cities").left >= bounds("Clocks").right)
+        resize(app, DpSize(600.dp, 840.dp))
+        assertTrue("the rail", bounds("Clocks").right < 120.dp && bounds("Cities").top >= bounds("Clocks").bottom)
+    }
+
+    @Test
     fun `a tablet has the rail, the favorites beside the city and the list beside the map`() = uiTest {
         val app = TestApp(this, cities, preferences = favorites(City.Berlin, tokyo, newYork))
         startShell(app, tablet)

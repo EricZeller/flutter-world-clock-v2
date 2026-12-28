@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.data.readCities
+import de.ericz.worldclockv2.data.readCity
 import de.ericz.worldclockv2.data.readStoredJson
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.TimeZones
@@ -119,12 +120,15 @@ class WorldClockListWidgetProvider : AppWidgetProvider() {
 
     /**
      * The favorites the app itself stored, which it has not handed to the
-     * widgets yet: after an update from a version without this widget.
+     * widgets yet: after an update from a version without this widget. As in
+     * the app, the single city of older versions stands for missing favorites.
      */
     private fun storedFavorites(context: Context): List<Row> {
         val stored = FlutterPreferences(context.getSharedPreferences(FlutterPreferences.FILE, Context.MODE_PRIVATE))
         return readCities(stored.getString(CityRepository.FAVORITES))
-            .ifEmpty { listOf(City.Berlin) }
+            .ifEmpty {
+                listOf(readStoredJson(stored.getString(CityRepository.SELECTED_CITY))?.let(::readCity) ?: City.Berlin)
+            }
             .map { Row(it.label ?: it.name, it.timeZone, WidgetIntents.cityUri(it.id)) }
     }
 

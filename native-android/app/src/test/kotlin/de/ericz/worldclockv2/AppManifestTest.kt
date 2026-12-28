@@ -55,9 +55,8 @@ class AppManifestTest {
     @Test
     fun `is an update of the published app`() {
         assertEquals("de.ericz.worldclockv2", app.packageName)
-        val published = repositoryFile("pubspec.yaml").readLines().first { it.startsWith("version:") }
-        val publishedCode = published.substringAfter('+').trim().toInt()
-        assertTrue("$publishedCode < ${BuildConfig.VERSION_CODE}", publishedCode < BuildConfig.VERSION_CODE)
+        val lastFlutterCode = 41
+        assertTrue("$lastFlutterCode < ${BuildConfig.VERSION_CODE}", lastFlutterCode < BuildConfig.VERSION_CODE)
         assertEquals(24, app.applicationInfo.minSdkVersion)
         assertTrue(app.applicationInfo.targetSdkVersion >= 36)
     }
@@ -89,8 +88,21 @@ class AppManifestTest {
     }
 
     @Test
-    fun `another language does not restart the activity`() {
-        assertNotEquals(0, activity.configChanges and ActivityInfo.CONFIG_LOCALE)
-        assertNotEquals(0, activity.configChanges and ActivityInfo.CONFIG_LAYOUT_DIRECTION)
+    fun `rotation, resizing, dark mode, font size and language do not restart the activity`() {
+        val changes = mapOf(
+            "orientation" to ActivityInfo.CONFIG_ORIENTATION,
+            "screenSize" to ActivityInfo.CONFIG_SCREEN_SIZE,
+            "smallestScreenSize" to ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE,
+            "screenLayout" to ActivityInfo.CONFIG_SCREEN_LAYOUT,
+            "density" to ActivityInfo.CONFIG_DENSITY,
+            "fontScale" to ActivityInfo.CONFIG_FONT_SCALE,
+            "uiMode" to ActivityInfo.CONFIG_UI_MODE,
+            "locale" to ActivityInfo.CONFIG_LOCALE,
+            "layoutDirection" to ActivityInfo.CONFIG_LAYOUT_DIRECTION,
+            "keyboard" to ActivityInfo.CONFIG_KEYBOARD,
+            "keyboardHidden" to ActivityInfo.CONFIG_KEYBOARD_HIDDEN,
+        )
+        val restarting = changes.filterValues { activity.configChanges and it == 0 }.keys
+        assertEquals(emptySet<String>(), restarting)
     }
 }

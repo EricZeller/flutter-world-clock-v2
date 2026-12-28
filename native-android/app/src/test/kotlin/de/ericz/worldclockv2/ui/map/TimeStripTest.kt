@@ -73,7 +73,8 @@ class TimeStripTest {
     @Test
     fun `is found fast enough for a tap`() {
         val cities = scattered(850)
-        val time = measureTime { NearestCities(cities) }
+        // The shortest, as other processes may hold up one of them.
+        val time = List(3) { measureTime { NearestCities(cities) } }.min()
         assertTrue("comparing every city with every cell takes seconds here: $time", time < 500.milliseconds)
     }
 

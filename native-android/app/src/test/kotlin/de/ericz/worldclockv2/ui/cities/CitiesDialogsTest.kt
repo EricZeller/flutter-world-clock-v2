@@ -133,6 +133,44 @@ class CitiesDialogsTest {
         onNodeWithText("Edit custom city").assertIsDisplayed()
     }
 
+    // A second city tapped before the dialog of the first covers the page
+
+    private fun PageTest.nameInDialog(): String {
+        val isField = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+        return onAllNodes(isField and hasAnyAncestor(isDialog()))[DialogField.Name.ordinal]
+            .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+    }
+
+    @Test
+    fun `what is entered for a custom city is not saved for another one`() = uiTest {
+        val cabin = custom(country = "Germany", timeZone = "Europe/Berlin", flag = "de.webp", name = "Cabin")
+        val boat = custom(country = "Japan", flag = "jp.webp", name = "Boat")
+        val app = TestApp(this, preferences = customCities(cabin, boat) + favorites(cabin, boat))
+        showCities(app)
+        tapFavorite("Cabin")
+        tapFavorite("Boat")
+        assertEquals("Boat", nameInDialog())
+        enterName("Hut")
+        onNode((hasText("Add") or hasText("Save")) and hasClickAction()).performClick()
+        waitForIdle()
+
+        val expected = listOf("Cabin" to "Europe/Berlin", "Hut" to "Asia/Tokyo")
+        assertEquals(expected, app.container.cities.loadCustomCities().map { it.name to it.timeZone })
+        assertEquals(expected, app.container.cities.loadFavorites().map { it.name to it.timeZone })
+    }
+
+    @Test
+    fun `a name of the user's own is not offered for another favorite`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin.withLabel("Papa"), tokyo))
+        showCities(app)
+        tapFavorite("Papa")
+        tapFavorite("Tokyo")
+        assertEquals("", nameInDialog())
+        enterName("Mama")
+        click("OK")
+        assertEquals(listOf("Papa", "Mama"), app.container.cities.loadFavorites().map { it.label })
+    }
+
     // Custom cities
 
     @Test

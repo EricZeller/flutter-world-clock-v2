@@ -33,6 +33,8 @@ import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.widget.WidgetIntents
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
@@ -196,4 +198,32 @@ class MainActivityTest {
     @Test
     fun `without the ID of a widget the configuration opens the app`() =
         start(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)) { assertPosition(2) }
+
+    private val launcherTap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+    private fun endsAtOnce(intent: Intent, isTaskRoot: Boolean, savedState: Bundle? = null): Boolean {
+        intent.setClass(context, MainActivity::class.java)
+        val controller = Robolectric.buildActivity(MainActivity::class.java, intent)
+        shadowOf(controller.get()).setIsTaskRoot(isTaskRoot)
+        return controller.use { it.create(savedState).get().isFinishing }
+    }
+
+    @Test
+    fun `the launcher opens no second app above a web page of the first`() =
+        assertTrue(endsAtOnce(launcherTap, isTaskRoot = false))
+
+    @Test
+    fun `the launcher opens the app, also again after Android ended it`() {
+        assertFalse(endsAtOnce(launcherTap, isTaskRoot = true))
+        assertFalse(endsAtOnce(launcherTap, isTaskRoot = true, savedState = Bundle()))
+    }
+
+    @Test
+    fun `a widget and the choice of its city open the app above others`() {
+        val configure = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
+        assertFalse(endsAtOnce(configure, isTaskRoot = false))
+        assertFalse(endsAtOnce(tapOnFavorite(0), isTaskRoot = false))
+        assertFalse(endsAtOnce(tapOnFavorite(0), isTaskRoot = false, savedState = Bundle()))
+    }
 }

@@ -1,6 +1,14 @@
 package de.ericz.worldclockv2.ui.cities
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -16,6 +24,7 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -215,5 +224,46 @@ class FavoritesOrderTest {
         assertEquals(listOf("Tokyo", "New York"), favoriteNames())
         assertEquals(listOf(tokyo, newYork), app.container.cities.loadFavorites())
         assertTrue(handle(0).top() < handle(1).top())
+    }
+
+    /**
+     * A tap can come after the last frame of the settling and before what follows from it. The page has
+     * not been composed again by then, so here nothing tells the order that a favorite is gone.
+     */
+    @Test
+    fun `a favorite removed while the dropped one settles leaves the others in their order`() {
+        for (isRemoved in listOf(false, true)) uiTest {
+            var favorites = listOf(City.Berlin, tokyo, newYork)
+            val rows = cityRows(favorites, favorites, suggestion = null)
+            val moves = mutableListOf<Pair<Int, Int>>()
+            lateinit var order: FavoritesOrder
+            setContent {
+                val list = rememberLazyListState()
+                order = FavoritesOrder(
+                    list, ListPosition(list), rememberCoroutineScope(), density, rememberGraphicsLayer(),
+                    rows = { rows },
+                    count = { favorites.size },
+                    onScrolled = {},
+                    onMove = { from, to -> moves += from to to },
+                )
+                LazyColumn(state = list) {
+                    items(rows.size, key = { rows[it].key }) { Spacer(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+            waitForIdle()
+            mainClock.autoAdvance = false
+            val drag = runOnUiThread { checkNotNull(order.start(0)) }
+            mainClock.advanceTimeBy(300)
+            runOnUiThread {
+                order.dragTo(drag, with(density) { 80.dp.toPx() })
+                order.drop(drag)
+            }
+            mainClock.advanceTimeBy(100)
+            assertEquals("it still settles", drag, order.drag)
+            if (isRemoved) favorites = favorites - tokyo
+            mainClock.advanceTimeBy(300)
+            assertEquals(if (isRemoved) emptyList() else listOf(0 to 2), moves)
+            assertNull(order.drag)
+        }
     }
 }

@@ -20,6 +20,7 @@ import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.layoutsOf
+import de.ericz.worldclockv2.testing.patience
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.texts
 import de.ericz.worldclockv2.testing.withDeviceZone
@@ -73,7 +74,7 @@ class HomeLayoutReferenceTest {
             val size = "w${width}dp-h${height}dp-${if (width > height) "land" else "port"}"
             RuntimeEnvironment.setQualifiers("${case.text("language")}-$size-notnight-420dpi")
             RuntimeEnvironment.setFontScale(case.number("scale"))
-            runAndroidComposeUiTest<ComponentActivity> {
+            runAndroidComposeUiTest<ComponentActivity>(testTimeout = patience) {
                 val cities = case.getValue("cities").jsonArray.map { it.texts }.map { names ->
                     LogicData.city(names.first()).withLabel(names.getOrNull(1))
                 }

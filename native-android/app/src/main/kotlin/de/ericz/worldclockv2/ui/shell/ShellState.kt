@@ -44,6 +44,7 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
         private set
 
     private var favoritesEdited = false
+    private var isInactive = false
 
     fun select(tab: Tab) {
         if (tab == selected) return
@@ -60,8 +61,14 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
      * the temperature in the unit that was just chosen.
      */
     fun onInactive() {
+        isInactive = true
         reloadEditedFavorites()
         if (selected == Tab.Settings) settingsRevision++
+    }
+
+    /** The user is back in the app. */
+    fun onActive() {
+        isInactive = false
     }
 
     /**
@@ -80,8 +87,8 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
         favoritesEdited = true
         if (from != Tab.Map) mapRevision++
         if (from != Tab.Cities) citiesRevision++
-        // Saving took longer than changing the tab.
-        if (selected == Tab.Clocks) reloadEditedFavorites()
+        // Saving took longer than changing the tab or leaving the app.
+        if (selected == Tab.Clocks || isInactive) reloadEditedFavorites()
     }
 
     fun onRestored() {
