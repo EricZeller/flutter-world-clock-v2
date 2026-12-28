@@ -29,8 +29,10 @@ import de.ericz.worldclockv2.data.BackupServiceTest
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
+import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.model.AppBackup
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.setAppContent
@@ -42,6 +44,8 @@ import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,6 +65,7 @@ class BackupTilesTest {
     private lateinit var provider: BackupServiceTest.FileProvider
     private lateinit var view: View
     private var restores = 0
+    private var onRestored = {}
 
     @Before
     fun setUp() {
@@ -70,7 +75,14 @@ class BackupTilesTest {
     @Composable
     private fun Page() = CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) {
         view = LocalView.current
-        SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = { restores++ })
+        SettingsPage(
+            state = rememberSettingsPageState(),
+            onShowWidgetSettings = {},
+            onRestored = {
+                restores++
+                onRestored()
+            },
+        )
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPage(app: TestApp = TestApp(this)): TestApp {
@@ -210,6 +222,25 @@ class BackupTilesTest {
         assertEquals(restored, app.container.settings.settings.value)
         onNodeWithText("Backup restored").assertIsDisplayed()
         onNode(hasSetTextAction()).assertTextContains("https://restored.example.org")
+    }
+
+    @Test
+    fun `the server of a restored backup is asked at once`() = uiTest {
+        provider.content = backup(Settings(wttrServer = "https://restored.example.org")).toJsonString()
+            .encodeToByteArray()
+        val app = showPage(TestApp(this, wttr = FakeWttr(status = 503)))
+        val request = WeatherRequest("https://restored.example.org", "Berlin")
+        val weather = app.container.weather
+        weather.current(request)
+        assertNotNull(weather.recentServerFailure(request))
+        onRestored = { assertNull("before the clocks start anew", weather.recentServerFailure(request)) }
+
+        tap("Import backup")
+        answer { choose(file) }
+        assertNotNull("not before it is restored", weather.recentServerFailure(request))
+        onNodeWithText("Restore").performClick()
+        waitForIdle()
+        assertEquals(1, restores)
     }
 
     @Test
