@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockApplication
 import kotlinx.coroutines.Job
@@ -39,6 +40,8 @@ class WidgetWeatherService : JobService() {
 
     companion object {
         private const val JOB_ID = 1
+        private const val START_OF_PHONE_MS = 2 * 60 * 1000L
+        private const val WAIT_FOR_CONNECTION_MS = 60 * 1000L
 
         private fun jobs(context: Context) =
             context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
@@ -47,9 +50,12 @@ class WidgetWeatherService : JobService() {
             val jobs = jobs(context)
             // The same job once more would end the one that is running.
             if (jobs.getPendingJob(JOB_ID) != null) return
+            // The widgets are updated before the phone has a connection when it was just started.
+            val wait = if (SystemClock.elapsedRealtime() < START_OF_PHONE_MS) WAIT_FOR_CONNECTION_MS else 0
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, WidgetWeatherService::class.java))
+                .setMinimumLatency(wait)
                 // Android before 10 refuses a job without any condition.
-                .setOverrideDeadline(0)
+                .setOverrideDeadline(wait)
                 .build()
             jobs.schedule(job)
         }

@@ -28,6 +28,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowSystemClock
 
 /** When the widgets have their weather loaded; how is in [HomeWidgetSyncTest]. */
 @RunWith(AndroidJUnit4::class)
@@ -43,6 +44,7 @@ class WidgetWeatherServiceTest : WidgetTestBase(WorldClockWidgetProvider::class.
 
     @Test
     fun `each update by Android has the weather loaded`() {
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
         place(7)
         update(7)
         assertEquals(ComponentName(context, WidgetWeatherService::class.java), job!!.service)
@@ -50,6 +52,15 @@ class WidgetWeatherServiceTest : WidgetTestBase(WorldClockWidgetProvider::class.
         @Suppress("DEPRECATION")
         assertEquals(JobInfo.NETWORK_TYPE_NONE, job!!.networkType)
         assertEquals("it starts at once", 0, job!!.maxExecutionDelayMillis)
+    }
+
+    /** The widgets are updated within a second then, and without a connection the weather would stay old for hours. */
+    @Test
+    fun `right after the phone was started the job waits for its connection`() {
+        place(7)
+        update(7)
+        assertEquals(60_000, job!!.minLatencyMillis)
+        assertEquals(60_000, job!!.maxExecutionDelayMillis)
     }
 
     @Test
