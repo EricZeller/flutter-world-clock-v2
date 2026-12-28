@@ -178,9 +178,9 @@ void main() {
     write('map_centering', {'views': views});
   });
 
-  test('painting', () {
+  test('painted land', () {
     final nearest = NearestCities(bundledCities);
-    write('map_painting', {
+    write('map_land', {
       'land': [
         for (final (scale, size) in const [
           (1.0, Size(2000, 800)),
@@ -195,6 +195,11 @@ void main() {
             for (final name in const [null, 'Tokyo', 'Berlin'])
               _paintedLand(nearest, scale, size, now, name),
       ],
+    });
+  });
+
+  test('painted markers', () {
+    write('map_markers', {
       'markers': [
         for (final (scale, drawnScale, x, y) in const [
           (1.0, 1.0, -874.5, 0.0),
