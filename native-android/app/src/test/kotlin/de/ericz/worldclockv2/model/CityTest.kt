@@ -115,6 +115,9 @@ class CityTest {
         for (field in listOf("flag", "utc", "weatherZone")) {
             assertEquals(field, City.Berlin, City.fromJson(berlin(field to JsonPrimitive("x"))))
         }
+        for (field in listOf("latitude", "longitude")) {
+            assertEquals(field, City.Berlin, City.fromJson(berlin(field to JsonPrimitive(1.5))))
+        }
     }
 
     @Test
