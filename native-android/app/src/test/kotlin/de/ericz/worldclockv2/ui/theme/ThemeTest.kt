@@ -1,6 +1,8 @@
 package de.ericz.worldclockv2.ui.theme
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -46,6 +48,7 @@ class ThemeTest {
     private lateinit var style: TextStyle
     private var contentColor = Color.Unspecified
     private var isDark = false
+    private lateinit var indication: Indication
 
     private fun show(settings: Settings) {
         this.settings = settings
@@ -56,6 +59,7 @@ class ThemeTest {
                 style = LocalTextStyle.current
                 contentColor = LocalContentColor.current
                 isDark = ThemeExtras.isDark
+                ProvideTextScale(maxScale = 1.3f) { indication = LocalIndication.current }
             }
         }
         compose.waitForIdle()
@@ -119,6 +123,14 @@ class ThemeTest {
         show(Settings())
         assertEquals(Density(compose.activity).textStyle(TextRole.BodyMedium), style)
         assertEquals(colors.onSurface, contentColor)
+    }
+
+    @Test
+    fun `what is pressed turns grey as in the Flutter app, also below a limit for texts`() {
+        show(Settings(themeMode = ThemeMode.Light))
+        assertEquals(InkWellIndication(isDark = false), indication)
+        change(settings.copy(themeMode = ThemeMode.Dark))
+        assertEquals(InkWellIndication(isDark = true), indication)
     }
 
     @Test
