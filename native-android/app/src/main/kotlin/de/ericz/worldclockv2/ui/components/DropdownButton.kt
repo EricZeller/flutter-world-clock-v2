@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -111,13 +112,16 @@ fun <T> DropdownButton(
                 tint = if (ThemeExtras.isDark) Color.White.copy(alpha = 0.7f) else Color(0xFF616161),
             )
         }
-        Box(
-            Modifier
-                .matchParentSize()
-                // Would be an element of its own for screen readers.
-                .clearAndSetSemantics {}
-                .clickable(onClick = open),
-        )
+        // Only the choice of an item makes a sound in Flutter.
+        SoundEffectOnInteraction(enabled = false) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    // Would be an element of its own for screen readers.
+                    .clearAndSetSemantics {}
+                    .clickable(onClick = open),
+            )
+        }
     }
     menu.anchor?.let { anchor ->
         TrackModal(menu::close)

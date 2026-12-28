@@ -8,11 +8,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoundEffect
+import androidx.compose.ui.platform.SoundEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -55,15 +58,24 @@ class CheckboxTileTest {
         changes++
     }
 
+    private var sounds = 0
+    private val sound = object : SoundEffect {
+        override fun playClickSound() {
+            sounds++
+        }
+    }
+
     private fun AndroidComposeUiTest<ComponentActivity>.showSetting() = setContent {
         WorldClockTheme(Settings()) {
-            CheckboxTile(
-                value = value,
-                onChange = ::onChange,
-                title = { Text("UTC offset") },
-                isCompact = true,
-                contentPadding = PaddingValues(start = 56.dp, end = 17.dp),
-            )
+            CompositionLocalProvider(LocalSoundEffect provides sound) {
+                CheckboxTile(
+                    value = value,
+                    onChange = ::onChange,
+                    title = { Text("UTC offset") },
+                    isCompact = true,
+                    contentPadding = PaddingValues(start = 56.dp, end = 17.dp),
+                )
+            }
         }
     }
 
@@ -73,11 +85,13 @@ class CheckboxTileTest {
         onNodeWithText("UTC offset").assertIsOff().performClick()
         onNodeWithText("UTC offset").assertIsOn()
         assertEquals(1, changes)
+        assertEquals(1, sounds)
 
-        // The middle of the check box.
+        // The middle of the check box, which is silent in Flutter.
         onNodeWithText("UTC offset").performTouchInput { click(Offset(right - 37.dp.toPx(), centerY)) }
         onNodeWithText("UTC offset").assertIsOff()
         assertEquals(2, changes)
+        assertEquals(1, sounds)
     }
 
     @Test
