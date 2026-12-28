@@ -207,7 +207,7 @@ private fun <T> DropdownMenu(
                                 .clickable(
                                     enabled = !state.isClosing,
                                     role = Role.Button,
-                                    onClick = withClickSound {
+                                    onClick = {
                                         state.close()
                                         onSelected(item)
                                     },
