@@ -21,6 +21,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpSize
@@ -52,6 +54,7 @@ import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.WorldClockApp
+import de.ericz.worldclockv2.ui.cities.isPlaced
 import java.time.Duration
 import java.time.Instant
 import kotlin.coroutines.CoroutineContext
@@ -530,6 +533,21 @@ class HomePageTest : HomePageTesting() {
             waitForIdle()
         }
         assertEquals(96f, (root.height - row("Place 13").boundsInRoot.bottom) / pixel, 2.5f)
+    }
+
+    @Test
+    fun `the overview leaves its room at the end from 600 dp on`() {
+        for ((width, room) in listOf(599.dp to 32f, 600.dp to 96f)) uiTest {
+            val list = favorites(*Array(14) { place("Place $it") }) + ("homeOverview" to true)
+            val app = TestApp(this, preferences = list)
+            app.size = DpSize(width, 840.dp)
+            show(app)
+            onNode(hasScrollToIndexAction() and isPlaced).performScrollToIndex(13)
+            waitForIdle()
+            val last = onNode(hasText("Place 13") and hasClickAction()).fetchSemanticsNode()
+            val end = onRoot().fetchSemanticsNode().size.height - last.boundsInRoot.bottom
+            assertEquals("at $width", room, end / last.layoutInfo.density.density, 2.5f)
+        }
     }
 
     // The list beside the city
