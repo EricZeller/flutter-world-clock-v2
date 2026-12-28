@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.time.deviceTimeZoneOffset
 import de.ericz.worldclockv2.ui.LocalAppContainer
@@ -119,7 +121,8 @@ internal fun PageLayout(
     appBar: @Composable () -> Unit,
     body: @Composable () -> Unit,
 ) = Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime)) {
+    // Screen readers get to the end of the page before they get to its message.
+    Column(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.windowInsetsPadding(WindowInsets.ime)) {
         appBar()
         body()
     }

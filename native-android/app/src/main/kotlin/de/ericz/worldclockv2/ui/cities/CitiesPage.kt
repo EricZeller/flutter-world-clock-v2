@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -80,7 +82,12 @@ fun CitiesPage(
         if (isExpanded) {
             Row {
                 CityListPane(
-                    state, search, position, onScroll = { isScrolledUnder = it }, Modifier.width(380.dp),
+                    state,
+                    search,
+                    position,
+                    onScroll = { isScrolledUnder = it },
+                    // Screen readers get to the end of the list before they get to the map.
+                    Modifier.width(380.dp).semantics { isTraversalGroup = true },
                 )
                 Spacer(
                     Modifier

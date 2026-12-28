@@ -71,6 +71,7 @@ class MapInShellTest {
 
     /** The rail and the line beside it. */
     private val besideTheRail = 81.dp
+    private val mapText = "World map. The list has the same cities."
 
     private fun PageTest.startApp(app: TestApp, container: AppContainer = app.container) {
         setContent {
@@ -198,5 +199,34 @@ class MapInShellTest {
         assertEquals(0, countShown("Cairo · 13:20"))
         tapOnMap(cairo, center = City.Berlin, left = besideTheRail)
         assertEquals("it is still where it was moved to", 0, countShown("Cairo · 13:20"))
+    }
+
+    @Test
+    fun `screen readers get from the buttons to the map, its message and the tabs`() = uiTest {
+        startApp(TestApp(this, cities = listOf(City.Berlin, cairo)))
+        openTab("Map")
+        val buttons = listOf("Map", "Reset map view", "Add custom city")
+        val tabs = listOf("Clocks", "Map", "Cities", "Settings")
+        assertEquals(buttons + mapText + tabs, readingOrder())
+        tapOnMap(cairo, center = City.Berlin)
+        assertEquals(buttons + mapText + listOf("Cairo · 13:20", "Add") + tabs, readingOrder())
+    }
+
+    @Test
+    fun `screen readers get from the rail to the page and there to the map last`() = uiTest(Screen.Tablet) {
+        startApp(TestApp(this, cities = listOf(City.Berlin, cairo)))
+        openTab("Map")
+        val tabs = listOf("Clocks", "Map", "Cities", "Settings")
+        val page = listOf("Map", "Reset map view", "Add custom city", mapText)
+        assertEquals(tabs + page, readingOrder())
+        tapOnMap(cairo, center = City.Berlin, left = besideTheRail)
+        assertEquals(tabs + page + listOf("Cairo · 13:20", "Add"), readingOrder())
+
+        openCities()
+        val order = readingOrder()
+        assertEquals("$order", tabs + listOf("Cities", "Sort by", "Add custom city"), order.take(7))
+        assertEquals("$order", mapText, order.last())
+        tapOnMap(cairo, center = City.Berlin, left = besideTheRail + besideTheList)
+        assertEquals(order + listOf("Cairo · 13:20", "Add"), readingOrder())
     }
 }
