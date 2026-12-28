@@ -113,11 +113,6 @@ object ThemeExtras {
     val focusColor: Color
         @Composable @ReadOnlyComposable
         get() = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
-
-    /** The text and icons of a disabled list tile. */
-    val disabledColor: Color
-        @Composable @ReadOnlyComposable
-        get() = if (isDark) Color(0x62FFFFFF) else Color(0x61000000)
 }
 
 /** The colors the home screen widgets get, without those in between while the theme changes. */
