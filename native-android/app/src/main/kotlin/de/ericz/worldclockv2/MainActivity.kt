@@ -1,23 +1,25 @@
 package de.ericz.worldclockv2
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Modifier
+import de.ericz.worldclockv2.ui.WorldClockApp
 import de.ericz.worldclockv2.widget.WidgetIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
+/**
+ * The only activity. It handles changes of the configuration itself, so what
+ * the user is doing survives them. Its name must stay: placed home screen
+ * widgets and shortcuts open it.
+ */
 class MainActivity : ComponentActivity() {
-    private val container get() = (application as WorldClockApplication).container
+    /** What the home screen widget opens that was tapped, until the app shows it. */
     private val taps = MutableStateFlow<Uri?>(null)
 
     /**
@@ -31,24 +33,22 @@ class MainActivity : ComponentActivity() {
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (isRecreated && WidgetIntents.tappedUri(intent) != null) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        drawBehindSystemBars()
+
         taps.value = WidgetIntents.tappedUri(intent)
-        val configured = WidgetIntents.configuredWidgetId(intent)
-        if (configured != null) setResult(RESULT_CANCELED)
+        val configuredWidgetId = WidgetIntents.configuredWidgetId(intent)
+        // Leaving without a choice must not add the widget.
+        if (configuredWidgetId != null) setResult(RESULT_CANCELED)
         setContent {
-            val settings by container.settings.settings.collectAsState()
-            val tap by taps.collectAsState()
-            val text by produceState("", tap) {
-                value = container.cities.loadFavorites().joinToString("\n") { "${it.label ?: it.name} ${it.timeZone}" } +
-                    "\n\ncustom: " + container.cities.loadCustomCities() +
-                    "\n\nwidgets: " + container.cities.loadWidgetCities() +
-                    "\n\ntap: $tap -> " + tap?.let { container.homeWidgets.cityOfTap(it, container.cities) }
-            }
-            Column(Modifier.safeDrawingPadding()) {
-                Text(text)
-                Text("$settings")
-                Text("configure $configured")
-            }
+            WorldClockApp(
+                container = (application as WorldClockApplication).container,
+                taps = taps,
+                configuredWidgetId = configuredWidgetId,
+                onWidgetConfigured = {
+                    setResult(RESULT_OK, WidgetIntents.configurationResult(configuredWidgetId))
+                    finish()
+                },
+            )
         }
     }
 
@@ -56,5 +56,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         WidgetIntents.tappedUri(intent)?.let { taps.value = it }
+    }
+
+    /**
+     * Before Android 15 the navigation bar stays black, as it always was in
+     * this app; from then on Android makes it transparent and keeps its
+     * buttons readable. The theme sets the icons of the status bar.
+     */
+    private fun drawBehindSystemBars() {
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.BLACK))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = true
     }
 }

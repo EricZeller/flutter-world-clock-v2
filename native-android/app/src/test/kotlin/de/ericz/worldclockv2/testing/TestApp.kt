@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.JsonArray
 import org.robolectric.Shadows.shadowOf
@@ -123,10 +124,13 @@ class TestApp(
     /** The system bars, cutouts and the keyboard in pixels. */
     var insets by mutableStateOf<WindowInsetsCompat?>(null)
 
-    /** The activity around the app, to leave the app and return to it. */
-    val lifecycleOwner = object : LifecycleOwner {
-        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    /** Changes what is stored behind the back of the app. */
+    fun store(change: suspend CityRepository.() -> Unit) {
+        CoroutineScope(dispatcher).launch { container.cities.change() }
     }
+
+    /** The activity around the app, to leave the app and return to it. */
+    val lifecycleOwner = TestLifecycleOwner()
 
     /** Another app or the launcher comes to the front. */
     fun leave() {
@@ -143,6 +147,10 @@ class TestApp(
             wttr.today = container.timeZones.wallClock("Europe/Berlin", start).toLocalDate()
         }
     }
+}
+
+class TestLifecycleOwner : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
 }
 
 /** The preferences of a user with these favorites who saw the one at [index] last. */
