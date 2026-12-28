@@ -20,18 +20,25 @@ import kotlinx.coroutines.launch
  * Moves the map of [viewer] with fingers, a mouse and a touchpad, and calls
  * [onTap] with the place of the map that was tapped. A mouse wheel, which
  * scrolls by [wheelStep] pixels elsewhere, zooms.
+ *
+ * Compose starts this anew when the page moves elsewhere, such as beside the
+ * rail. It does not hear then that a finger is lifted, so it lets go of the map.
  */
 fun Modifier.mapGestures(viewer: MapViewer, wheelStep: Float, onTap: (MapPoint) -> Unit): Modifier =
     pointerInput(viewer, wheelStep) {
         val input = MapInput(viewer, density, viewConfiguration.touchSlop, wheelStep, onTap)
-        coroutineScope {
-            var movement: Job? = null
-            awaitPointerEventScope {
-                while (true) {
-                    input.handle(awaitPointerEvent())
-                    if (viewer.isMoving && movement?.isActive != true) movement = launch { viewer.moveOn() }
+        try {
+            coroutineScope {
+                var movement: Job? = null
+                awaitPointerEventScope {
+                    while (true) {
+                        input.handle(awaitPointerEvent())
+                        if (viewer.isMoving && movement?.isActive != true) movement = launch { viewer.moveOn() }
+                    }
                 }
             }
+        } finally {
+            viewer.endGesture(0.0, 0.0, 0.0)
         }
     }
 

@@ -288,6 +288,27 @@ class WorldMapTest {
     }
 
     @Test
+    fun `a finger that is lost while it moves the map lets go of it`() {
+        showMap()
+        val before = placeOf(City.Berlin)
+        map.performTouchInput {
+            down(Offset(300f, 400f))
+            repeat(5) { moveBy(Offset(-10f, 0f)) }
+        }
+        compose.waitForIdle()
+        assertTrue(viewer.isHeld)
+
+        // Compose forgets the finger, as it does when the page moves beside the rail.
+        change { pixelRatio = 1.5f }
+        change { pixelRatio = 1f }
+        assertFalse(viewer.isHeld)
+        assertFalse(viewer.isMoving)
+        touch { up() }
+        change { scope.launch { state.resetView(cityPosition(City.Berlin)) } }
+        assertEquals(before.x, placeOf(City.Berlin).x, 0.01f)
+    }
+
+    @Test
     fun `a mouse wheel zooms around the cursor`() {
         showMap()
         val place = viewer.toMap(MapPoint(100.0, 300.0))
