@@ -30,12 +30,12 @@ import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
 import de.ericz.worldclockv2.widget.WidgetTexts
 import de.ericz.worldclockv2.widget.WidgetWeatherService
 import de.ericz.worldclockv2.widget.clockZone
+import de.ericz.worldclockv2.widget.launcherLocale
 import de.ericz.worldclockv2.widget.nextClockChange
 import de.ericz.worldclockv2.widget.scheduleUpdate
 import de.ericz.worldclockv2.widget.setCappedTextSize
 import de.ericz.worldclockv2.widget.widgetFontScale
 import java.time.Instant
-import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -63,7 +63,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         val use24Hour = data.use24Hour()
         val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
         // In the order of the language: "Thu, Dec 24" or "Do., 24. Dez.".
-        val dateFormat = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
+        val dateFormat = DateFormat.getBestDateTimePattern(context.launcherLocale, "EEEdMMM")
         val isCompact = data.text(WidgetPreferences.LAYOUT) == "compact"
         val widthForAll =
             if (isCompact) widthForName(context, timeFormat, use24Hour)

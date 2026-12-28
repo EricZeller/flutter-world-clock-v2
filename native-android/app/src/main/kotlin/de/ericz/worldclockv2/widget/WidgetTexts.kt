@@ -10,7 +10,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
-import java.util.Locale
 
 /** Tells how much room the clocks of a widget need, so that it can leave out what does not fit. */
 class WidgetTexts(private val context: Context) {
@@ -32,7 +31,7 @@ class WidgetTexts(private val context: Context) {
      * the widget is not updated.
      */
     fun width(format: String, size: Float, isBold: Boolean = false): Float {
-        val clock = SimpleDateFormat(format, Locale.getDefault())
+        val clock = SimpleDateFormat(format, context.launcherLocale)
         paint.typeface = Typeface.create(font, if (isBold) Typeface.BOLD else Typeface.NORMAL)
         return moments.map(clock::format).distinct().maxOf(paint::measureText) * size / MEASURED_SIZE
     }

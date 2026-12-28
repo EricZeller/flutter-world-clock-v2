@@ -1,12 +1,15 @@
 package de.ericz.worldclockv2.widget
 
 import android.app.AlarmManager
+import android.app.LocaleManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.LocaleList
 import android.util.TypedValue
 import android.widget.RemoteViews
 import de.ericz.worldclockv2.time.TimeZones
@@ -16,6 +19,7 @@ import de.ericz.worldclockv2.time.offsetChanges
 import de.ericz.worldclockv2.time.utcOffset
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 import java.util.TimeZone
 
 // What the widgets have in common.
@@ -84,6 +88,18 @@ fun AppWidgetProvider.scheduleUpdate(context: Context, appWidgetManager: AppWidg
         alarms.setWindow(AlarmManager.RTC, time.toEpochMilli(), ALARM_WINDOW_MILLIS, update)
     }
 }
+
+/**
+ * The first language of the phone, in which the clocks of a launcher name the days and months. The default of
+ * the app is the first one it has texts for, or since Android 13 the one chosen for it alone.
+ */
+val Context.launcherLocale: Locale
+    get() {
+        val locales =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) LocaleList.getDefault()
+            else getSystemService(LocaleManager::class.java).systemLocales
+        return locales[0] ?: Locale.getDefault()
+    }
 
 /** The font size of the phone, but only as far as the widgets have room for it. */
 val Context.widgetFontScale: Float get() = resources.configuration.fontScale.coerceAtMost(MAX_FONT_SCALE)
