@@ -99,6 +99,13 @@ class TextResourcesTest {
     }
 
     @Test
+    fun `only the number of days has a plural`() {
+        for (language in LogicData.languages) {
+            assertEquals(language, setOf("forecast"), messages(language).filterValues { "plural," in it }.keys)
+        }
+    }
+
+    @Test
     fun `the number of days has its own text for one day`() {
         for (language in LogicData.languages) {
             val (_, _, one, other) = plural.matchEntire(messages(language).getValue("forecast"))!!.groupValues
