@@ -211,6 +211,43 @@ class WeatherTest {
         assertEquals(report, report.cached())
     }
 
+    // limits for what a server sends
+
+    @Test
+    fun `texts of a server are cut, since a widget takes no longer ones`() {
+        val long = "x".repeat(1_200_000)
+        val text = """[{"value": "$long"}]"""
+        val answer = parseAnswer(
+            """
+            {"current_condition": [{"temp_C": "5", "temp_F": "41", "weatherDesc": $text}],
+            "weather": [{"date": "2026-01-01", "hourly": [{"weatherDesc": $text}]}]}
+            """,
+        )
+        val normal = parse()
+        val day = normal.days.first()
+        val cached = normal.copy(
+            current = normal.current.copy(description = long),
+            days = listOf(day.copy(hours = day.hours.map { it.copy(description = long) })),
+        ).cached()
+        for (report in listOf(answer, cached)) {
+            assertEquals("x".repeat(300), report.current.description)
+            assertEquals(setOf("x".repeat(300)), report.days.single().hours.map { it.description }.toSet())
+        }
+    }
+
+    @Test
+    fun `not more than a week of 24 hours each is read`() {
+        val hours = List(100) { "{}" }
+        val days = List(100) { """{"date": "2026-01-01", "hourly": $hours}""" }
+        val answer = parseAnswer("""{"current_condition": [{"temp_C": "5", "temp_F": "41"}], "weather": $days}""")
+        val normal = parse()
+        val day = normal.days.first()
+        val cached = normal.copy(days = List(100) { day.copy(hours = List(100) { day.hours.first() }) }).cached()
+        for (report in listOf(answer, cached)) {
+            assertEquals(List(7) { 24 }, report.days.map { it.hours.size })
+        }
+    }
+
     // the day in the city
 
     @Test
