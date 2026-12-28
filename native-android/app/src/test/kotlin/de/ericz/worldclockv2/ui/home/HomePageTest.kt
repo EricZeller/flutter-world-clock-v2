@@ -519,16 +519,17 @@ class HomePageTest : HomePageTesting() {
         show(app)
         // The size of the window leaves a few pixels around the page.
         val root = onRoot().fetchSemanticsNode().size
-        val pixel = onNodeWithText("Place 0").fetchSemanticsNode().layoutInfo.density.density
-        fun row(city: String) = onNode(hasText(city) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertEquals("8 dp below the app bar", 56f + 8, row("Place 0").top / pixel, 2f)
-        assertEquals("in the middle", root.width / 2f, row("Place 0").center.x, 2f)
-        assertEquals(600f, row("Place 0").width / pixel, 1f)
+        fun row(city: String) = onNode(hasText(city) and hasClickAction()).fetchSemanticsNode()
+        val pixel = row("Place 0").layoutInfo.density.density
+        val first = row("Place 0").boundsInRoot
+        assertEquals("8 dp below the app bar", 56f + 8, first.top / pixel, 2f)
+        assertEquals("in the middle", root.width / 2f, first.center.x, 2f)
+        assertEquals(600f, first.width / pixel, 1f)
         repeat(3) {
             onRoot().performTouchInput { swipe(Offset(centerX, width * 0.9f), Offset(centerX, width * 0.3f), 100) }
             waitForIdle()
         }
-        assertEquals(96f, (root.height - row("Place 13").bottom) / pixel, 2.5f)
+        assertEquals(96f, (root.height - row("Place 13").boundsInRoot.bottom) / pixel, 2.5f)
     }
 
     // The list beside the city

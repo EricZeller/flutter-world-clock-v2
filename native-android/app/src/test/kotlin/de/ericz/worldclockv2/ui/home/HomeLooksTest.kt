@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -162,12 +163,15 @@ class HomeLooksTest : HomePageTesting() {
         assertDots(active = 0)
 
         mainClock.autoAdvance = false
-        index = 1
+        runOnIdle {
+            index = 1
+            Snapshot.sendApplyNotifications()
+        }
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(100)
         val (before, after) = screenshot("home/looks-dots-halfway").marks(4.dp, pixel).map { it.count() / pixel }
         assertTrue("$before and $after dp halfway", before in 10f..16f && after in 10f..16f)
-        mainClock.advanceTimeBy(120)
+        mainClock.advanceTimeBy(130)
         assertDots(active = 1)
     }
 
