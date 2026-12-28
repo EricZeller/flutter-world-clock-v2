@@ -12,15 +12,19 @@ const _folder = 'native-android/tools/reference';
 /// computer, and the page that calls it.
 const _files = ['services/home_widget_sync', 'pages/home/home_page'];
 
+/// [now] as a function that can be the default of a parameter.
+DateTime current() => now();
+
 /// Runs the test [name] of this folder once more as a copy, whose `_isCopy` is
 /// true. A test cannot move the clock of the computer on, so for the copy the
-/// [_files] are copied too and take the time from [now].
-Future<void> runWithClock(String name) async {
+/// [_files] are copied too and take the time from [now]. So are the [others],
+/// each with what has to be replaced in it.
+Future<void> runWithClock(String name, {Map<String, Map<String, String>> others = const {}}) async {
   // As deep as this folder, for the relative imports.
   final copies = Directory('.dart_tool/native/$name')..createSync(recursive: true);
   void copy(String path, [Map<String, String> changes = const {}]) {
     var source = File(path).readAsStringSync();
-    for (final file in _files) {
+    for (final file in [..._files, ...others.keys]) {
       source = source.replaceAll("'package:world_clock_v2/$file.dart'", "'${file.split('/').last}.dart'");
     }
     for (final MapEntry(:key, :value) in changes.entries) {
@@ -38,6 +42,9 @@ Future<void> runWithClock(String name) async {
             "import 'package:flutter/material.dart';\nimport 'with_clock.dart' as clock;\n",
       },
     });
+  }
+  for (final MapEntry(:key, :value) in others.entries) {
+    copy('lib/$key.dart', value);
   }
   copy('$_folder/with_clock.dart');
   copy('$_folder/$name', {'const _isCopy = false;': 'const _isCopy = true;'});
