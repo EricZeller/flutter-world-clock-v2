@@ -2,8 +2,11 @@ package de.ericz.worldclockv2.widget
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.widget.ImageView
+import androidx.core.content.res.ResourcesCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockWidgetProvider
@@ -38,6 +41,12 @@ class WidgetCityNameTest : WidgetTestBase(WorldClockWidgetProvider::class.java) 
     @Test
     fun `every name is drawn at the same scale`() {
         val berlin = picture("Berlin")
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 96f
+            typeface = ResourcesCompat.getFont(context, R.font.pacifico)
+        }
+        val highest = Rect().also { paint.getTextBounds("ÅHlgjy", 0, 6, it) }
+        assertEquals("with a margin of 6 on each side", highest.height() + 12, berlin.height)
         for (name in listOf("Rom", "Ålesund", "Hô Chi Minh", "gypsy")) {
             assertEquals(name, berlin.height, picture(name).height)
         }

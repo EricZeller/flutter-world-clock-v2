@@ -4,6 +4,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.view.WindowManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -100,6 +101,23 @@ class MainActivityTest {
         assertPosition(2)
         it.newIntent(tapOnFavorite(0))
         assertPosition(1)
+    }
+
+    @Test
+    fun `a widget tapped while the app is in the background opens its city`() = start(Intent(Intent.ACTION_MAIN)) {
+        assertPosition(2)
+        it.pause().stop().newIntent(tapOnFavorite(0)).restart().resume()
+        assertPosition(1)
+    }
+
+    /** Android starts the activity again as it was, with the old tap, and only then hands over the new one. */
+    @Test
+    fun `a widget tapped after Android ended the app opens its city, not that of the tap before`() {
+        val oldTap = tapOnFavorite(1).setClass(context, MainActivity::class.java)
+        Robolectric.buildActivity(MainActivity::class.java, oldTap).use {
+            it.setup(Bundle()).newIntent(tapOnFavorite(0))
+            assertPosition(1)
+        }
     }
 
     @Test

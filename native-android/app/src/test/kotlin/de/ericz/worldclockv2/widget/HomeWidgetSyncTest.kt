@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.AppContainer
@@ -34,6 +35,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -87,6 +89,13 @@ class HomeWidgetSyncTest {
         assertTrue(marks.all { it.value == false })
         return values.associate { it.toPair() }
     }
+
+    /** What the app sent to have the widgets drawn again. */
+    private val updates
+        get() = shadowOf(context as Application).broadcastIntents
+            .filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
+    private val bothKinds =
+        listOf(WorldClockWidgetProvider::class.java, WorldClockListWidgetProvider::class.java).map { it.name }
 
     private fun parts(widgetId: Int? = null): List<JsonObject> {
         val stored = written()[WidgetPreferences.forWidget("weather", widgetId)] as String
@@ -147,12 +156,7 @@ class HomeWidgetSyncTest {
         assertEquals("Tokyo", written()["city"])
         assertEquals("Asia/Tokyo", written()["timeZone"])
         assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
-        val updates = shadowOf(context as Application).broadcastIntents
-            .filter { it.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE }
-        assertEquals(
-            listOf(WorldClockWidgetProvider::class.java, WorldClockListWidgetProvider::class.java).map { it.name },
-            updates.map { it.component!!.className },
-        )
+        assertEquals(bothKinds, updates.map { it.component!!.className })
         assertEquals(
             listOf(listOf(3), listOf(4)),
             updates.map { it.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)!!.toList() },
@@ -353,8 +357,24 @@ class HomeWidgetSyncTest {
         val app = app()
         app.homeWidgets.updateTimeFormat(use24Hour = false).join()
         assertEquals(mapOf("use24hr" to false), written())
+        assertEquals(bothKinds, updates.map { it.component!!.className })
         app.homeWidgets.updateAppearance(1.0, WidgetLayout.Detailed).join()
         assertEquals(mapOf("use24hr" to false, "widgetOpacity" to "1.0", "widgetLayout" to "detailed"), written())
+        assertEquals(bothKinds + bothKinds, updates.map { it.component!!.className })
+    }
+
+    @Test
+    fun `each change is written and drawn before the next one is written`() = runTest {
+        val app = app()
+        val drawnBefore = mutableListOf<Int>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "use24hr") drawnBefore += updates.size
+        }
+        val preferences = WidgetPreferences.of(context)
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        listOf(false, true).map { app.homeWidgets.updateTimeFormat(it) }.joinAll()
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
+        assertEquals(listOf(0, bothKinds.size), drawnBefore)
     }
 
     @Test

@@ -515,6 +515,18 @@ class WeatherServiceTest {
     }
 
     @Test
+    fun `after any failure a report of another server is better than none`() = runTest {
+        val wttr = FakeWttr()
+        val service = serviceFor(wttr)
+        val report = service.refresh(request(server = "https://example.org")).report
+        wttr.offline = true
+        assertEquals(WeatherResult(report, WeatherFailure.Network), service.refresh(request()))
+        wttr.offline = false
+        wttr.status = 503
+        assertEquals(WeatherResult(report, WeatherFailure.Server), service.refresh(request()))
+    }
+
+    @Test
     fun `offline, the newest report of the place counts`() = runTest {
         val wttr = FakeWttr()
         val service = serviceFor(wttr)

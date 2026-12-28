@@ -225,9 +225,11 @@ class CityRepositoryTest {
         store(CityRepository.FAVORITES, list(City.Berlin.toJson(), custom.toJson(), City.Berlin.toJson()))
         assertEquals(listOf(City.Berlin, custom), repository().loadFavorites())
 
-        store(CityRepository.FAVORITES, "[]")
         store(CityRepository.SELECTED_CITY, "${custom.toJson()}")
-        assertEquals(listOf(custom), repository().loadFavorites())
+        for (broken in listOf("[]", "{not json", "{}", "[1]", """[{"name": "Berlin"}]""")) {
+            store(CityRepository.FAVORITES, broken)
+            assertEquals(broken, listOf(custom), repository().loadFavorites())
+        }
     }
 
     @Test
