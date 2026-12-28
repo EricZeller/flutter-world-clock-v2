@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.data
 
+import de.ericz.worldclockv2.util.readAtMost
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,7 +18,8 @@ class HttpResponse(val status: Int, val body: ByteArray = ByteArray(0), val loca
 fun interface HttpClient {
     /**
      * Does not follow redirects. Throws an [IOException] if there is no
-     * answer; canceling ends the connection.
+     * answer and a [WeatherException] if it is far too large; canceling ends
+     * the connection.
      */
     suspend fun get(url: URL): HttpResponse
 }
@@ -54,11 +56,15 @@ class UrlConnectionClient(private val timeoutMillis: Int = WeatherService.TIMEOU
     private fun HttpURLConnection.read(): HttpResponse {
         val status = responseCode
         val body = (if (status >= HttpURLConnection.HTTP_BAD_REQUEST) errorStream else inputStream)
-            ?.use { it.readBytes() }
-        return HttpResponse(status, body ?: ByteArray(0), getHeaderField("Location"))
+            ?.use { it.readAtMost(MAX_BODY_BYTES + 1) } ?: ByteArray(0)
+        if (body.size > MAX_BODY_BYTES) throw WeatherException(WeatherFailure.Server, "The answer is too large")
+        return HttpResponse(status, body, getHeaderField("Location"))
     }
 
     companion object {
         const val USER_AGENT = "WorldClock"
+
+        /** Once unpacked; wttr.in sends about 50 KB. More could fill the memory of the app. */
+        private const val MAX_BODY_BYTES = 1024 * 1024
     }
 }

@@ -145,6 +145,20 @@ class UrlConnectionClientTest {
     }
 
     @Test
+    fun `an answer that is far too large is an error of the server`() {
+        serve(answer("200 OK", ByteArray(1024 * 1024 + 1)))
+        val error = assertThrows(WeatherException::class.java) { runBlocking { client.get(url) } }
+        assertEquals(WeatherFailure.Server, error.failure)
+    }
+
+    @Test
+    fun `an answer up to that size is read to its end`() = runBlocking {
+        val body = ByteArray(1024 * 1024) { it.toByte() }
+        serve(answer("200 OK", body))
+        assertArrayEquals(body, client.get(url).body)
+    }
+
+    @Test
     fun `leaves gzip to the connection`() = runBlocking {
         // Android unpacks an answer only if the app did not ask for gzip
         // itself; the connection of the computer never asks.
