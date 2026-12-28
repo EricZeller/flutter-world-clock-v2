@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -13,13 +15,17 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.PrefKeys
@@ -29,6 +35,7 @@ import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,12 +68,37 @@ class WidgetSettingsPageTest {
 
     private val TestApp.opacity get() = container.settings.settings.value.widgetOpacity
 
+    private val AndroidComposeUiTest<ComponentActivity>.labelColor: Color
+        get() {
+            val texts = mutableListOf<TextLayoutResult>()
+            onNodeWithText("Preview")
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(texts) }
+            return texts.single().layoutInput.style.color
+        }
+
     @Test
     fun `the preview label is readable in light mode`() = uiTest {
         showPage()
-        val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithText("Preview").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(colors.onSurfaceVariant, layouts.single().layoutInput.style.color)
+        assertEquals(colors.onSurfaceVariant, labelColor)
+    }
+
+    @Test
+    fun `in dark mode the preview has a dark wallpaper`() = uiTest(isDark = true) {
+        showPage()
+        assertEquals(Color(0xB3FFFFFF), labelColor)
+        // Between the app bar and the text below, which keeps 16 dp away.
+        val top = with(density) { 56.dp.roundToPx() }
+        val textBelow = onNodeWithText("Widget transparency").getBoundsInRoot()
+        val bottom = with(density) { (textBelow.top - 16.dp).roundToPx() }
+        val page = onRoot().captureToImage().toPixelMap()
+        assertNear(Color(0xFF263238), page[1, top + 1])
+        assertNear(Color(0xFF455A64), page[page.width - 2, bottom - 2])
+    }
+
+    private fun assertNear(expected: Color, actual: Color) {
+        val isNear = abs(expected.red - actual.red) < 0.02f && abs(expected.green - actual.green) < 0.02f &&
+            abs(expected.blue - actual.blue) < 0.02f
+        assertTrue("$actual, not $expected", isNear)
     }
 
     @Test
@@ -106,6 +138,14 @@ class WidgetSettingsPageTest {
         val clock = onNodeWithText("07:20 PM").assertIsDisplayed().getBoundsInRoot()
         val name = onNodeWithText("The city with the longest name of them all").getBoundsInRoot()
         assertTrue("$name beside $clock", name.right <= clock.left)
+    }
+
+    @Test
+    fun `a long name shrinks beside the weather`() = uiTest {
+        showPage(favorites(tokyo.withLabel("The city with the longest name of them all")))
+        val name = onNodeWithText("The city with the longest name of them all").getBoundsInRoot()
+        val weather = onNodeWithText("☀️ 18°").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$name beside $weather", name.right <= weather.left)
     }
 
     @Test
@@ -159,7 +199,9 @@ class WidgetSettingsPageTest {
         waitForIdle()
         assertEquals("the chosen one changes nothing", 0, app.widgets.updates)
 
-        onNodeWithText("Compact").assertIsNotSelected().performClick()
+        // The buttons react a bit above and below what is drawn, like those of Flutter.
+        onNodeWithText("Compact").assertIsNotSelected()
+            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
         onNodeWithText("Compact").assertIsSelected()
         onNodeWithText("Sat, 3. Oct").assertDoesNotExist()
         assertEquals(WidgetLayout.Compact, app.container.settings.settings.value.widgetLayout)

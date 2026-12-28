@@ -1,9 +1,12 @@
 package de.ericz.worldclockv2.ui.widgetcity
 
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -35,6 +39,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -45,17 +50,26 @@ import org.robolectric.annotation.GraphicsMode
 class WidgetCityPickerPageTest {
     private var isDone = false
     private var isShown by mutableStateOf(true)
+    private lateinit var view: View
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPicker(app: TestApp, widgetId: Int = 5): TestApp {
-        setAppContent(app) { if (isShown) WidgetCityPickerPage(widgetId, onDone = { isDone = true }) }
+        setAppContent(app) {
+            view = LocalView.current
+            if (isShown) WidgetCityPickerPage(widgetId, onDone = { isDone = true })
+        }
         return app
     }
+
+    private val TestApp.storedWidgetCities: String
+        get() = stored.values["flutter.${CityRepository.WIDGET_CITIES}"].toString()
 
     private fun widgetCity(widgetId: Int, city: City) =
         CityRepository.WIDGET_CITIES to JsonObject(mapOf("$widgetId" to city.toJson())).toString()
 
+    /** Whether the city is the marked one, in each list it is in. */
     private fun AndroidComposeUiTest<ComponentActivity>.isMarked(name: String): Boolean =
-        onAllNodesWithText(name)[0].fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+        onAllNodesWithText(name).fetchSemanticsNodes()
+            .map { it.config.getOrNull(SemanticsProperties.Selected) == true }.distinct().single()
 
     @Test
     fun `lists the favorites first and marks the widget city`() = uiTest {
@@ -63,6 +77,7 @@ class WidgetCityPickerPageTest {
         onNodeWithText("City for this widget").assertIsDisplayed()
         onNodeWithText("Your cities").assertIsDisplayed()
         onNodeWithText("All cities").assertIsDisplayed()
+        onNodeWithContentDescription("Back").assertDoesNotExist()
         onAllNodesWithText("Tokyo").assertCountEquals(2)
         assertTrue("a new widget shows the first favorite", isMarked("Tokyo"))
         assertEquals(false, isMarked("Berlin"))
@@ -74,7 +89,9 @@ class WidgetCityPickerPageTest {
         // Berlin is a favorite and one of all cities.
         onAllNodesWithText("Deutschland, UTC+02:00").assertCountEquals(2)
 
+        onNodeWithText("Stadt oder Land suchen (2 gefunden)").assertExists()
         onNode(hasSetTextAction()).performTextInput("deutschland")
+        onNodeWithText("Stadt oder Land suchen (1 gefunden)").assertExists()
         onNodeWithText("Berlin").assertIsDisplayed()
         onNodeWithText("Tokio").assertDoesNotExist()
         onNodeWithText("Deine Städte").assertDoesNotExist()
@@ -84,8 +101,8 @@ class WidgetCityPickerPageTest {
     @Test
     fun `lists custom cities first and all others by their name`() = uiTest {
         val village = City(
-            name = "Zell", country = "", timeZone = "Europe/Berlin", flag = "", utc = "+02:00", weatherZone = "Zell",
-            isCustom = true,
+            name = "Zell", country = "", timeZone = "Europe/Berlin", flag = "", utc = "+02:00",
+            weatherZone = "Zell", isCustom = true,
         )
         val twice = JsonArray(listOf(village.toJson(), village.toJson())).toString()
         showPicker(
@@ -108,7 +125,8 @@ class WidgetCityPickerPageTest {
         onNodeWithText("Tokyo").performClick()
         waitForIdle()
         assertTrue(isDone)
-        assertTrue(app.stored.values["flutter.${CityRepository.WIDGET_CITIES}"].toString().contains("\"$widget\":"))
+        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
+        assertTrue(app.storedWidgetCities.contains("\"$widget\":"))
         assertEquals("Tokyo", app.widgets.current["city_$widget"])
         assertEquals("Berlin", app.widgets.current["city"])
         assertEquals("first from the cache, then with the weather", 2, app.widgets.updates)
@@ -123,7 +141,8 @@ class WidgetCityPickerPageTest {
         mainClock.autoAdvance = false
         onNodeWithText("Tokyo").performClick()
         mainClock.advanceTimeBy(200)
-        assertEquals("the widget shows the chosen city right away", "Tokyo", app.widgets.current["city_$widget"])
+        // The widget shows the chosen city right away.
+        assertEquals("Tokyo", app.widgets.current["city_$widget"])
         assertTrue(app.widgets.current["weather_$widget"].toString().contains("🛰️ Loading..."))
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         assertEquals(false, isDone)
@@ -160,6 +179,6 @@ class WidgetCityPickerPageTest {
         waitForIdle()
         mainClock.advanceTimeBy(6_000)
         assertEquals(false, isDone)
-        assertTrue(app.stored.values["flutter.${CityRepository.WIDGET_CITIES}"].toString().contains("Tokyo"))
+        assertTrue(app.storedWidgetCities.contains("Tokyo"))
     }
 }

@@ -1,9 +1,15 @@
 package de.ericz.worldclockv2.ui.settings
 
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +26,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -47,6 +54,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -74,8 +82,14 @@ class SettingsPageTest {
 
     private val AndroidComposeUiTest<ComponentActivity>.serverField get() = onNode(hasSetTextAction())
 
+    /** The button in the field, which has no name in the Flutter app either. */
+    private fun AndroidComposeUiTest<ComponentActivity>.clickReset() = serverField.performScrollTo()
+        .performTouchInput { click(Offset(right - 24.dp.toPx(), centerY)) }
+
+    private val SemanticsNode.label get() = config.getOrNull(SemanticsProperties.Text)?.first()?.text
+
     private fun AndroidComposeUiTest<ComponentActivity>.chooseInMenu(from: String, item: String) {
-        onNodeWithText(from, useUnmergedTree = true).performClick()
+        onNodeWithText(from, useUnmergedTree = true).performScrollTo().performClick()
         onNode(hasText(item) and hasAnyAncestor(isPopup())).performScrollTo().performClick()
     }
 
@@ -133,7 +147,10 @@ class SettingsPageTest {
     @Test
     fun `theme mode can be changed without restart`() = uiTest {
         val app = showPage()
-        chooseInMenu(from = "System", item = "Dark")
+        onNodeWithText("System", useUnmergedTree = true).performClick()
+        val modes = onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+        assertEquals(listOf("System", "Light", "Dark"), modes.map { it.label })
+        onNode(hasText("Dark") and hasAnyAncestor(isPopup())).performClick()
         waitForIdle()
         assertEquals(ThemeMode.Dark, app.settings.themeMode)
         assertEquals("Dark", app.stored.values["flutter.${PrefKeys.THEME_MODE}"])
@@ -148,7 +165,10 @@ class SettingsPageTest {
         onNodeWithText("Select color").assertIsDisplayed()
         assertTrue(app.settings.useCustomColor)
 
-        chooseInMenu(from = "Violet Blue", item = "Smalt Blue")
+        onNodeWithText("Violet Blue", useUnmergedTree = true).performClick()
+        val colors = onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+        assertEquals(seedColorNames, colors.map { it.label })
+        onNode(hasText("Smalt Blue") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
         onNodeWithText("Select color").assertTextEquals("Select color", "Smalt Blue")
         assertEquals(18, app.settings.colorIndex)
         assertEquals(seedColors[18], app.settings.customColor)
@@ -187,8 +207,9 @@ class SettingsPageTest {
             "Sunrise & sunset", "Moon phase", "Time difference", "Calendar week",
             "Day of year", "UTC offset", "IANA time zone", "Coordinates",
         )
-        val tops = infos.map { onNodeWithText(it).performScrollTo().fetchSemanticsNode().positionInRoot.y }
-        assertTrue("in the order of the home screen: $tops", infos.size == 8)
+        val tiles = onAllNodes(isToggleable()).fetchSemanticsNodes().mapNotNull { it.label }
+        assertEquals("below the switch and in the order of the home page", infos, tiles.takeLast(infos.size))
+        assertEquals("Display more info on homescreen", tiles[tiles.size - infos.size - 1])
         for ((index, info) in infos.withIndex()) {
             val tile = onNodeWithText(info).performScrollTo()
             if (index < 4) tile.assertIsOn() else tile.assertIsOff()
@@ -253,17 +274,63 @@ class SettingsPageTest {
         val app = showPage(TestApp(this, preferences = mapOf(PrefKeys.WTTR_SERVER to "https://example.org")))
         serverField.assertTextContains("https://example.org")
         serverField.performTextReplacement("not a url")
-        // The button in the field has no name in the Flutter app either.
-        serverField.performScrollTo().performTouchInput { click(Offset(right - 24.dp.toPx(), centerY)) }
+        clickReset()
         onNodeWithText("URL restored and saved").assertIsDisplayed()
         onNodeWithText("Invalid URL").assertDoesNotExist()
         serverField.assertTextContains("https://wttr.in")
         assertEquals("https://wttr.in", app.settings.wttrServer)
+
+        onNodeWithText("OK").performClick()
+        clickReset()
+        onNodeWithText("URL restored and saved").assertIsDisplayed()
+    }
+
+    @Test
+    fun `icons say what the Flutter app says about them`() = uiTest {
+        showPage()
+        for (name in listOf("Default theme", "Show seconds", "Set own wttr.in server", "URL saved")) {
+            onNodeWithContentDescription(name).assertExists()
+        }
+        // As there, the two switches for the seconds and the button to reset the server have no name.
+        val nameless = onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
+            it.label == null && it.config.getOrNull(SemanticsProperties.ContentDescription) == null &&
+                !it.config.contains(SemanticsActions.SetText)
+        }
+        assertEquals(3, nameless.size)
+    }
+
+    @Test
+    fun `vibrates like the Flutter app`() = uiTest {
+        val app = TestApp(this, preferences = mapOf(PrefKeys.USE_CUSTOM_COLOR to true))
+        lateinit var view: View
+        setAppContent(app) {
+            view = LocalView.current
+            SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
+        }
+        fun assertVibration(expected: Int?, action: () -> Unit) {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            action()
+            waitForIdle()
+            val last = shadowOf(view).lastHapticFeedbackPerformed()
+            assertEquals(expected ?: HapticFeedbackConstants.LONG_PRESS, last)
+        }
+        val light = HapticFeedbackConstants.VIRTUAL_KEY
+        assertVibration(light) { onNodeWithText("Use °F").performScrollTo().performClick() }
+        assertVibration(light) { onNodeWithText("Moon phase").performScrollTo().performClick() }
+        assertVibration(light) { onNodeWithText("Widget Settings").performScrollTo().performClick() }
+        assertVibration(light) { chooseInMenu(from = "System", item = "Light") }
+        assertVibration(null) { chooseInMenu(from = "Violet Blue", item = "Pear") }
+        assertVibration(light) { onNodeWithContentDescription("URL saved").performScrollTo().performClick() }
+        assertVibration(null) { onNodeWithText("OK").performClick() }
+        assertVibration(HapticFeedbackConstants.KEYBOARD_TAP) { clickReset() }
+        onNodeWithText("OK").performClick()
+        assertVibration(light) { serverField.performImeAction() }
     }
 
     @Test
     fun `a stored server without encryption is shown as it is`() = uiTest {
-        val app = showPage(TestApp(this, preferences = mapOf(PrefKeys.WTTR_SERVER to "http://wttr.example.org")))
+        val stored = mapOf(PrefKeys.WTTR_SERVER to "http://wttr.example.org")
+        val app = showPage(TestApp(this, preferences = stored))
         serverField.assertTextContains("http://wttr.example.org")
         onNodeWithText("Invalid URL").assertDoesNotExist()
         assertTrue(state.confirmLeave())
