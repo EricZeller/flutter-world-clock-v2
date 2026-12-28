@@ -58,7 +58,10 @@ class SectionsReference(name: String) {
     val time: Instant =
         Instant.parse("2026-12-28T${values["time"]?.jsonPrimitive?.content ?: "07:33:00"}+01:00")
 
-    fun elements(page: String): List<Element> = values[page]?.jsonArray.orEmpty().map { element ->
+    /** Whether there is a picture of this page scrolled down. */
+    fun has(page: String): Boolean = page in values
+
+    fun elements(page: String): List<Element> = values.getValue(page).jsonArray.map { element ->
         val (left, top, right, bottom) = element.jsonArray.take(4).map { it.jsonPrimitive.int }
         Element(element.jsonArray[4].jsonPrimitive.content, left, top, right, bottom)
     }
