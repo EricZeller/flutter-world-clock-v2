@@ -5,9 +5,7 @@
 //
 //   flutter test native-android/tools/reference/weather_requests_reference_test.dart
 //
-// The page takes the time from the computer, which a test cannot move on. So
-// this test copies the page and itself, has the copies use [now] instead and
-// runs those.
+// It runs as a copy with a clock of its own, see with_clock.dart.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -27,47 +25,16 @@ import 'package:world_clock_v2/services/weather_service.dart';
 import '../../../test/helpers/fake_wttr.dart';
 import '../../../test/helpers/test_app.dart';
 import '../../../test/helpers/time_zones.dart';
+import 'with_clock.dart';
 
 const _isCopy = false;
-const _folder = 'native-android/tools/reference';
-const _name = 'weather_requests_reference_test.dart';
 const _result = 'native-android/app/src/test/resources/reference/weather_requests.json';
 const _servers = ['https://wttr.in', 'https://example.org'];
 
-/// The time of the page and of the server.
-DateTime Function() now = DateTime.now;
-
-void main() => _isCopy ? _playAll() : _runCopies();
-
-void _runCopies() {
-  test('plays with a clock of its own', () async {
-    // As deep as this folder, for the relative imports.
-    final folder = Directory('.dart_tool/native/reference')..createSync(recursive: true);
-    String copy(String path, Map<String, String> changes) {
-      var source = File(path).readAsStringSync();
-      for (final MapEntry(:key, :value) in changes.entries) {
-        expect(source, contains(key));
-        source = source.replaceAll(key, value);
-      }
-      return source;
-    }
-
-    File('${folder.path}/city_page.dart').writeAsStringSync(copy(
-      'lib/pages/home/city_page.dart',
-      {
-        'DateTime.now()': 'now()',
-        "import 'dart:async';\n": "import 'dart:async';\nimport '$_name' show now;\n",
-      },
-    ));
-    final test = '${folder.path}/$_name';
-    File(test).writeAsStringSync(copy('$_folder/$_name', {
-      'const _isCopy = ' 'false;': 'const _isCopy = true;',
-      "'package:world_clock_v2/pages/home/" "city_page.dart'": "'city_page.dart'",
-    }));
-    final run = await Process.run('flutter', ['test', test]);
-    folder.deleteSync(recursive: true);
-    expect(run.exitCode, 0, reason: '${run.stdout}\n${run.stderr}');
-  }, timeout: const Timeout(Duration(minutes: 10)));
+void main() {
+  if (_isCopy) return _playAll();
+  test('plays with a clock of its own', () => runWithClock('weather_requests_reference_test.dart'),
+      timeout: const Timeout(Duration(minutes: 10)));
 }
 
 void _playAll() {
