@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,9 +56,9 @@ fun CheckboxTile(
     contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 24.dp),
 ) {
     val checkbox = @Composable {
-        // Only the tile makes a sound in Flutter.
+        // Only the tile makes a sound in Flutter, and only it gets the focus.
         SoundEffectOnInteraction(enabled = false) {
-            Checkbox(value, onChange, Modifier.clearAndSetSemantics {})
+            Checkbox(value, onChange, Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {})
         }
     }
     ListTile(
