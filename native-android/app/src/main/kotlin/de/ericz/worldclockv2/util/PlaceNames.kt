@@ -93,8 +93,18 @@ class PlaceNames private constructor(
     fun searchText(city: City): String {
         val key = SearchKey(city.name, city.label, city.country, city.timeZone, city.flag, city.isCustom)
         return searchTexts.getOrPut(key) {
-            val names = listOf(city.name) + otherNames(city) + listOfNotNull(city.label)
-            searchTextOf(names + city.country + country(city) + city.timeZone)
+            val others = otherNames(city)
+            searchTextOf(
+                buildList {
+                    add(city.name)
+                    cityName(city).let { if (it != city.name && it !in others) add(it) }
+                    addAll(others)
+                    city.label?.let(::add)
+                    add(city.country)
+                    country(city).let { if (it != city.country) add(it) }
+                    add(city.timeZone)
+                },
+            )
         }
     }
 
