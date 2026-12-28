@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -81,8 +82,11 @@ internal fun PageTest.isFavorite(name: String): Boolean =
 
 internal fun SemanticsNodeInteraction.top(): Dp = getUnclippedBoundsInRoot().top
 
+/** The page of a hidden tab stays composed, but has no place, so no finger and no screen reader gets there. */
+internal val isPlaced = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.list(): SemanticsNodeInteraction = onNode(hasScrollToIndexAction())
+internal fun PageTest.list(): SemanticsNodeInteraction = onNode(hasScrollToIndexAction() and isPlaced)
 
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.scrollList(distance: Dp) {

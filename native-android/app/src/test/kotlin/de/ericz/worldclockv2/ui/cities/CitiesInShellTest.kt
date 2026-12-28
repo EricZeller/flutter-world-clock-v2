@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
@@ -85,7 +86,7 @@ class CitiesInShellTest {
         onNodeWithText("Cabin · 12:20").assertIsDisplayed()
         onNodeWithText("Add").assertIsDisplayed()
 
-        onNodeWithContentDescription("Show menu").performClick()
+        onNode(hasContentDescription("Show menu") and isPlaced).performClick()
         onNode(hasText("Delete") and hasClickAction()).performClick()
         waitForIdle()
         onAllNodesWithText("Cabin · 12:20").assertCountEquals(0)
