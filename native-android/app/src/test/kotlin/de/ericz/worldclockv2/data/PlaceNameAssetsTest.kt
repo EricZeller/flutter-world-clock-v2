@@ -38,9 +38,11 @@ class PlaceNameAssetsTest {
     private fun section(language: String, name: String): Map<String, JsonElement> =
         files.getValue(language)[name]?.jsonObject.orEmpty()
 
-    private fun countries(language: String) = section(language, "countries").mapValues { it.value.jsonPrimitive.content }
+    private fun countries(language: String) =
+        section(language, "countries").mapValues { it.value.jsonPrimitive.content }
 
-    private fun cities(language: String) = section(language, "cities").mapValues { it.value.jsonPrimitive.content }
+    private fun cities(language: String) =
+        section(language, "cities").mapValues { it.value.jsonPrimitive.content }
 
     private fun exonyms(language: String) = section(language, "exonyms").mapValues { it.value.texts }
 
@@ -64,7 +66,7 @@ class PlaceNameAssetsTest {
     fun `name every country of the bundled cities in every language`() {
         for (language in languages) {
             assertEquals(language, codes, countries(language).keys)
-            assertEquals(language, emptyMap<String, String>(), countries(language).filterValues { it.isBlank() })
+            assertEquals(language, emptyList<String>(), countries(language).values.filter { it.isBlank() })
         }
     }
 
@@ -124,7 +126,7 @@ class PlaceNameAssetsTest {
         assertEquals("CLDR", "Berlín", cities("es")["Berlin|de"])
         assertNull(cities("de")["Berlin|de"])
         assertNull(cities("de")["Hamburg|de"])
-        assertNull("the Hyderabad of India is not named after the Pakistani one", cities("fr")["Hyderabad|in"])
+        assertNull("that of India is not named after the Pakistani one", cities("fr")["Hyderabad|in"])
         assertEquals("Valence", cities("fr")["Valencia|es"])
         assertNull("Hyderâbâd is a transliteration", cities("fr")["Hyderabad|pk"])
     }
@@ -175,8 +177,9 @@ class PlaceNameAssetsTest {
     @Test
     fun `come with the notices of CLDR and GeoNames`() {
         val notices = File(folder, "LICENSE.txt").readText()
-        for (part in listOf("UNICODE LICENSE V3", "Copyright © ", "https://www.geonames.org", "Attribution 4.0")) {
-            assertTrue(part, part in notices)
-        }
+        assertTrue("UNICODE LICENSE V3" in notices)
+        assertTrue("Copyright © " in notices)
+        assertTrue("https://www.geonames.org" in notices)
+        assertTrue("Attribution 4.0" in notices)
     }
 }

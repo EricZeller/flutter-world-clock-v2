@@ -81,10 +81,20 @@ class PlaceNames private constructor(
      */
     fun searchText(city: City, now: Instant): String {
         val key = SearchKey(city.name, city.country, city.timeZone, city.flag, city.isCustom)
-        val texts = searchTexts.getOrPut(key) { SearchTexts(city) }
+        val texts = searchTexts.getOrPut(key) { searchTextsOf(city) }
         val offset = foldForSearch(zones.liveUtcOffset(city.timeZone, now))
-        return if (texts.german == texts.plain) texts.plain + offset
+        return if (texts.german == null) texts.plain + offset
         else texts.plain + offset + " " + texts.german + offset
+    }
+
+    /** Folded once, since every letter typed into a search field looks through all cities. */
+    private fun searchTextsOf(city: City): SearchTexts {
+        val names = listOf(city.name) + otherNames(city)
+        val text = (names + city.country + country(city) + city.timeZone)
+            .filter { it.isNotEmpty() }
+            .joinToString("") { "$it " }
+        val plain = foldForSearch(text)
+        return SearchTexts(plain, german = foldForSearch(text, german = true).takeIf { it != plain })
     }
 
     /** All of a city that decides about its [SearchTexts]. */
@@ -97,17 +107,10 @@ class PlaceNames private constructor(
     )
 
     /**
-     * The two halves of [searchTextOf] for a city without its offset, the only
-     * part that changes. Folded once, since every letter typed into a search
-     * field looks through all cities.
+     * What [searchTextOf] makes of a city without its offset, the only part that
+     * changes: all names, and again with umlauts spelled out if there are any.
      */
-    private inner class SearchTexts(city: City) {
-        private val text = (listOf(city.name) + otherNames(city) + city.country + country(city) + city.timeZone)
-            .filter { it.isNotEmpty() }
-            .joinToString("") { "$it " }
-        val plain = foldForSearch(text)
-        val german = foldForSearch(text, german = true)
-    }
+    private class SearchTexts(val plain: String, val german: String?)
 
     companion object {
         private val translations = setOf("de", "es", "fr", "pt")

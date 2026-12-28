@@ -48,7 +48,8 @@ class SunReferenceTest {
     fun `the sun of every city rises and sets when it does in Dart`() {
         val days = reference.list("days").map { Instant.ofEpochMilli(it.jsonPrimitive.long) }
         val expected = reference.map("cities")
-        assertEquals(LogicData.cities.map { "${it.name}|${CountryZone.countryCode(it.flag)}" }, expected.keys.toList())
+        val ids = LogicData.cities.map { "${it.name}|${CountryZone.countryCode(it.flag)}" }
+        assertEquals(ids, expected.keys.toList())
         for ((city, times) in LogicData.cities.zip(expected.values)) {
             for ((day, time) in days.zip(times.jsonArray)) {
                 assertTimes("$city on $day", time, LogicData.timeZones.citySunTimes(city, day)!!, day)

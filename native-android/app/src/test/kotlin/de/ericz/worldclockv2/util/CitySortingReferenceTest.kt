@@ -24,8 +24,9 @@ class CitySortingReferenceTest {
         .map { City.fromJson(it.jsonArray[0]) }
         .filter { it.isCustom }
 
-    /** Cities by their position in the unsorted list. */
-    private val JsonElement.cities: List<City> get() = jsonArray.map { this@CitySortingReferenceTest.cities[it.jsonPrimitive.int] }
+    /** The cities at the [positions] in the unsorted list. */
+    private fun citiesAt(positions: JsonElement): List<City> =
+        positions.jsonArray.map { cities[it.jsonPrimitive.int] }
 
     @Test
     fun `cities are sorted by name like in Dart in every language`() {
@@ -34,7 +35,7 @@ class CitySortingReferenceTest {
             fun shown(city: City) = "${if (city.isCustom) "custom " else ""}${names.name(city)}"
             assertEquals(
                 language,
-                expected.cities.map(::shown),
+                citiesAt(expected).map(::shown),
                 sortCities(cities, CitySort.City, names, winter).map(::shown),
             )
         }
@@ -47,7 +48,7 @@ class CitySortingReferenceTest {
             fun shown(city: City) = listOf("${city.isCustom}", names.country(city), names.name(city))
             assertEquals(
                 language,
-                expected.cities.map(::shown),
+                citiesAt(expected).map(::shown),
                 sortCities(cities, CitySort.Country, names, winter).map(::shown),
             )
         }
@@ -58,7 +59,8 @@ class CitySortingReferenceTest {
         val names = LogicData.placeNames("en")
         for ((season, now) in listOf("winter" to winter, "summer" to summer)) {
             val offsets = sortCities(cities, CitySort.Utc, names, now).map { city ->
-                "${if (city.isCustom) "custom " else ""}${LogicData.timeZones.liveUtcOffset(city.timeZone, now)}"
+                val offset = LogicData.timeZones.liveUtcOffset(city.timeZone, now)
+                "${if (city.isCustom) "custom " else ""}$offset"
             }
             assertEquals(season, repeated(reference["utc in $season"]), offsets)
         }
@@ -79,7 +81,7 @@ class CitySortingReferenceTest {
             for ((query, expected) in reference["found in $language"].jsonObject) {
                 assertEquals(
                     "$query in $language",
-                    expected.cities.map { names.details(it, winter) + it.name },
+                    citiesAt(expected).map { names.details(it, winter) + it.name },
                     filterCities(cities, query, names, winter).map { names.details(it, winter) + it.name },
                 )
             }
