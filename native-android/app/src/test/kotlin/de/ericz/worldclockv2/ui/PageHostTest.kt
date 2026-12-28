@@ -15,15 +15,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +56,7 @@ class PageHostTest {
             },
         ) { title ->
             var count by remember { mutableIntStateOf(0) }
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().testTag("page")) {
                 Text(title)
                 Text("$title $count", Modifier.clickable { count++ })
             }
@@ -90,7 +95,7 @@ class PageHostTest {
         show()
         page = "about"
         compose.onNodeWithText("about").assertIsDisplayed()
-        fun event(progress: Float) = BackEventCompat(0f, 100f, progress, BackEventCompat.EDGE_LEFT)
+        val full = boundsOfPage()
         compose.runOnUiThread {
             back.dispatchOnBackStarted(event(0f))
             back.dispatchOnBackProgressed(event(0.6f))
@@ -100,7 +105,74 @@ class PageHostTest {
         compose.runOnUiThread { back.dispatchOnBackCancelled() }
         compose.onNodeWithText("about").assertIsDisplayed()
         compose.onNodeWithText("base 0").assertIsNotDisplayed()
+        assertEquals(full, boundsOfPage())
         assertEquals("about", page)
+    }
+
+    private fun event(progress: Float, y: Float = 100f) =
+        BackEventCompat(touchX = 5f, touchY = y, progress = progress, swipeEdge = BackEventCompat.EDGE_LEFT)
+
+    private fun boundsOfPage() = compose.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun `the page follows the finger of a back gesture and shows what is below at its edges`() {
+        show()
+        page = "about"
+        val full = boundsOfPage()
+        val below = compose.onNodeWithText("base 0").fetchSemanticsNode().size
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(event(0f))
+            back.dispatchOnBackProgressed(event(0.1f))
+            back.dispatchOnBackProgressed(event(1f, y = 60f))
+        }
+        val moved = boundsOfPage()
+        assertEquals(full.width * 0.9f, moved.width, 1f)
+        assertTrue("to the right", moved.center.x > full.center.x)
+        assertTrue("up with the finger", moved.center.y < full.center.y)
+        val base = compose.onNodeWithText("base 0").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(Rect(Offset.Zero, below.toSize()), base.boundsInRoot)
+        assertEquals(true, isCovered)
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.mainClock.advanceTimeBy(200)
+        assertNull(page)
+        assertEquals(false, isCovered)
+        val leaving = boundsOfPage()
+        assertTrue("$leaving", leaving.center.x > moved.center.x && leaving.width > moved.width)
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithText("about").assertDoesNotExist()
+        compose.onNodeWithText("base 0").assertIsDisplayed()
+
+        // The next one opens as usual.
+        compose.mainClock.autoAdvance = true
+        page = "about"
+        assertEquals(full, boundsOfPage())
+        compose.onNodeWithText("base 0").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `the back button moves nothing under a finger`() {
+        show()
+        page = "about"
+        val full = boundsOfPage()
+        for (nowhere in listOf(Float.NaN, 0f)) {
+            page = "about"
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            compose.runOnUiThread {
+                val event = BackEventCompat(nowhere, nowhere, 0f, BackEventCompat.EDGE_LEFT)
+                back.dispatchOnBackStarted(event)
+                back.dispatchOnBackProgressed(event)
+                back.onBackPressed()
+            }
+            compose.mainClock.advanceTimeBy(200)
+            // As with an arrow in the app bar.
+            assertEquals(full.size, boundsOfPage().size)
+            assertTrue(boundsOfPage().left > full.width / 8)
+            compose.mainClock.autoAdvance = true
+            compose.onNodeWithText("about").assertDoesNotExist()
+        }
     }
 
     @Test
