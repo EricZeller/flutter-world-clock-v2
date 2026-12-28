@@ -3,10 +3,12 @@ package de.ericz.worldclockv2.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.R
@@ -170,6 +172,32 @@ class NarrowWidgetTest : WidgetTestBase(WorldClockWidgetProvider::class.java) {
         }
         write("widgetLayout" to "detailed")
         assertFalse(drawn(140, height = 45).shows(R.id.widget_date))
+    }
+
+    /** Where the compact widget draws the name, in dp from the top of the widget. */
+    private fun View.compactName(): ClosedFloatingPointRange<Float> {
+        val image = find<ImageView>(R.id.widget_city_compact)
+        val drawn = RectF(image.drawable.bounds).also(image.imageMatrix::mapRect)
+        drawn.offset(0f, (image.top + image.paddingTop).toFloat())
+        return drawn.top / density..drawn.bottom / density
+    }
+
+    @Test
+    fun `a compact name that has to shrink stays beside the time`() {
+        write("widgetLayout" to "compact")
+        for (city in listOf("Rom", "Adelaide", "San Pedro de Atacama")) {
+            write("city" to city)
+            for ((width, height) in listOf(116 to 45, 140 to 45, 137 to 63, 183 to 67, 183 to 80, 230 to 104, 400 to 80)) {
+                val view = drawn(width, height = height)
+                assertTrue(view.shows(R.id.widget_compact_layout))
+                val name = view.compactName()
+                val look = "$city in $width x $height dp: $name"
+                assertEquals(look, height / 2f, (name.start + name.endInclusive) / 2, 1.5f)
+                // The letters are lower than the picture of the name, which is as high as its place at most.
+                val isAsHighAsItsPlace = name.endInclusive - name.start > 45
+                assertTrue(look, isAsHighAsItsPlace || name.start >= 10 && name.endInclusive <= height - 10)
+            }
+        }
     }
 
     private fun row(width: Int): View =

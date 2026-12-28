@@ -107,6 +107,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 setInt(R.id.widget_background_view, "setImageAlpha", (data.widgetOpacity() * 255).roundToInt())
                 setImageViewBitmap(R.id.widget_city, cityBitmap)
                 setImageViewBitmap(R.id.widget_city_compact, cityBitmap)
+                setViewPadding(R.id.widget_city_compact, 0, room.compactNameTop, 0, 0)
                 setTextColor(R.id.widget_time, primaryColor)
                 setTextColor(R.id.widget_time_compact, primaryColor)
                 setTextColor(R.id.widget_date, primaryColor)
@@ -150,7 +151,12 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
             fun roomIn(width: Int, height: Int): Room {
                 // Two lines in a low widget would be smaller than one.
                 val isLow = isCompact && height < HEIGHT_FOR_TWO_LINES_DP
-                return Room(forAll = width >= widthForAll || isLow, forWeather = width >= widthForWeather || isLow)
+                return Room(
+                    forAll = width >= widthForAll || isLow,
+                    forWeather = width >= widthForWeather || isLow,
+                    compactNameTop =
+                        if (isCompact) compactNameTop(context, cityBitmap, width - widthForAll + MIN_NAME_DP) else 0
+                )
             }
             val inPortrait = roomIn(
                 size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
@@ -170,8 +176,8 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         scheduleNextChange(context, appWidgetManager, now)
     }
 
-    /** What a widget is large enough for. */
-    private data class Room(val forAll: Boolean, val forWeather: Boolean)
+    /** What a widget is large enough for, and where the name of the compact one begins, see [compactNameTop]. */
+    private data class Room(val forAll: Boolean, val forWeather: Boolean, val compactNameTop: Int)
 
     /** A widget that was resized may have room for more or less. */
     override fun onAppWidgetOptionsChanged(
@@ -187,6 +193,17 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
     private fun widthForName(context: Context, timeFormat: String, use24Hour: Boolean): Float =
         PADDING_DP + MIN_NAME_DP + 12 + WidgetTexts(context)
             .width(timeFormat, compactTimeSize(use24Hour) * context.widgetFontScale, isBold = true)
+
+    /**
+     * How far below the top of its place the compact widget draws the [name],
+     * in pixels, if that has only this [width] in dp. The layout has a name that
+     * shrinks at the very top: too high beside the time, and in a low widget cut
+     * off, as the place is higher than the widget there.
+     */
+    private fun compactNameTop(context: Context, name: Bitmap, width: Float): Int {
+        val height = (width.coerceAtLeast(0f) * name.height / name.width).coerceAtMost(COMPACT_NAME_DP)
+        return ((COMPACT_NAME_DP - height) / 2 * context.resources.displayMetrics.density).roundToInt()
+    }
 
     /**
      * From which width on, in dp, the detailed widget has the date beside the
@@ -431,6 +448,8 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         const val DATE_SIZE = 12f
         // At both sides together, see world_clock_widget.xml.
         const val PADDING_DP = 36
+        // The height of the name in the compact widget.
+        const val COMPACT_NAME_DP = 46f
         // Enough for a short name; longer ones are drawn smaller.
         const val MIN_NAME_DP = 48
         const val HEIGHT_FOR_TWO_LINES_DP = 64
