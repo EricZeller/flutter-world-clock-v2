@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -152,6 +153,11 @@ class DropdownButtonTest {
         onNodeWithText("Default theme").assertTextEquals("Default theme", "System")
             .performSemanticsAction(SemanticsActions.OnClick)
         item("Dark").assertExists()
+
+        // Everything beside the menu is a button that closes it.
+        onNodeWithContentDescription("Dismiss").performSemanticsAction(SemanticsActions.OnClick)
+        assertClosed()
+        assertEquals(emptyList<String>(), chosen)
     }
 
     @Test

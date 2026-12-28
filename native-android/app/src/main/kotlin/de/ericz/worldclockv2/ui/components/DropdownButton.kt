@@ -183,10 +183,10 @@ private fun <T> DropdownMenu(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .pointerInput(state) { detectTapGestures { state.close() } }
             // Around the window and not the menu, whose shadow it would cut off.
             .graphicsLayer { alpha = state.opacity },
     ) {
+        Barrier(state::close)
         val place = with(LocalDensity.current) {
             dropdownMenuPlace(button.top, button.height, constraints.maxHeight, items.size, selectedIndex)
         }

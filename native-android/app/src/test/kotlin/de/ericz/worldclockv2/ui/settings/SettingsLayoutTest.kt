@@ -225,6 +225,7 @@ class SettingsLayoutTest {
         startSettings("Settings")
         shown("Widget Settings").performClick()
         waitForIdle()
+        shown("Widget Settings").assertAt(336, 165, 744, 238)
         shown("Preview").assertAt(474, 380, 606, 433)
         shown("Berlin").assertAt(188, 527, 390, 632)
         shown("07:35").assertAt(188, 653, 534, 834)

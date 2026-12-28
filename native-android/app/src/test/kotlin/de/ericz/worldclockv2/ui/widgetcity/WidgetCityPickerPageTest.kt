@@ -3,9 +3,12 @@ package de.ericz.worldclockv2.ui.widgetcity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,14 +17,18 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
@@ -51,10 +58,12 @@ class WidgetCityPickerPageTest {
     private var isDone = false
     private var isShown by mutableStateOf(true)
     private lateinit var view: View
+    private lateinit var colors: ColorScheme
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPicker(app: TestApp, widgetId: Int = 5): TestApp {
         setAppContent(app) {
             view = LocalView.current
+            colors = MaterialTheme.colorScheme
             if (isShown) WidgetCityPickerPage(widgetId, onDone = { isDone = true })
         }
         return app
@@ -78,6 +87,7 @@ class WidgetCityPickerPageTest {
         onNodeWithText("Your cities").assertIsDisplayed()
         onNodeWithText("All cities").assertIsDisplayed()
         onNodeWithContentDescription("Back").assertDoesNotExist()
+        assertEquals("the app bar", colors.primaryContainer, onRoot().captureToImage().toPixelMap()[2, 2])
         onAllNodesWithText("Tokyo").assertCountEquals(2)
         assertTrue("a new widget shows the first favorite", isMarked("Tokyo"))
         assertEquals(false, isMarked("Berlin"))
@@ -95,6 +105,7 @@ class WidgetCityPickerPageTest {
         onNodeWithText("Berlin").assertIsDisplayed()
         onNodeWithText("Tokio").assertDoesNotExist()
         onNodeWithText("Deine Städte").assertDoesNotExist()
+        onNodeWithText("Alle Städte").assertDoesNotExist()
         onNode(hasSetTextAction() and hasText("deutschland")).assertExists()
     }
 
@@ -145,6 +156,8 @@ class WidgetCityPickerPageTest {
         assertEquals("Tokyo", app.widgets.current["city_$widget"])
         assertTrue(app.widgets.current["weather_$widget"].toString().contains("🛰️ Loading..."))
         onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        // It is 4 dp high below the app bar and moves the page down.
+        onNode(hasSetTextAction()).assertTopPositionInRootIsEqualTo(56.dp + 4.dp + 8.dp)
         assertEquals(false, isDone)
 
         // Further taps change nothing.
