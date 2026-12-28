@@ -3,6 +3,7 @@ package de.ericz.worldclockv2.ui.theme
 import android.os.Build
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -43,6 +44,7 @@ fun WorldClockTheme(settings: Settings, content: @Composable () -> Unit) {
         ProvideTextScale {
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                LocalIndication provides InkWellIndication(isDark),
                 LocalIsDark provides isDark,
                 LocalWidgetColors provides remember(colors) { colors.widgetColors() },
                 content = content,
