@@ -6,9 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -31,12 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.BuildConfig
 import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.ui.LocalPageInsets
 import de.ericz.worldclockv2.ui.components.BackButton
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.openInBrowser
+import de.ericz.worldclockv2.ui.pageInsets
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.bodyText
@@ -50,16 +58,32 @@ fun AboutPage(onBack: () -> Unit) {
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
     val snackBars = rememberSnackBars()
     val resources = LocalResources.current
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(colors.secondaryContainer)) {
+    val edges = pageInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    Box(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
+        Column {
             PageAppBar(
                 title = stringResource(R.string.about_this_app),
                 isScrolledUnder = isScrolled,
                 navigationIcon = { BackButton(onBack) },
             )
-            CompositionLocalProvider(LocalContentColor provides colors.onSecondaryContainer) {
-                Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
-                    Sections(onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) })
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(edges)
+                    .verticalScroll(scroll),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CompositionLocalProvider(
+                    LocalContentColor provides colors.onSurface,
+                    // The page keeps clear of them already, so the tiles in it must not.
+                    LocalPageInsets provides WindowInsets(0),
+                ) {
+                    Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(16.dp)) {
+                        Sections(
+                            onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) },
+                        )
+                    }
                 }
             }
         }
@@ -107,7 +131,7 @@ private fun Paragraph(@StringRes text: Int) = Text(stringResource(text), style =
 private fun Divider() = HorizontalDivider(
     Modifier.padding(vertical = 29.dp),
     thickness = 2.dp,
-    color = MaterialTheme.colorScheme.secondary,
+    color = MaterialTheme.colorScheme.outlineVariant,
 )
 
 private class DataSource(val name: String, @StringRes val credit: Int, val url: String)
@@ -127,7 +151,7 @@ private val dataSources = listOf(
 
 @Composable
 private fun DataSourceTile(source: DataSource, onClick: () -> Unit) {
-    val color = MaterialTheme.colorScheme.onSecondaryContainer
+    val color = MaterialTheme.colorScheme.onSurface
     ListTile(
         title = {
             Text(source.name, style = textStyle(TextRole.BodyLarge, fontSize = 18f, weight = FontWeight.Bold))

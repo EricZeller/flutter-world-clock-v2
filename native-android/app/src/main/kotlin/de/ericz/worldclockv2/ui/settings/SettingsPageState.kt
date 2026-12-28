@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.SettingsStore
+import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.data.WttrServer
 import de.ericz.worldclockv2.ui.LocalAppContainer
 
@@ -19,7 +20,10 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
  * left before a changed server is saved.
  */
 @Stable
-class SettingsPageState internal constructor(private val store: SettingsStore) {
+class SettingsPageState internal constructor(
+    private val store: SettingsStore,
+    private val weather: WeatherService,
+) {
     internal val server = TextFieldState(store.settings.value.wttrServer)
 
     /** Without the space that keyboards add after a suggestion. */
@@ -37,15 +41,20 @@ class SettingsPageState internal constructor(private val store: SettingsStore) {
         if (isServerSaved) {
             notice = Notice(R.string.no_changes)
         } else if (isValidServer) {
-            store.setWttrServer(typedServer)
+            changeServer(typedServer)
             notice = Notice(R.string.url_saved, R.string.server_success_notice)
         }
     }
 
     internal fun resetServer() {
-        store.setWttrServer(Settings.DEFAULT_WTTR_SERVER)
+        changeServer(Settings.DEFAULT_WTTR_SERVER)
         showStoredServer()
         notice = Notice(R.string.url_restored, R.string.server_success_notice)
+    }
+
+    private fun changeServer(server: String) {
+        store.setWttrServer(server)
+        weather.forgetServerFailures()
     }
 
     /** Drops what was typed. */
@@ -61,6 +70,6 @@ class SettingsPageState internal constructor(private val store: SettingsStore) {
 
 @Composable
 fun rememberSettingsPageState(): SettingsPageState {
-    val store = LocalAppContainer.current.settings
-    return remember(store) { SettingsPageState(store) }
+    val container = LocalAppContainer.current
+    return remember(container) { SettingsPageState(container.settings, container.weather) }
 }

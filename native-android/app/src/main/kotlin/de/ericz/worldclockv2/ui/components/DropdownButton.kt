@@ -1,8 +1,7 @@
 package de.ericz.worldclockv2.ui.components
 
-import android.os.Build
-import android.view.WindowInsetsController
-import androidx.activity.compose.LocalActivity
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,22 +51,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.popup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.shell.TrackModal
 import de.ericz.worldclockv2.ui.theme.ProvideTextScale
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import de.ericz.worldclockv2.ui.theme.setSystemBarIcons
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 /**
@@ -122,29 +120,44 @@ fun <T> DropdownButton(
                     .clickable(onClick = open),
             )
         }
-        // In here it has a place of its own. A list tile lays out only one element, and Compose does not
-        // show a popup that is placed nowhere.
-        menu.anchor?.let { anchor ->
-            TrackModal(menu::close)
-            CloseWhenRotated(menu::close)
-            Popup(
-                popupPositionProvider = WindowOrigin,
-                onDismissRequest = menu::close,
-                properties = PopupProperties(focusable = true, clippingEnabled = false),
-            ) {
-                KeepSystemBarIcons()
-                ProvideTextScale {
-                    DropdownMenu(
-                        state = menu,
-                        button = anchor,
-                        items = items,
-                        selectedIndex = items.indexOf(selected).coerceAtLeast(0),
-                        onSelected = onSelected,
-                        itemContent = itemContent,
-                    )
-                }
-            }
+    }
+    menu.anchor?.let { anchor ->
+        TrackModal(menu::close)
+        CloseWhenRotated(menu::close)
+        MenuWindow(menu) {
+            DropdownMenu(
+                state = menu,
+                button = anchor,
+                items = items,
+                selectedIndex = items.indexOf(selected).coerceAtLeast(0),
+                onSelected = onSelected,
+                itemContent = itemContent,
+            )
         }
+    }
+}
+
+/** As large as that of the page, like the route of Flutter, so the menu can be over its button anywhere. */
+@Composable
+private fun MenuWindow(state: DropdownMenuState, content: @Composable () -> Unit) {
+    val isDark = ThemeExtras.isDark
+    val isClosing = state.isClosing
+    Dialog(
+        onDismissRequest = state::close,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            scrimAlpha = 0f,
+        ),
+    ) {
+        val window = (LocalView.current.parent as DialogWindowProvider).window
+        SideEffect {
+            window.setWindowAnimations(0)
+            window.setSystemBarIcons(isDark)
+            // The page can be used again while the menu fades.
+            if (isClosing) window.addFlags(FLAG_NOT_TOUCHABLE or FLAG_NOT_FOCUSABLE)
+        }
+        ProvideTextScale(content = content)
     }
 }
 
@@ -166,10 +179,7 @@ private fun <T> SelectedItem(selected: T, items: List<T>, itemContent: @Composab
     }
 }
 
-/**
- * The open menu. As Flutter's route it covers the whole window and closes with a tap beside it. The menu
- * then only is where [dropdownMenuPlace] puts it.
- */
+/** The open menu where [dropdownMenuPlace] puts it. A tap beside it closes it. */
 @Composable
 private fun <T> DropdownMenu(
     state: DropdownMenuState,
@@ -195,6 +205,7 @@ private fun <T> DropdownMenu(
         Box(
             Modifier
                 .overButton(button, place)
+                .semantics { popup() }
                 // A tap beside the items does not close the menu.
                 .pointerInput(Unit) { detectTapGestures {} },
         ) {
@@ -295,28 +306,4 @@ private fun CloseWhenRotated(onClose: () -> Unit) {
     val orientation = LocalConfiguration.current.orientation
     val first = remember { orientation }
     LaunchedEffect(orientation) { if (orientation != first) onClose() }
-}
-
-/** The window of the menu covers the system bars, whose icons Android would make light for it. */
-@Composable
-private fun KeepSystemBarIcons() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val icons = LocalActivity.current?.window?.insetsController?.systemBarsAppearance ?: return
-    val view = LocalView.current
-    SideEffect {
-        view.windowInsetsController?.setSystemBarsAppearance(
-            icons,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
-    }
-}
-
-private object WindowOrigin : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ) = IntOffset.Zero
 }

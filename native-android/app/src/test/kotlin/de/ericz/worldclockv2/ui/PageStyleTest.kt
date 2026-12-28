@@ -128,7 +128,7 @@ class PageStyleTest {
         }
         uiTest {
             show { AboutPage(onBack = {}) }
-            assertBackground(bar = colors.primaryContainer, page = colors.secondaryContainer)
+            assertBackground(bar = colors.primaryContainer, page = colors.surfaceContainer)
         }
         uiTest {
             // The preview below the bar has a background of its own.

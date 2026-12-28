@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
@@ -186,6 +187,14 @@ class SettingsLayoutTest {
         startSettings("Settings", statusBar = 90)
         shown("Default theme").assertAt(32, 269, 809, 752)
         shown("Custom color").assertAt(32, 752, 809, 1014)
+        onNodeWithText("System", useUnmergedTree = true).performClick()
+        menuItem("System").assertAt(387, 447, 809, 573)
+        menuItem("Dark").assertAt(387, 699, 809, 825)
+        menuItem("System").performClick()
+
+        scrollToEnd()
+        shown("Export backup").assertAt(32, 454, 809, 898, shift = 1)
+        shown("Import backup").assertAt(32, 898, 809, 1341, shift = 1)
     }
 
     @Test
@@ -207,15 +216,27 @@ class SettingsLayoutTest {
     }
 
     @Test
+    fun `the open menu beside the rail of a phone on its side`() = uiTest(Screen.Landscape) {
+        startSettings("Settings", statusBar = 63)
+        shown("Default theme").assertAt(445, 242, 2167, 389)
+        onNodeWithText("System", useUnmergedTree = true).performClick()
+        menuItem("System").assertAt(1853, 252, 2167, 378)
+        menuItem("Dark").assertAt(1853, 504, 2167, 630)
+        menuItem("System").performClick()
+        onNodeWithText("Gossamer", useUnmergedTree = true).performClick()
+        menuItem("Gossamer").assertAt(1670, 546, 2167, 672)
+    }
+
+    @Test
     fun `the widget settings on a phone`() = uiTest {
-        startSettings("Settings")
+        startSettings("Settings", time = "06:36")
         shown("Widget settings").performClick()
         waitForIdle()
         shown("Widget settings").assertAt(331, 162, 749, 241)
         shown("Preview").assertAt(474, 380, 606, 433)
         shown("Berlin").assertAt(188, 527, 390, 632)
-        shown("07:35").assertAt(188, 653, 534, 834)
-        shown("Mon, 28. Dec").assertAt(669, 761, 892, 813)
+        shown("07:36").assertAt(188, 653, 539, 834)
+        shown("Mon, Dec 28").assertAt(678, 761, 892, 813)
         shown("Background opacity").assertAt(42, 1023, 432, 1086)
         shown("Layout").assertAt(42, 1275, 179, 1338)
         shown("Detailed").assertAt(42, 1370, 342, 1496)
@@ -224,20 +245,39 @@ class SettingsLayoutTest {
         shown("Compact").performClick()
         waitForIdle()
         shown("Berlin").assertAt(188, 534, 334, 610)
-        shown("07:35").assertAt(717, 527, 892, 616)
+        shown("07:36").assertAt(715, 527, 892, 616)
         shown("Layout").assertAt(42, 1057, 179, 1120)
         shown("Compact").assertAt(342, 1152, 641, 1278)
     }
 
     @Test
-    fun `the widget settings with large letters`() = uiTest(language = "de", fontScale = 2f) {
-        startSettings("Einstellungen", time = "06:36")
-        shown("Widget-Einstellungen").performClick()
+    fun `the widget settings on a tablet`() = uiTest(Screen.Tablet) {
+        startSettings("Settings", time = "06:36", statusBar = 85, navigationBar = 121)
+        shown("Widget settings").performClick()
         waitForIdle()
-        shown("07:36").assertAt(188, 732, 473, 878)
-        shown("Mo., 28. Dez.").assertAt(494, 759, 892, 857)
-        shown("Detailliert").assertAt(42, 1508, 434, 1634, shift = 1)
-        shown("Kompakt").assertAt(434, 1508, 825, 1634, shift = 1)
+        shown("Berlin").assertAt(1012, 389, 1166, 469)
+        shown("Mon, Dec 28").assertAt(1385, 567, 1548, 607)
+        shown("Background opacity").assertAt(632, 767, 929, 815)
+        shown("Layout").assertAt(632, 959, 737, 1007)
+        shown("Compact").assertAt(860, 1031, 1089, 1127)
+    }
+
+    @Test
+    fun `the widget settings with large letters`() = uiTest(Screen.Narrow, fontScale = 2f) {
+        startSettings("Settings", time = "06:36", statusBar = 90)
+        // The tab bar floats above it.
+        onNodeWithText("Widget settings").performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        shown("07:36").assertAt(95, 694, 334, 817)
+        shown("Mon, Dec 28").assertAt(355, 699, 746, 796)
+        shown("Background opacity").assertAt(42, 1006, 719, 1116)
+        shown("Compact").performScrollTo().performClick()
+        waitForIdle()
+        shown("07:36").assertAt(481, 534, 746, 668)
+        shown("Layout").assertAt(42, 1156, 281, 1266)
+        // One of the two needs two lines.
+        shown("Detailed").assertAt(42, 1298, 420, 1498)
+        shown("Compact").assertAt(420, 1298, 798, 1498)
     }
 
     @Test

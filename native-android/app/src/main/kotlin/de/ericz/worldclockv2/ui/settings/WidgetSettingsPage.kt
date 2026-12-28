@@ -3,9 +3,14 @@ package de.ericz.worldclockv2.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,6 +33,7 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.BackButton
 import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.currentSettings
+import de.ericz.worldclockv2.ui.pageInsets
 
 /** How the home screen widgets look: their opacity and layout, with a preview. */
 @Composable
@@ -39,6 +46,7 @@ fun WidgetSettingsPage(onBack: () -> Unit) {
     LaunchedEffect(container) { city = container.cities.loadFavorites().first() }
     val scroll = rememberScrollState()
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
+    val edges = pageInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     fun updateWidgets() {
         val changed = store.settings.value
         container.homeWidgets.updateAppearance(changed.widgetOpacity, changed.widgetLayout)
@@ -49,9 +57,12 @@ fun WidgetSettingsPage(onBack: () -> Unit) {
             isScrolledUnder = isScrolled,
             navigationIcon = { BackButton(onBack) },
         )
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+        Column(
+            modifier = Modifier.weight(1f).windowInsetsPadding(edges).verticalScroll(scroll),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             WidgetPreview(city, settings)
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(16.dp)) {
                 Heading(stringResource(R.string.widget_transparency))
                 OpacitySlider(
                     opacity = settings.widgetOpacity,

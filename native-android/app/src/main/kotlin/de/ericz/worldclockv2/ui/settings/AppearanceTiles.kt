@@ -48,11 +48,10 @@ internal fun AppearanceTiles() {
 @Composable
 private fun ThemeModeTile(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) {
     val haptics = rememberHaptics()
-    val title = stringResource(R.string.default_theme)
     ListTile(
-        title = { Text(title) },
+        title = { Text(stringResource(R.string.default_theme)) },
         modifier = Modifier.semantics { role = Role.Button },
-        leading = { Icon(painterResource(R.drawable.ic_light_mode_outlined), title) },
+        leading = { Icon(painterResource(R.drawable.ic_light_mode_outlined), contentDescription = null) },
         trailing = {
             DropdownButton(
                 selected = selected,
