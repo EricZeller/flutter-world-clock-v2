@@ -9,6 +9,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Density
@@ -144,8 +146,15 @@ internal fun Density.textStyle(
         ),
         // Places letters between pixels like Flutter, not at whole ones.
         textMotion = TextMotion.Animated,
-    )
+    ).let { if (role == TextRole.BodyLarge) it.breakingAtHyphens() else it }
 }
+
+/**
+ * Breaks a long title like "Widget-Einstellungen" after the hyphen, as Flutter does. Android otherwise
+ * breaks it anywhere, as it leaves hyphens to the hyphenation. Without a language that has no other
+ * places for them. Not for all texts, as Flutter does not break "UTC-10:00" in the details of a city.
+ */
+private fun TextStyle.breakingAtHyphens() = copy(hyphens = Hyphens.Auto, localeList = LocaleList("und"))
 
 internal fun Density.typography(maxScale: Float): Typography {
     fun style(role: TextRole) = textStyle(role, maxScale = maxScale)

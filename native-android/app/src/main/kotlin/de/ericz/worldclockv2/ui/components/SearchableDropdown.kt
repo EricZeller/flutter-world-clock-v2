@@ -82,6 +82,7 @@ import kotlin.math.max
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 /**
  * A text field in an [AppDialog] with a menu below it that lists what matches the text, like Flutter's
@@ -209,21 +210,25 @@ private fun CloseWhenMoved(state: SearchableDropdownState, scroll: ScrollState) 
     LaunchedEffect(state, window) { snapshotFlow { window.containerSize }.drop(1).collect { state.close() } }
 
     // The keyboard makes the dialog lower, whose content then scrolls to the field.
-    var isResizing by remember { mutableStateOf(false) }
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.viewportSize }.drop(1).collectLatest {
-            isResizing = true
-            delay(RESIZE_MILLIS)
-            isResizing = false
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    var isKeyboardMoving by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboard, density, scroll) {
+        snapshotFlow { keyboard.getBottom(density) }.drop(1).collectLatest {
+            isKeyboardMoving = true
+            delay(KEYBOARD_STEP_MILLIS)
+            snapshotFlow { scroll.isScrollInProgress }.first { !it }
+            isKeyboardMoving = false
         }
     }
     LaunchedEffect(state, scroll) {
-        snapshotFlow { scroll.isScrollInProgress }.collect { if (it && !isResizing) state.close() }
+        snapshotFlow { state.isOpen && scroll.isScrollInProgress && !isKeyboardMoving }
+            .collect { if (it) state.close() }
     }
 }
 
-/** Longer than from one step of the keyboard to the next, with the scrolling it leads to. */
-private const val RESIZE_MILLIS = 200L
+/** Longer than from one step of the keyboard to the next, and until the scrolling it leads to begins. */
+private const val KEYBOARD_STEP_MILLIS = 200L
 
 /** Where a dropdown and its menu are in the [MenuHost]. */
 private class DropdownBounds {
@@ -329,7 +334,8 @@ private fun MenuPanel(state: SearchableDropdownState, entryIcon: (@Composable (D
             state = list,
             overscrollEffect = null,
         ) {
-            itemsIndexed(state.shown, key = { _, entry -> entry.value }) { index, entry ->
+            // Without keys, with which the first entry would stay the same one when others match.
+            itemsIndexed(state.shown) { index, entry ->
                 MenuEntry(entry, isHighlighted = index == state.highlighted, entryIcon) { state.pick(index) }
             }
         }
