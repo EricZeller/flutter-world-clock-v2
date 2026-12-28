@@ -155,6 +155,10 @@ class HomeLooksTest : HomePageTesting() {
                 val middle = Color(shown.getPixel((dot.first + dot.last) / 2, (4 * pixel).toInt()))
                 assertTrue("dot $number is $middle", isSame(color.compositeOver(colors.primaryContainer), middle))
             }
+            // With a radius of 4 dp both ends are about 2.5 dp shorter in the first row of pixels.
+            for ((dot, top) in dots.zip(shown.marks(0.dp, pixel))) {
+                assertEquals("round ends", dot.count() / pixel - 2 * 2.5f, top.count() / pixel, 0.8f)
+            }
             for ((dot, next) in dots.zipWithNext()) {
                 assertEquals("between the dots", 8f, (next.first - dot.last - 1) / pixel, 0.5f)
             }
@@ -210,6 +214,8 @@ class HomeLooksTest : HomePageTesting() {
         assertEquals("16 dp, the flag and 16 dp", 16f + 40 + 16, bounds("Berlin").left.value, 0.5f)
         val pixel = density.density
         val row = rowOf("Berlin")
+        assertEquals("above the name", 10f, (bounds("Berlin").top - row.top).value, 0.5f)
+        assertEquals("beside the time", 16f, (row.right - bounds("14:00:00").right).value, 0.5f)
         val flag = screenshot("home/looks-row").marks((row.top + row.bottom) / 2, pixel).first()
         assertEquals("left of the flag", 16f, flag.first / pixel, 0.5f)
         assertEquals("width of the flag", 40f, flag.count() / pixel, 0.5f)
@@ -245,6 +251,12 @@ class HomeLooksTest : HomePageTesting() {
         }
         assertEquals("8 dp beside it", listOf(8f, 332f), listOf(shown.left.value, shown.right.value))
         assertEquals("twice 2 dp between the rows", 4f, (other.top - shown.bottom).value, 0.5f)
+        val (name, time) = listOf("Tokyo", "19:20:30").map { text ->
+            onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+        }
+        assertEquals("12 dp, the flag and 16 dp", 12f + 40 + 16, (name.left - other.left).value, 0.5f)
+        assertEquals("beside the time", 12f, (other.right - time.right).value, 0.5f)
+        assertEquals("above the name", 10f, (name.top - other.top).value, 0.5f)
         with(picture("home/looks-beside", onRoot())) {
             assertCard(shown, radius = 16.dp, colors.primary, ground = colors.primaryContainer)
             assertColor(colors.primaryContainer, other.left + 6.dp, other.top + 6.dp)
