@@ -208,9 +208,8 @@ private fun CityListPane(
             state = search,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp),
             label = stringResource(R.string.search_hint, state.visibleCities.size.toString()),
-            leadingIcon = {
-                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_city))
-            },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            leadingIconName = stringResource(R.string.search_city),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
         CityList(state, position, onScroll, Modifier.weight(1f))

@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.popup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -141,7 +142,11 @@ private fun AppMenu(
             MenuSurface(
                 progress = { progress.value },
                 itemCount = items.size,
-                modifier = Modifier.placedOver(button, screen, space).semantics { popup() },
+                modifier = Modifier.placedOver(button, screen, space).semantics {
+                    popup()
+                    // Read as a whole, before the way out beside it.
+                    isTraversalGroup = true
+                },
             ) {
                 items.forEachIndexed { index, item ->
                     MenuEntry(

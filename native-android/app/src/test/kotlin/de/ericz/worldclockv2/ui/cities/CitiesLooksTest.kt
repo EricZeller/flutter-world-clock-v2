@@ -140,7 +140,10 @@ class CitiesLooksTest {
     private fun PageTest.assertIcons(picture: Bitmap, vararg expected: Pair<String, String>) {
         for ((label, icon) in expected) {
             val node = onAllNodes(hasContentDescription(label), useUnmergedTree = true)[0].fetchSemanticsNode()
-            val similar = iconsLike(picture, node.boundsInRoot)
+            // That in the search has the size of a button.
+            val bounds = node.boundsInRoot
+            val radius = with(density) { 12.dp.toPx() }
+            val similar = iconsLike(picture, if (bounds.width > 2 * radius + 1) Rect(bounds.center, radius) else bounds)
             assertTrue("$label has $similar", "ic_$icon" in similar)
         }
     }

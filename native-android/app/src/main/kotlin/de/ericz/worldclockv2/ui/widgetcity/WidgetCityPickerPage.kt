@@ -132,9 +132,8 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
             state = search,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp),
             label = stringResource(R.string.search_hint, results.size),
-            leadingIcon = {
-                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search_city))
-            },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            leadingIconName = stringResource(R.string.search_city),
         )
         LazyColumn(
             modifier = Modifier.weight(1f),
