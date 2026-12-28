@@ -119,7 +119,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             "city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(),
             "city_7" to "Paris", "timeZone_7" to "Europe/Paris",
             "weather_7" to HomeWidgetService.encodeWeather(
-                listOf(WidgetWeather(now, "🛜", "", "🛜 Connection error")),
+                listOf(WidgetWeather(now, "🛜", "", "Connection error")),
             ),
             // Without a name this is no own city.
             "timeZone_8" to "Europe/Rome",
@@ -130,7 +130,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         assertEquals("Paris", own.city())
         assertEquals("Europe/Paris", own.zone())
         assertEquals("an icon alone has no space behind it", "🛜", own.shownWeather())
-        assertEquals("🛜 Connection error", own.find<View>(R.id.widget_weather_icon).contentDescription)
+        assertEquals("Connection error", own.find<View>(R.id.widget_weather_icon).contentDescription)
         for (view in listOf(first, nameless)) {
             assertEquals("Tokyo", view.city())
             assertEquals("Asia/Tokyo", view.zone())

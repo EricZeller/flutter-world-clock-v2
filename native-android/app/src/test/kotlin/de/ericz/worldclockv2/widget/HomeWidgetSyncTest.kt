@@ -262,7 +262,7 @@ class HomeWidgetSyncTest {
         val app = app(wttr)
         app.cities.saveWidgetCity(7, tokyo)
         app.sync()
-        assertEquals(listOf("🛜", "", "🛜 Connection error"), weather(7))
+        assertEquals(listOf("🛜", "", "Connection error"), weather(7))
         assertEquals(now.toEpochMilli(), parts(7).single()["from"].int)
 
         wttr.offline = false
@@ -278,7 +278,7 @@ class HomeWidgetSyncTest {
         val wttr = FakeWttr()
         val app = app(wttr)
         app.sync(download = false)
-        assertEquals(listOf("🛰️", "", "🛰️ Loading..."), weather())
+        assertEquals(listOf("🛰️", "", "Loading..."), weather())
         assertTrue(wttr.requests.isEmpty())
 
         app.sync()
@@ -314,7 +314,7 @@ class HomeWidgetSyncTest {
         answer.complete(Unit)
         sync.join()
         assertEquals("☁️ Cloudy +20°C", weather()[2])
-        assertEquals("🛜 Connection error", weather(7)[2])
+        assertEquals("Connection error", weather(7)[2])
     }
 
     @Test
