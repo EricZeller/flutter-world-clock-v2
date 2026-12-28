@@ -45,7 +45,7 @@ class SettingsPageState internal constructor(private val store: SettingsStore) {
     internal fun resetServer() {
         store.setWttrServer(Settings.DEFAULT_WTTR_SERVER)
         showStoredServer()
-        notice = Notice(R.string.url_restored, R.string.api_update_notice)
+        notice = Notice(R.string.url_restored, R.string.server_success_notice)
     }
 
     /** Drops what was typed. */

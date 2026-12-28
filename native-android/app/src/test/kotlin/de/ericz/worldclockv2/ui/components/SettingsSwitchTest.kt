@@ -79,11 +79,11 @@ class SettingsSwitchTest {
             WorldClockTheme(Settings()) {
                 view = LocalView.current
                 CompositionLocalProvider(LocalSoundEffect provides sound) {
-                    SwitchSettingTile(R.drawable.ic_travel_explore, "Use 24hr format", isOn, ::change)
+                    SwitchSettingTile(R.drawable.ic_schedule, "24-hour clock", isOn, ::change)
                 }
             }
         }
-        val tile = onNodeWithText("Use 24hr format")
+        val tile = onNodeWithText("24-hour clock")
         tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOff()
         tile.performClick().assertIsOn()
         assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())

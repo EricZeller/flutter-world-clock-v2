@@ -21,9 +21,8 @@ import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
-import de.ericz.worldclockv2.ui.components.AppIconButton
+import de.ericz.worldclockv2.ui.components.BackButton
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.currentSettings
 
 /** How the home screen widgets look: their opacity and layout, with a preview. */
@@ -41,12 +40,10 @@ fun WidgetSettingsPage(onBack: () -> Unit) {
         container.homeWidgets.updateAppearance(changed.widgetOpacity, changed.widgetLayout)
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        AppBar(
-            title = { AppBarTitle(stringResource(R.string.widget_settings)) },
+        PageAppBar(
+            title = stringResource(R.string.widget_settings),
             isScrolledUnder = isScrolled,
-            navigationIcon = {
-                AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onClick = onBack)
-            },
+            navigationIcon = { BackButton(onBack) },
         )
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             WidgetPreview(city, settings)

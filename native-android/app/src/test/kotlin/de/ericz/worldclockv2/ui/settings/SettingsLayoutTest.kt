@@ -14,7 +14,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -141,96 +140,81 @@ class SettingsLayoutTest {
     private fun AndroidComposeUiTest<ComponentActivity>.menuItem(text: String) =
         onNode(hasText(text) and hasAnyAncestor(isPopup()))
 
-    private fun AndroidComposeUiTest<ComponentActivity>.secondsSwitch(index: Int) =
-        onAllNodes(isToggleable() and !hasText("", substring = true))[index]
-
     @Test
     fun `the settings on a phone`() = uiTest {
         startSettings("Settings")
         shown(hasText("Settings") and !hasClickAction()).assertAt(434, 162, 646, 241)
-        shown("Default theme").assertAt(42, 317, 1038, 464)
-        shown("Custom Material color").assertAt(42, 464, 1038, 611)
-        shown("Select color").assertAt(42, 611, 1038, 795)
-        shown("Widget Settings").assertAt(42, 848, 1038, 995)
-        secondsSwitch(0).assertAt(445, 1131, 603, 1257, shift = 1)
-        secondsSwitch(1).assertAt(817, 1131, 975, 1257, shift = 1)
-        shown("Use 24hr format").assertAt(42, 1278, 1038, 1425, shift = 1)
-        shown("Use °F").assertAt(42, 1425, 1038, 1572, shift = 1)
-        shown("Display more info on homescreen").assertAt(42, 1572, 1038, 1740, shift = 1)
-        shown("Sunrise & sunset").assertAt(42, 1740, 1038, 1866, shift = 1)
-        shown("Day of year").assertAt(42, 2244, 1038, 2370, shift = 1)
+        shown("Default theme").assertAt(32, 307, 1049, 454)
+        shown("Custom color").assertAt(32, 454, 1049, 601)
+        shown("Select color").assertAt(32, 601, 1049, 748)
+        shown("Widget settings").assertAt(32, 779, 1049, 926)
+        shown("Show seconds for cities").assertAt(32, 958, 1049, 1105)
+        shown("Show seconds for local time").assertAt(32, 1105, 1049, 1252)
+        shown("24-hour clock").assertAt(32, 1252, 1049, 1399)
+        shown("Use °F").assertAt(32, 1399, 1049, 1546)
+        shown("Show more information").assertAt(32, 1546, 1049, 1693)
+        shown("Sunrise & sunset").assertAt(32, 1693, 1049, 1819)
+        shown("Day of year").assertAt(32, 2197, 1049, 2323)
 
         scrollToEnd()
-        shown("Coordinates").assertAt(42, 1224, 1038, 1350, shift = 5)
-        onNode(hasSetTextAction()).assertAt(189, 1445, 828, 1592, shift = 5)
-        onNodeWithContentDescription("URL saved").assertAt(859, 1455, 986, 1581, shift = 5)
-        shown("Export backup").assertAt(42, 1686, 1038, 1875, shift = 1)
-        shown("Import backup").assertAt(42, 1875, 1038, 2064, shift = 1)
+        shown("Coordinates").assertAt(32, 1277, 1049, 1403)
+        onNode(hasSetTextAction()).assertAt(179, 1476, 818, 1623)
+        onNodeWithContentDescription("Reset to wttr.in").assertAt(692, 1487, 818, 1613)
+        onNodeWithContentDescription("Save server").assertAt(859, 1487, 985, 1613)
+        shown("Export backup").assertAt(32, 1697, 1049, 1886)
+        shown("Import backup").assertAt(32, 1886, 1049, 2075)
     }
 
     @Test
     fun `the open menus on a phone`() = uiTest {
         startSettings("Settings")
         onNodeWithText("System", useUnmergedTree = true).performClick()
-        menuItem("System").assertAt(724, 328, 1038, 454)
-        menuItem("Dark").assertAt(724, 580, 1038, 706)
+        menuItem("System").assertAt(734, 317, 1049, 443)
+        menuItem("Dark").assertAt(734, 569, 1049, 695)
         menuItem("System").performClick()
 
         onNodeWithText("Gossamer", useUnmergedTree = true).performClick()
-        menuItem("Dark Orchid").assertAt(541, 111, 1038, 237)
-        menuItem("Gossamer").assertAt(541, 867, 1038, 993)
-        menuItem("Smalt Blue").assertAt(541, 2127, 1038, 2253)
+        menuItem("Dark Orchid").assertAt(551, 111, 1049, 237)
+        menuItem("Gossamer").assertAt(551, 867, 1049, 993)
+        menuItem("Flamingo").assertAt(551, 1749, 1049, 1875)
     }
 
     @Test
-    fun `the settings with large letters`() = uiTest(language = "de", fontScale = 2f) {
-        startSettings("Einstellungen")
-        shown("Standard-Design").assertAt(42, 317, 1038, 580)
-        shown("Eigene Material Farbe").assertAt(42, 580, 1038, 842)
-        // Its title does not fit, but the row stays as high as it is.
-        shown("Farbe wählen").assertAt(42, 842, 1038, 1026)
-        shown("Widget-Einstellungen").assertAt(42, 1079, 1038, 1341)
-        secondsSwitch(0).assertAt(449, 1525, 607, 1651, shift = 1)
-        secondsSwitch(1).assertAt(817, 1525, 975, 1651, shift = 1)
-        shown("24h-Format nutzen").assertAt(42, 1672, 1038, 1934, shift = 1)
-        shown("Mehr Infos auf Startbildschirm").assertAt(42, 2086, 1038, 2349, shift = 1)
-    }
-
-    @Test
-    fun `the settings on a small phone`() = uiTest(Screen.Narrow) {
+    fun `the settings with large letters`() = uiTest(Screen.Narrow, fontScale = 2f) {
         startSettings("Settings", statusBar = 90)
-        shown("Default theme").assertAt(42, 279, 798, 426)
-        shown("Custom Material color").assertAt(42, 426, 798, 594)
-        shown("Select color").assertAt(42, 594, 798, 778)
-        // The second one does not fit into the card.
-        secondsSwitch(0).assertAt(383, 1114, 541, 1240, shift = 1)
-        secondsSwitch(1).assertAt(632, 1114, 790, 1240, shift = 1)
-        shown("Use 24hr format").assertAt(42, 1261, 798, 1408, shift = 1)
+        shown("Default theme").assertAt(32, 269, 809, 752)
+        shown("Custom color").assertAt(32, 752, 809, 1014)
     }
 
     @Test
-    fun `the settings beside the rail of a tablet`() = uiTest(Screen.Tablet) {
-        startSettings("Settings", statusBar = 85)
-        shown("Default theme").assertAt(713, 229, 2009, 341)
-        shown("Select color").assertAt(713, 453, 2009, 593)
-        shown("Widget Settings").assertAt(713, 633, 2009, 745)
-        secondsSwitch(0).assertAt(1199, 849, 1319, 945)
-        secondsSwitch(1).assertAt(1841, 849, 1961, 945)
-        shown("Display more info on homescreen").assertAt(713, 1185, 2009, 1297)
-        shown("Time difference").assertAt(713, 1489, 2009, 1585)
+    fun `the settings beside the rail`() = uiTest(Screen.Medium) {
+        startSettings("Settings", statusBar = 126)
+        shown(hasText("Settings") and !hasClickAction()).assertAt(919, 160, 1132, 239)
+        shown("Default theme").assertAt(244, 305, 1807, 452)
+        shown("Select color").assertAt(244, 599, 1807, 746)
+        shown("Widget settings").assertAt(244, 777, 1807, 924)
+        shown("Show seconds for cities").assertAt(244, 956, 1807, 1103)
+        shown("Show seconds for local time").assertAt(244, 1103, 1807, 1250)
+        shown("Show more information").assertAt(244, 1544, 1807, 1691)
+        shown("Time difference").assertAt(244, 1943, 1807, 2069)
+
+        scrollToEnd()
+        onNode(hasSetTextAction()).assertAt(391, 1543, 1576, 1690)
+        onNodeWithContentDescription("Save server").assertAt(1618, 1553, 1744, 1679)
+        shown("Import backup").assertAt(244, 1952, 1807, 2141)
     }
 
     @Test
     fun `the widget settings on a phone`() = uiTest {
         startSettings("Settings")
-        shown("Widget Settings").performClick()
+        shown("Widget settings").performClick()
         waitForIdle()
-        shown("Widget Settings").assertAt(336, 165, 744, 238)
+        shown("Widget settings").assertAt(331, 162, 749, 241)
         shown("Preview").assertAt(474, 380, 606, 433)
         shown("Berlin").assertAt(188, 527, 390, 632)
         shown("07:35").assertAt(188, 653, 534, 834)
         shown("Mon, 28. Dec").assertAt(669, 761, 892, 813)
-        shown("Widget transparency").assertAt(42, 1023, 448, 1086)
+        shown("Background opacity").assertAt(42, 1023, 448, 1086)
         shown("Layout").assertAt(42, 1275, 179, 1338)
         shown("Detailed").assertAt(42, 1370, 342, 1496)
         shown("Compact").assertAt(342, 1370, 641, 1496)

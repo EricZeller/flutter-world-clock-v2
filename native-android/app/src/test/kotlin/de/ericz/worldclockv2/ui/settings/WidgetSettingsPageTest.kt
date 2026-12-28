@@ -107,7 +107,7 @@ class WidgetSettingsPageTest {
         val page = onRoot().captureToImage().toPixelMap()
         // It is between the app bar and the text below, which keeps 16 dp away.
         val top = with(density) { 56.dp.roundToPx() }
-        val textBelow = onNodeWithText("Widget transparency").getBoundsInRoot()
+        val textBelow = onNodeWithText("Background opacity").getBoundsInRoot()
         val bottom = with(density) { (textBelow.top - 16.dp).roundToPx() }
         assertNear(from, page[1, top + 1])
         assertNear(to, page[page.width - 2, bottom - 2])

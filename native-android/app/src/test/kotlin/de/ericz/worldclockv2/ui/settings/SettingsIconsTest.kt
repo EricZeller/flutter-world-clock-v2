@@ -15,8 +15,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -125,26 +123,26 @@ class SettingsIconsTest {
         }
         val leading = mapOf(
             "Default theme" to "ic_light_mode_outlined",
-            "Custom Material color" to "ic_color_lens_outlined",
-            "Widget Settings" to "ic_widgets_outlined",
-            "Show seconds" to "ic_schedule",
-            "Use 24hr format" to "ic_travel_explore",
+            "Custom color" to "ic_color_lens_outlined",
+            "Widget settings" to "ic_widgets_outlined",
+            "Show seconds for cities" to "ic_timer_outlined",
+            "Show seconds for local time" to "ic_timer_outlined",
+            "24-hour clock" to "ic_schedule",
             "Use °F" to "ic_thermostat",
-            "Display more info on homescreen" to "ic_info_outline",
+            "Show more information" to "ic_info_outline",
             "Export backup" to "ic_upload_file_outlined",
             "Import backup" to "ic_download_outlined",
         )
         for ((title, icon) in leading) assertLeading(icon, onNodeWithText(title))
-        // This row is higher than what is in it, which is at its top.
-        val color = onNodeWithText("Select color").inView()
-        assertIcon("ic_format_color_fill_rounded", color.left + 28.dp, color.top + 28.dp)
-        assertLeading("ic_link", onNodeWithContentDescription("Set own wttr.in server"))
+        assertLeading("ic_format_color_fill_rounded", onNodeWithText("Select color"))
 
-        val more = onNodeWithText("Widget Settings").inView()
+        val more = onNodeWithText("Widget settings").inView()
         assertIcon("ic_arrow_forward_ios", more.right - 32.dp, more.middle, size = 16.dp)
         val field = onNode(hasSetTextAction()).inView()
-        assertIcon("ic_restart_alt_rounded", field.right - 24.dp, field.middle)
-        val save = onNodeWithContentDescription("URL saved").inView()
+        assertIcon("ic_link", field.left - 28.dp, field.middle)
+        val reset = onNodeWithContentDescription("Reset to wttr.in").inView()
+        assertIcon("ic_restart_alt_rounded", (reset.left + reset.right) / 2, reset.middle)
+        val save = onNodeWithContentDescription("Save server").inView()
         assertIcon("ic_save_outlined", (save.left + save.right) / 2, save.middle)
     }
 
@@ -153,22 +151,10 @@ class SettingsIconsTest {
         show(TestApp(this)) {
             SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
         }
-        val on = onNodeWithText("Use 24hr format").inView()
+        val on = onNodeWithText("24-hour clock").inView()
         assertIcon("ic_check", on.right - 44.dp, on.middle, size = 16.dp)
         val off = onNodeWithText("Use °F").inView()
         assertIcon("ic_close", off.right - 64.dp, off.middle, size = 16.dp)
-
-        val seconds = onAllNodes(isToggleable() and !hasText("", substring = true))
-        fun assertThumb(index: Int, isOn: Boolean, icon: String) {
-            val bounds = seconds[index].inView()
-            val thumb = if (isOn) bounds.right - 20.dp else bounds.left + 20.dp
-            assertIcon(icon, thumb, bounds.middle, size = 16.dp)
-        }
-        assertThumb(0, isOn = true, "ic_public")
-        assertThumb(1, isOn = false, "ic_location_off")
-        for (index in 0..1) seconds[index].performClick()
-        assertThumb(0, isOn = false, "ic_public_off")
-        assertThumb(1, isOn = true, "ic_location_on")
     }
 
     @Test
@@ -218,7 +204,7 @@ class SettingsIconsTest {
         // A city without a flag.
         val withoutFlag = onNodeWithText("Zell").getBoundsInRoot()
         assertIcon("ic_star_rounded", withoutFlag.left + 36.dp, withoutFlag.middle)
-        val search = onNodeWithContentDescription("Search for city").getBoundsInRoot()
-        assertIcon("ic_search", (search.left + search.right) / 2, search.middle)
+        val search = onNode(hasSetTextAction()).getBoundsInRoot()
+        assertIcon("ic_search", search.left + 24.dp, search.middle)
     }
 }

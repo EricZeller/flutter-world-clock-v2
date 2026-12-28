@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -43,8 +42,6 @@ fun SettingsSwitch(
     value: Boolean,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    @DrawableRes onIcon: Int = R.drawable.ic_check,
-    @DrawableRes offIcon: Int = R.drawable.ic_close,
 ) {
     val haptics = rememberHaptics()
     val change by rememberUpdatedState { isOn: Boolean ->
@@ -72,7 +69,7 @@ fun SettingsSwitch(
 
     val scope = rememberCoroutineScope()
     val travel = with(LocalDensity.current) { SwitchLook.travel.toPx() }
-    val look = SwitchLook(MaterialTheme.colorScheme, painterResource(onIcon), painterResource(offIcon))
+    val look = SwitchLook(MaterialTheme.colorScheme, painterResource(R.drawable.ic_check), painterResource(R.drawable.ic_close))
     // Flutter's switch only vibrates.
     SoundEffectOnInteraction(enabled = false) {
         Spacer(

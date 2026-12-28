@@ -22,7 +22,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsOff
@@ -97,9 +96,8 @@ class SettingsPageTest {
 
     private val AndroidComposeUiTest<ComponentActivity>.serverField get() = onNode(hasSetTextAction())
 
-    /** The button in the field, which has no name in the Flutter app either. */
-    private fun AndroidComposeUiTest<ComponentActivity>.clickReset() = serverField.performScrollTo()
-        .performTouchInput { click(Offset(right - 24.dp.toPx(), centerY)) }
+    private fun AndroidComposeUiTest<ComponentActivity>.clickReset() =
+        onNodeWithContentDescription("Reset to wttr.in").performScrollTo().performClick()
 
     private val SemanticsNode.label get() = config.getOrNull(SemanticsProperties.Text)?.first()?.text
 
@@ -116,10 +114,10 @@ class SettingsPageTest {
     @Test
     fun `toggles update the settings immediately`() = uiTest {
         val app = showPage()
-        onNodeWithText("Use 24hr format").assertIsOn().clickSwitch()
+        onNodeWithText("24-hour clock").assertIsOn().clickSwitch()
         onNodeWithText("Use °F").assertIsOff().clickSwitch()
 
-        onNodeWithText("Use 24hr format").assertIsOff()
+        onNodeWithText("24-hour clock").assertIsOff()
         onNodeWithText("Use °F").assertIsOn()
         assertFalse(app.settings.use24Hour)
         assertTrue(app.settings.useFahrenheit)
@@ -137,7 +135,7 @@ class SettingsPageTest {
     @Test
     fun `the clock format reaches the home screen widgets at once`() = uiTest {
         val app = showPage()
-        onNodeWithText("Use 24hr format").performClick()
+        onNodeWithText("24-hour clock").performClick()
         waitForIdle()
         assertEquals(false, app.widgets.current["use24hr"])
         assertEquals(1, app.widgets.updates)
@@ -146,11 +144,8 @@ class SettingsPageTest {
     @Test
     fun `the seconds of both clocks have a switch each`() = uiTest {
         val app = showPage()
-        onNodeWithText("Show seconds").assertTextEquals("Show seconds", "World clock", "Local")
-        val switches = onAllNodes(isToggleable() and !hasText("", substring = true))
-        switches.assertCountEquals(2)
-        switches[0].assertIsOn().performClick()
-        switches[1].assertIsOff().performClick()
+        onNodeWithText("Show seconds for cities").assertIsOn().performClick()
+        onNodeWithText("Show seconds for local time").assertIsOff().performClick()
         waitForIdle()
         assertFalse(app.settings.showSeconds)
         assertTrue(app.settings.showSecondsLocal)
@@ -181,7 +176,7 @@ class SettingsPageTest {
     fun `shows the color picker only for custom colors`() = uiTest {
         val app = showPage()
         onNodeWithText("Select color").assertDoesNotExist()
-        onNodeWithText("Custom Material color").clickSwitch()
+        onNodeWithText("Custom color").clickSwitch()
         onNodeWithText("Select color").assertIsDisplayed()
         assertTrue(app.settings.useCustomColor)
 
@@ -192,7 +187,7 @@ class SettingsPageTest {
         assertEquals(18, app.settings.colorIndex)
         assertEquals(seedColors[18], app.settings.customColor)
 
-        onNodeWithText("Custom Material color").performClick()
+        onNodeWithText("Custom color").performClick()
         onNodeWithText("Select color").assertDoesNotExist()
     }
 
@@ -231,10 +226,10 @@ class SettingsPageTest {
     @Test
     fun `the row of the color picker unfolds in 750 ms`() = uiTest {
         showPage()
-        val before = onNodeWithText("Widget Settings").getBoundsInRoot().top
+        val before = onNodeWithText("Widget settings").getBoundsInRoot().top
         mainClock.autoAdvance = false
-        onNodeWithText("Custom Material color").performClick()
-        fun height() = onNodeWithText("Widget Settings").getBoundsInRoot().top - before
+        onNodeWithText("Custom color").performClick()
+        fun height() = onNodeWithText("Widget settings").getBoundsInRoot().top - before
         // Two frames pass until it starts.
         mainClock.advanceTimeBy(750 / 4 + 2 * 16)
         height().assertIsEqualTo(9.dp, "an eighth of it after a quarter of the time", tolerance = 3.dp)
@@ -250,7 +245,7 @@ class SettingsPageTest {
     @Test
     fun `opens the widget settings`() = uiTest {
         showPage()
-        onNodeWithText("Widget Settings").performClick()
+        onNodeWithText("Widget settings").performClick()
         assertEquals(1, widgetSettingsShown)
     }
 
@@ -263,7 +258,7 @@ class SettingsPageTest {
         )
         val tiles = onAllNodes(isToggleable()).fetchSemanticsNodes().mapNotNull { it.label }
         assertEquals("below the switch and in the order of the home page", infos, tiles.takeLast(infos.size))
-        val master = "Display more info on homescreen"
+        val master = "Show more information"
         assertEquals(master, tiles[tiles.size - infos.size - 1])
         fun left(title: String) = onNodeWithText(title, useUnmergedTree = true).getBoundsInRoot().left
         assertEquals("the titles are below each other", left(master), left("Moon phase"))
@@ -328,12 +323,12 @@ class SettingsPageTest {
         serverField.performTextReplacement("https://example.org")
         serverField.performImeAction()
         onNodeWithText("URL saved").assertIsDisplayed()
-        onNodeWithText("wttr.in server setted.", substring = true).assertIsDisplayed()
+        onNodeWithText("The weather now comes from this server.", substring = true).assertIsDisplayed()
         assertEquals("https://example.org", app.settings.wttrServer)
 
         onNodeWithText("OK").performClick()
         onNodeWithText("URL saved").assertDoesNotExist()
-        onNodeWithContentDescription("URL saved").performScrollTo().performClick()
+        onNodeWithContentDescription("Save server").performScrollTo().performClick()
         val texts = onAllNodes(hasText("", substring = true) and hasAnyAncestor(isDialog()))
         assertEquals(listOf("No changes to save", "OK"), texts.fetchSemanticsNodes().map { it.label })
     }
@@ -350,11 +345,11 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `the button of a message is not translated, as in the Flutter app`() = uiTest(language = "es") {
+    fun `the button of a message is translated`() = uiTest(language = "es") {
         showPage()
         serverField.performImeAction()
         onNodeWithText("No hay cambios para guardar").assertIsDisplayed()
-        onNodeWithText("OK").performClick()
+        onNodeWithText("Aceptar").performClick()
         onNodeWithText("No hay cambios para guardar").assertDoesNotExist()
     }
 
@@ -364,7 +359,7 @@ class SettingsPageTest {
         showPage(TestApp(this, preferences = stored))
         serverField.performScrollTo().performClick()
         serverField.performTextReplacement("")
-        val hint = "Set own wttr.in server, https://example.org"
+        val hint = "Custom wttr.in server, https://example.org"
         serverField.assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, hint))
 
         val keyboard = EditorInfo()
@@ -383,7 +378,7 @@ class SettingsPageTest {
         serverField.performTextReplacement("not a url")
         clickReset()
         onNodeWithText("URL restored and saved").assertIsDisplayed()
-        onNodeWithText("API will update in a maximum of 30 seconds.").assertIsDisplayed()
+        onNodeWithText("The weather now comes from this server.", substring = true).assertIsDisplayed()
         onNodeWithText("Invalid URL").assertDoesNotExist()
         serverField.assertTextContains("https://wttr.in")
         assertEquals("https://wttr.in", app.settings.wttrServer)
@@ -396,15 +391,14 @@ class SettingsPageTest {
     @Test
     fun `icons say what the Flutter app says about them`() = uiTest {
         showPage()
-        for (name in listOf("Default theme", "Show seconds", "Set own wttr.in server", "URL saved")) {
+        for (name in listOf("Default theme", "Save server", "Reset to wttr.in")) {
             onNodeWithContentDescription(name).assertExists()
         }
-        // As there, the two switches for the seconds and the button to reset the server have no name.
         val nameless = onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
             it.label == null && it.config.getOrNull(SemanticsProperties.ContentDescription) == null &&
                 !it.config.contains(SemanticsActions.SetText)
         }
-        assertEquals(3, nameless.size)
+        assertEquals(0, nameless.size)
     }
 
     @Test
@@ -420,10 +414,10 @@ class SettingsPageTest {
         val light = HapticFeedbackConstants.VIRTUAL_KEY
         assertVibration(light) { onNodeWithText("Use °F").performScrollTo().performClick() }
         assertVibration(light) { onNodeWithText("Moon phase").performScrollTo().performClick() }
-        assertVibration(light) { onNodeWithText("Widget Settings").performScrollTo().performClick() }
+        assertVibration(light) { onNodeWithText("Widget settings").performScrollTo().performClick() }
         assertVibration(light) { chooseInMenu(from = "System", item = "Light") }
         assertVibration(null) { chooseInMenu(from = "Violet Blue", item = "Pear") }
-        assertVibration(light) { onNodeWithContentDescription("URL saved").performScrollTo().performClick() }
+        assertVibration(light) { onNodeWithContentDescription("Save server").performScrollTo().performClick() }
         assertVibration(null) { onNodeWithText("OK").performClick() }
         assertVibration(HapticFeedbackConstants.KEYBOARD_TAP) { clickReset() }
         onNodeWithText("OK").performClick()
