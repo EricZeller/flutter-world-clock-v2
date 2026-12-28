@@ -25,6 +25,7 @@ import de.ericz.worldclockv2.ui.components.InfoDialog
 import de.ericz.worldclockv2.ui.components.ListTile
 import de.ericz.worldclockv2.ui.components.buttonPadding
 import de.ericz.worldclockv2.ui.components.rememberHaptics
+import de.ericz.worldclockv2.ui.components.textButtonPadding
 import de.ericz.worldclockv2.ui.currentSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -148,7 +149,9 @@ private fun RestoreDialog(backup: AppBackup, onAnswer: (Boolean) -> Unit) {
         title = { Text(title) },
         content = { Text(listOfNotNull(contents, newServer).joinToString("\n\n")) },
         actions = {
-            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onAnswer(false) }, contentPadding = textButtonPadding()) {
+                Text(stringResource(R.string.cancel))
+            }
             Button(onClick = { onAnswer(true) }, contentPadding = buttonPadding()) {
                 Text(stringResource(R.string.backup_restore_action))
             }
