@@ -271,7 +271,7 @@ class HomeWidgetSync(
                 .filter { it > report.fetchedAt && it < end }
 
             val parts = mutableListOf<WidgetWeather>()
-            for (from in (listOf(report.fetchedAt) + hours.map { it.first } + sunChanges).sorted()) {
+            for (from in (listOf(report.fetchedAt) + hours.map { it.first } + sunChanges).toSortedSet()) {
                 // A minute later: at the very sunrise it is neither day nor night.
                 val night = isNightIn(city, from + Duration.ofMinutes(1), place)
                 val begun = hours.lastOrNull { (begin) -> begin <= from }

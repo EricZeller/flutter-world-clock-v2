@@ -266,6 +266,30 @@ class HomeWidgetSyncTest {
         assertEquals("15 °C at midnight, 14 °C at three", "57°", parts()[1]["temperature"].string)
     }
 
+    @Test
+    fun `a sunrise at the very begin of a forecast does not list it twice`() = runTest {
+        val day = LocalDate.of(2026, 10, 3)
+        val zone = LogicData.timeZones.find("Africa/Nairobi")
+        now = zone.instantOf(day.atStartOfDay())
+        // That for six o'clock.
+        val begin = zone.instantOf(day.atTime(4, 30))
+        fun cityAt(longitude: Double) = City(
+            "Nairobi", "Kenya", "Africa/Nairobi", "ke.webp", "+03:00", "Nairobi", latitude = -1.28, longitude = longitude,
+        )
+        fun sunrise(longitude: Double) = LogicData.timeZones.citySunTimes(cityAt(longitude), now)!!.sunrise!!
+        var longitude = 60.0
+        // The sun rises four minutes earlier with each degree to the east.
+        repeat(5) { longitude += Duration.between(begin, sunrise(longitude)).toMillis() / 240_000.0 }
+        assertEquals(begin, sunrise(longitude))
+
+        val app = app(clearSkyOn(day))
+        app.cities.saveFavorites(listOf(cityAt(longitude)))
+        app.sync()
+        val times = parts().map { it["from"].int }
+        assertTrue(begin.toEpochMilli() in times)
+        assertEquals(times.distinct(), times)
+    }
+
     /** Where the server found it, as the app only knows its time zone. */
     @Test
     fun `the sun of a custom city is that of the place its weather is from`() = runTest {
