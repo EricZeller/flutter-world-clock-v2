@@ -17,6 +17,7 @@ import de.ericz.worldclockv2.data.readStoredJson
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.util.dartString
 import de.ericz.worldclockv2.util.int
+import de.ericz.worldclockv2.util.string
 import de.ericz.worldclockv2.util.toDartJson
 import de.ericz.worldclockv2.widget.WidgetPreferences.putFlag
 import de.ericz.worldclockv2.widget.WidgetPreferences.putText
@@ -117,11 +118,12 @@ class HomeWidgetService(
 
     /**
      * Whether the widget has weather that is at least as new as that of [time]. What cannot be read, such as
-     * that of version 1.14 and older, does not count, nor one from the future.
+     * that of version 1.14 and older, does not count, nor one from the future or a status without a temperature.
      */
     fun hasWeatherSince(time: Instant, widgetId: Int?, now: Instant): Boolean {
         val stored = WidgetPreferences.of(context).text(WidgetPreferences.forWidget(WidgetPreferences.WEATHER, widgetId))
         val first = (readStoredJson(stored) as? JsonArray)?.firstOrNull() as? JsonObject
+        if (first?.get("temperature").string.isNullOrEmpty()) return false
         val from = first?.get("from").int ?: return false
         return from in time.toEpochMilli()..now.toEpochMilli()
     }

@@ -566,6 +566,24 @@ class HomeWidgetSyncTest {
         assertEquals(before["weather_7"], written()["weather_7"])
     }
 
+    /** The language of the app was changed and changed back, and the app ended before the weather was there. */
+    @Test
+    fun `a widget that still says that it is loading gets the weather that is there`() = runTest {
+        placeWidgets(7)
+        app().sync()
+        now += Duration.ofMinutes(10)
+        val slow = FakeWttr().apply { hold = CompletableDeferred() }
+        app(slow).homeWidgetSync.sync(resourcesIn("de"), LogicData.placeNames("de")::name, colors)
+        runCurrent()
+        assertEquals("🛰️", weather()[0])
+
+        now += Duration.ofMinutes(10)
+        val wttr = FakeWttr()
+        app(wttr).refresh()
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
+        assertTrue("it is new enough", wttr.requests.isEmpty())
+    }
+
     @Test
     fun `a new widget gets the weather that another one of the same city has already`() = runTest {
         placeWidgets(7)
