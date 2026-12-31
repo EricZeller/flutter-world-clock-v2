@@ -27,12 +27,19 @@ class HomeWidgetSync {
   /// Counts the syncs. One that is not the latest any more stops.
   static int _latest = 0;
 
+  /// The most recently requested write, used when a download finishes after a
+  /// non-downloading sync (e.g. widget appearance change).
+  static _Write? _latestWrite;
+
   /// How long a transient loading indicator (`🛰️`) stays visible on a widget
   /// if the app is killed mid-fetch.
   static const loadingDuration = Duration(minutes: 2);
 
   @visibleForTesting
-  static void resetQueue() => _queue = Future.value();
+  static void resetQueue() {
+    _queue = Future.value();
+    _latestWrite = null;
+  }
 
   /// Shows the cities as they are now with the weather that is known, and
   /// then, unless without [download], with new weather where that is older
@@ -56,8 +63,10 @@ class HomeWidgetSync {
       // wttr.in translates the descriptions; English is its default.
       lang: language == 'en' ? null : language,
       settings: settings,
+      download: download,
       isLoading: isLoading,
     );
+    _latestWrite = write;
     final outdated = await _enqueue(write);
     if (!download || outdated.isEmpty || write.number != _latest) return;
     final results = await Future.wait([
@@ -68,9 +77,22 @@ class HomeWidgetSync {
           lang: write.lang,
         ),
     ]);
-    await _enqueue(write, {
+    final fetched = {
       for (final (index, city) in outdated.indexed) city: results[index],
-    });
+    };
+    if (write.number == _latest) {
+      await _enqueue(write, fetched);
+      return;
+    }
+    // A non-downloading sync (such as changing widget opacity) superseded the
+    // write while the download was in flight. Replay it so the widgets receive
+    // the new weather with the newer settings.
+    final latest = _latestWrite;
+    if (latest != null && !latest.download) {
+      final sameQuery = latest.settings.wttrServer == write.settings.wttrServer &&
+          latest.lang == write.lang;
+      await _enqueue(latest, sameQuery ? fetched : const {});
+    }
   }
 
   /// Writes the widgets once it is their turn, with the weather of [results]
@@ -223,11 +245,12 @@ class HomeWidgetSync {
         time.isBefore(hours.last.from.add(const Duration(hours: 3))));
 
     final parts = <WidgetWeather>[];
-    for (final from in [
+    for (final from in {
       report.fetchedAt,
       for (final hour in hours) hour.from,
       ...sunChanges,
-    ]..sort()) {
+    }.toList()
+      ..sort()) {
       // A minute later: at the very sunrise it is neither day nor night.
       final night = isNightIn(city, from.add(const Duration(minutes: 1)),
           weatherLocation: place);
@@ -264,6 +287,7 @@ class _Write {
     required this.colorScheme,
     required this.lang,
     required this.settings,
+    required this.download,
     required this.isLoading,
   });
 
@@ -273,5 +297,6 @@ class _Write {
   final ColorScheme colorScheme;
   final String? lang;
   final SettingsProvider settings;
+  final bool download;
   final bool isLoading;
 }

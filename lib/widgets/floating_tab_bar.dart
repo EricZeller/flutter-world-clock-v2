@@ -137,10 +137,18 @@ class _FloatingTabBarState extends State<FloatingTabBar>
     }
   }
 
+  void _dropLift() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _lift.value = 0.0;
+    } else {
+      _lift.reverse();
+    }
+  }
+
   void _handleDragEnd(DragEndDetails details, bool isRtl) {
     if (!_dragging) return;
     _dragging = false;
-    _lift.reverse();
+    _dropLift();
 
     final rawVelocity = details.velocity.pixelsPerSecond.dx;
     final logicalVelocity = isRtl ? -rawVelocity : rawVelocity;
@@ -182,7 +190,7 @@ class _FloatingTabBarState extends State<FloatingTabBar>
   void _handleDragCancel() {
     if (!_dragging) return;
     _dragging = false;
-    _lift.reverse();
+    _dropLift();
     _animateTo(widget.selectedIndex.clamp(0, _maxIndex).toDouble());
   }
 

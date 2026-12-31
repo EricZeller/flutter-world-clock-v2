@@ -170,8 +170,9 @@ class _MapPageState extends State<MapPage> {
       countryZones: countryZones,
     );
     if (city == null || !mounted) return;
+    _snackBar?.close();
     setState(() {
-      _dismissTap();
+      _tapped = null;
       _cities = [
         for (final item in _cities)
           if (item != city) item,

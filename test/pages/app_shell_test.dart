@@ -629,6 +629,44 @@ void main() {
     expect(find.byType(CustomCityDialog), findsOneWidget);
   });
 
+  testWidgets('a widget tap does not discard a custom city dialog on the Map tab',
+      (tester) async {
+    final taps = StreamController<City>.broadcast();
+    addTearDown(taps.close);
+    final loadedSettings = await loadSettings();
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: loadedSettings),
+          Provider<CityRepository>.value(
+            value: FakeCityRepository([City.berlin, tokyo]),
+          ),
+          Provider<WeatherService>.value(value: FakeWttr().service),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppShell(tappedCities: taps.stream),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Map');
+    await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+
+    taps.add(tokyo);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+  });
+
   group('weather requests', () {
     testWidgets('editing the favorites costs none', (tester) async {
       storeFavorites([City.berlin]);

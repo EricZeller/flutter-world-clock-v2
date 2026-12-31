@@ -109,4 +109,27 @@ void main() {
       ),
     );
   });
+
+  testWidgets('drops lift immediately on drag end when animations are disabled',
+      (tester) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: buildBar(initial: 0, onSelected: selected.add),
+      ),
+    );
+
+    final start = tester.getCenter(find.text('Clocks'));
+    final end = tester.getCenter(find.text('Map'));
+    final gesture = await tester.startGesture(start);
+    await tester.pump();
+    await gesture.moveTo(end);
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(selected, [1]);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }
