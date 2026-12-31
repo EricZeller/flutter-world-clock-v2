@@ -41,9 +41,13 @@ import org.robolectric.annotation.Config
 /**
  * The app is stopped right after it was paused, as when the screen is locked. This takes a real activity: the
  * other tests update what is shown by a clock of their own, whether the app is stopped or not.
+ *
+ * Compose then draws with a dispatcher that all tests share. If one of them ends while something is still to
+ * be done there, it waits for good, and nothing is drawn any more. A package that only this test names gives
+ * it an environment of its own.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35])
+@Config(sdk = [35], instrumentedPackages = ["de.ericz.worldclockv2.only.LeavingAtOnceTest"])
 class LeavingAtOnceTest {
     @Test
     fun `edited favorites reach the widgets although nothing is drawn before the app is stopped`() {
