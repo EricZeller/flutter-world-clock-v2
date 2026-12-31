@@ -11,7 +11,7 @@ Offline time and online weather for 180+ cities with Material You design.
 
 World Clock is a simple, modern world clock for checking the local time and weather in cities around the world.
 
-Time is available offline. Weather information is loaded online when you want to check the current conditions.
+Time is available offline. Weather information is loaded online while you use the app, and every few hours in the background for home screen widgets that show the weather.
 
 Features:
 - Current local time for more than 180 cities
@@ -35,7 +35,7 @@ Offline-Uhrzeit und Wetter für über 180 Städte im Material-You-Design.
 
 World Clock ist eine einfache und moderne Weltzeituhr für die lokale Uhrzeit und das Wetter von Städten auf der ganzen Welt.
 
-Die Uhrzeit ist offline verfügbar. Wetterdaten werden bei Bedarf online geladen.
+Die Uhrzeit ist offline verfügbar. Wetterdaten werden online geladen, während du die App nutzt, und alle paar Stunden im Hintergrund für Homescreen-Widgets, die das Wetter anzeigen.
 
 Funktionen:
 - Aktuelle Ortszeit für mehr als 180 Städte
@@ -59,7 +59,7 @@ Hora y clima de más de 180 ciudades con diseño Material You.
 
 World Clock es un reloj mundial sencillo y moderno para consultar la hora local y el clima de ciudades de todo el mundo.
 
-La hora está disponible sin conexión. Los datos meteorológicos se cargan en línea cuando quieres consultar las condiciones actuales.
+La hora está disponible sin conexión. Los datos meteorológicos se cargan en línea mientras usas la aplicación y, cada pocas horas, en segundo plano para los widgets de la pantalla de inicio que muestran el clima.
 
 Funciones:
 - Hora local actual de más de 180 ciudades
@@ -83,7 +83,7 @@ Heure et météo de plus de 180 villes avec le design Material You.
 
 World Clock est une horloge mondiale simple et moderne pour consulter l’heure locale et la météo des villes du monde entier.
 
-L’heure est disponible hors ligne. Les données météo sont chargées en ligne lorsque vous souhaitez consulter les conditions actuelles.
+L’heure est disponible hors ligne. Les données météo sont chargées en ligne lorsque vous utilisez l’application et, à quelques heures d’intervalle, en arrière-plan pour les widgets d’écran d’accueil qui affichent la météo.
 
 Fonctionnalités :
 - Heure locale actuelle de plus de 180 villes
@@ -107,7 +107,7 @@ Hora e clima de mais de 180 cidades com design Material You.
 
 World Clock é um relógio mundial simples e moderno para consultar o horário local e o clima de cidades de todo o mundo.
 
-O horário está disponível offline. Os dados meteorológicos são carregados online quando você quiser consultar as condições atuais.
+O horário está disponível offline. Os dados meteorológicos são carregados online enquanto você usa o app e, a cada poucas horas, em segundo plano para os widgets da tela inicial que mostram o clima.
 
 Recursos:
 - Horário local atual de mais de 180 cidades
