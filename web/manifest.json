@@ -1,11 +1,11 @@
 {
-    "name": "world_clock_v2",
-    "short_name": "world_clock_v2",
+    "name": "World Clock v2",
+    "short_name": "World Clock",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#336699",
     "theme_color": "#336699",
-    "description": "Build with Flutter",
+    "description": "Current time and weather of cities around the world, with a map of day and night.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
