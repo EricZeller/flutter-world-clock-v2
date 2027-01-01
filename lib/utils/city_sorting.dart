@@ -57,27 +57,37 @@ List<City> filterCities(
   if (query.trim().isEmpty) return cities.toList();
   final match = _offsetInQuery.firstMatch(query);
   final offset = match == null ? null : _offsetOf(match);
-  final text = match == null
+  final text = offset == null
       ? query
-      : query.replaceRange(match.start, match.end, ' ');
+      : query.replaceRange(match!.start, match.end, ' ');
+  final instant = offset == null ? null : (now ?? DateTime.now());
+  final offsets = <String, Duration>{};
   return cities
       .where((city) =>
-          (offset == null || utcOffsetOf(city.timeZone, now: now) == offset) &&
+          (offset == null ||
+              (offsets[city.timeZone] ??=
+                      utcOffsetOf(city.timeZone, now: instant)) ==
+                  offset) &&
           matchesSearch(names.searchText(city), text))
       .toList();
 }
 
 final _offsetInQuery = RegExp(
-  r'(?<=^|\s)(?:(?:utc|gmt)\s*)?([+\-\u2212])(\d{1,2})(?::?(\d{2}))?(?=\s|$)'
-  r'|(?<=^|\s)(?:utc|gmt)(?=\s|$)',
+  r'(?<=^|\s|,)(?:(?:utc|gmt)\s*(?<sign1>[+\-\u2212])\s*|(?<sign2>[+\-\u2212]))'
+  r'(?<hours>\d{1,2})(?::?(?<minutes>\d{2}))?(?=\s|,|$)'
+  r'|(?<=^|\s|,)(?:utc|gmt)(?!\s*[+\-\u2212])(?=\s|,|$)',
   caseSensitive: false,
 );
 
-/// The offset in a match of [_offsetInQuery]; UTC alone is none.
-Duration _offsetOf(RegExpMatch match) {
+/// The offset in a match of [_offsetInQuery]; UTC alone is none, and an
+/// invalid minute count (60 or more) is rejected.
+Duration? _offsetOf(RegExpMatch match) {
+  final minutes = int.parse(match.namedGroup('minutes') ?? '0');
+  if (minutes >= 60) return null;
   final offset = Duration(
-    hours: int.parse(match.group(2) ?? '0'),
-    minutes: int.parse(match.group(3) ?? '0'),
+    hours: int.parse(match.namedGroup('hours') ?? '0'),
+    minutes: minutes,
   );
-  return match.group(1) == null || match.group(1) == '+' ? offset : -offset;
+  final sign = match.namedGroup('sign1') ?? match.namedGroup('sign2');
+  return sign == null || sign == '+' ? offset : -offset;
 }

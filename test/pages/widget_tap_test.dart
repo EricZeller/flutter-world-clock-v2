@@ -168,7 +168,7 @@ void main() {
       (tester) async {
     await startApp(tester);
     await openTab(tester, 'Cities');
-    await tester.tap(find.byTooltip('Sort the list'));
+    await tester.tap(find.byTooltip('Sort by'));
     await tester.pumpAndSettle();
     await tapWidget(tester, tokyo);
     expect(shownCity(tester), tokyo);
@@ -230,5 +230,23 @@ void main() {
     expect(await cityOfRow(newYork), newYork,
         reason: 'the list is older than the favorites');
     expect(await cityOf('worldclock://city?id='), tokyo);
+  });
+
+  test('uses current favorite label and strips stale label from non-favorites',
+      () async {
+    final cities = FakeCityRepository([City.berlin, tokyo, newYork]);
+    await cities.saveFavorites([tokyo.withLabel('Home'), City.berlin]);
+    await cities.saveWidgetCity(42, tokyo.withLabel('Old'));
+    await cities.saveWidgetCity(43, newYork.withLabel('Stale'));
+
+    final favorite = await HomeWidgetService.cityOfTap(
+        Uri.parse('worldclock://widget/42'), cities);
+    expect(favorite, tokyo);
+    expect(favorite.label, 'Home');
+
+    final nonFavorite = await HomeWidgetService.cityOfTap(
+        Uri.parse('worldclock://widget/43'), cities);
+    expect(nonFavorite, newYork);
+    expect(nonFavorite.label, isNull);
   });
 }

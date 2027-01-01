@@ -102,7 +102,7 @@ class BackupSettings {
             : SettingsProvider.defaultWttrServer;
 
     final rawOpacity = widget['opacity'];
-    final widgetOpacity = rawOpacity is num
+    final widgetOpacity = rawOpacity is num && rawOpacity.isFinite
         ? rawOpacity.toDouble().clamp(SettingsProvider.minWidgetOpacity, 1.0)
         : 0.8;
 

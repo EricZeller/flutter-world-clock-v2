@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:world_clock_v2/l10n/app_localizations.dart';
 
-/// Elevated card that groups related settings.
+/// Card that groups related settings.
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.child});
 
@@ -10,8 +11,9 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      elevation: 40,
-      shadowColor: Theme.of(context).colorScheme.primary,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: child,
     );
   }
@@ -90,8 +92,8 @@ void showInfoDialog(BuildContext context, String title, String content) {
         title: Text(title),
         content: content.isEmpty ? null : Text(content),
         actions: [
-          ElevatedButton(
-            child: const Text('OK'),
+          FilledButton(
+            child: Text(AppLocalizations.of(context)!.ok),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],

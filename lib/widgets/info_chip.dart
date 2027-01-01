@@ -35,7 +35,12 @@ class InfoChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (symbol case final symbol?)
-              Text(symbol, style: const TextStyle(fontSize: 14, height: 1))
+              ExcludeSemantics(
+                child: Text(
+                  symbol,
+                  style: const TextStyle(fontSize: 14, height: 1),
+                ),
+              )
             else
               Icon(
                 icon,

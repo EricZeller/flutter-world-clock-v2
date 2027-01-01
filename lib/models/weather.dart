@@ -77,11 +77,19 @@ class WeatherReport {
   }) {
     final current = (json['current_condition'] as List).first;
     final area = (json['nearest_area'] as List?)?.firstOrNull;
-    final latitude = double.tryParse('${area?['latitude'] ?? ''}');
-    final longitude = double.tryParse('${area?['longitude'] ?? ''}');
-    final location = latitude == null || longitude == null
-        ? null
-        : (latitude: latitude, longitude: longitude);
+    final areaMap = area is Map ? area : null;
+    final latitude = double.tryParse('${areaMap?['latitude'] ?? ''}'.trim());
+    final longitude = double.tryParse('${areaMap?['longitude'] ?? ''}'.trim());
+    final location = latitude != null &&
+            longitude != null &&
+            latitude.isFinite &&
+            longitude.isFinite &&
+            latitude >= -90 &&
+            latitude <= 90 &&
+            longitude >= -180 &&
+            longitude <= 180
+        ? (latitude: latitude, longitude: longitude)
+        : null;
     return WeatherReport(
       current: CurrentWeather.fromWttr(current, lang, location: location),
       days: [
