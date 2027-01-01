@@ -34,8 +34,8 @@ class MapProjection {
       size.width / grid.columns * 0.62 * math.sqrt(grid.drawnFrom / scale);
 }
 
-/// The dot grid of the map: the coarse one as a whole, the fine one from
-/// [fineLandFrom] on, where the coarse dots would have grown into blobs.
+/// The dot grid of the map: the coarse one as a whole, the fine one around
+/// [fineLandFrom] and on, where the coarse dots would have grown into blobs.
 class LandGrid {
   const LandGrid._(this.step, this.columns, this.rows, this._base64);
 
@@ -52,8 +52,17 @@ class LandGrid {
     landMaskFineBase64,
   );
 
-  /// The grid drawn at the zoom level [scale].
-  static LandGrid at(double scale) => scale >= fineLandFrom ? fine : coarse;
+  /// How much of the land is drawn with the fine grid at the zoom level
+  /// [scale], from 0 to 1; the coarse one draws the rest. Around
+  /// [fineLandFrom] the coarse dots shrink while the fine ones grow.
+  static double fineShare(double scale) {
+    final t = ((scale - fineLandFrom) / (2 * _fineLandBlend) + 0.5)
+        .clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
+  /// How far below and above [fineLandFrom] both grids are drawn.
+  static const _fineLandBlend = 0.9;
 
   final double step;
   final int columns;
@@ -140,8 +149,8 @@ class LandCells {
   ];
 }
 
-/// The zoom level from which the fine dot grid is drawn: its dots are then
-/// as big on screen as the coarse ones are without zoom.
+/// The zoom level in the middle of the change to the fine dot grid: its dots
+/// are then as big on screen as the coarse ones are without zoom.
 const fineLandFrom = 3.0;
 
 /// The cell of the coarse grid, land or sea, that a point lies in: its row

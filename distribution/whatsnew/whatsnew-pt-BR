@@ -1,3 +1,9 @@
-• Nomes de cidades corrigidos, por exemplo Belo Horizonte e Florianópolis; Calcutá, Rangum e Katmandu agora aparecem em português
-• Cuba: os relógios do app para Havana e Santiago de Cuba estavam uma hora atrasados desde novembro
-• Marrocos: a lista de cidades agora mostra UTC+0, que vale lá o ano todo desde setembro
+• Novo design: relógios mais calmos, abas embaixo e uma para o mapa; nada é cortado com letras grandes
+• Novo widget com até cinco cidades; toque em uma para abri-la
+• Dê nomes próprios às cidades, como "Mãe"
+• Nascer e pôr do sol offline
+• Backup de cidades e configurações em um arquivo
+• Layout para tablets
+• Escolha quais informações extras ver
+• Avisa sobre mudanças de horário
+• Corrigido: diferença UTC no inverno, clima antigo no widget e muito mais

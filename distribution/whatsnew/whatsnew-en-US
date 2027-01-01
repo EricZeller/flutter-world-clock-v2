@@ -1,3 +1,9 @@
-• Cuba: the app's clocks for Havana and Santiago de Cuba were an hour behind since November
-• Morocco: the city list now shows UTC+0, which applies there all year since September
-• Corrected city names in German, Spanish, French and Portuguese
+• New design: calmer clocks, tabs at the bottom and a map tab; nothing is cut off with large fonts
+• New widget with up to five cities; a tap opens the city
+• Give cities your own names, such as "Mom"
+• Sunrise and sunset offline
+• Back up cities and settings to a file
+• Layout for tablets
+• Choose which extra info is shown
+• Announces clock changes
+• Fixed: UTC offsets in winter, old weather in the widget and much more

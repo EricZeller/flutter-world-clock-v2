@@ -34,8 +34,11 @@ class CityTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return CheckboxListTile(
+    final tile = CheckboxListTile(
       isThreeLine: true,
+      contentPadding: city.isCustom
+          ? const EdgeInsetsDirectional.only(start: 16)
+          : null,
       controlAffinity: ListTileControlAffinity.leading,
       value: isFavorite,
       onChanged: (_) => onToggleFavorite(),
@@ -46,23 +49,29 @@ class CityTile extends StatelessWidget {
       subtitle: Text(
         '${PlaceNames.of(context).details(city)} \n${city.timeZone}',
       ),
-      secondary: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          cityFlag(city),
-          if (city.isCustom)
-            PopupMenuButton<String>(
-              onSelected: (action) {
-                if (action == 'edit') onEdit();
-                if (action == 'delete') onDelete();
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
-                PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
-              ],
-            ),
-        ],
-      ),
+      secondary: cityFlag(city),
+    );
+    if (!city.isCustom) return tile;
+    // Beside the tile, not in it: the tile is a single check box to screen
+    // readers, which could not open the menu.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: tile),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 24),
+          child: PopupMenuButton<String>(
+            onSelected: (action) {
+              if (action == 'edit') onEdit();
+              if (action == 'delete') onDelete();
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
+              PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

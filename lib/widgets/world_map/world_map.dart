@@ -250,7 +250,6 @@ class WorldMapState extends State<WorldMap>
                           color: colorScheme.primary,
                           scale: _scale,
                           strip: _strip,
-                          stripColor: colorScheme.tertiary,
                         ),
                       ),
                     ),

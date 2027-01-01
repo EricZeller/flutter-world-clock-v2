@@ -4,8 +4,10 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.text.TextUtils
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
@@ -33,12 +35,16 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
         val now = System.currentTimeMillis()
         val rows = rows(widgetData.stringOrNull("favorites")) ?: storedFavorites(context)
         val fontScale = context.resources.configuration.fontScale
+        // Once per city: widgets and orientations share them, which keeps the
+        // update small.
+        val color = widgetData.colorOr("secondaryColor", DEFAULT_SECONDARY_COLOR)
+        val names = rows.take(MAX_ROWS).associateWith { nameImage(context, it.name, color) }
         for (appWidgetId in appWidgetIds) {
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             fun views(heightKey: String) = list(
                 context,
                 widgetData,
-                rows.take(rowsFitting(options.getInt(heightKey), fontScale)),
+                names.entries.take(rowsFitting(options.getInt(heightKey), fontScale)),
                 now
             )
             // The launcher shows the one for its own orientation.
@@ -161,7 +167,7 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
     private fun list(
         context: Context,
         data: SharedPreferences,
-        rows: List<Row>,
+        names: List<Map.Entry<Row, Bitmap>>,
         now: Long
     ): RemoteViews =
         RemoteViews(context.packageName, R.layout.world_clock_list_widget).apply {
@@ -176,26 +182,42 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
                 (data.widgetOpacity() * 255).roundToInt()
             )
             removeAllViews(R.id.widget_rows)
-            for (row in rows) addView(R.id.widget_rows, view(context, data, row, now))
+            for ((row, name) in names) {
+                addView(R.id.widget_rows, view(context, data, row, name, now))
+            }
         }
+
+    /**
+     * The name of a city in Pacifico, in its size on the screen. The row
+     * shrinks one it has no room for, so a very long one is cut off before it
+     * would get too small to read.
+     */
+    private fun nameImage(context: Context, name: String, color: Int): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val scale = min(context.resources.configuration.fontScale, MAX_FONT_SCALE)
+        val paint = pacificoPaint(context, color, NAME_SIZE_DP * scale * metrics.density)
+        val maxWidth = MAX_NAME_WIDTH_DP * scale * metrics.density
+        val text = TextUtils.ellipsize(name, paint, maxWidth, TextUtils.TruncateAt.END)
+        return drawPacifico(text.toString(), paint, padding = 1)
+            .apply { density = metrics.densityDpi }
+    }
 
     private fun view(
         context: Context,
         data: SharedPreferences,
         row: Row,
+        name: Bitmap,
         now: Long
     ): RemoteViews {
         val timeZone = row.offsets.clockZone(row.timeZone, now)
         val use24Hour = data.use24Hour()
         val timeFormat = if (use24Hour) "HH:mm" else "hh:mm a"
         val primaryColor = data.colorOr("primaryColor", DEFAULT_PRIMARY_COLOR)
-        val secondaryColor = data.colorOr("secondaryColor", DEFAULT_SECONDARY_COLOR)
         return RemoteViews(context.packageName, R.layout.world_clock_list_widget_row).apply {
-            setTextViewText(R.id.widget_row_city, row.name)
-            setTextColor(R.id.widget_row_city, secondaryColor)
+            setImageViewBitmap(R.id.widget_row_city, name)
+            setContentDescription(R.id.widget_row_city, row.name)
             setTextColor(R.id.widget_row_day, primaryColor)
             setTextColor(R.id.widget_row_time, primaryColor)
-            setCappedTextSize(context, R.id.widget_row_city, 16f)
             setCappedTextSize(context, R.id.widget_row_day, 12f)
             // The longer 12-hour format leaves the names too little room.
             setCappedTextSize(context, R.id.widget_row_time, if (use24Hour) 20f else 16f)
@@ -222,6 +244,8 @@ class WorldClockListWidgetProvider : HomeWidgetProvider() {
         // Keep in sync with HomeWidgetService.maxListed.
         const val MAX_ROWS = 5
         const val ROW_HEIGHT_DP = 34
+        const val NAME_SIZE_DP = 17f
+        const val MAX_NAME_WIDTH_DP = 200f
         // 6dp top + 6dp bottom padding in world_clock_list_widget.xml.
         const val VERTICAL_PADDING_DP = 12
     }

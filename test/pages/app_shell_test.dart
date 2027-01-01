@@ -80,7 +80,25 @@ void main() {
   }
 
   group('compact layout (< 600 dp)', () {
-    testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
+    testWidgets('the map opens centered on the first favorite', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: jsonEncode([tokyo.toJson()]),
+    });
+    await pumpShell(tester, logicalSize: const Size(400, 800));
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+
+    final controller = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    final opened = controller.value.clone();
+    await tester.tap(find.byIcon(Icons.center_focus_strong_outlined));
+    await tester.pumpAndSettle();
+
+    expect(controller.value, opened, reason: 'where resetting it leads');
+  });
+
+  testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
         (tester) async {
       // 480 dp is compact (< 600 dp) and wide enough for SettingsPage's
       // existing Show-seconds Row under the square Ahem test font.
@@ -611,6 +629,26 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  for (final (tab, size) in [('Map', phone), ('Cities', tablet)]) {
+    testWidgets('the message of a city tapped on the map in $tab goes away',
+        (tester) async {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, tab);
+      tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBar, 'Add'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      // The city and its time zone stay marked.
+      expect(
+        tester.widget<WorldMap>(find.byType(WorldMap)).highlighted,
+        tokyo,
+      );
+    });
+  }
+
   testWidgets('a custom city dialog that loads slowly stays in its tab',
       (tester) async {
     final repository = _SlowZonesRepository();
@@ -625,6 +663,44 @@ void main() {
     await openTab(tester, 'Cities');
     expect(find.byType(CustomCityDialog), findsNothing);
     await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+  });
+
+  testWidgets('a widget tap does not discard a custom city dialog on the Map tab',
+      (tester) async {
+    final taps = StreamController<City>.broadcast();
+    addTearDown(taps.close);
+    final loadedSettings = await loadSettings();
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: loadedSettings),
+          Provider<CityRepository>.value(
+            value: FakeCityRepository([City.berlin, tokyo]),
+          ),
+          Provider<WeatherService>.value(value: FakeWttr().service),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppShell(tappedCities: taps.stream),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Map');
+    await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+
+    taps.add(tokyo);
     await tester.pumpAndSettle();
     expect(find.byType(CustomCityDialog), findsOneWidget);
   });

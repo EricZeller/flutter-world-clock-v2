@@ -1012,6 +1012,53 @@ void main() {
       expect(inTile.city.label, isNull);
     });
 
+    testWidgets('screen readers can open the menu of a custom city',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      const custom = City(
+        name: 'Cabin',
+        country: 'Germany',
+        timeZone: 'Europe/Berlin',
+        flag: 'de.webp',
+        utc: '+02:00',
+        weatherZone: 'Cabin, Germany',
+        isCustom: true,
+      );
+      SharedPreferences.setMockInitialValues({
+        CityRepository.customCitiesKey: jsonEncode([custom.toJson()]),
+      });
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings());
+
+      tester.semantics.tap(find.semantics.byPredicate(
+        // One merged into the check box of the city is out of reach.
+        (node) => node.tooltip == 'Show menu' && !node.isMergedIntoParent,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('the keyboard stays closed after the sort menu',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings());
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      // Like the back button of Android, which leaves the focus.
+      tester.testTextInput.hide();
+
+      await tester.tap(find.byIcon(Icons.sort));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Country'));
+      await tester.pumpAndSettle();
+
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
     testWidgets('drag handle has accessible label and 48dp hit target',
         (tester) async {
       final semantics = tester.ensureSemantics();

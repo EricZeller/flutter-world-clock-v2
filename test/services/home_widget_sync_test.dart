@@ -305,4 +305,56 @@ void main() {
 
     expect(widget.current['city_7'], 'Tokyo');
   });
+
+  testWidgets('a non-downloading sync does not discard an in-flight download',
+      (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    final wttr = FakeWttr()..hold = Completer();
+    final settings = await loadSettings();
+
+    await pumpPage(
+      tester,
+      Builder(
+        builder: (context) => Row(
+          children: [
+            TextButton(
+              onPressed: () => HomeWidgetSync(
+                cities: context.read<CityRepository>(),
+                weather: context.read<WeatherService>(),
+              ).sync(context, context.read<SettingsProvider>()),
+              child: const Text('sync'),
+            ),
+            TextButton(
+              onPressed: () => HomeWidgetSync(
+                cities: context.read<CityRepository>(),
+                weather: context.read<WeatherService>(),
+              ).sync(
+                context,
+                context.read<SettingsProvider>(),
+                download: false,
+                isLoading: false,
+              ),
+              child: const Text('appearance'),
+            ),
+          ],
+        ),
+      ),
+      settings: settings,
+      weather: wttr.service,
+    );
+
+    await tester.tap(find.text('sync'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(widget.weather(), ('🛰️', '', 'Loading...'));
+
+    await settings.setWidgetOpacity(0.5);
+    await tester.tap(find.text('appearance'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(widget.current['widgetOpacity'], '0.5');
+
+    wttr.hold!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    expect(widget.current['widgetOpacity'], '0.5');
+    expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
+  });
 }

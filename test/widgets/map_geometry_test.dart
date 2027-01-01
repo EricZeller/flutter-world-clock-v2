@@ -76,15 +76,24 @@ void main() {
         );
 
     test('is coarse for the whole map and fine when zoomed in', () {
-      expect(LandGrid.at(1), LandGrid.coarse);
-      expect(LandGrid.at(fineLandFrom - 0.1), LandGrid.coarse);
-      expect(LandGrid.at(fineLandFrom), LandGrid.fine);
-      expect(LandGrid.at(20), LandGrid.fine);
+      expect(LandGrid.fineShare(1), 0);
+      expect(LandGrid.fineShare(fineLandFrom), closeTo(0.5, 0.001));
+      expect(LandGrid.fineShare(20), 1);
       expect(
         LandGrid.fine.step * 3,
         closeTo(LandGrid.coarse.step, 0.001),
         reason: 'the fine dots are as big at 3x as the coarse ones at 1x',
       );
+    });
+
+    test('changes from coarse to fine without a jump', () {
+      var last = LandGrid.fineShare(1);
+      for (var scale = 1.0; scale <= 5; scale += 0.05) {
+        final share = LandGrid.fineShare(scale);
+        expect(share - last, inInclusiveRange(0, 0.05), reason: '$scale');
+        last = share;
+      }
+      expect(last, 1);
     });
 
     test('decodes the cells with their sines and cosines, in bands', () {
