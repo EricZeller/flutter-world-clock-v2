@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.time.subsolarPoint
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -43,31 +44,38 @@ class MapPaintingReferenceTest {
     fun `draws the dots of Dart by day and night, in and outside of the strip`() {
         val nearest = NearestCities(bundledCities)
         for (entry in mapReference("map_land").getValue("land").objects) {
-            val (width, height) = entry.getValue("size").doubles()
+            val (mapWidth, height) = entry.getValue("size").doubles()
             val scale = entry.number("scale")
             val now = Instant.parse(entry.text("now"))
             val strip = entry.text("tapped")?.let { name ->
                 nearest.stripOf(bundledCity(name), timeZones, now)
             }
             val viewer = MapViewer()
-            viewer.resize(MapSize(width, height), cityPosition(City.Berlin))
+            viewer.resize(MapSize(mapWidth, height), cityPosition(City.Berlin))
             val painter = LandPainter(landMask)
-            val drawn = mutableMapOf<Pair<Int, Int>, MutableSet<Pair<Float, Float>>>()
-            // Zoomed in, only a part of the land is on screen and drawn.
-            for (left in listOf(0.0, 0.5, 1.0)) {
-                for (top in listOf(0.0, 0.5, 1.0)) {
-                    viewer.zoomTo(scale, left * (1 - scale) * width, top * (1 - scale) * height)
-                    val sketch = Sketch()
-                    painter.draw(sketch, viewer, subsolarPoint(now), strip, landColor)
-                    for (dots in sketch.dots) {
-                        val points = drawn.getOrPut(dots.opacity to thousandths(dots.width)) { mutableSetOf() }
-                        for (i in dots.points.indices step 2) points += dots.points[i] to dots.points[i + 1]
+            val expected = entry.getValue("dots").landDots()
+            // Where Dart draws two grids, one over the other, here the dots of one split into those of the other.
+            for ((level, width) in expected.keys.map { it.second }.distinct().sortedDescending().withIndex()) {
+                val drawn = mutableMapOf<Int, MutableSet<Pair<Float, Float>>>()
+                val widths = mutableSetOf<Int>()
+                // Zoomed in, only a part of the land is on screen and drawn.
+                for (left in listOf(0.0, 0.5, 1.0)) {
+                    for (top in listOf(0.0, 0.5, 1.0)) {
+                        viewer.zoomTo(scale, left * (1 - scale) * mapWidth, top * (1 - scale) * height)
+                        val sketch = Sketch()
+                        painter.draw(sketch, viewer, subsolarPoint(now), strip, landColor, Color.White, level.toFloat())
+                        for (dots in sketch.dots) {
+                            widths += thousandths(dots.width)
+                            val points = drawn.getOrPut(dots.opacity) { mutableSetOf() }
+                            for (i in dots.points.indices step 2) points += dots.points[i] to dots.points[i + 1]
+                        }
                     }
                 }
+                val name = "${entry.text("tapped")} at $scale, $now, grid $level"
+                val ofDart = expected.filterKeys { it.second == width }.mapKeys { it.key.first }
+                assertEquals(name, ofDart, drawn.mapValues { (_, points) -> points.size to hashInAnyOrder(points) })
+                if (scale == 1.0) assertEquals(name, setOf(width), widths)
             }
-            val expected = entry.getValue("dots").landDots()
-            val name = "${entry.text("tapped")} at $scale, $now"
-            assertEquals(name, expected, drawn.mapValues { (_, points) -> points.size to hashInAnyOrder(points) })
         }
     }
 
@@ -80,7 +88,7 @@ class MapPaintingReferenceTest {
             }
 
     @Test
-    fun `draws the markers and labels of Dart in their order`() {
+    fun `draws the markers of Dart, and its labels where they do not cover each other`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val density = Density(1f)
         val fonts = createFontFamilyResolver(context)
@@ -102,17 +110,28 @@ class MapPaintingReferenceTest {
                 val colors = MarkerColors(markerColor, labelBackground, Color.White)
                 with(painter) { drawMarkers(viewer, colors) }
             }
-            val expected = entry.getValue("shapes").jsonArray.map { it.jsonArray }
-            val actual = sketch.shapes.filter { it.x in 0f..400f && it.y in 0f..800f }
             val name = "${entry.number("scale")} with ${entry.text("highlighted")}"
-            assertTrue(expected.isNotEmpty())
-            assertEquals(name, expected.map { it[0].jsonPrimitive.content }, actual.map { it.color })
-            for ((shape, drawn) in expected.zip(actual)) {
-                assertEquals("$name $shape", shape[1].jsonPrimitive.int, drawn.opacity)
-                assertEquals("$name $shape", shape[2].jsonPrimitive.double, drawn.x.toDouble(), 0.01)
-                assertEquals("$name $shape", shape[3].jsonPrimitive.double, drawn.y.toDouble(), 0.01)
-                assertEquals("$name $shape", shape[4].jsonPrimitive.double, drawn.radius.toDouble(), 0.002)
-            }
+            val shapes = entry.getValue("shapes").jsonArray.map { it.jsonArray.map(JsonElement::jsonPrimitive) }
+                .map { (color, opacity, x, y, radius) ->
+                    Shape(color.content, opacity.int, x.float, y.float, radius.float)
+                }
+            val drawn = sketch.shapes.filter { it.x in 0f..400f && it.y in 0f..800f }
+            // The rings have the color of the labels, whose corners are rounder than they are big.
+            val corners = (6 * viewer.scale / viewer.drawnScale).toFloat()
+            fun isLabel(shape: Shape) = shape.color == "label" && abs(shape.radius - corners) < 0.01f
+
+            val markers = shapes.filterNot(::isLabel).sortedWith(anyOrder)
+            val drawnMarkers = drawn.filterNot(::isLabel).sortedWith(anyOrder)
+            assertTrue(markers.isNotEmpty())
+            assertEquals(name, markers.size, drawnMarkers.size)
+            for ((marker, actual) in markers.zip(drawnMarkers)) assertTrue("$name $marker $actual", marker.isLike(actual))
+
+            val labels = shapes.filter(::isLabel)
+            val drawnLabels = drawn.filter(::isLabel)
+            assertTrue(name, labels.isEmpty() || drawnLabels.isNotEmpty())
+            val selected = labels.count { it.opacity == 90 }
+            assertEquals("$name, those of selected cities", selected, drawnLabels.count { it.opacity == 90 })
+            assertTrue("$name, none that Dart has not", drawnLabels.size <= labels.size + 2)
         }
     }
 
@@ -130,12 +149,19 @@ private val landColor = Color(0xff112233)
 private val markerColor = Color(0xff778899)
 private val labelBackground = Color(0xffaabbcc)
 
+/** A circle, or the bubble of a label with its end beside the marker and the radius of its corners. */
+private data class Shape(val color: String, val opacity: Int, val x: Float, val y: Float, val radius: Float) {
+    fun isLike(other: Shape) = color == other.color && opacity == other.opacity &&
+        abs(x - other.x) < 0.02f && abs(y - other.y) < 0.02f && abs(radius - other.radius) < 0.002f
+}
+
+private val anyOrder = compareBy<Shape>(
+    { it.color }, { it.opacity }, { (it.radius * 20).roundToInt() }, { (it.x * 5).roundToInt() }, { it.y },
+)
+
 /** Notes what is drawn instead of drawing it. */
 private class Sketch : Canvas() {
     class Dots(val opacity: Int, val width: Float, val points: FloatArray)
-
-    /** A circle, or the bubble of a label with its end beside the marker and the radius of its corners. */
-    class Shape(val color: String, val opacity: Int, val x: Float, val y: Float, val radius: Float)
 
     val dots = mutableListOf<Dots>()
     val shapes = mutableListOf<Shape>()

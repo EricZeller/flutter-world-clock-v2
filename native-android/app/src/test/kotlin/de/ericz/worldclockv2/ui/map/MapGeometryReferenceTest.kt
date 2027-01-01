@@ -4,7 +4,6 @@ import de.ericz.worldclockv2.model.LatLng
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -12,10 +11,10 @@ import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The geometry of the map against the values of the Dart code. */
+/** The geometry of the map against the values of the Dart code, which has no third grid. */
 class MapGeometryReferenceTest {
     private val reference = mapReference("map_geometry")
-    private val grids = mapOf("coarse" to landMask.coarse, "fine" to landMask.fine)
+    private val grids = mapOf("coarse" to landMask.levels[0], "fine" to landMask.levels[1])
 
     @Test
     fun `projects like Dart`() {
@@ -35,11 +34,6 @@ class MapGeometryReferenceTest {
     }
 
     @Test
-    fun `changes to the fine grid at the zoom levels of Dart`() {
-        assertEquals(reference.getValue("fineShares").doubles(), scales().map(::fineLandShare))
-    }
-
-    @Test
     fun `has the land of the Dart grids`() {
         for ((name, grid) in grids) {
             val expected = reference.getValue("grids").jsonObject.getValue(name).jsonObject
@@ -47,15 +41,8 @@ class MapGeometryReferenceTest {
             assertEquals(expected.number("rows"), grid.rows.toDouble(), 0.0)
             assertEquals(expected.number("step"), grid.step, 0.0)
             assertEquals(expected.number("drawnFrom"), grid.drawnFrom, 0.0)
-            assertEquals(expected.number("cells"), grid.size.toDouble(), 0.0)
-            assertEquals(
-                expected.getValue("bandStarts").jsonArray.map { it.jsonPrimitive.int },
-                grid.bandStarts.toList(),
-            )
-            val columns = List(grid.rows) { mutableListOf<Int>() }
-            for (cell in 0 until grid.size) {
-                columns[grid.cellRows[cell].toInt()] += grid.cellColumns[cell].toInt()
-            }
+            val columns = List(grid.rows) { row -> (0 until grid.columns).filter { grid.isLand(row, it) } }
+            assertEquals(expected.number("cells"), columns.sumOf { it.size }.toDouble(), 0.0)
             assertEquals(
                 expected.getValue("rowHashes").jsonArray.map { it.jsonPrimitive.long },
                 columns.map(::hash),

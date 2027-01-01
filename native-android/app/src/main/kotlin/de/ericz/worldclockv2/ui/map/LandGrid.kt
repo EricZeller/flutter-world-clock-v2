@@ -5,41 +5,52 @@ import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * The zoom level in the middle of the change to the fine dot grid: its dots
- * are then as big on screen as the coarse ones are without zoom.
- */
-const val FINE_LAND_FROM = 3.0
+/** How many dots a dot splits into along each side when the next finer grid is drawn. */
+const val LAND_SPLIT = 3
 
-/** How far below and above [FINE_LAND_FROM] both grids are drawn. */
-private const val FINE_LAND_BLEND = 0.9
+/** How far to zoom out again until the coarser grid is back, so that fingers that hold still cannot make it flicker. */
+private const val COARSER_BELOW = 0.9
 
 /**
- * How much of the land is drawn with the fine grid at the zoom level [scale],
- * from 0 to 1; the coarse one draws the rest. Around [FINE_LAND_FROM] the
- * coarse dots shrink while the fine ones grow.
+ * Which of the grids is drawn at the zoom level [scale], if it was [level] so
+ * far: the finest whose dots are as big on screen as the coarse ones are
+ * without zoom.
  */
-fun fineLandShare(scale: Double): Double {
-    val done = ((scale - FINE_LAND_FROM) / (2 * FINE_LAND_BLEND) + 0.5).coerceIn(0.0, 1.0)
-    return done * done * (3 - 2 * done)
-}
+fun LandMask.levelAt(scale: Double, level: Int): Int =
+    levels.indices.last { it == 0 || scale >= levels[it].drawnFrom * if (it <= level) COARSER_BELOW else 1.0 }
+
+/**
+ * How fine the dots may be at the zoom level [scale], in levels: who zooms out
+ * fast is ahead of the animation, and a grid that is too fine would have many
+ * times as many dots on screen.
+ */
+fun LandMask.finestAt(scale: Double): Float =
+    levels.drop(1).sumOf { ((scale / it.drawnFrom - 0.6) / (COARSER_BELOW - 0.6)).coerceIn(0.0, 1.0) }.toFloat()
 
 const val COARSE_COLUMNS = 300
 const val COARSE_ROWS = 120
 const val COARSE_STEP = 1.2
 
 /**
- * The dot grids of the map, written by `tools/generate_land_mask.dart`: the
- * coarse one for the map as a whole, the fine one around [FINE_LAND_FROM] and
- * on, where the coarse dots would have grown into blobs. Each is decoded when
- * it is used first.
+ * The dot grids of the map, written by `tools/generate_land_mask.dart`: a
+ * coarse one for the map as a whole and finer ones for the map zoomed in,
+ * where the coarse dots would have grown into blobs. In the cell of a dot lie
+ * [LAND_SPLIT] x [LAND_SPLIT] of the next grid, the one in the middle at the
+ * same place.
  */
 class LandMask(data: ByteArray) {
-    val coarse by lazy { LandGrid(data, start = 0, drawnFrom = 1.0) }
-    val fine by lazy { LandGrid(data, start = LandGrid.byteCount(data, 0), drawnFrom = FINE_LAND_FROM) }
+    val levels: List<LandGrid> = buildList {
+        var start = 0
+        var drawnFrom = 1.0
+        while (start < data.size) {
+            val grid = LandGrid(data, start, drawnFrom)
+            add(grid)
+            start += grid.byteCount
+            drawnFrom *= LAND_SPLIT
+        }
+    }
 
     companion object {
         const val ASSET = "data/land_mask.bin"
@@ -53,22 +64,21 @@ class LandMask(data: ByteArray) {
 }
 
 /**
- * The land cells of a dot grid, sorted by bands of [BAND_DEGREES] from the
- * north and by longitude within a band, so that the dots off screen can be
- * skipped when the map is zoomed in.
- *
- * With what shading them needs ready: the sines and cosines of the
- * coordinates of each row and column, so that the sun's elevation at a cell
- * is a few multiplications.
+ * The cells of a dot grid, land or sea, with what shading them needs ready:
+ * the sines and cosines of the coordinates of each row and column, so that the
+ * sun's elevation at a cell is a few multiplications.
  */
 class LandGrid(
-    data: ByteArray,
-    start: Int,
+    private val data: ByteArray,
+    private val start: Int,
     /** The zoom level the grid is drawn from. */
     val drawnFrom: Double,
 ) {
     val columns = ByteBuffer.wrap(data).getShort(start).toInt()
     val rows = ByteBuffer.wrap(data).getShort(start + 2).toInt()
+
+    /** How many cells of this grid are in one of the coarse grid along each side. */
+    val perCoarseCell = columns / COARSE_COLUMNS
 
     /** Size of a cell in degrees. */
     val step = 360.0 / columns
@@ -82,56 +92,16 @@ class LandGrid(
     val sinLongitudes = DoubleArray(columns) { sin(longitudes[it] * PI / 180) }
     val cosLongitudes = DoubleArray(columns) { cos(longitudes[it] * PI / 180) }
 
-    val rowsPerBand = (BAND_DEGREES / step).roundToInt()
+    /** How much of the data this grid takes. */
+    val byteCount get() = HEADER_BYTES + (columns * rows + 7) / 8
 
-    /** The index of the first cell of each band, and the number of cells at the end. */
-    val bandStarts: IntArray
-
-    /** The row and column of each land cell. */
-    val cellRows: ShortArray
-    val cellColumns: ShortArray
-
-    init {
-        fun isLand(row: Int, column: Int): Boolean {
-            val index = row * columns + column
-            return data[start + HEADER_BYTES + (index shr 3)].toInt() and (1 shl (index and 7)) != 0
-        }
-        val bands = (rows + rowsPerBand - 1) / rowsPerBand
-        val count = (0 until rows).sumOf { row -> (0 until columns).count { isLand(row, it) } }
-        bandStarts = IntArray(bands + 1)
-        cellRows = ShortArray(count)
-        cellColumns = ShortArray(count)
-        var cell = 0
-        for (band in 0 until bands) {
-            bandStarts[band] = cell
-            val bandRows = band * rowsPerBand until minOf((band + 1) * rowsPerBand, rows)
-            for (column in 0 until columns) {
-                for (row in bandRows) {
-                    if (!isLand(row, column)) continue
-                    cellRows[cell] = row.toShort()
-                    cellColumns[cell] = column.toShort()
-                    cell++
-                }
-            }
-        }
-        bandStarts[bands] = cell
+    fun isLand(row: Int, column: Int): Boolean {
+        val index = row * columns + column
+        return data[start + HEADER_BYTES + (index shr 3)].toInt() and (1 shl (index and 7)) != 0
     }
 
-    /** The number of land cells. */
-    val size: Int get() = cellRows.size
-
-    val bands: Int get() = bandStarts.size - 1
-
-    companion object {
-        /** The height of the bands the dots are drawn in. */
-        const val BAND_DEGREES = 10.0
-        private const val HEADER_BYTES = 4
-
-        /** How much of [data] the grid at [start] takes. */
-        fun byteCount(data: ByteArray, start: Int): Int {
-            val cells = ByteBuffer.wrap(data).getShort(start) * ByteBuffer.wrap(data).getShort(start + 2)
-            return HEADER_BYTES + (cells + 7) / 8
-        }
+    private companion object {
+        const val HEADER_BYTES = 4
     }
 }
 

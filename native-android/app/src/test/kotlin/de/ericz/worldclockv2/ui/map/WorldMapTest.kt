@@ -15,6 +15,7 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -189,12 +191,43 @@ class WorldMapTest {
     }
 
     @Test
-    fun `draws the fine land grid once zoomed in`() {
+    fun `draws finer land grids once zoomed in`() {
         showMap()
-        assertEquals(0.0, fineLandShare(viewer.drawnScale), 0.0)
-        change { viewer.zoomTo(4.0, 0.0, 0.0) }
-        assertEquals(4.0, viewer.drawnScale, 0.0)
-        assertEquals(1.0, fineLandShare(viewer.drawnScale), 0.0)
+        assertEquals(0f, state.level, 0f)
+        for ((scale, level) in listOf(4.0 to 1f, 12.0 to 2f, 8.5 to 2f, 5.0 to 1f, 1.0 to 0f, 20.0 to 2f)) {
+            change { viewer.zoomTo(scale, 0.0, 0.0) }
+            assertEquals("at $scale", level, state.level, 0f)
+        }
+    }
+
+    @Test
+    fun `the dots take a moment to split, and are soon back when the map is zoomed out fast`() {
+        showMap()
+        compose.mainClock.autoAdvance = false
+        fun zoomTo(scale: Double) = compose.runOnUiThread {
+            viewer.zoomTo(scale, 0.0, 0.0)
+            Snapshot.sendApplyNotifications()
+        }
+        zoomTo(4.0)
+        compose.mainClock.advanceTimeBy(375)
+        assertEquals("half the way", 0.5f, state.level, 0.1f)
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(1f, state.level, 0f)
+
+        zoomTo(2.0)
+        assertEquals("without waiting for the animation", landMask.finestAt(2.0), state.level, 0f)
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(0f, state.level, 0f)
+    }
+
+    @Test
+    fun `tapping the name of a city selects it`() {
+        selected = listOf(tokyo)
+        showMap()
+        // The names are where they were drawn last.
+        map.captureToImage()
+        touch { click(placeOf(tokyo) + Offset(40f, 0f)) }
+        assertEquals(listOf(tokyo), tapped)
     }
 
     @Test
@@ -209,7 +242,10 @@ class WorldMapTest {
     fun `tapping next to all markers selects nothing`() {
         selected = listOf(tokyo)
         showMap()
-        touch { click(placeOf(tokyo) + Offset(60f, 0f)) }
+        map.captureToImage()
+        for (way in listOf(Offset(0f, 60f), Offset(-60f, 0f), Offset(90f, 0f))) {
+            touch { click(placeOf(tokyo) + way) }
+        }
         assertEquals(emptyList<City>(), tapped)
     }
 

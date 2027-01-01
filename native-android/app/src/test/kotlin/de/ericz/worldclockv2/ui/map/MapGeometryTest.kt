@@ -7,7 +7,6 @@ import de.ericz.worldclockv2.time.daylightAt
 import de.ericz.worldclockv2.time.subsolarPoint
 import java.time.Instant
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
@@ -17,8 +16,9 @@ import org.junit.Test
 
 class MapGeometryTest {
     private val projection = MapProjection(MapSize(2500.0, 1000.0))
-    private val coarse = landMask.coarse
-    private val fine = landMask.fine
+    private val coarse = landMask.levels[0]
+    private val fine = landMask.levels[1]
+    private val finest = landMask.levels[2]
 
     @Test
     fun `projection maps the corners and the equator`() {
@@ -52,7 +52,8 @@ class MapGeometryTest {
     fun `a dot is 62 percent of a cell at the zoom level the grid is drawn from`() {
         val projection = MapProjection(MapSize(3000.0, 1200.0))
         assertEquals(3000 / 300 * 0.62, projection.dotDiameter(coarse), 0.001)
-        assertEquals(3000 / 900.0 * 0.62, projection.dotDiameter(fine, FINE_LAND_FROM), 0.001)
+        assertEquals(3000 / 900.0 * 0.62, projection.dotDiameter(fine, 3.0), 0.001)
+        assertEquals(3000 / 2700.0 * 0.62, projection.dotDiameter(finest, 9.0), 0.001)
     }
 
     @Test
@@ -65,29 +66,48 @@ class MapGeometryTest {
     }
 
     @Test
-    fun `the grid is coarse for the whole map and fine when zoomed in`() {
-        assertEquals(0.0, fineLandShare(1.0), 0.0)
-        assertEquals(0.5, fineLandShare(FINE_LAND_FROM), 0.001)
-        assertEquals(1.0, fineLandShare(20.0), 0.0)
-        assertEquals(
-            "the fine dots are as big at 3x as the coarse ones at 1x",
-            coarse.step,
-            fine.step * 3,
-            0.001,
-        )
+    fun `the grid is coarse for the whole map and finer the further it is zoomed in`() {
+        assertEquals(0, landMask.levelAt(1.0, level = 0))
+        assertEquals(1, landMask.levelAt(3.0, level = 0))
+        assertEquals(2, landMask.levelAt(9.0, level = 1))
+        assertEquals("two at once", 2, landMask.levelAt(20.0, level = 0))
+        assertEquals("and back", 0, landMask.levelAt(1.0, level = 2))
+        for ((coarser, finer) in landMask.levels.zipWithNext()) {
+            val onScreen = finer.step * finer.drawnFrom
+            assertEquals("the dots are as big when they are drawn first", coarser.step * coarser.drawnFrom, onScreen, 0.001)
+        }
     }
 
     @Test
-    fun `changes from coarse to fine without a jump`() {
-        val shares = (20..100).map { fineLandShare(it * 0.05) }
-        for ((last, share) in shares.zipWithNext()) assertTrue("$last to $share", share - last in 0.0..0.05)
-        assertEquals(0.0, shares.first(), 0.0)
-        assertEquals(1.0, shares.last(), 0.0)
+    fun `does not flicker between the grids when the fingers hold still`() {
+        assertEquals("not fine yet", 0, landMask.levelAt(2.9, level = 0))
+        assertEquals("still fine", 1, landMask.levelAt(2.9, level = 1))
+        assertEquals("coarse again", 0, landMask.levelAt(2.6, level = 1))
+        assertEquals("not finest yet", 1, landMask.levelAt(8.9, level = 1))
+        assertEquals("still finest", 2, landMask.levelAt(8.9, level = 2))
+        assertEquals("fine again", 1, landMask.levelAt(8.0, level = 2))
     }
 
     @Test
-    fun `decodes the cells with their sines and cosines, in bands`() {
-        for (grid in listOf(coarse, fine)) {
+    fun `dots that are too fine for the zoom level are not waited for`() {
+        assertEquals(0f, landMask.finestAt(1.0), 0f)
+        assertEquals(1f, landMask.finestAt(4.0), 0f)
+        assertEquals(2f, landMask.finestAt(20.0), 0f)
+        var last = 0f
+        for (scale in generateSequence(1.0) { it + 0.01 }.takeWhile { it <= 20 }) {
+            val finest = landMask.finestAt(scale)
+            assertTrue("never less when zooming in, $scale", finest >= last)
+            assertTrue("no jump at $scale", finest - last < 0.05)
+            for (level in landMask.levels.indices) {
+                assertTrue("no less than what is to be drawn at $scale", finest >= landMask.levelAt(scale, level))
+            }
+            last = finest
+        }
+    }
+
+    @Test
+    fun `knows the sines and cosines of the cells`() {
+        for (grid in landMask.levels) {
             for (row in 0 until grid.rows) {
                 assertEquals(sin(grid.latitudes[row] * PI / 180), grid.sinLatitudes[row], 1e-9)
                 assertEquals(cos(grid.latitudes[row] * PI / 180), grid.cosLatitudes[row], 1e-9)
@@ -96,31 +116,36 @@ class MapGeometryTest {
                 assertEquals(sin(grid.longitudes[column] * PI / 180), grid.sinLongitudes[column], 1e-9)
                 assertEquals(cos(grid.longitudes[column] * PI / 180), grid.cosLongitudes[column], 1e-9)
             }
-            assertEquals(0, grid.bandStarts.first())
-            assertEquals(grid.size, grid.bandStarts.last())
-            for (band in 0 until grid.bands) {
-                val rows = band * grid.rowsPerBand until (band + 1) * grid.rowsPerBand
-                val cells = grid.bandStarts[band] until grid.bandStarts[band + 1]
-                for (cell in cells) assertTrue("cell $cell in band $band", grid.cellRows[cell] in rows)
-                for (cell in cells.drop(1)) {
-                    assertTrue("from west to east", grid.cellColumns[cell - 1] <= grid.cellColumns[cell])
-                }
-            }
         }
-        assertEquals("bands of 8 rows of 1.2 degrees", 8, coarse.rowsPerBand)
-        assertEquals("bands of 25 rows of 0.4 degrees", 25, fine.rowsPerBand)
-        assertEquals(15, coarse.bands)
-        assertEquals(15, fine.bands)
     }
 
     @Test
-    fun `knows the coarse cell of every cell of both grids`() {
+    fun `a cell splits into three by three of the next grid, the one in the middle at the same place`() {
+        assertEquals(listOf(300 to 120, 900 to 360, 2700 to 1080), landMask.levels.map { it.columns to it.rows })
+        for ((coarser, finer) in landMask.levels.zipWithNext()) {
+            for (row in 0 until coarser.rows) {
+                assertEquals(coarser.latitudes[row], finer.latitudes[row * LAND_SPLIT + 1], 1e-9)
+            }
+            for (column in 0 until coarser.columns) {
+                assertEquals(coarser.longitudes[column], finer.longitudes[column * LAND_SPLIT + 1], 1e-9)
+            }
+        }
+    }
+
+    @Test
+    fun `knows the coarse cell of every cell of all grids`() {
         assertEquals(0, coarseCellAt(MAP_NORTH, -180.0))
         assertEquals(COARSE_ROWS * COARSE_COLUMNS - 1, coarseCellAt(MAP_SOUTH, 180.0))
         assertEquals("row by row", COARSE_COLUMNS - 1, coarseCellAt(MAP_NORTH, 180.0))
         assertEquals((COARSE_ROWS - 1) * COARSE_COLUMNS, coarseCellAt(MAP_SOUTH, -180.0))
-        assertEquals("each coarse cell is its own", coarse.size, coarse.coarseCells().toSet().size)
-        assertTrue(fine.coarseCells().max() < COARSE_ROWS * COARSE_COLUMNS)
+        for (grid in landMask.levels) {
+            for (row in 0 until grid.rows) {
+                assertEquals(row / grid.perCoarseCell, coarseRowAt(grid.latitudes[row]))
+            }
+            for (column in 0 until grid.columns) {
+                assertEquals(column / grid.perCoarseCell, coarseColumnAt(grid.longitudes[column]))
+            }
+        }
     }
 
     @Test
@@ -131,7 +156,17 @@ class MapGeometryTest {
         assertTrue("Konstanz", fine.isLand(47.66, 9.18))
         assertFalse("the North Sea off Germany, land in the coarse grid", fine.isLand(54.0, 8.0))
         assertTrue(fine.landShare in 0.25..0.4)
-        assertTrue(fine.size > coarse.size * 8)
+        assertTrue(fine.landCells > coarse.landCells * 8)
+    }
+
+    @Test
+    fun `the finest grid shows islands and bays the others have no room for`() {
+        assertTrue("Berlin", finest.isLand(52.5, 13.4))
+        assertFalse("Atlantic", finest.isLand(30.0, -40.0))
+        assertTrue("Malta", finest.isLand(35.88, 14.45))
+        assertFalse("the bay of Tokyo", finest.isLand(35.5, 139.87))
+        assertTrue(finest.landShare in 0.25..0.4)
+        assertTrue(finest.landCells > fine.landCells * 8)
     }
 
     @Test
@@ -174,14 +209,10 @@ class MapGeometryTest {
 }
 
 /** Whether a point lies in a land cell. */
-private fun LandGrid.isLand(latitude: Double, longitude: Double): Boolean = (0 until size).any { cell ->
-    abs(latitudes[cellRows[cell].toInt()] - latitude) <= step / 2 &&
-        abs(longitudes[cellColumns[cell].toInt()] - longitude) <= step / 2
-}
+private fun LandGrid.isLand(latitude: Double, longitude: Double): Boolean =
+    isLand(row = ((MAP_NORTH - latitude) / step).toInt(), column = ((longitude + 180) / step).toInt())
 
-private val LandGrid.landShare: Double get() = size.toDouble() / (columns * rows)
+private val LandGrid.landCells: Int
+    get() = (0 until rows).sumOf { row -> (0 until columns).count { isLand(row, it) } }
 
-/** The coarse cell of each land cell. */
-fun LandGrid.coarseCells(): List<Int> = List(size) { cell ->
-    coarseCellAt(latitudes[cellRows[cell].toInt()], longitudes[cellColumns[cell].toInt()])
-}
+private val LandGrid.landShare: Double get() = landCells.toDouble() / (columns * rows)
