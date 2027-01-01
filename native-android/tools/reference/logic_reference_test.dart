@@ -270,7 +270,6 @@ void main() {
             _date(day): [
               DateFormat.EEEE(language).format(day),
               DateFormat.MMMd(language).format(day),
-              DateFormat('EEE, d. MMM', language).format(day),
             ],
         },
     });
@@ -565,7 +564,8 @@ const _texts = [
   'МОСКВА', 'Київ', '東京', 'القاهرة', '😀 \u{10400}', 'a\ud83d', 'tab\there', //
   'no\u00a0break', 'Port-au-Prince', 'ǅ ǈ Ǆ', '①ⅣⓐⒶ', 'Å Å K', 'ﬁn ŉ', //
   'Washington, D.C.', "St. John's", 'Saint-Étienne', 'a,b', 'a, b', '-', '.', //
-  '...', ',.-', 'Sankt-Peterburg, UTC-03:00', '–', '۔', '，',
+  '...', ',.-', 'Sankt-Peterburg, UTC-03:00', '–', '۔', '，', //
+  'Kingston (Jamaica)', '(USA)', '(St.) Johns', 'a(b)c', '()', '[a]', '（a）',
 ];
 
 const _searchedTexts = [
@@ -579,17 +579,26 @@ const _searchedTexts = [
   ['Stockholm', 'Schweden', 'Europe/Stockholm'],
   ['Dubai', 'United Arab Emirates', 'Asia/Dubai'],
   ['UK', 'United Kingdom'],
+  ['Kyiv', 'Kiew', 'Ukraine', 'Europe/Kiev'],
+  ['Bukavu', 'Demokratische Republik Kongo', 'Africa/Lubumbashi'],
+  ['Tashkent', 'Taschkent', 'Usbekistan', 'Asia/Tashkent'],
+  ['Brussels', 'Brüssel', 'Belgium', 'Belgien', 'Europe/Brussels'],
+  ['Kingston (Jamaica)', 'America/Jamaica'],
   <String>[],
 ];
 
 const _wordQueries = [
   '', '  ', 'sao tome', 'SÃO', 'tomé sao', 'münchen', 'munchen', 'Muenchen', //
   'muenchen munich', 'munich haiti', 'port au prince', 'haiti  port ', 'utc', //
-  '+01:00', '-05', 'europe/', 'new_york', 'port_au', 'a', 'zz', '\tport', "'", //
+  '+01:00', '-05', 'europe/', 'new_york', 'port_au', 'a', 'zz', '\tport', //
+  "'", //
   'usa', 'USA', 'us', 'U.S.', 'u.s.a.', 'uk', 'UAE', 'st', 'St.', 'st johns', //
   'st petersburg', 'saint', 'usa washington', 'dc', 'D.C.', 'New-York', //
   'washington, d.c.', 'port-au-prince', 'port,haiti', '-', '.', ',', ' , ', //
-  'united states', 'arab', 'st.stockholm', 'uk uk',
+  'united states', 'arab', 'st.stockholm', 'uk uk', //
+  '(USA)', '(UK)', '(St.) Johns', 'uae)', '(', ')', '()', 'u(s)a', 'us(a)', //
+  'sto', 'ukr', 'usb', 'bruessel', 'brussel', 'kingston jamaica', '(jam', //
+  '[usa]', 'st-', 'st,', 'uk/',
 ];
 
 /// Cities with names in several languages, with diacritics, of countries that
@@ -658,9 +667,16 @@ const _cityQueries = [
   'zuhause', 'oma', 'opa', 'bayern', 'atlantis', 'uebersee', 'a', 'e', 'x', //
   'zz', 'q', 'ß', 'æ', '東京', '_', '/', ',', '.', "'", '1', //
   'de', 'in', 'ch', 'port au', 'port-au-prince', 'port spain', '   berlin  ', //
-  'us', 'uk', 'uae', 'u.s.a.', 'washington dc', 'washington, d.c.', 'new-york', //
+  'us', 'uk', 'uae', 'u.s.a.', 'washington dc', 'washington, d.c.', //
+  'new-york', //
   'berlin, germany', "st. john's", 'st johns', 'st petersburg', 'oma & opa', //
-  'gmt', 'gmt+1', '+1 deutschland', 'deutschland utc', 'utc berlin', '-5 new',
+  'gmt', 'gmt+1', '+1 deutschland', 'deutschland utc', 'utc berlin', //
+  '-5 new', //
+  '(usa)', '(uk)', '(st.) john', 'saint, st', 'ukr', 'usb', 'uk uk', 'us st', //
+  'brüssel', 'bruessel', 'brussel', 'brussels', 'bruxelles', 'bruselas', //
+  'genf', 'nizza', 'mailand', 'warschau', 'münchen (de', //
+  'utc+1, deutschland', //
+  'deutschland, utc + 1', 'gmt, london', 'utc -', '+0:60 berlin',
 ];
 
 /// Offsets as they could be written, some of them wrong.
@@ -672,7 +688,13 @@ const _offsetQueries = [
   'utc−04:00', '–4', '1', '01:00', '5:30', '+13', '+14', '-11', '-12', '+99', //
   '+0', '-0', '-00:00', '+1 europe', 'europe +1', 'eur+1ope', '+1europe', //
   'berlin +2', '+2 berlin', '+1 berlin', '+1 +2', '-4 new york', 'st -2:30', //
-  '+5:75', '+٥', 'utc\t+1', '\u00a0+1',
+  '+5:75', '+٥', 'utc\t+1', '\u00a0+1', //
+  'UTC+1, Germany', 'Germany, UTC+1', 'Germany,UTC+1', 'GMT, London', 'utc,', //
+  ',utc', 'UTC + 1, Germany', 'UTC + 1', 'UTC - 4', 'UTC \u2212 4', //
+  'gmt  - 4', //
+  'UTC -', 'UTC +', 'utc - x', 'gmt - 4:30', '+ 1', '- 4', '+0:60', '+1:99', //
+  'UTC+0:60', '+0060', '+1:59', '+1:60', '+1,', ',+1', 'a,+1,b', '+1,+2', //
+  '+1:75 +2', 'st, +2', '(+1)', '+1)', 'utc(+1', 'utc\u2003+\u20031', '+1.',
 ];
 
 /// The seasons, days on which the clocks change, and leap days, each at an

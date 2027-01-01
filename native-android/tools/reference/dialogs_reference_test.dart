@@ -261,7 +261,7 @@ Future<void> act(WidgetTester tester, String step) async {
     case 'pick':
       await tap(tester, find.widgetWithText(MenuItemButton, argument));
     case 'outside':
-      await tap(tester, find.byIcon(Icons.add_location_alt_rounded));
+      await tap(tester, find.byIcon(Icons.add_location_alt_outlined));
     case 'enter':
       // Android sends the key of a text field as the action of its keyboard.
       if (FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
@@ -366,6 +366,7 @@ const devices = <String, Device>{
   'phone': (size: Size(411, 914), top: 48, bottom: 24, keyboard: 336),
   'narrow': (size: Size(320, 640), top: 34, bottom: 24, keyboard: 283),
   'landscape': (size: Size(914, 411), top: 24, bottom: 24, keyboard: 248),
+  'medium': (size: Size(700, 900), top: 48, bottom: 60, keyboard: 320),
   'tablet': (size: Size(1280, 800), top: 43, bottom: 60, keyboard: 364),
 };
 
@@ -444,6 +445,12 @@ const layouts = [
     ],
   ),
   (
+    'narrow',
+    'en',
+    2.0,
+    ['tap country', 'keyboard', '~type country a', 'type country austra'],
+  ),
+  (
     'phone',
     'de',
     2.0,
@@ -475,6 +482,19 @@ const layouts = [
     ['tap country', 'type country russ', 'enter', 'tap zone', 'type zone a'],
   ),
   (
+    'medium',
+    'en',
+    1.0,
+    [
+      'tap country',
+      'keyboard',
+      '~type country a',
+      'type country austra',
+      'pick Australia',
+      'tap zone',
+    ],
+  ),
+  (
     'tablet',
     'en',
     1.0,
@@ -495,16 +515,16 @@ const layouts = [
   ),
 ];
 
-const nameLayouts = [
-  ('phone', 'en', 1.0), ('phone', 'de', 2.0), ('narrow', 'fr', 1.3), //
-  ('narrow', 'en', 1.0), ('landscape', 'en', 1.0), ('tablet', 'de', 1.0),
+/// The dialog for an existing city, which has another title and button.
+const editingLayouts = [
+  ('phone', 'de', 1.0), ('narrow', 'fr', 1.3), ('phone', 'es', 2.0), //
 ];
 
-const _titles = {
-  'Add custom city', 'Eigene Stadt hinzufügen', 'Añadir ciudad personalizada',
-  'Ajouter une ville personnalisée', 'Adicionar cidade personalizada', //
-  'Your own name', 'Eigener Name', 'Nom personnalisé',
-};
+const nameLayouts = [
+  ('phone', 'en', 1.0), ('phone', 'de', 2.0), ('narrow', 'fr', 1.3), //
+  ('narrow', 'en', 1.0), ('narrow', 'en', 2.0), ('medium', 'en', 1.0), //
+  ('landscape', 'en', 1.0), ('tablet', 'de', 1.0),
+];
 
 /// The rectangles of what is shown, in dp: left, top, right and bottom.
 Map<String, List<double>> rectangles(WidgetTester tester) {
@@ -523,15 +543,7 @@ Map<String, List<double>> rectangles(WidgetTester tester) {
       find.descendant(of: around, matching: what);
   final dialog = find.byType(Dialog);
   add('dialog', inside(dialog, find.byType(Material)).first);
-  add(
-    'title',
-    find.byWidgetPredicate(
-      (widget) =>
-          widget is Text &&
-          widget.style == null &&
-          _titles.contains(widget.data),
-    ),
-  );
+  add('title', inside(dialog, find.byType(Text)).first);
   add('field', inside(dialog, find.byType(TextField)));
   add('text', inside(dialog, find.byType(EditableText)));
   add('label', inside(find.byType(InputDecorator), find.byType(Text)));
@@ -652,6 +664,31 @@ void main() {
       results.add([name, language, scale, rows]);
     }
 
+    final editing = <Object>[];
+    for (final (name, language, scale) in editingLayouts) {
+      show(devices[name]!, keyboard: 0);
+      appLanguage.value = language;
+      await openApp(
+        tester,
+        (context) => showCustomCityDialog(
+          context,
+          cities: cities,
+          countryZones: countryZones,
+          editing: City(
+            name: 'Zuhause',
+            country: 'Japan',
+            timeZone: 'Asia/Tokyo',
+            flag: 'jp.webp',
+            utc: '+09:00',
+            weatherZone: 'Zuhause',
+            isCustom: true,
+          ),
+        ),
+        textScaler: AndroidTextScaler(scale),
+      );
+      editing.add([name, language, scale, rectangles(tester)]);
+    }
+
     final names = <Object>[];
     for (final (name, language, scale) in nameLayouts) {
       final device = devices[name]!;
@@ -680,6 +717,7 @@ void main() {
           ],
       },
       'custom city': results,
+      'editing': editing,
       'name': names,
     }, inputs: inputs);
   });
