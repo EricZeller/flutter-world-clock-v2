@@ -35,13 +35,12 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="@font/red_hat_display"
+                android:fontFamily="@font/pacifico"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="New York"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textSize="17sp" />
 
             <TextClock
                 android:layout_width="wrap_content"
@@ -87,13 +86,12 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="@font/red_hat_display"
+                android:fontFamily="@font/pacifico"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Berlin"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textSize="17sp" />
 
             <TextClock
                 android:layout_width="wrap_content"
@@ -139,13 +137,12 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="@font/red_hat_display"
+                android:fontFamily="@font/pacifico"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Tokyo"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textSize="17sp" />
 
             <TextClock
                 android:layout_width="wrap_content"

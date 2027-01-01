@@ -8,10 +8,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
+import android.text.TextPaint
 import android.util.TypedValue
 import android.widget.RemoteViews
+import androidx.core.content.res.ResourcesCompat
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import java.util.Locale
 import java.util.TimeZone
@@ -225,3 +231,40 @@ internal fun RemoteViews.setCappedTextSize(context: Context, viewId: Int, sp: Fl
     val scale = min(context.resources.configuration.fontScale, MAX_FONT_SCALE)
     setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_DIP, sp * scale)
 }
+
+/** Draws in Pacifico with [textSize] in pixels. */
+internal fun pacificoPaint(context: Context, color: Int, textSize: Float): TextPaint =
+    TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        this.textSize = textSize
+        typeface = ResourcesCompat.getFont(context, R.font.pacifico)
+    }
+
+/**
+ * Draws [text] as an image, since the texts of a widget cannot have a font of
+ * the app. It is cropped to the height of a reference text with tall accents
+ * and deep descenders, so every name is drawn at the same scale and fills its
+ * row without empty space above or below.
+ */
+internal fun drawPacifico(text: String, paint: TextPaint, padding: Int): Bitmap {
+    val reference = Rect().also { paint.getTextBounds(REFERENCE_TEXT, 0, REFERENCE_TEXT.length, it) }
+    val bounds = Rect().also { paint.getTextBounds(text, 0, text.length, it) }
+    // Glyphs beyond the reference (stacked accents, other scripts) extend
+    // the bitmap instead of being cut off.
+    val top = minOf(reference.top, bounds.top)
+    val bottom = maxOf(reference.bottom, bounds.bottom)
+    val bitmap = Bitmap.createBitmap(
+        (bounds.width() + 2 * padding).coerceAtLeast(1),
+        bottom - top + 2 * padding,
+        Bitmap.Config.ARGB_8888
+    )
+    Canvas(bitmap).drawText(
+        text,
+        (padding - bounds.left).toFloat(),
+        (padding - top).toFloat(),
+        paint
+    )
+    return bitmap
+}
+
+private const val REFERENCE_TEXT = "ÅHlgjy"
