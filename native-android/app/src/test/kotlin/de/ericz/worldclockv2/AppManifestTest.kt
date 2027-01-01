@@ -58,7 +58,8 @@ class AppManifestTest {
     @Test
     fun `is an update of the published app`() {
         assertEquals("de.ericz.worldclockv2", app.packageName)
-        val lastFlutterCode = 41
+        // Of version 1.15.0, which Google Play has taken.
+        val lastFlutterCode = 42
         assertTrue("$lastFlutterCode < ${BuildConfig.VERSION_CODE}", lastFlutterCode < BuildConfig.VERSION_CODE)
         assertEquals(24, app.applicationInfo.minSdkVersion)
         assertTrue(app.applicationInfo.targetSdkVersion >= 36)

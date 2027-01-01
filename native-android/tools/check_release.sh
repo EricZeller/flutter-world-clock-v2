@@ -12,7 +12,7 @@ cd "$(dirname "$0")/../.."
 
 readonly GRADLE=native-android/app/build.gradle.kts
 
-# The version in a build.gradle.kts, e.g. 2.0.0+42, whatever spaces, comments and
+# The version in a build.gradle.kts, e.g. 2.0.0+43, whatever spaces, comments and
 # line ends are around it.
 version() {
   local file name code
@@ -41,7 +41,7 @@ fail() {
 }
 
 if ! [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\+[0-9]+$ ]]; then
-  fail "The version $new does not look like 2.0.0+42."
+  fail "The version $new does not look like 2.0.0+43."
   exit 1
 fi
 code=${new#*+}
