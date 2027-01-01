@@ -29,22 +29,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get loading => 'Cargando...';
+  String get weatherLoading => 'Cargando...';
 
   @override
-  String get weatherLoading => '🛰️ Cargando...';
+  String get connectionError => 'Error de conexión';
 
   @override
-  String get connectionError => '🛜 Error de conexión';
+  String get apiError => 'Clima no disponible';
 
   @override
-  String get apiError => '🛜 No se pudo conectar a la API';
+  String get searchCity => 'Buscar ciudad o país';
 
   @override
-  String get searchCity => 'Buscar ciudad';
-
-  @override
-  String get aboutThisApp => 'Acerca de esta aplicación';
+  String get aboutThisApp => 'Acerca de';
 
   @override
   String get license => 'Licencia';
@@ -61,28 +58,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String get defaultTheme => 'Tema predeterminado';
 
   @override
-  String get customMaterialColor => 'Color Material personalizado';
+  String get customMaterialColor => 'Color personalizado';
 
   @override
   String get selectColor => 'Seleccionar color';
 
   @override
-  String get showSeconds => 'Mostrar segundos';
+  String get use24hrFormat => 'Formato de 24 horas';
 
   @override
-  String get worldClock => 'Reloj mundial';
+  String get showSecondsCities => 'Segundos de las ciudades';
 
   @override
-  String get local => 'Local';
-
-  @override
-  String get use24hrFormat => 'Usar formato 24h';
+  String get showSecondsLocal => 'Segundos de la hora local';
 
   @override
   String get useFahrenheit => 'Usar °F';
 
   @override
-  String get displayMoreInfo => 'Más info en pantalla de inicio';
+  String get displayMoreInfo => 'Mostrar más información';
 
   @override
   String get widgetSettings => 'Ajustes del widget';
@@ -100,10 +94,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get layoutCompact => 'Compacto';
 
   @override
-  String get widgetTransparency => 'Transparencia del widget';
+  String get widgetTransparency => 'Opacidad del fondo';
 
   @override
-  String get setWttrServer => 'Establecer servidor wttr.in';
+  String get setWttrServer => 'Servidor wttr.in propio';
+
+  @override
+  String get saveServer => 'Guardar servidor';
+
+  @override
+  String get resetServer => 'Restablecer a wttr.in';
 
   @override
   String get invalidUrl => 'URL no válida';
@@ -122,22 +122,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get saveChangesPrompt =>
-      'Por favor guarda los cambios realizados en el servidor wttr.in';
-
-  @override
-  String get apiUpdateNotice =>
-      'La API se actualizará en un máximo de 30 segundos.';
+      'Guarda el nuevo servidor wttr.in o restablécelo antes de salir de los ajustes.';
 
   @override
   String get serverSuccessNotice =>
-      'Servidor wttr.in configurado. \nPor favor, comprueba la pantalla de inicio para asegurarte de que el servidor funciona correctamente. \nLa API se actualizará en un máximo de 30 segundos.';
+      'El clima viene ahora de este servidor. Abre Relojes para comprobar que funciona.';
 
   @override
   String get ok => 'Aceptar';
 
   @override
   String get aboutDescription =>
-      'Reloj Mundial es una aplicación Flutter que muestra la hora actual y el clima de varias ciudades. La aplicación utiliza el tema Material You para proporcionar una experiencia de usuario moderna y personalizable.\nEcha un vistazo a los numerosos ajustes para una experiencia aún más personalizada.';
+      'World Clock muestra la hora y el clima de tus ciudades. Sus colores siguen los de tu dispositivo o el color que elijas.';
 
   @override
   String get licenseDescription =>
@@ -145,7 +141,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get contactDescription =>
-      'Si tienes alguna pregunta o sugerencia, no dudes en contactarme a través de GitHub o abrir un problema (Issue) en el repositorio de esta aplicación.';
+      'Si tienes preguntas o sugerencias, escríbeme en GitHub o abre una incidencia en el repositorio de la aplicación.';
 
   @override
   String get dataSources => 'Fuentes de datos';
@@ -169,7 +165,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get flagsCredit => 'Banderas';
 
   @override
-  String get weatherCredit => 'El tiempo, del servidor elegido en los ajustes';
+  String get weatherCredit => 'Clima, del servidor elegido en los ajustes';
 
   @override
   String get fontsCredit =>
@@ -179,20 +175,26 @@ class AppLocalizationsEs extends AppLocalizations {
   String get openWebsite => 'Abrir sitio web';
 
   @override
-  String get sortByCity => 'Ordenar por ciudad';
+  String get sortByCity => 'Ciudad';
 
   @override
-  String get sortByCountry => 'Ordenar por país';
+  String get sortByCountry => 'País';
 
   @override
-  String get sortByUtc => 'Ordenar por zona horaria UTC';
+  String get sortByUtc => 'Desfase UTC';
 
   @override
-  String get sortByContinent => 'Ordenar por continente/región';
+  String get sortByContinent => 'Continente';
 
   @override
   String searchHint(int count) {
-    return 'Buscar ciudad o país ($count encontrados)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count resultados',
+      one: '$count resultado',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -227,13 +229,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cancel => 'Cancelar';
 
   @override
+  String linkFailed(String url) {
+    return 'No se pudo abrir $url';
+  }
+
+  @override
   String get editCustomCity => 'Editar ciudad personalizada';
 
   @override
   String get edit => 'Editar';
 
   @override
-  String get ownName => 'Nombre propio';
+  String get save => 'Guardar';
+
+  @override
+  String get ownName => 'Nombre personalizado';
 
   @override
   String ownNameHelp(String city) {
@@ -253,13 +263,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get themeLight => 'Claro';
 
   @override
-  String get sortList => 'Ordenar la lista';
+  String get sortList => 'Ordenar por';
 
   @override
   String get showList => 'Mostrar lista';
 
   @override
   String get showMap => 'Mostrar mapa';
+
+  @override
+  String get worldMap => 'Mapa del mundo. La lista tiene las mismas ciudades.';
 
   @override
   String lastUpdated(String time) {
@@ -308,9 +321,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get showSingleCity => 'Mostrar una ciudad';
 
   @override
-  String feelsLike(String temperature) {
-    return 'Sensación $temperature';
-  }
+  String get feelsLike => 'Sensación térmica';
 
   @override
   String get humidity => 'Humedad';
@@ -322,6 +333,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chanceOfRain => 'Probabilidad de lluvia';
 
   @override
+  String weatherFor(String place) {
+    return 'Clima de $place';
+  }
+
+  @override
   String get chanceOfSnow => 'Probabilidad de nieve';
 
   @override
@@ -329,7 +345,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String uvIndexValue(String index, String risk) {
-    return 'UV $index · $risk';
+    return '$index · $risk';
   }
 
   @override
@@ -414,32 +430,43 @@ class AppLocalizationsEs extends AppLocalizations {
   String get widgetCity => 'Ciudad del widget';
 
   @override
-  String offsetChangeToday(String change) {
-    return 'Cambio de hora hoy: $change';
+  String offsetChangeToday(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Hoy el reloj se adelanta $amount',
+      'other': 'Hoy el reloj se atrasa $amount',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeTomorrow(String change) {
-    return 'Cambio de hora mañana: $change';
+  String offsetChangeTomorrow(String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'Mañana el reloj se adelanta $amount',
+      'other': 'Mañana el reloj se atrasa $amount',
+    });
+    return '$_temp0';
   }
 
   @override
-  String offsetChangeInDays(int days, String change) {
-    return 'Cambio de hora en $days días: $change';
+  String offsetChangeInDays(int days, String direction, String amount) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'forward': 'En $days días el reloj se adelanta $amount',
+      'other': 'En $days días el reloj se atrasa $amount',
+    });
+    return '$_temp0';
   }
 
   @override
-  String get offsetChangeTooltip =>
-      'Cambio de horario de verano en esta ciudad';
+  String get offsetChangeTooltip => 'Cambio de hora en esta ciudad';
 
   @override
   String differenceChangeToday(String difference) {
-    return 'Diferencia horaria desde hoy: $difference';
+    return 'Diferencia horaria a partir de hoy: $difference';
   }
 
   @override
   String differenceChangeTomorrow(String difference) {
-    return 'Diferencia horaria desde mañana: $difference';
+    return 'Diferencia horaria a partir de mañana: $difference';
   }
 
   @override
@@ -479,13 +506,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String backupImportConfirmBody(int favorites, int custom) {
-    return 'Esto reemplazará tus ciudades y ajustes actuales por los de la copia de seguridad.\n\nFavoritos: $favorites\nCiudades personalizadas: $custom';
+    return 'Esto reemplazará tus ciudades y ajustes actuales por los de la copia de seguridad.\n\nTus ciudades: $favorites\nCiudades personalizadas: $custom';
   }
 
   @override
   String backupImportServer(String server) {
-    return 'El servidor wttr.in cambia a $server.';
+    return 'El servidor wttr.in cambiará a $server.';
   }
+
+  @override
+  String get backupImportWidgets =>
+      'Las ciudades elegidas para widgets concretos no forman parte de la copia de seguridad.';
 
   @override
   String get backupRestoreAction => 'Restaurar';
@@ -540,6 +571,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get navClocks => 'Relojes';
+
+  @override
+  String get navMap => 'Mapa';
+
+  @override
+  String get resetMapZoom => 'Restablecer vista del mapa';
 
   @override
   String get navCities => 'Ciudades';

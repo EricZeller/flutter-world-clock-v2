@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,11 +11,11 @@ import 'package:world_clock_v2/pages/location/rename_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/sort_menu.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
-import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/city_sorting.dart';
 import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 
 /// Manages the favorite cities shown on the home screen.
@@ -23,6 +24,7 @@ class LocationPage extends StatefulWidget {
     super.key,
     this.deviceOffset = deviceTimeZoneOffset,
     this.embedded = false,
+    this.reloadSignal,
     this.onFavoritesChanged,
     this.scrollController,
   });
@@ -33,6 +35,9 @@ class LocationPage extends StatefulWidget {
 
   /// Whether this page is hosted inside [AppShell] as a persistent tab.
   final bool embedded;
+
+  /// Incremented when another tab (such as Map) changed favorites.
+  final ValueListenable<int>? reloadSignal;
 
   /// Called after favorites or custom cities are persisted.
   final VoidCallback? onFavoritesChanged;
@@ -68,9 +73,24 @@ class _LocationPageState extends State<LocationPage> {
   void initState() {
     super.initState();
     _repository = context.read<CityRepository>();
+    widget.reloadSignal?.addListener(_onReloadSignal);
     _loadCities();
     // The tab stays open while the device travels to another time zone.
     _lifecycle = AppLifecycleListener(onResume: _suggestDeviceCity);
+  }
+
+  @override
+  void didUpdateWidget(covariant LocationPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloadSignal != widget.reloadSignal) {
+      oldWidget.reloadSignal?.removeListener(_onReloadSignal);
+      widget.reloadSignal?.addListener(_onReloadSignal);
+    }
+  }
+
+  void _onReloadSignal() {
+    _dismissMapTap();
+    _loadCities();
   }
 
   /// The name and time of the city last tapped on the map, with its button.
@@ -81,8 +101,9 @@ class _LocationPageState extends State<LocationPage> {
 
   @override
   void dispose() {
-    // A SnackBar with an action stays until dismissed, also on the page
-    // this one returns to, where its button would act on a disposed state.
+    // The SnackBar would stay for a while on the page this one returns to,
+    // where its button would act on a disposed state.
+    widget.reloadSignal?.removeListener(_onReloadSignal);
     _mapSnackBar?.close();
     _lifecycle.dispose();
     if (widget.scrollController == null) _scrollController.dispose();
@@ -169,6 +190,8 @@ class _LocationPageState extends State<LocationPage> {
         content: Text(
           '${PlaceNames.of(context).name(city)} · ${_timeIn(city)}',
         ),
+        // With a button it would stay, and the time in it grow old.
+        persist: false,
         action: SnackBarAction(
           label: isFavorite ? l10n.removeFromFavorites : l10n.add,
           onPressed: () => _toggleFromMap(city, add: !isFavorite),
@@ -253,14 +276,16 @@ class _LocationPageState extends State<LocationPage> {
 
     setState(() {
       _dismissMapTap();
-      final position = _cities.indexWhere((item) => identical(item, editing));
-      if (position >= 0) {
-        _cities[position] = city;
-      } else {
-        _cities.add(city);
-      }
+      // An equal one is replaced: the app could not tell the two apart.
+      final position = editing == null ? -1 : _cities.indexOf(editing);
+      _cities = [
+        for (final (index, item) in _cities.indexed)
+          if (index == position) city else if (item != city) item,
+        if (position < 0) city,
+      ];
       // A new city is shown right away; an edited one keeps its place and
-      // stays a favorite only if it was one.
+      // stays a favorite only if it was one. If editing a non-favorite
+      // collides with an existing favorite, update that favorite in place.
       final favoriteIndex = editing == null ? -1 : _favorites.indexOf(editing);
       if (favoriteIndex >= 0) {
         _favorites = [
@@ -269,6 +294,11 @@ class _LocationPageState extends State<LocationPage> {
         ];
       } else if (editing == null) {
         _favorites = [..._favorites.where((item) => item != city), city];
+      } else if (_favorites.contains(city)) {
+        _favorites = [
+          for (final item in _favorites)
+            if (item == city) city.withLabel(item.label) else item,
+        ];
       }
     });
     // The favorites first: the home page reloads them as soon as this closes.
@@ -281,7 +311,7 @@ class _LocationPageState extends State<LocationPage> {
   Future<void> _deleteCustomCity(City city) async {
     setState(() {
       _dismissMapTap();
-      _cities.removeWhere((item) => identical(item, city));
+      _cities = _cities.where((item) => item != city).toList();
       final favorites = _favorites.where((item) => item != city).toList();
       _favorites = favorites.isEmpty ? [City.berlin] : favorites;
     });
@@ -302,6 +332,38 @@ class _LocationPageState extends State<LocationPage> {
     HapticFeedback.lightImpact();
     Navigator.pop(context);
   }
+
+  /// All cities, with the names the user gave the favorites, and those of
+  /// them that match the search, in order. Kept until something they depend
+  /// on changes: sorting hundreds of cities takes a phone longer than a
+  /// frame, and the keyboard alone rebuilds the page with every frame.
+  ({List<City> all, List<City> visible}) _lists(PlaceNames names) {
+    final named = {
+      for (final city in _favorites)
+        if (city.label != null) city: city,
+    };
+    final inputs = (
+      _cities,
+      named.values.map((city) => '${city.id}|${city.label}').join('|'),
+      _query,
+      _sort,
+      names,
+    );
+    if (inputs != _listInputs) {
+      final all = named.isEmpty
+          ? _cities
+          : [for (final city in _cities) named[city] ?? city];
+      _listInputs = inputs;
+      _cityLists = (
+        all: all,
+        visible: sortCities(filterCities(all, _query, names), _sort, names),
+      );
+    }
+    return _cityLists;
+  }
+
+  Object? _listInputs;
+  late ({List<City> all, List<City> visible}) _cityLists;
 
   Widget _header(String text) {
     return Padding(
@@ -330,11 +392,7 @@ class _LocationPageState extends State<LocationPage> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final names = PlaceNames.of(context);
-    final visibleCities = sortCities(
-      filterCities(_cities, _query, names),
-      _sort,
-      names,
-    );
+    final (all: allCities, visible: visibleCities) = _lists(names);
     final showFavorites = _query.trim().isEmpty;
     final deviceCity = _deviceCity;
     final isExpanded = MediaQuery.sizeOf(context).width >= 840;
@@ -346,18 +404,22 @@ class _LocationPageState extends State<LocationPage> {
           child: TextField(
             controller: _searchController,
             onChanged: (query) => setState(() => _query = query),
+            // Else the keyboard comes back once a menu or dialog closes.
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              labelText: l10n.searchHint(visibleCities.length),
-              prefixIcon: Icon(
-                Icons.search,
-                semanticLabel: l10n.searchCity,
-              ),
+              labelText: l10n.searchCity,
+              prefixIcon: const Icon(Icons.search),
+              suffixText: showFavorites
+                  ? null
+                  : l10n.searchHint(visibleCities.length),
             ),
           ),
         ),
         Expanded(
           child: CustomScrollView(
+            // Keeps the place when the map comes beside the list.
+            key: const PageStorageKey('cities'),
             primary: true,
             slivers: [
               if (showFavorites) ...[
@@ -398,46 +460,76 @@ class _LocationPageState extends State<LocationPage> {
                   );
                 },
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 240)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + 24,
+                ),
+              ),
             ],
           ),
         ),
       ],
     );
 
-    final worldMap = WorldMap(
-      cities: _cities,
-      selectedCities: _favorites,
-      highlighted: _mapTapped,
-      onCityTap: _onMapTap,
+    // It opens centered on the first favorite, so it waits for them.
+    final worldMap = _cities.isEmpty
+        ? const SizedBox.shrink()
+        : WorldMap(
+            cities: allCities,
+            selectedCities: _favorites,
+            highlighted: _mapTapped,
+            onCityTap: _onMapTap,
+          );
+
+    // Where Clocks has the button that changes its view.
+    final mapButton = IconButton(
+      tooltip: _showMap ? l10n.showList : l10n.showMap,
+      icon: Icon(_showMap ? Icons.view_agenda_outlined : Icons.map_outlined),
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        setState(() {
+          _dismissMapTap();
+          _showMap = !_showMap;
+        });
+      },
     );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
-      appBar: AppBar(
+      appBar: PageAppBar(
+        title: l10n.navCities,
         automaticallyImplyLeading: false,
-        actions: [SortMenu(onSelected: (sort) => setState(() => _sort = sort))],
-        centerTitle: true,
-        title: Text(
-          l10n.manageCities,
-          style: TextStyle(
-            fontFamily: AppTheme.accentFontFamily,
-            fontSize: 24,
-            color: colorScheme.onPrimaryContainer,
-          ),
-        ),
-        backgroundColor: colorScheme.primaryContainer,
         leading: widget.embedded
             ? null
             : IconButton(
                 icon: Icon(Icons.arrow_back_ios_new, semanticLabel: l10n.ok),
                 onPressed: _close,
               ),
+        actions: [
+          if (!widget.embedded && !isExpanded) mapButton,
+          // The map has no order.
+          if (isExpanded || !_showMap)
+            SortMenu(
+              selected: _sort,
+              onSelected: (sort) => setState(() => _sort = sort),
+            ),
+          IconButton(
+            tooltip: l10n.addCustomCity,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _editCustomCity();
+            },
+          ),
+        ],
       ),
       body: isExpanded
           ? Row(
               children: [
-                SizedBox(width: 380, child: cityListPane),
+                SizedBox(
+                  width: 380,
+                  child: FocusTraversalGroup(child: cityListPane),
+                ),
                 VerticalDivider(
                   width: 1,
                   thickness: 1,
@@ -447,74 +539,14 @@ class _LocationPageState extends State<LocationPage> {
               ],
             )
           : (_showMap ? worldMap : cityListPane),
-      floatingActionButton: _buildFloatingActionButtons(
-        l10n: l10n,
-        colorScheme: colorScheme,
-        isExpanded: isExpanded,
-      ),
-    );
-  }
-
-  Widget _buildFloatingActionButtons({
-    required AppLocalizations l10n,
-    required ColorScheme colorScheme,
-    required bool isExpanded,
-  }) {
-    if (widget.embedded && isExpanded) {
-      return FloatingActionButton(
-        heroTag: 'addCustomCity',
-        tooltip: l10n.addCustomCity,
-        backgroundColor: colorScheme.tertiary,
-        foregroundColor: colorScheme.onTertiary,
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          _editCustomCity();
-        },
-        child: const Icon(Icons.add_location_alt_rounded),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FloatingActionButton.small(
-          heroTag: 'addCustomCity',
-          tooltip: l10n.addCustomCity,
-          backgroundColor: colorScheme.tertiary,
-          foregroundColor: colorScheme.onTertiary,
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            _editCustomCity();
-          },
-          child: const Icon(Icons.add_location_alt_rounded),
-        ),
-        if (!isExpanded) ...[
-          const SizedBox(height: 12),
-          FloatingActionButton.small(
-            heroTag: 'toggleMap',
-            tooltip: _showMap ? l10n.showList : l10n.showMap,
-            backgroundColor: colorScheme.primary,
-            foregroundColor: colorScheme.onPrimary,
-            onPressed: () {
-              setState(() {
-                _dismissMapTap();
-                _showMap = !_showMap;
-              });
-            },
-            child: Icon(_showMap ? Icons.list_rounded : Icons.map_rounded),
-          ),
-        ],
-        if (!widget.embedded) ...[
-          const SizedBox(height: 12),
-          FloatingActionButton(
-            heroTag: 'confirmCity',
-            onPressed: _close,
-            backgroundColor: colorScheme.secondary,
-            foregroundColor: colorScheme.onSecondary,
-            child: Icon(Icons.check, semanticLabel: l10n.ok),
-          ),
-        ],
-      ],
+      floatingActionButton: widget.embedded
+          ? null
+          : FloatingActionButton(
+              onPressed: _close,
+              backgroundColor: colorScheme.secondary,
+              foregroundColor: colorScheme.onSecondary,
+              child: Icon(Icons.check, semanticLabel: l10n.ok),
+            ),
     );
   }
 }

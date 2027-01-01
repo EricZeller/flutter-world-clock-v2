@@ -8,9 +8,9 @@ import 'package:world_clock_v2/services/home_widget_service.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
-import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/city_sorting.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 
 /// Shown when a home screen widget is added or reconfigured on Android:
 /// picks the city this one widget shows.
@@ -51,15 +51,36 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
   Future<void>? _loading;
 
   Future<void> _load(PlaceNames names) async {
+    // Load widget cities first so SharedPreferences.reload() refreshes any
+    // writes from the main app before reading custom cities and favorites.
+    final widgetCities = await _repository.loadWidgetCities();
     final cities = await _repository.loadAllCities();
     final favorites = await _repository.loadFavorites();
-    final widgetCities = await _repository.loadWidgetCities();
     if (!mounted) return;
+    final named = {
+      for (final city in favorites)
+        if (city.label != null) city: city,
+    };
+    final all = named.isEmpty
+        ? cities
+        : [for (final city in cities) named[city] ?? city];
     setState(() {
-      _cities = sortCities(cities, CitySort.city, names);
+      _cities = sortCities(all, CitySort.city, names);
       _favorites = favorites;
       _current = widgetCities[widget.widgetId] ?? favorites.first;
     });
+  }
+
+  Object? _filterInputs;
+  List<City> _filtered = const [];
+
+  List<City> _results(PlaceNames names) {
+    final inputs = (_cities, _query, names);
+    if (inputs != _filterInputs) {
+      _filterInputs = inputs;
+      _filtered = filterCities(_cities, _query, names);
+    }
+    return _filtered;
   }
 
   Future<void> _choose(City city) async {
@@ -80,9 +101,16 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
     // download below is cut short when the configuration ends.
     await sync.sync(context, settings, download: false);
     if (!mounted) return;
+    var isDone = false;
     await sync
         .sync(context, settings)
-        .timeout(WidgetCityPickerPage.downloadLimit, onTimeout: () {});
+        .then((_) => isDone = true)
+        .timeout(WidgetCityPickerPage.downloadLimit, onTimeout: () => false);
+    // The download ends along with the configuration, so the widget must not
+    // say that it is still loading.
+    if (!isDone && mounted) {
+      await sync.sync(context, settings, download: false, isLoading: false);
+    }
     await HomeWidgetService.finishConfigure();
   }
 
@@ -106,7 +134,10 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
         width: 40,
         child: city.flag.isEmpty
             ? const Icon(Icons.star_rounded)
-            : Image.asset('assets/flags/${city.flag}'),
+            : Image.asset(
+                'assets/flags/${city.flag}',
+                errorBuilder: (_, _, _) => const Icon(Icons.star_rounded),
+              ),
       ),
       title: Text(
         PlaceNames.of(context).name(city),
@@ -128,22 +159,13 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final results = filterCities(_cities, _query, PlaceNames.of(context));
+    final results = _results(PlaceNames.of(context));
     final showFavorites = _query.trim().isEmpty;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          l10n.widgetCity,
-          style: TextStyle(
-            fontFamily: AppTheme.accentFontFamily,
-            fontSize: 24,
-            color: colorScheme.onPrimaryContainer,
-          ),
-        ),
-        backgroundColor: colorScheme.primaryContainer,
+      appBar: PageAppBar(
+        title: l10n.widgetCity,
         bottom: _saving
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
@@ -159,8 +181,10 @@ class _WidgetCityPickerPageState extends State<WidgetCityPickerPage> {
               onChanged: (query) => setState(() => _query = query),
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
-                labelText: l10n.searchHint(results.length),
-                prefixIcon: Icon(Icons.search, semanticLabel: l10n.searchCity),
+                labelText: l10n.searchCity,
+                prefixIcon: const Icon(Icons.search),
+                suffixText:
+                    showFavorites ? null : l10n.searchHint(results.length),
               ),
             ),
           ),

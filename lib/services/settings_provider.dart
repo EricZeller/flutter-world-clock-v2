@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/backup.dart';
+import 'package:world_clock_v2/pages/settings/wttr_server_tile.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 
 /// SharedPreferences keys. They must stay stable so existing installs keep
@@ -32,6 +33,9 @@ class PrefKeys {
 class SettingsProvider extends ChangeNotifier {
   static const defaultWttrServer = 'https://wttr.in';
   static const defaultColorIndex = 4; // indigo
+
+  /// Below this the widgets could not be seen.
+  static const minWidgetOpacity = 0.1;
 
   // Stored values of the theme mode, kept for compatibility with older versions.
   static const _themeModeNames = {
@@ -88,37 +92,53 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedThemeMode = prefs.getString(PrefKeys.themeMode);
+    // A value of another type is left out rather than keeping the app from
+    // starting.
+    T? read<T>(String key) => switch (prefs.get(key)) {
+          final T value => value,
+          _ => null,
+        };
+    final storedThemeMode = read<String>(PrefKeys.themeMode);
     _themeMode = _themeModeNames.entries
         .firstWhere(
           (entry) => entry.value == storedThemeMode,
           orElse: () => const MapEntry(ThemeMode.system, 'System'),
         )
         .key;
-    _use24hr = prefs.getBool(PrefKeys.use24hr) ?? true;
-    _showSeconds = prefs.getBool(PrefKeys.showSeconds) ?? true;
-    _showSecondsLocal = prefs.getBool(PrefKeys.showSecondsLocal) ?? false;
-    _showMoreInfo = prefs.getBool(PrefKeys.showMoreInfo) ?? true;
-    _showSunTimes = prefs.getBool(PrefKeys.showSunTimes) ?? true;
-    _showMoonPhase = prefs.getBool(PrefKeys.showMoonPhase) ?? true;
-    _showTimeDiff = prefs.getBool(PrefKeys.showTimeDiff) ?? true;
-    _showCalendarWeek = prefs.getBool(PrefKeys.showCalendarWeek) ?? true;
-    _showUtcOffset = prefs.getBool(PrefKeys.showUtcOffset) ?? false;
-    _showIanaZone = prefs.getBool(PrefKeys.showIanaZone) ?? false;
-    _showDayOfYear = prefs.getBool(PrefKeys.showDayOfYear) ?? false;
-    _showCoordinates = prefs.getBool(PrefKeys.showCoordinates) ?? false;
-    _useFahrenheit = prefs.getBool(PrefKeys.useFahrenheit) ?? false;
-    _useCustomColor = prefs.getBool(PrefKeys.useCustomColor) ?? false;
+    _use24hr = read<bool>(PrefKeys.use24hr) ?? true;
+    _showSeconds = read<bool>(PrefKeys.showSeconds) ?? true;
+    _showSecondsLocal = read<bool>(PrefKeys.showSecondsLocal) ?? false;
+    _showMoreInfo = read<bool>(PrefKeys.showMoreInfo) ?? true;
+    _showSunTimes = read<bool>(PrefKeys.showSunTimes) ?? true;
+    _showMoonPhase = read<bool>(PrefKeys.showMoonPhase) ?? true;
+    _showTimeDiff = read<bool>(PrefKeys.showTimeDiff) ?? true;
+    _showCalendarWeek = read<bool>(PrefKeys.showCalendarWeek) ?? true;
+    _showUtcOffset = read<bool>(PrefKeys.showUtcOffset) ?? false;
+    _showIanaZone = read<bool>(PrefKeys.showIanaZone) ?? false;
+    _showDayOfYear = read<bool>(PrefKeys.showDayOfYear) ?? false;
+    _showCoordinates = read<bool>(PrefKeys.showCoordinates) ?? false;
+    _useFahrenheit = read<bool>(PrefKeys.useFahrenheit) ?? false;
+    _useCustomColor = read<bool>(PrefKeys.useCustomColor) ?? false;
     _customColor =
-        Color(prefs.getInt(PrefKeys.customColor) ?? Colors.indigo.toARGB32());
-    final colorIndex = prefs.getInt(PrefKeys.colorIndex) ?? defaultColorIndex;
+        Color(read<int>(PrefKeys.customColor) ?? Colors.indigo.toARGB32());
+    final colorIndex = read<int>(PrefKeys.colorIndex) ?? defaultColorIndex;
     _colorIndex = colorIndex >= 0 && colorIndex < materialColors.length
         ? colorIndex
         : defaultColorIndex;
-    _wttrServer = prefs.getString(PrefKeys.wttrServer) ?? defaultWttrServer;
-    _widgetOpacity = prefs.getDouble(PrefKeys.widgetOpacity) ?? 0.8;
-    _widgetLayout = prefs.getString(PrefKeys.widgetLayout) ?? 'detailed';
-    _homeOverview = prefs.getBool(PrefKeys.homeOverview) ?? false;
+    final storedServer = read<String>(PrefKeys.wttrServer);
+    _wttrServer =
+        storedServer != null && WttrServerTile.isValidUrl(storedServer)
+            ? storedServer
+            : defaultWttrServer;
+    final storedOpacity = read<double>(PrefKeys.widgetOpacity);
+    _widgetOpacity = storedOpacity != null && storedOpacity.isFinite
+        ? storedOpacity.clamp(minWidgetOpacity, 1.0)
+        : 0.8;
+    final storedLayout = read<String>(PrefKeys.widgetLayout);
+    _widgetLayout = storedLayout == 'compact' || storedLayout == 'detailed'
+        ? storedLayout!
+        : 'detailed';
+    _homeOverview = read<bool>(PrefKeys.homeOverview) ?? false;
     notifyListeners();
   }
 
@@ -207,12 +227,35 @@ class SettingsProvider extends ChangeNotifier {
 
   /// Applies all settings from a restored [BackupSettings] snapshot and
   /// persists them in one batch. Returns `false` if the platform could not
-  /// store one of them.
+  /// store one of them, leaving the previous settings intact.
   Future<bool> applyBackup(BackupSettings backup) async {
+    final previous = BackupSettings.fromProvider(this);
+    final previousCustomColor = _customColor;
+    final newCustomColor = materialColors[backup.colorIndex];
+    final prefs = await SharedPreferences.getInstance();
+
+    var stored = false;
+    try {
+      stored = await _writeSettings(prefs, backup, newCustomColor);
+    } catch (_) {
+      stored = false;
+    }
+    if (!stored) {
+      try {
+        await _writeSettings(
+          prefs,
+          previous,
+          previousCustomColor,
+          stopOnFailure: false,
+        );
+      } catch (_) {}
+      return false;
+    }
+
     _themeMode = backup.themeMode;
     _useCustomColor = backup.useCustomColor;
     _colorIndex = backup.colorIndex;
-    _customColor = materialColors[backup.colorIndex];
+    _customColor = newCustomColor;
     _use24hr = backup.use24hr;
     _showSeconds = backup.showSeconds;
     _showSecondsLocal = backup.showSecondsLocal;
@@ -231,30 +274,49 @@ class SettingsProvider extends ChangeNotifier {
     _widgetOpacity = backup.widgetOpacity;
     _widgetLayout = backup.widgetLayout;
     notifyListeners();
+    return true;
+  }
 
-    final prefs = await SharedPreferences.getInstance();
-    return await prefs.setString(
-            PrefKeys.themeMode, _themeModeNames[_themeMode]!) &&
-        await prefs.setBool(PrefKeys.useCustomColor, _useCustomColor) &&
-        await prefs.setInt(PrefKeys.colorIndex, _colorIndex) &&
-        await prefs.setInt(PrefKeys.customColor, _customColor.toARGB32()) &&
-        await prefs.setBool(PrefKeys.use24hr, _use24hr) &&
-        await prefs.setBool(PrefKeys.showSeconds, _showSeconds) &&
-        await prefs.setBool(PrefKeys.showSecondsLocal, _showSecondsLocal) &&
-        await prefs.setBool(PrefKeys.showMoreInfo, _showMoreInfo) &&
-        await prefs.setBool(PrefKeys.showSunTimes, _showSunTimes) &&
-        await prefs.setBool(PrefKeys.showMoonPhase, _showMoonPhase) &&
-        await prefs.setBool(PrefKeys.showTimeDiff, _showTimeDiff) &&
-        await prefs.setBool(PrefKeys.showCalendarWeek, _showCalendarWeek) &&
-        await prefs.setBool(PrefKeys.showUtcOffset, _showUtcOffset) &&
-        await prefs.setBool(PrefKeys.showIanaZone, _showIanaZone) &&
-        await prefs.setBool(PrefKeys.showDayOfYear, _showDayOfYear) &&
-        await prefs.setBool(PrefKeys.showCoordinates, _showCoordinates) &&
-        await prefs.setBool(PrefKeys.useFahrenheit, _useFahrenheit) &&
-        await prefs.setBool(PrefKeys.homeOverview, _homeOverview) &&
-        await prefs.setString(PrefKeys.wttrServer, _wttrServer) &&
-        await prefs.setDouble(PrefKeys.widgetOpacity, _widgetOpacity) &&
-        await prefs.setString(PrefKeys.widgetLayout, _widgetLayout);
+  static Future<bool> _writeSettings(
+    SharedPreferences prefs,
+    BackupSettings data,
+    Color customColor, {
+    bool stopOnFailure = true,
+  }) async {
+    final writes = <Future<bool> Function()>[
+      () => prefs.setString(
+            PrefKeys.themeMode,
+            _themeModeNames[data.themeMode]!,
+          ),
+      () => prefs.setBool(PrefKeys.useCustomColor, data.useCustomColor),
+      () => prefs.setInt(PrefKeys.colorIndex, data.colorIndex),
+      () => prefs.setInt(PrefKeys.customColor, customColor.toARGB32()),
+      () => prefs.setBool(PrefKeys.use24hr, data.use24hr),
+      () => prefs.setBool(PrefKeys.showSeconds, data.showSeconds),
+      () => prefs.setBool(PrefKeys.showSecondsLocal, data.showSecondsLocal),
+      () => prefs.setBool(PrefKeys.showMoreInfo, data.showMoreInfo),
+      () => prefs.setBool(PrefKeys.showSunTimes, data.showSunTimes),
+      () => prefs.setBool(PrefKeys.showMoonPhase, data.showMoonPhase),
+      () => prefs.setBool(PrefKeys.showTimeDiff, data.showTimeDiff),
+      () => prefs.setBool(PrefKeys.showCalendarWeek, data.showCalendarWeek),
+      () => prefs.setBool(PrefKeys.showUtcOffset, data.showUtcOffset),
+      () => prefs.setBool(PrefKeys.showIanaZone, data.showIanaZone),
+      () => prefs.setBool(PrefKeys.showDayOfYear, data.showDayOfYear),
+      () => prefs.setBool(PrefKeys.showCoordinates, data.showCoordinates),
+      () => prefs.setBool(PrefKeys.useFahrenheit, data.useFahrenheit),
+      () => prefs.setBool(PrefKeys.homeOverview, data.homeOverview),
+      () => prefs.setString(PrefKeys.wttrServer, data.wttrServer),
+      () => prefs.setDouble(PrefKeys.widgetOpacity, data.widgetOpacity),
+      () => prefs.setString(PrefKeys.widgetLayout, data.widgetLayout),
+    ];
+    var ok = true;
+    for (final write in writes) {
+      if (!await write()) {
+        ok = false;
+        if (stopOnFailure) return false;
+      }
+    }
+    return ok;
   }
 
   Future<void> _setBool(String key, bool value, VoidCallback apply) async {

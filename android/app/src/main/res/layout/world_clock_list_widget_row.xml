@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One city of the list; the rows share the height of the widget. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_row"
     android:layout_width="match_parent"
     android:layout_height="0dp"
@@ -10,18 +11,22 @@
     android:paddingStart="18dp"
     android:paddingEnd="18dp">
 
-    <TextView
-        android:id="@+id/widget_row_city"
+    <!-- The name as an image in Pacifico, its content description is set at
+         runtime. It shrinks as a whole if it is too long for the row. -->
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:fontFamily="@font/red_hat_display"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/widget_row_city"
+            tools:ignore="ContentDescription"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:scaleType="fitStart" />
+
+    </FrameLayout>
 
     <TextClock
         android:id="@+id/widget_row_day"

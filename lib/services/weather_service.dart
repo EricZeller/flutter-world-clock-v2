@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/weather.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 enum WeatherFailure {
   /// The server could not be reached, e.g. because the device is offline.
@@ -27,10 +28,13 @@ class WeatherResult {
 }
 
 class WeatherException implements Exception {
-  const WeatherException(this.failure, this.message);
+  const WeatherException(this.failure, this.message, {this.isTimeout = false});
 
   final WeatherFailure failure;
   final String message;
+
+  /// Whether the server took too long. It may still work on the answer.
+  final bool isTimeout;
 
   @override
   String toString() => 'WeatherException($failure): $message';
@@ -61,8 +65,11 @@ class WeatherService {
   // Requests that are running, so callers asking for the same place share one.
   final _inFlight = <String, Future<WeatherResult>>{};
   // Requests the server answered last with an error, such as one for too
-  // many requests, and when.
+  // many requests, or not in time, and when.
   final _serverFailures = <String, ({DateTime at, WeatherResult result})>{};
+
+  /// The time by which reports are current or not.
+  DateTime now() => _clock();
 
   static Uri buildUri(String server, String zone, {String? lang}) {
     return Uri.parse(
@@ -82,7 +89,8 @@ class WeatherService {
           .get(buildUri(server, zone, lang: lang))
           .timeout(_timeout);
     } on TimeoutException {
-      throw const WeatherException(WeatherFailure.network, 'timeout');
+      throw const WeatherException(WeatherFailure.network, 'timeout',
+          isTimeout: true);
     } catch (e) {
       throw WeatherException(WeatherFailure.network, '$e');
     }
@@ -117,13 +125,13 @@ class WeatherService {
   }
 
   /// The result of [request], see [cacheKeyFor], if the server answered it
-  /// with an error less than [retryInterval] ago. Until then only the user
-  /// may ask it again. A failed connection does not count, since retrying it
-  /// costs the server nothing.
+  /// with an error or not in time less than [retryInterval] ago. Until then
+  /// only the user may ask it again. A failed connection does not count, since
+  /// retrying it costs the server nothing.
   WeatherResult? recentServerFailure(String request) {
     final failure = _serverFailures[request];
     if (failure == null ||
-        _clock().difference(failure.at) >= retryInterval) {
+        !isWithin(retryInterval, since: failure.at, now: _clock())) {
       return null;
     }
     return failure.result;
@@ -141,8 +149,7 @@ class WeatherService {
     String? lang,
   }) async {
     final cached = await loadCached(server: server, zone: zone, lang: lang);
-    if (cached != null &&
-        _clock().difference(cached.fetchedAt) < refreshInterval) {
+    if (cached != null && cached.isYoungerThan(refreshInterval, _clock())) {
       return WeatherResult(report: cached);
     }
     final key = cacheKeyFor(server: server, zone: zone, lang: lang);
@@ -165,7 +172,7 @@ class WeatherService {
       final cached = await loadCached(server: server, zone: zone, lang: lang) ??
           await _loadAnyCached(zone);
       final result = WeatherResult(report: cached, failure: e.failure);
-      if (e.failure == WeatherFailure.server) {
+      if (e.failure == WeatherFailure.server || e.isTimeout) {
         _serverFailures[key] = (at: _clock(), result: result);
       }
       return result;
@@ -197,7 +204,9 @@ class WeatherService {
     try {
       final entry = (await _loadCache())[
           cacheKeyFor(server: server, zone: zone, lang: lang)];
-      return entry == null ? null : WeatherReport.fromJson(entry);
+      return entry is Map<String, dynamic>
+          ? WeatherReport.fromJson(entry)
+          : null;
     } catch (_) {
       return null;
     }
@@ -206,17 +215,32 @@ class WeatherService {
   /// The newest cached report of [zone] from any server or language,
   /// including those of version 1.10, which cached them by zone alone.
   Future<WeatherReport?> _loadAnyCached(String zone) async {
+    final Map<String, dynamic> cache;
     try {
-      final cache = await _loadCache();
-      final keys = cache.keys
-          .where((key) =>
-              key == zone || key.split('|').elementAtOrNull(1) == zone)
-          .toList()
-        ..sort((a, b) => _fetchedAt(cache[b]).compareTo(_fetchedAt(cache[a])));
-      return keys.isEmpty ? null : WeatherReport.fromJson(cache[keys.first]);
+      cache = await _loadCache();
     } catch (_) {
       return null;
     }
+    final keys = cache.keys.where((key) => _matchesZone(key, zone)).toList()
+      ..sort((a, b) => _fetchedAt(cache[b]).compareTo(_fetchedAt(cache[a])));
+    for (final key in keys) {
+      try {
+        final entry = cache[key];
+        if (entry is Map<String, dynamic>) {
+          return WeatherReport.fromJson(entry);
+        }
+      } catch (_) {
+        // Skip corrupt entries and fall back to older cached reports.
+      }
+    }
+    return null;
+  }
+
+  static bool _matchesZone(String key, String zone) {
+    if (key == zone) return true;
+    final first = key.indexOf('|');
+    final last = key.lastIndexOf('|');
+    return first != -1 && first < last && key.substring(first + 1, last) == zone;
   }
 
   Future<void> _store(String key, WeatherReport report) async {
@@ -238,8 +262,8 @@ class WeatherService {
       _readCache(await SharedPreferences.getInstance());
 
   static Map<String, dynamic> _readCache(SharedPreferences prefs) {
-    final stored = prefs.getString(cacheKey);
-    if (stored == null) return {};
+    final stored = prefs.get(cacheKey);
+    if (stored is! String) return {};
     try {
       return Map<String, dynamic>.from(jsonDecode(stored));
     } catch (_) {
@@ -247,8 +271,14 @@ class WeatherService {
     }
   }
 
-  static String _fetchedAt(dynamic entry) =>
-      entry is Map ? '${entry['fetchedAt'] ?? ''}' : '';
+  static final _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+  static DateTime _fetchedAt(dynamic entry) {
+    if (entry is! Map) return _epoch;
+    final raw = entry['fetchedAt'];
+    if (raw is! String) return _epoch;
+    return DateTime.tryParse(raw)?.toUtc() ?? _epoch;
+  }
 
   void dispose() => _client.close();
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:world_clock_v2/models/backup.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
 
@@ -64,6 +66,9 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'themeMode': 'Purple',
         'colorIndex': 99,
+        'wttrServer': 'ftp://evil.example',
+        'widgetOpacity': 5.0,
+        'widgetLayout': 'giant',
       });
 
       final settings = SettingsProvider();
@@ -71,6 +76,34 @@ void main() {
 
       expect(settings.themeMode, ThemeMode.system);
       expect(settings.colorIndex, SettingsProvider.defaultColorIndex);
+      expect(settings.wttrServer, SettingsProvider.defaultWttrServer);
+      expect(settings.widgetOpacity, 1.0);
+      expect(settings.widgetLayout, 'detailed');
+
+      SharedPreferences.setMockInitialValues({
+        'widgetOpacity': 0.0,
+      });
+      await settings.load();
+      expect(settings.widgetOpacity, SettingsProvider.minWidgetOpacity);
+    });
+
+    test('leaves out values of another type', () async {
+      SharedPreferences.setMockInitialValues({
+        PrefKeys.use24hr: 'no',
+        PrefKeys.colorIndex: 'red',
+        PrefKeys.widgetOpacity: true,
+        PrefKeys.themeMode: 3,
+        PrefKeys.useFahrenheit: true,
+      });
+      final settings = SettingsProvider();
+
+      await settings.load();
+
+      expect(settings.use24hr, isTrue);
+      expect(settings.colorIndex, SettingsProvider.defaultColorIndex);
+      expect(settings.widgetOpacity, 0.8);
+      expect(settings.themeMode, ThemeMode.system);
+      expect(settings.useFahrenheit, isTrue, reason: 'the others are read');
     });
 
     test('setters notify listeners and persist values', () async {
@@ -120,5 +153,57 @@ void main() {
       expect(reloaded.colorIndex, 2);
       expect(reloaded.customColor.toARGB32(), materialColors[2].toARGB32());
     });
+
+    test('applyBackup rolls back preferences and keeps state on write failure',
+        () async {
+      final store = _FailingStore();
+      SharedPreferencesStorePlatform.instance = store;
+      final settings = SettingsProvider();
+      await settings.load();
+      await settings.setThemeMode(ThemeMode.light);
+      await settings.setUseFahrenheit(true);
+      await settings.setWttrServer('http://localhost:8002');
+
+      var notifications = 0;
+      settings.addListener(() => notifications++);
+
+      store.failing = 'flutter.${PrefKeys.widgetLayout}';
+      final ok = await settings.applyBackup(
+        const BackupSettings(
+          themeMode: ThemeMode.dark,
+          useFahrenheit: false,
+          wttrServer: 'https://example.org',
+          widgetLayout: 'compact',
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(notifications, 0);
+      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.useFahrenheit, isTrue);
+      expect(settings.wttrServer, 'http://localhost:8002');
+      expect(settings.widgetLayout, 'detailed');
+
+      store.failing = null;
+      await (await SharedPreferences.getInstance()).reload();
+      final reloaded = SettingsProvider();
+      await reloaded.load();
+      expect(reloaded.themeMode, ThemeMode.light);
+      expect(reloaded.useFahrenheit, isTrue);
+      expect(reloaded.wttrServer, 'http://localhost:8002');
+      expect(reloaded.widgetLayout, 'detailed');
+    });
   });
+}
+
+class _FailingStore extends InMemorySharedPreferencesStore {
+  _FailingStore() : super.empty();
+
+  String? failing;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await super.setValue(valueType, key, value);
+    return key != failing;
+  }
 }

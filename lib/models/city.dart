@@ -34,6 +34,9 @@ class City {
     this.label,
   });
 
+  /// Tells the city apart from all others, by what [==] compares.
+  String get id => [name, country, timeZone, isCustom].join('|');
+
   /// City shown when nothing has been selected yet.
   static const berlin = City(
     name: 'Berlin',
@@ -74,7 +77,7 @@ class City {
       population: (json['population'] as num?)?.toInt(),
       isCapital: json['capital'] == true,
       isCustom: json['isCustom'] == true,
-      label: json['label'],
+      label: _nonBlank(json['label']),
     );
   }
 
@@ -91,8 +94,12 @@ class City {
         population: population,
         isCapital: isCapital,
         isCustom: isCustom,
-        label: label,
+        label: _nonBlank(label),
       );
+
+  /// A blank name would leave the city without one.
+  static String? _nonBlank(String? label) =>
+      label == null || label.trim().isEmpty ? null : label;
 
   /// Maps a stored flag file name to the bundled flag asset.
   ///

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_sync.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 
 /// The favorite cities, one page each; swipe to switch between them. The
 /// overview lists all of them instead.
@@ -71,6 +73,10 @@ class _HomePageState extends State<HomePage> {
     if (oldWidget.reloadSignal != widget.reloadSignal) {
       oldWidget.reloadSignal?.removeListener(_loadFavorites);
       widget.reloadSignal?.addListener(_loadFavorites);
+    }
+    if (oldWidget.tappedCity != widget.tappedCity) {
+      oldWidget.tappedCity?.removeListener(_onCityTapped);
+      widget.tappedCity?.addListener(_onCityTapped);
     }
     // The home screen widgets show the temperature in the chosen unit. The
     // city page notices a changed server itself.
@@ -210,7 +216,8 @@ class _HomePageState extends State<HomePage> {
     final viewLabel = overview ? l10n.showSingleCity : l10n.showOverview;
     return Scaffold(
       backgroundColor: colorScheme.primaryContainer,
-      appBar: AppBar(
+      appBar: PageAppBar(
+        title: l10n.navClocks,
         automaticallyImplyLeading: false,
         leading: isExpanded
             ? null
@@ -230,10 +237,6 @@ class _HomePageState extends State<HomePage> {
             onChangeCity: widget.embedded ? null : _manageCities,
           ),
         ],
-        backgroundColor: colorScheme.primaryContainer,
-        foregroundColor: colorScheme.onPrimaryContainer,
-        title: Text(l10n.appTitle),
-        centerTitle: true,
       ),
       body: SafeArea(
         bottom: !(widget.embedded && isCompact),
@@ -243,7 +246,7 @@ class _HomePageState extends State<HomePage> {
                 ? Row(
                     children: [
                       SizedBox(
-                        width: 340,
+                        width: 400,
                         child: FavoritesOverview(
                           cities: favorites,
                           selectedIndex: _index,
@@ -268,6 +271,7 @@ class _HomePageState extends State<HomePage> {
                               key: ValueKey(favorites[_index]),
                               city: favorites[_index],
                               isActive: true,
+                              isPrimary: true,
                               isShown: isShown,
                               refreshGeneration: _refreshGeneration,
                               onWeatherUpdated: _syncHomeWidget,
@@ -305,6 +309,7 @@ class _HomePageState extends State<HomePage> {
                                       key: ValueKey(favorites[index]),
                                       city: favorites[index],
                                       isActive: index == _index,
+                                      isPrimary: !overview && index == _index,
                                       isShown: isShown,
                                       refreshGeneration: _refreshGeneration,
                                       onWeatherUpdated: _syncHomeWidget,
@@ -324,6 +329,7 @@ class _HomePageState extends State<HomePage> {
                               FavoritesOverview(
                                 cities: favorites,
                                 onSelected: _showCity,
+                                isPrimary: true,
                                 padding: widget.embedded && isCompact
                                     ? EdgeInsets.only(
                                         top: 8, bottom: bottomInset + 32)
@@ -336,11 +342,13 @@ class _HomePageState extends State<HomePage> {
                       if (showDots)
                         Padding(
                           padding: EdgeInsets.only(
-                            top: 12,
-                            bottom: widget.embedded ? bottomInset + 16 : 28,
+                            bottom: widget.embedded ? bottomInset + 2 : 12,
                           ),
-                          child:
-                              _PageDots(count: favorites.length, index: _index),
+                          child: _PageDots(
+                            count: favorites.length,
+                            index: _index,
+                            onSelected: _jumpTo,
+                          ),
                         ),
                     ],
                   ),
@@ -392,6 +400,11 @@ class _CityPagerState extends State<_CityPager> {
   @override
   Widget build(BuildContext context) => PageView.builder(
     controller: _controller,
+    // On the desktop the pages can be swiped with the mouse as well.
+    scrollBehavior: ScrollConfiguration.of(context).copyWith(
+      scrollbars: false,
+      dragDevices: PointerDeviceKind.values.toSet(),
+    ),
     itemCount: widget.count,
     onPageChanged: widget.onPageChanged,
     itemBuilder: widget.itemBuilder,
@@ -399,10 +412,15 @@ class _CityPagerState extends State<_CityPager> {
 }
 
 class _PageDots extends StatelessWidget {
-  const _PageDots({required this.count, required this.index});
+  const _PageDots({
+    required this.count,
+    required this.index,
+    required this.onSelected,
+  });
 
   final int count;
   final int index;
+  final ValueChanged<int> onSelected;
 
   // Width of an inactive dot with its margins, and the extra of the active.
   static const _dotExtent = 16.0;
@@ -419,24 +437,37 @@ class _PageDots extends StatelessWidget {
         builder: (context, constraints) {
           // Too many cities for dots: the position as text instead.
           if (count * _dotExtent + _activeExtra > constraints.maxWidth) {
-            return Text(
-              '${index + 1} / $count',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelLarge?.copyWith(color: color),
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                '${index + 1} / $count',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+              ),
             );
           }
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 0; i < count; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: i == index ? 18 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: i == index ? color : color.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(4),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onSelected(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 16,
+                    ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: i == index ? 18 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color:
+                            i == index ? color : color.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                   ),
                 ),
             ],

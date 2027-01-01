@@ -43,7 +43,7 @@ struct SmallClockView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 4) {
                 VStack(alignment: .leading, spacing: 1) {
-                    CityName(name: entry.city.name, size: 16)
+                    CityName(name: entry.city.localizedName, size: 16)
                     Text(entry.date, format: entry.shortDateStyle)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
@@ -81,7 +81,7 @@ struct MediumClockView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                CityName(name: entry.city.name, size: 20)
+                CityName(name: entry.city.localizedName, size: 20)
                 Text(entry.city.localizedCountry)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.75))

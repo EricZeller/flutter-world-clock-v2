@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,14 +87,14 @@ void main() {
     await pumpMap(tester, tokyo);
     LandPainter painter() =>
         tester.widget<CustomPaint>(_land).painter as LandPainter;
-    expect(painter().grid, LandGrid.coarse);
+    expect(LandGrid.fineShare(painter().scale), 0);
 
     tester
         .widget<InteractiveViewer>(find.byType(InteractiveViewer))
         .transformationController!
         .value = Matrix4.diagonal3Values(4, 4, 1);
     await tester.pump();
-    expect(painter().grid, LandGrid.fine);
+    expect(LandGrid.fineShare(painter().scale), 1);
     expect(painter().shouldRepaint(LandPainter(
         sun: painter().sun, color: painter().color, scale: 2)), isTrue);
   });
@@ -231,8 +232,7 @@ void main() {
     LandPainter land(WidgetTester tester) =>
         tester.widget<CustomPaint>(_land).painter as LandPainter;
 
-    testWidgets('is drawn in another color once a city is tapped',
-        (tester) async {
+    testWidgets('is marked once a city is tapped', (tester) async {
       await pumpWithTapped(tester, null);
       expect(land(tester).strip, isNull);
       final untouched = land(tester);
@@ -241,7 +241,6 @@ void main() {
       final strip = land(tester).strip!;
       expect(inStrip(strip, tokyo), isTrue);
       expect(inStrip(strip, City.berlin), isFalse);
-      expect(land(tester).stripColor, isNot(land(tester).color));
       expect(land(tester).shouldRepaint(untouched), isTrue);
 
       await pumpWithTapped(tester, City.berlin);
@@ -254,14 +253,21 @@ void main() {
 
     testWidgets('is painted on both grids without errors', (tester) async {
       await pumpWithTapped(tester, tokyo);
-      expect(land(tester).grid, LandGrid.coarse);
+      expect(LandGrid.fineShare(land(tester).scale), 0);
       expect(tester.takeException(), isNull);
       tester
           .widget<InteractiveViewer>(find.byType(InteractiveViewer))
           .transformationController!
           .value = Matrix4.diagonal3Values(4, 4, 1);
       await tester.pump();
-      expect(land(tester).grid, LandGrid.fine);
+      expect(LandGrid.fineShare(land(tester).scale), 1);
+      expect(tester.takeException(), isNull);
+      tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!
+          .value = Matrix4.diagonal3Values(3, 3, 1);
+      await tester.pump();
+      expect(LandGrid.fineShare(land(tester).scale), closeTo(0.5, 0.001));
       expect(tester.takeException(), isNull);
     });
   });
@@ -295,6 +301,75 @@ void main() {
     expect(painter(), isNot(same(last)));
   });
 
+  testWidgets('keeps the zoom and the place when its size changes',
+      (tester) async {
+    await pumpMap(tester, City.berlin);
+    final controller = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    // Tokyo in the middle, six times as big.
+    Offset tokyoOnMap() => MapProjection(tester.getSize(_land))
+        .project(cityPosition(tokyo));
+    final middle = tester.view.physicalSize.center(Offset.zero);
+    controller.value =
+        Matrix4.translationValues(middle.dx, middle.dy, 0)
+          ..scaleByDouble(6, 6, 1, 1)
+          ..translateByDouble(-tokyoOnMap().dx, -tokyoOnMap().dy, 0, 1);
+    await tester.pump();
+
+    for (final size in const [Size(400, 480), Size(401, 480), Size(900, 700)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(6, 0.001));
+      final shown = MatrixUtils.transformPoint(controller.value, tokyoOnMap());
+      expect((shown - size.center(Offset.zero)).distance, lessThan(1),
+          reason: '$size');
+    }
+  });
+
+  testWidgets('taps go through cities at the same place in turn',
+      (tester) async {
+    final kassel = _city('Kassel', 'Europe/Berlin');
+    final fulda = _city('Fulda', 'Europe/Berlin');
+    City? tapped;
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => WorldMap(
+          cities: [kassel, fulda],
+          selectedCities: [kassel],
+          highlighted: tapped,
+          onCityTap: (city) => setState(() => tapped = city),
+        ),
+      ),
+    ));
+
+    final names = <String>[];
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(
+          Offset(viewport.width / 2, _screenY(tester, kassel)));
+      await tester.pumpAndSettle();
+      names.add(tapped!.name);
+    }
+    expect(names, ['Kassel', 'Fulda', 'Kassel']);
+  });
+
+  testWidgets('a name at the right edge is left of its marker',
+      (tester) async {
+    await pumpMap(tester, funafuti);
+    final markers = find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is MarkerPainter);
+
+    expect(
+        markers,
+        paints
+          ..something((method, arguments) =>
+              method == #drawRRect && (arguments.first as RRect).right < 0));
+  });
+
   testWidgets('wide screens never crash while centering', (tester) async {
     // At this width the map rounds to a hair narrower than the screen.
     tester.view.physicalSize = const Size(3120, 900);
@@ -311,6 +386,100 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(transform(tester).getTranslation().x, closeTo(0, 0.001));
+  });
+
+  testWidgets('highlighted city is painted on top of co-located favorites',
+      (tester) async {
+    final first = _city('Alpha', 'Europe/Berlin');
+    final second = _city('Beta', 'Europe/Berlin');
+    final recorded = <String>[];
+    final painter = MarkerPainter(
+      cities: [first, second],
+      selectedCities: {first, second},
+      highlighted: first,
+      nameOf: (city) {
+        recorded.add(city.name);
+        return city.name;
+      },
+      language: 'en',
+      scale: 1,
+      markerColor: Colors.blue,
+      labelBackground: Colors.black,
+      labelColor: Colors.white,
+    );
+    final recorder = PictureRecorder();
+    painter.paint(Canvas(recorder), const Size(800, 400));
+    recorder.endRecording().dispose();
+
+    expect(recorded, ['Beta', 'Alpha'],
+        reason: 'highlighted city is drawn last even when listed first');
+  });
+
+  testWidgets('handles empty viewport and empty selectedCities without error',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox.shrink(
+        child: WorldMap(
+          cities: cities,
+          selectedCities: const [],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox(
+        width: 400,
+        height: 400,
+        child: WorldMap(
+          cities: cities,
+          selectedCities: const [],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resetView smoothly returns zoom to 1.0 on the first favorite',
+      (tester) async {
+    final mapKey = GlobalKey<WorldMapState>();
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox(
+        width: 400,
+        height: 400,
+        child: WorldMap(
+          key: mapKey,
+          cities: cities,
+          selectedCities: [City.berlin],
+          onCityTap: (_) {},
+        ),
+      ),
+    ));
+
+    final viewer =
+        tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+    final initial = viewer.transformationController!.value.clone();
+    viewer.transformationController!.value = Matrix4.identity()
+      ..scaleByDouble(4.0, 4.0, 1.0, 1.0);
+    await tester.pump();
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(4.0, 0.01),
+    );
+
+    mapKey.currentState!.resetView();
+    await tester.pumpAndSettle();
+
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(1.0, 0.01),
+    );
+    expect(
+      viewer.transformationController!.value.getTranslation().x,
+      closeTo(initial.getTranslation().x, 1.0),
+    );
   });
 }
 

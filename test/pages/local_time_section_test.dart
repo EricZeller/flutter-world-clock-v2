@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/home/local_time_section.dart';
+import 'package:world_clock_v2/utils/device_city.dart';
 import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
 
@@ -35,18 +36,23 @@ void main() {
     );
   }
 
+  test('compares with the time zone of the device', () {
+    expect(const LocalTimeSection(city: tokyo).deviceOffset,
+        deviceTimeZoneOffset);
+  });
+
   testWidgets('announces a daylight saving time change', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
 
-    expect(find.text('Clocks change in 2 days: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
   });
 
   testWidgets('says tomorrow and today', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 24, 12));
-    expect(find.text('Clocks change tomorrow: -01:00'), findsOneWidget);
+    expect(find.text('Clocks go back 1 h tomorrow'), findsOneWidget);
 
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 24, 23));
-    expect(find.text('Clocks change today: -01:00'), findsOneWidget,
+    expect(find.text('Clocks go back 1 h today'), findsOneWidget,
         reason: 'already the 25th in Berlin');
   });
 
@@ -70,6 +76,35 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('counts the days until the clocks change by the date here',
+      (tester) async {
+    // Friday evening in London, Saturday in Athens; the clocks change on
+    // Sunday in both.
+    const athens = City(
+      name: 'Athens',
+      country: 'Greece',
+      timeZone: 'Europe/Athens',
+      flag: 'gr.webp',
+      utc: '+03:00',
+      weatherZone: 'Athens',
+    );
+    await pumpSection(tester, athens, DateTime.utc(2026, 10, 23, 22),
+        deviceZone: 'Europe/London');
+
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
+  });
+
+  testWidgets('without the time difference only the clocks there count',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'showTimeDiff': false});
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
+        deviceZone: 'Asia/Tokyo');
+    expect(find.text('Clocks go back 1 h in 2 days'), findsOneWidget);
+
+    await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 23, 12));
+    expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+  });
+
   testWidgets('announces only one of both changes', (tester) async {
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
         deviceZone: 'Asia/Tokyo');
@@ -90,10 +125,12 @@ void main() {
 
   testWidgets('is hidden without the extra info', (tester) async {
     SharedPreferences.setMockInitialValues({'spMoreInfo': false});
-    await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12));
+    for (final city in [City.berlin, tokyo]) {
+      await pumpSection(tester, city, DateTime.utc(2026, 10, 23, 12));
 
-    expect(find.byIcon(Icons.more_time_rounded), findsNothing);
-    expect(find.byType(FactList), findsNothing);
+      expect(find.byIcon(Icons.more_time_rounded), findsNothing);
+      expect(find.byType(FactList), findsNothing);
+    }
   });
 
   testWidgets('lists the info chosen in the settings in a fixed order',
@@ -155,5 +192,42 @@ void main() {
 
     expect(find.text('Calendar week'), findsOneWidget);
     expect(find.text('Coordinates'), findsNothing);
+  });
+
+  testWidgets('shows today instead of -1 days during post-midnight fall-back',
+      (tester) async {
+    // Device falls back at 01:00 UTC from +00:00 to -01:00, so at 00:30 UTC
+    // the device date is Oct 25 while the instant of the change maps to
+    // Oct 24 23:00 (-1 calendar days).
+    final transition = DateTime.utc(2026, 10, 25, 1);
+    Duration fallingBackOffset(DateTime instant) =>
+        instant.isBefore(transition) ? Duration.zero : const Duration(hours: -1);
+
+    await pumpPage(
+      tester,
+      Scaffold(
+        body: LocalTimeSection(
+          city: tokyo,
+          clock: () => DateTime.utc(2026, 10, 25, 0, 30),
+          deviceOffset: fallingBackOffset,
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+    expect(find.text('Time difference from today: +10:00'), findsOneWidget);
+
+    SharedPreferences.setMockInitialValues({'showTimeDiff': false});
+    await pumpPage(
+      tester,
+      Scaffold(
+        body: LocalTimeSection(
+          city: City.berlin,
+          clock: () => DateTime.utc(2026, 10, 25, 0, 30),
+          deviceOffset: fallingBackOffset,
+        ),
+      ),
+      settings: await loadSettings(),
+    );
+    expect(find.text('Clocks go back 1 h today'), findsOneWidget);
   });
 }

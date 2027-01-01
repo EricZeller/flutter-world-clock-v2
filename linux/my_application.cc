@@ -17,6 +17,16 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // Started again: a second window would overwrite the cities and settings of
+  // the first, since each keeps its own copy of them.
+  GtkWindow* open_window =
+      gtk_application_get_active_window(GTK_APPLICATION(application));
+  if (open_window != nullptr) {
+    gtk_window_present(open_window);
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -40,15 +50,21 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "world_clock_v2");
+    gtk_header_bar_set_title(header_bar, "World Clock v2");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "world_clock_v2");
+    gtk_window_set_title(window, "World Clock v2");
   }
 
   gtk_window_set_default_size(window, 480, 720);
-  gtk_window_set_icon_from_file(GTK_WINDOW(window),"assets/linux_icon.ico",NULL);
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    g_autofree gchar* directory = g_path_get_dirname(executable);
+    g_autofree gchar* icon =
+        g_build_filename(directory, "data", "linux_icon.ico", nullptr);
+    gtk_window_set_icon_from_file(window, icon, nullptr);
+  }
   gtk_widget_show(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
@@ -120,6 +136,5 @@ static void my_application_init(MyApplication* self) {}
 MyApplication* my_application_new() {
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
                                      nullptr));
 }

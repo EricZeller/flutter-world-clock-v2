@@ -1,0 +1,9 @@
+• Nuevo diseño: relojes más tranquilos, pestañas abajo y una para el mapa; nada se corta con letra grande
+• Nuevo widget con hasta cinco ciudades; al tocar una, se abre
+• Ponles nombre propio a tus ciudades, como «Mamá»
+• Salida y puesta del sol sin conexión
+• Guarda ciudades y ajustes en un archivo
+• Diseño para tabletas
+• Elige qué datos adicionales ver
+• Avisa de los cambios de hora
+• Corregido: desfase UTC en invierno, tiempo antiguo en el widget y mucho más

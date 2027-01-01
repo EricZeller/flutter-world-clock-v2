@@ -8,6 +8,7 @@ import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
 import 'package:world_clock_v2/widgets/second_ticker.dart';
+import 'package:world_clock_v2/widgets/steady_time.dart';
 import 'package:world_clock_v2/widgets/world_map/map_geometry.dart';
 
 /// Local device time and the difference to the selected city.
@@ -34,31 +35,35 @@ class LocalTimeSection extends StatelessWidget {
       now: now,
     );
     if (next == null) return null;
-    DateTime dayHere(DateTime instant) =>
-        instant.toUtc().add(deviceOffset(instant));
     final difference = formatOffset(next.difference);
-    return switch (calendarDaysBetween(dayHere(now), dayHere(next.at))) {
-      0 => l10n.differenceChangeToday(difference),
+    return switch (_daysUntil(next.at, now)) {
+      <= 0 => l10n.differenceChangeToday(difference),
       1 => l10n.differenceChangeTomorrow(difference),
       final days => l10n.differenceChangeInDays(days, difference),
     };
   }
 
-  /// E.g. "Clocks change in 3 days: +01:00", or `null` without a change in
+  /// E.g. "Clocks go forward 1 h in 3 days", or `null` without a change in
   /// the next two weeks.
   String? _offsetChangeText(AppLocalizations l10n, DateTime now) {
     final next = nextOffsetChange(city.timeZone, now: now);
     if (next == null) return null;
-    final change = formatOffset(next.change);
-    final days = calendarDaysBetween(
-      wallClockIn(city.timeZone, now: now),
-      wallClockIn(city.timeZone, now: next.at),
-    );
-    return switch (days) {
-      0 => l10n.offsetChangeToday(change),
-      1 => l10n.offsetChangeTomorrow(change),
-      _ => l10n.offsetChangeInDays(days, change),
+    final direction = next.change.isNegative ? 'back' : 'forward';
+    final minutes = next.change.inMinutes.abs();
+    final amount = minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
+    return switch (_daysUntil(next.at, now)) {
+      <= 0 => l10n.offsetChangeToday(direction, amount),
+      1 => l10n.offsetChangeTomorrow(direction, amount),
+      final days => l10n.offsetChangeInDays(days, direction, amount),
     };
+  }
+
+  /// How many days from now [instant] is by the date of the device, which
+  /// the city can be a day ahead of or behind.
+  int _daysUntil(DateTime instant, DateTime now) {
+    DateTime dayHere(DateTime instant) =>
+        instant.toUtc().add(deviceOffset(instant));
+    return calendarDaysBetween(dayHere(now), dayHere(instant));
   }
 
   /// The extra info chosen in the settings, in the order they list it.
@@ -99,8 +104,11 @@ class LocalTimeSection extends StatelessWidget {
         showSeconds: settings.showSecondsLocal,
       ).format(now);
       final differenceChange =
-          settings.showMoreInfo ? _differenceChangeText(l10n, now) : null;
-      // Of interest on its own when the clocks here change along.
+          settings.showMoreInfo && settings.showTimeDiff
+              ? _differenceChangeText(l10n, now)
+              : null;
+      // Of interest on its own when the clocks here change along, or without
+      // the time difference.
       final offsetChange = settings.showMoreInfo && differenceChange == null
           ? _offsetChangeText(l10n, now)
           : null;
@@ -110,12 +118,15 @@ class LocalTimeSection extends StatelessWidget {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            l10n.localTime(localTime),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 30.0,
-              color: Theme.of(context).colorScheme.primary,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SteadyTime(
+              l10n.localTime(localTime),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 30.0,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
           ),
           if (differenceChange ?? offsetChange case final change?)

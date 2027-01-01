@@ -12,6 +12,7 @@ import 'package:world_clock_v2/pages/home/local_time_section.dart';
 import 'package:world_clock_v2/pages/home/weather_section.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 /// Clock, weather and local time of one city on the home screen.
 class CityPage extends StatefulWidget {
@@ -19,6 +20,7 @@ class CityPage extends StatefulWidget {
     super.key,
     required this.city,
     required this.isActive,
+    this.isPrimary = true,
     required this.isShown,
     required this.refreshGeneration,
     required this.onWeatherUpdated,
@@ -31,6 +33,9 @@ class CityPage extends StatefulWidget {
 
   /// Only the page on screen refreshes its weather in the background.
   final bool isActive;
+
+  /// Whether this page attaches to the route's [PrimaryScrollController].
+  final bool isPrimary;
 
   /// Whether the tab with this page is shown. The weather of a hidden one
   /// waits until then.
@@ -50,6 +55,7 @@ class CityPage extends StatefulWidget {
 }
 
 class _CityPageState extends State<CityPage> {
+  final _scrollController = ScrollController();
   late final Timer _timer;
   late final AppLifecycleListener _lifecycle;
   WeatherReport? _weather;
@@ -99,11 +105,12 @@ class _CityPageState extends State<CityPage> {
         (!oldWidget.isActive && _isDue)) {
       _refreshWeather();
     } else if (!oldWidget.isShown) {
-      if (_weatherFailure == WeatherFailure.network) {
+      if (_weatherFailure == WeatherFailure.network &&
+          _recentServerFailure == null) {
         _refreshWeather();
-      } else if (_isDue) {
-        // From the cache if a sync of the home screen widgets got it while
-        // the tab was hidden.
+      } else if (_isDue || _weatherLoading) {
+        // A sync of the home screen widgets may have got it, or an error,
+        // while the tab was hidden.
         _loadWeather();
       }
     }
@@ -124,6 +131,7 @@ class _CityPageState extends State<CityPage> {
   void dispose() {
     _timer.cancel();
     _lifecycle.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -131,11 +139,12 @@ class _CityPageState extends State<CityPage> {
     if (_recentServerFailure != null) return false;
     final last = _lastWeatherAttempt;
     if (last == null) return true;
-    // Retry sooner while offline so the weather recovers quickly.
-    final interval = _weatherFailure == WeatherFailure.network
+    // Retry sooner after a failure so the weather recovers quickly.
+    final interval = _weatherFailure != null
         ? WeatherService.retryInterval
         : WeatherService.refreshInterval;
-    return DateTime.now().difference(last) >= interval;
+    return !isWithin(interval,
+        since: last, now: context.read<WeatherService>().now());
   }
 
   /// Shows the cached report at once and only downloads a new one when the
@@ -183,8 +192,9 @@ class _CityPageState extends State<CityPage> {
 
   Future<void> _fetchWeather(
       String request, City city, String server, String? language) async {
-    final attempt = _lastWeatherAttempt = DateTime.now();
-    final result = await context.read<WeatherService>().refresh(
+    final weather = context.read<WeatherService>();
+    final attempt = _lastWeatherAttempt = weather.now();
+    final result = await weather.refresh(
           server: server,
           zone: city.weatherZone,
           lang: language,
@@ -224,12 +234,16 @@ class _CityPageState extends State<CityPage> {
     return RefreshIndicator(
       onRefresh: _refreshWeather,
       child: SingleChildScrollView(
+        primary: false,
+        controller: widget.isPrimary
+            ? (PrimaryScrollController.maybeOf(context) ?? _scrollController)
+            : _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         child: SizedBox(
           width: double.infinity,
           child: Column(
             children: [
-              const SizedBox(height: 40.0),
+              SizedBox(height: isLowWindow(context) ? 0 : 40),
               CityClock(city: widget.city),
               const SizedBox(height: 12.0),
               WeatherSection(
@@ -258,7 +272,6 @@ class _CityPageState extends State<CityPage> {
                   icon: Icon(
                     Icons.edit_location_alt_outlined,
                     color: colorScheme.primary,
-                    semanticLabel: l10n.manageCities,
                   ),
                 ),
               ],

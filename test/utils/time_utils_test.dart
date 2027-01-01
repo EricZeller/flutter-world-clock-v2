@@ -189,6 +189,24 @@ void main() {
           lessThanOrEqualTo(minute));
     });
 
+    test('says the same all day long', () {
+      // Palestine changes its clocks 26 hours before Europe, Lord Howe by
+      // half an hour, half an hour before Sydney.
+      for (final (zone, device, from) in [
+        ('Asia/Hebron', 'Europe/Berlin', DateTime.utc(2027, 10, 26)),
+        ('Australia/Lord_Howe', 'Australia/Sydney', DateTime.utc(2026, 3, 28)),
+      ]) {
+        final found = {
+          for (var hour = 0; hour < 48; hour++)
+            nextDifferenceChange(zone,
+                    deviceOffset: offsetsOf(device),
+                    now: from.add(Duration(hours: hour)))
+                ?.difference,
+        };
+        expect(found, hasLength(1), reason: '$zone $found');
+      }
+    });
+
     test('is null while both change at once or neither does', () {
       for (final (zone, now) in [
         ('Europe/Athens', DateTime.utc(2027, 3, 20)),

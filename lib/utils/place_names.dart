@@ -64,16 +64,23 @@ class PlaceNames {
       ? const []
       : cityExonyms[languageCode]?[key(city)] ?? const [];
 
-  /// Everything [city] is found by: its names, its country in English and
-  /// in the language, its time zone and current offset. See [matchesSearch].
-  String searchText(City city, {DateTime? now}) => searchTextOf([
-    city.name,
-    ...otherNames(city),
-    city.country,
-    country(city),
-    city.timeZone,
-    liveUtcOffset(city.timeZone, now: now),
-  ]);
+  /// Everything [city] is found by: its names, the one the user gave it, its
+  /// country in English and in the language and its time zone. See
+  /// [matchesSearch].
+  String searchText(City city) {
+    final localized = cityName(city);
+    final others = otherNames(city);
+    final localizedCountry = country(city);
+    return searchTextOf([
+      city.name,
+      if (localized != city.name && !others.contains(localized)) localized,
+      ...others,
+      ?city.label,
+      city.country,
+      if (localizedCountry != city.country) localizedCountry,
+      city.timeZone,
+    ]);
+  }
 
   @override
   bool operator ==(Object other) =>

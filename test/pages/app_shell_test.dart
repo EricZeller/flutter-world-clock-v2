@@ -13,6 +13,7 @@ import 'package:world_clock_v2/pages/app_shell.dart';
 import 'package:world_clock_v2/pages/home/city_page.dart';
 import 'package:world_clock_v2/pages/home/favorites_overview.dart';
 import 'package:world_clock_v2/pages/home/home_page.dart';
+import 'package:world_clock_v2/pages/location/city_tile.dart';
 import 'package:world_clock_v2/pages/location/custom_city_dialog.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/pages/settings/settings_page.dart';
@@ -79,7 +80,25 @@ void main() {
   }
 
   group('compact layout (< 600 dp)', () {
-    testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
+    testWidgets('the map opens centered on the first favorite', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: jsonEncode([tokyo.toJson()]),
+    });
+    await pumpShell(tester, logicalSize: const Size(400, 800));
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+
+    final controller = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    final opened = controller.value.clone();
+    await tester.tap(find.byIcon(Icons.center_focus_strong_outlined));
+    await tester.pumpAndSettle();
+
+    expect(controller.value, opened, reason: 'where resetting it leads');
+  });
+
+  testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
         (tester) async {
       // 480 dp is compact (< 600 dp) and wide enough for SettingsPage's
       // existing Show-seconds Row under the square Ahem test font.
@@ -106,7 +125,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LocationPage), findsOneWidget);
-      expect(find.text('Manage cities'), findsOneWidget);
+      expect(find.text('Cities'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.byType(WorldMap), findsNothing,
           reason: 'compact layout toggles between list and map');
       expect(find.byIcon(Icons.check), findsNothing,
@@ -167,7 +187,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(FloatingTabBar), findsOneWidget);
-      expect(find.text('Clocks'), findsOneWidget);
+      expect(find.text('Clocks'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.text('Cities'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
@@ -444,8 +465,13 @@ void main() {
       expect(find.byType(LocationPage), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(WorldMap), findsOneWidget);
-      expect(find.byIcon(Icons.map_rounded), findsNothing,
-          reason: 'map toggle FAB is hidden when map is always visible');
+      expect(
+          find.descendant(
+            of: find.byType(LocationPage),
+            matching: find.byIcon(Icons.map_outlined),
+          ),
+          findsNothing,
+          reason: 'map toggle button is hidden when map is always visible');
       expect(find.byTooltip('Add custom city'), findsOneWidget);
 
       final listRect = tester.getRect(find.byType(TextField));
@@ -603,6 +629,26 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  for (final (tab, size) in [('Map', phone), ('Cities', tablet)]) {
+    testWidgets('the message of a city tapped on the map in $tab goes away',
+        (tester) async {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, tab);
+      tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBar, 'Add'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      // The city and its time zone stay marked.
+      expect(
+        tester.widget<WorldMap>(find.byType(WorldMap)).highlighted,
+        tokyo,
+      );
+    });
+  }
+
   testWidgets('a custom city dialog that loads slowly stays in its tab',
       (tester) async {
     final repository = _SlowZonesRepository();
@@ -617,6 +663,44 @@ void main() {
     await openTab(tester, 'Cities');
     expect(find.byType(CustomCityDialog), findsNothing);
     await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+  });
+
+  testWidgets('a widget tap does not discard a custom city dialog on the Map tab',
+      (tester) async {
+    final taps = StreamController<City>.broadcast();
+    addTearDown(taps.close);
+    final loadedSettings = await loadSettings();
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: loadedSettings),
+          Provider<CityRepository>.value(
+            value: FakeCityRepository([City.berlin, tokyo]),
+          ),
+          Provider<WeatherService>.value(value: FakeWttr().service),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppShell(tappedCities: taps.stream),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Map');
+    await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+
+    taps.add(tokyo);
     await tester.pumpAndSettle();
     expect(find.byType(CustomCityDialog), findsOneWidget);
   });
@@ -762,6 +846,22 @@ void main() {
       expect(wttr.requests, hasLength(1));
     });
 
+    testWidgets('leaving the app from Settings updates the widgets',
+        (tester) async {
+      final widget = HomeWidgetRecorder.install();
+      await pumpShell(tester, logicalSize: phone);
+      await openTab(tester, 'Settings');
+      await tester.tap(find.text('Use °F'));
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(widget.weather().$2, '68°');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a server changed in Settings is asked once', (tester) async {
       final wttr = FakeWttr();
       await pumpShell(tester, logicalSize: phone, weather: wttr.service);
@@ -786,7 +886,7 @@ void main() {
         (tester) async {
       final wttr = FakeWttr(offline: true);
       await pumpShell(tester, logicalSize: phone, weather: wttr.service);
-      expect(find.text('🛜 Connection error'), findsOneWidget);
+      expect(find.text('Connection error'), findsOneWidget);
 
       await openTab(tester, 'Settings');
       wttr.offline = false;
@@ -804,7 +904,7 @@ void main() {
       const rail = Size(700, 840);
       for (final size in [rail, tablet, rail, phone, tablet]) {
         await resize(tester, size);
-        expect(find.text("🛜 Couldn't connect to API"), findsOneWidget);
+        expect(find.text('Weather unavailable'), findsOneWidget);
       }
       expect(wttr.requests, hasLength(1));
 
@@ -842,6 +942,84 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'Clocks');
     expect(find.byType(CityPage), findsOneWidget);
+  });
+
+  testWidgets('a favorite saved after the tab was changed is shown',
+      (tester) async {
+    final repository = _SlowRepository([City.berlin, tokyo]);
+    await pumpShell(tester, logicalSize: phone, cities: repository);
+    await openTab(tester, 'Cities');
+    repository.saving = Completer();
+    await tester.tap(find.text('Tokyo'));
+    await tester.pump();
+    await openTab(tester, 'Clocks');
+    expect(find.bySemanticsLabel('City 1 of 2'), findsNothing);
+
+    repository.saving!.complete();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('City 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('the keyboard takes its space only once beside the rail',
+      (tester) async {
+    for (final (size, keyboard) in [
+      (const Size(1280, 800), 380.0),
+      (const Size(800, 1280), 380.0),
+      (const Size(480, 840), 300.0),
+    ]) {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, 'Cities');
+      final list = find.byKey(const PageStorageKey('cities'));
+      final height = tester.getSize(list).height;
+
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(list).height, height - keyboard, reason: '$size');
+      tester.view.resetViewInsets();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the Tab key goes through the rail, then through the page',
+      (tester) async {
+    await pumpShell(tester, logicalSize: const Size(1280, 800));
+
+    final inRail = <bool>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      inRail.add(FocusManager.instance.primaryFocus!.context!
+              .findAncestorWidgetOfExactType<NavigationRail>() !=
+          null);
+    }
+    final changes = [
+      for (var i = 1; i < inRail.length; i++)
+        if (inRail[i] != inRail[i - 1]) i,
+    ];
+    expect(inRail, contains(true));
+    expect(inRail, contains(false));
+    expect(changes.length, lessThanOrEqualTo(2), reason: '$inRail');
+  });
+
+  testWidgets('the city list keeps its place when the map comes beside it',
+      (tester) async {
+    final cities = await tester.runAsync(CityRepository().loadBundledCities);
+    await pumpShell(tester,
+        logicalSize: tablet, cities: FakeCityRepository(cities!));
+    await openTab(tester, 'Cities');
+    final list = find.byKey(const PageStorageKey('cities'));
+    await tester.fling(list, const Offset(0, -600), 3000);
+    await tester.pumpAndSettle();
+    double position() => Scrollable.of(
+            tester.element(find.byType(CityTile).hitTestable().first))
+        .position
+        .pixels;
+    final before = position();
+    expect(before, greaterThan(500));
+
+    await resize(tester, const Size(1280, 800));
+    expect(position(), before);
   });
 
   testWidgets('the search keeps its text when the layout changes',
@@ -965,6 +1143,51 @@ void main() {
       expect(tester.widget<CheckboxListTile>(tile).value, isTrue);
       expect(tester.getTopLeft(tile).dy, moreOrLessEquals(before, epsilon: 1));
     });
+
+    testWidgets(
+        'swiping cities and toggling overview keeps status-bar scroll safe',
+        (tester) async {
+      storeFavorites(cities.take(15).toList());
+      tester.view.padding = const FakeViewPadding(top: 40);
+      await pumpShell(
+        tester,
+        logicalSize: const Size(480, 480),
+        cities: FakeCityRepository(cities),
+      );
+
+      // Swipe to the second city and scroll it down.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      final activeCityScroll =
+          positionIn(tester, CityPage, SingleChildScrollView);
+      activeCityScroll.jumpTo(50);
+      await tester.pumpAndSettle();
+
+      await tapStatusBar(tester);
+      expect(activeCityScroll.pixels, 0);
+
+      // Switch to Overview, scroll the list, and tap status bar.
+      activeCityScroll.jumpTo(50);
+      await tester.tap(find.byTooltip('Show all cities'));
+      await tester.pumpAndSettle();
+      final overviewScroll =
+          positionIn(tester, FavoritesOverview, ListView);
+      overviewScroll.jumpTo(150);
+      await tester.pumpAndSettle();
+
+      await tapStatusBar(tester);
+      expect(overviewScroll.pixels, 0);
+      expect(activeCityScroll.pixels, 50,
+          reason: 'offstage city page is not scrolled while overview is open');
+
+      // Closing Overview restores primary scroll control and preserves offset.
+      await tester.tap(find.byTooltip('Show one city'));
+      await tester.pumpAndSettle();
+      expect(positionIn(tester, CityPage, SingleChildScrollView).pixels, 50);
+      await tapStatusBar(tester);
+      expect(positionIn(tester, CityPage, SingleChildScrollView).pixels, 0);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   group('nothing covers anything', () {
@@ -989,20 +1212,21 @@ void main() {
         expect(dots.bottom, lessThan(bar.top));
 
         await openTab(tester, 'Cities');
-        expect(tester.getRect(find.byTooltip('Show map')).bottom,
+        expect(tester.getRect(find.byTooltip('Add custom city')).bottom,
             lessThan(bar.top));
 
-        // The message of an added city moves the buttons up.
+        // Adding a city and showing a map SnackBar stays clear of the floating bar.
+        await tester.ensureVisible(find.text('New York').last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('New York').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Show map'));
-        await tester.pumpAndSettle();
+        await openTab(tester, 'Map');
         final map = tester.widget<WorldMap>(find.byType(WorldMap));
         map.onCityTap(tokyo);
         await tester.pumpAndSettle();
         final message = tester.getRect(find.textContaining('Tokyo ·'));
         expect(message.bottom, lessThan(bar.top));
-        expect(tester.getRect(find.byTooltip('Show list')).bottom,
+        expect(tester.getRect(find.text('Map').first).bottom,
             lessThan(message.top));
 
         await openTab(tester, 'Clocks');
@@ -1040,4 +1264,17 @@ class _SlowZonesRepository extends FakeCityRepository {
 
   @override
   Future<Map<String, List<CountryZone>>> loadCountryZones() => zones.future;
+}
+
+/// Stores the favorites only once [saving] is completed.
+class _SlowRepository extends FakeCityRepository {
+  _SlowRepository(super.cities);
+
+  Completer<void>? saving;
+
+  @override
+  Future<bool> saveFavorites(List<City> favorites) async {
+    await saving?.future;
+    return super.saveFavorites(favorites);
+  }
 }

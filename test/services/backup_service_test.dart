@@ -61,7 +61,7 @@ void main() {
     final backup = await service.createBackup(
       cities: cities,
       settings: settings,
-      now: DateTime.utc(2026, 12, 14, 12),
+      now: DateTime(2026, 12, 14, 12),
     );
     final exported = await service.exportBackup(backup);
 
@@ -323,9 +323,30 @@ void main() {
       }
     });
 
-    test('fails when a setting could not be stored', () async {
+    test('fails when a setting could not be stored and rolls back everything',
+        () async {
       final store = _DiskStore();
       SharedPreferencesStorePlatform.instance = store;
+      final repository = CityRepository();
+      final settings = SettingsProvider();
+      await settings.load();
+      await settings.setThemeMode(ThemeMode.light);
+      await settings.setUseFahrenheit(true);
+      await settings.setWidgetLayout('compact');
+      await repository.saveCustomCities([customCity]);
+      await repository.saveFavorites([customCity, City.berlin]);
+      await repository.saveCurrentIndex(1);
+      await repository.saveWidgetCity(7, customCity);
+
+      var notifications = 0;
+      settings.addListener(() => notifications++);
+
+      const newSettings = BackupSettings(
+        themeMode: ThemeMode.dark,
+        useFahrenheit: false,
+        widgetLayout: 'detailed',
+      );
+
       for (final failing in [
         CityRepository.currentIndexKey,
         PrefKeys.themeMode,
@@ -335,13 +356,32 @@ void main() {
         store.failing = 'flutter.$failing';
         await expectLater(
           BackupService().restoreBackup(
-            backup: backup(),
-            cities: CityRepository(),
-            settings: SettingsProvider(),
+            backup: backup(settings: newSettings),
+            cities: repository,
+            settings: settings,
           ),
           throwsException,
           reason: failing,
         );
+        expect(notifications, 0, reason: failing);
+        expect(settings.themeMode, ThemeMode.light, reason: failing);
+        expect(settings.useFahrenheit, isTrue, reason: failing);
+        expect(settings.widgetLayout, 'compact', reason: failing);
+
+        store.failing = null;
+        await (await SharedPreferences.getInstance()).reload();
+        expect(await repository.loadFavorites(), [customCity, City.berlin],
+            reason: failing);
+        expect(await repository.loadCustomCities(), [customCity],
+            reason: failing);
+        expect(await repository.loadCurrentIndex(), 1, reason: failing);
+        expect(await repository.loadWidgetCities(), {7: customCity},
+            reason: failing);
+        final reloaded = SettingsProvider();
+        await reloaded.load();
+        expect(reloaded.themeMode, ThemeMode.light, reason: failing);
+        expect(reloaded.useFahrenheit, isTrue, reason: failing);
+        expect(reloaded.widgetLayout, 'compact', reason: failing);
       }
     });
   });
@@ -382,6 +422,13 @@ void main() {
         export(() async => throw const FormatException()),
         throwsFormatException,
       );
+      expect(await BackupService.takeInterruptedExport(), isFalse);
+    });
+
+    test('ignores a wrong stored value type', () async {
+      SharedPreferences.setMockInitialValues({
+        BackupService.exportPendingKey: 'true',
+      });
       expect(await BackupService.takeInterruptedExport(), isFalse);
     });
   });

@@ -89,7 +89,7 @@ class BackupService {
   /// file by then, but nothing is written to it. Reported only once.
   static Future<bool> takeInterruptedExport() async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(exportPendingKey) != true) return false;
+    if (prefs.get(exportPendingKey) != true) return false;
     await prefs.remove(exportPendingKey);
     return true;
   }
@@ -133,23 +133,55 @@ class BackupService {
 
     final previousFavorites = await cities.loadFavorites();
     final previousCustomCities = await cities.loadCustomCities();
-    if (!await cities.saveFavorites(resolvedFavorites) ||
-        !await cities.saveCustomCities(backup.customCities)) {
+    final previousIndex = await cities.loadCurrentIndex();
+
+    Future<void> rollbackCities({bool includeIndex = false}) async {
       // The platform keeps in memory what it could not store and would store
       // it along with the next change.
-      await cities.saveFavorites(previousFavorites);
-      await cities.saveCustomCities(previousCustomCities);
+      try {
+        await cities.saveFavorites(previousFavorites);
+      } catch (_) {}
+      try {
+        await cities.saveCustomCities(previousCustomCities);
+      } catch (_) {}
+      if (includeIndex) {
+        try {
+          await cities.saveCurrentIndex(previousIndex);
+        } catch (_) {}
+      }
+    }
+
+    var citiesSaved = false;
+    try {
+      citiesSaved = await cities.saveFavorites(resolvedFavorites) &&
+          await cities.saveCustomCities(backup.customCities);
+    } catch (_) {
+      await rollbackCities();
+      rethrow;
+    }
+    if (!citiesSaved) {
+      await rollbackCities();
       throw Exception('The cities of the backup could not be stored.');
     }
+
+    var settingsSaved = false;
+    try {
+      settingsSaved = await cities.saveCurrentIndex(index) &&
+          await settings.applyBackup(backup.settings);
+    } catch (_) {
+      await rollbackCities(includeIndex: true);
+      rethrow;
+    }
+    if (!settingsSaved) {
+      await rollbackCities(includeIndex: true);
+      throw Exception('The settings of the backup could not be stored.');
+    }
+
     // Widgets let go of a custom city that is gone, as when it is deleted.
     for (final city in previousCustomCities) {
       if (!backup.customCities.contains(city)) {
         await cities.replaceWidgetCity(city, null);
       }
-    }
-    if (!await cities.saveCurrentIndex(index) ||
-        !await settings.applyBackup(backup.settings)) {
-      throw Exception('The settings of the backup could not be stored.');
     }
 
     HomeWidgetService.updateTimeFormat(backup.settings.use24hr);
@@ -179,8 +211,9 @@ class BackupService {
   static Future<Uint8List?> _defaultReadFile({String? dialogTitle}) async {
     final file = await FilePicker.pickFile(
       dialogTitle: dialogTitle,
-      type: FileType.custom,
-      allowedExtensions: ['json'],
+      // Not only `.json`: the file may have lost its ending, or come from an
+      // app that does not name its type. What is no backup is rejected.
+      type: FileType.any,
     );
     if (file == null) return null;
     try {
@@ -194,7 +227,9 @@ class BackupService {
       return await file.readAsBytes();
     } finally {
       // Android hands over a copy, which would stay in the app's cache.
-      await FilePicker.clearTemporaryFiles();
+      try {
+        await FilePicker.clearTemporaryFiles();
+      } catch (_) {}
     }
   }
 }

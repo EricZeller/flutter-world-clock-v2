@@ -83,6 +83,8 @@ void main() {
     expect(german.cityName(named), 'München');
     expect(german.details(named, now: winter),
         'München, Deutschland, UTC+01:00');
+    expect(munich.withLabel('').label, isNull);
+    expect(munich.withLabel('   ').label, isNull);
   });
 
   test('details show the country and the offset of the day', () {
@@ -98,7 +100,7 @@ void main() {
 
   group('searchText', () {
     test('finds a city by its names and countries', () {
-      final text = german.searchText(munich, now: DateTime.utc(2026, 12, 24));
+      final text = german.searchText(munich);
       for (final query in [
         'munich',
         'München',
@@ -106,7 +108,6 @@ void main() {
         'germany',
         'deutschland',
         'europe/berlin',
-        '+01:00',
       ]) {
         expect(matchesSearch(text, query), isTrue, reason: query);
       }
@@ -123,6 +124,14 @@ void main() {
       final custom = _city('Munich', 'Germany', 'de.webp', custom: true);
       expect(matchesSearch(german.searchText(custom), 'münchen'), isFalse);
       expect(matchesSearch(german.searchText(custom), 'deutschland'), isTrue);
+    });
+
+    test('finds Brüssel by German umlaut spelling Bruessel', () {
+      final brussels = _city('Brussels', 'Belgium', 'be.webp');
+      final text = german.searchText(brussels);
+      for (final query in ['Bruessel', 'Brüssel', 'Brussel', 'Brussels']) {
+        expect(matchesSearch(text, query), isTrue, reason: query);
+      }
     });
   });
 }

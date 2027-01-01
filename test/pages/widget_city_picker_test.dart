@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/pages/widget_city_picker.dart';
+import 'package:world_clock_v2/pages/widget_settings.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 
 import '../helpers/fake_wttr.dart';
@@ -80,12 +82,15 @@ void main() {
 
     expect(widget.current['city_5'], 'Tokyo',
         reason: 'the widget shows the chosen city right away');
-    expect(widget.weather(5), ('🛰️', '', '🛰️ Loading...'));
+    expect(widget.weather(5), ('🛰️', '', 'Loading...'));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(widget.methods, isNot(contains('finishHomeWidgetConfigure')));
 
     await tester.pump(WidgetCityPickerPage.downloadLimit);
+    await tester.pump(const Duration(seconds: 1));
     expect(widget.methods.last, 'finishHomeWidgetConfigure');
+    expect(widget.weatherParts(5), isEmpty,
+        reason: 'the download ends along with the configuration');
 
     // Lets the held download finish; the progress bar keeps running, since
     // only Android closes the page.
@@ -104,4 +109,85 @@ void main() {
     expect(isMarked(tester, 'Tokyo'), isTrue);
     expect(isMarked(tester, 'Berlin'), isFalse);
   });
+
+  testWidgets('searches favorites by their custom own-name', (tester) async {
+    final repository = FakeCityRepository();
+    await repository.saveFavorites([City.berlin, tokyo.withLabel('Mama')]);
+
+    await pumpPage(tester, const WidgetCityPickerPage(widgetId: 5),
+        settings: await loadSettings(), cities: repository);
+
+    await tester.enterText(find.byType(TextField), 'mama');
+    await tester.pump();
+    expect(find.text('Mama'), findsOneWidget);
+    expect(find.text('Berlin'), findsNothing);
+  });
+
+  testWidgets('loads widget cities before all cities and favorites',
+      (tester) async {
+    final calls = <String>[];
+    final repository = _RecordingCityRepository(calls);
+
+    await pumpPage(tester, const WidgetCityPickerPage(widgetId: 5),
+        settings: await loadSettings(), cities: repository);
+
+    expect(calls.first, 'loadWidgetCities');
+    expect(calls, containsAll(['loadAllCities', 'loadFavorites']));
+  });
+
+  testWidgets('falls back when a flag asset is missing', (tester) async {
+    const missingFlag = City(
+      name: 'Atlantis',
+      country: 'Ocean',
+      timeZone: 'Europe/Berlin',
+      flag: 'does_not_exist.webp',
+      utc: '+01:00',
+      weatherZone: 'Atlantis',
+      isCustom: true,
+    );
+    final repository = FakeCityRepository([City.berlin, missingFlag]);
+
+    await pumpPage(tester, const WidgetCityPickerPage(widgetId: 5),
+        settings: await loadSettings(), cities: repository);
+
+    expect(find.text('Atlantis'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+  });
+
+  testWidgets('widget settings preview respects Fahrenheit and SafeArea',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'useFahrenheit': true});
+    await pumpPage(tester, const WidgetSettingsPage(),
+        settings: await loadSettings());
+
+    expect(find.text('☀️ 64°'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is SafeArea && !w.top),
+      findsOneWidget,
+    );
+  });
+}
+
+class _RecordingCityRepository extends FakeCityRepository {
+  _RecordingCityRepository(this.calls);
+
+  final List<String> calls;
+
+  @override
+  Future<Map<int, City>> loadWidgetCities() {
+    calls.add('loadWidgetCities');
+    return super.loadWidgetCities();
+  }
+
+  @override
+  Future<List<City>> loadAllCities() {
+    calls.add('loadAllCities');
+    return super.loadAllCities();
+  }
+
+  @override
+  Future<List<City>> loadFavorites() {
+    calls.add('loadFavorites');
+    return super.loadFavorites();
+  }
 }

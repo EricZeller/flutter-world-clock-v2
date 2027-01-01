@@ -55,7 +55,12 @@ void main() {
     await pumpChip(tester, sunset: sunset);
     expect(find.text('18:39'), findsOneWidget);
     expect(find.byTooltip('Sunset'), findsOneWidget);
-    expect(find.byIcon(Icons.nights_stay_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.wb_twilight_rounded), findsOneWidget);
+
+    await pumpChip(tester, sunset: sunset, isPolarDay: true);
+    expect(find.text('18:39'), findsOneWidget);
+    expect(find.byTooltip('Sunset'), findsOneWidget);
+    expect(find.byIcon(Icons.wb_twilight_rounded), findsOneWidget);
   });
 
   testWidgets('says that it is polar day or night', (tester) async {

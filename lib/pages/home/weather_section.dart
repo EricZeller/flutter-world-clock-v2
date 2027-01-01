@@ -30,6 +30,9 @@ class WeatherSection extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onTap;
 
+  /// After this the age of a report is shown while a newer one is loading.
+  static const _currentFor = Duration(hours: 1);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -38,7 +41,11 @@ class WeatherSection extends StatelessWidget {
     final color = colorScheme.onPrimaryContainer;
     final report = this.report;
 
-    final text = report?.summary(fahrenheit: settings.useFahrenheit) ??
+    final text = report?.summary(
+          fahrenheit: settings.useFahrenheit,
+          night: isNightIn(city, DateTime.now(),
+              weatherLocation: report.current.location),
+        ) ??
         weatherStatusText(l10n, failure: failure, isLoading: isLoading);
 
     final today = report?.dayOf(wallClockIn(city.timeZone));
@@ -56,7 +63,7 @@ class WeatherSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Semantics(
             button: report != null,
-            onTapHint: l10n.showForecast,
+            onTapHint: report != null ? l10n.showForecast : null,
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: report == null
@@ -67,43 +74,64 @@ class WeatherSection extends StatelessWidget {
                     },
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(text, style: TextStyle(fontSize: 20.0, color: color)),
-                      if (report != null) ...[
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.expand_more_rounded,
-                          color: colorScheme.primary,
-                          semanticLabel: l10n.showForecast,
-                        ),
-                      ],
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (report == null && failure != null) ...[
+                      Icon(Icons.cloud_off_rounded, size: 20, color: color),
+                      const SizedBox(width: 8),
                     ],
-                  ),
+                    Flexible(
+                      child: Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 20.0, color: color),
+                      ),
+                    ),
+                    if (report != null) ...[
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        color: colorScheme.primary,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
           ),
         ),
-        if (report != null && failure != null)
+        if (report != null &&
+            (failure != null ||
+                !report.isYoungerThan(_currentFor, DateTime.now())))
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off_rounded,
-                  size: 14, color: color.withValues(alpha: 0.7)),
+              Icon(
+                failure != null
+                    ? Icons.cloud_off_rounded
+                    : Icons.update_rounded,
+                size: 14,
+                color: color,
+                semanticLabel: failure != null
+                    ? weatherStatusText(
+                        l10n,
+                        failure: failure,
+                        isLoading: false,
+                      )
+                    : null,
+              ),
               const SizedBox(width: 4),
-              Text(
-                l10n.lastUpdated(formatUpdateTime(
-                  report.fetchedAt,
-                  use24hr: settings.use24hr,
-                  locale: l10n.localeName,
-                )),
-                style: TextStyle(
-                    fontSize: 13, color: color.withValues(alpha: 0.7)),
+              Flexible(
+                child: Text(
+                  l10n.lastUpdated(formatUpdateTime(
+                    report.fetchedAt,
+                    use24hr: settings.use24hr,
+                    locale: l10n.localeName,
+                  )),
+                  style: TextStyle(fontSize: 13, color: color),
+                ),
               ),
             ],
           ),

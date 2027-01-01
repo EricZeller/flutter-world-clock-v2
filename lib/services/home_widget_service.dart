@@ -6,6 +6,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 
 typedef WidgetCity = ({
   int? widgetId,
@@ -19,10 +20,12 @@ typedef WidgetCity = ({
 });
 
 /// What a widget shows as the weather [from] a time until the next one
-/// begins. The last one counts for three hours; after it the widget shows no
-/// weather, rather than an old one, until the app is opened again.
+/// begins, or until [until] (defaulting to three hours after the last part).
+/// After it the widget shows no weather, rather than an old one, until the
+/// app is opened again.
 typedef WidgetWeather = ({
   DateTime from,
+  DateTime? until,
   String icon,
   String temperature,
 
@@ -56,7 +59,7 @@ class HomeWidgetService {
   static Future<void> update({
     required List<WidgetCity> cities,
     Iterable<int> removedWidgetIds = const [],
-    required List<({String name, String timeZone})> favorites,
+    required List<({City city, String name})> favorites,
     required ColorScheme colorScheme,
     required SettingsProvider settings,
   }) {
@@ -73,6 +76,8 @@ class HomeWidgetService {
             'weather$suffix', _encodeWeather(entry.weather));
         await HomeWidget.saveWidgetData<String>(
             'timeZone$suffix', entry.city.timeZone);
+        await HomeWidget.saveWidgetData<String>(
+            'offsets$suffix', jsonEncode(_offsets(entry.city.timeZone)));
       }
       for (final widgetId in removed) {
         for (final key in cityKeys) {
@@ -83,8 +88,13 @@ class HomeWidgetService {
       await HomeWidget.saveWidgetData<String>(
         'favorites',
         jsonEncode([
-          for (final (:name, :timeZone) in favorites.take(maxListed))
-            {'name': name, 'timeZone': timeZone},
+          for (final (:city, :name) in favorites.take(maxListed))
+            {
+              'id': city.id,
+              'name': name,
+              'timeZone': city.timeZone,
+              'offsets': _offsets(city.timeZone),
+            },
         ]),
       );
       await HomeWidget.saveWidgetData<String>(
@@ -105,12 +115,32 @@ class HomeWidgetService {
   }
 
   /// Keys that each widget can have for its own city.
-  static const cityKeys = ['city', 'weather', 'timeZone'];
+  static const cityKeys = ['city', 'weather', 'timeZone', 'offsets'];
+
+  /// The UTC offsets of a time zone in minutes, each with the time from which
+  /// it counts, for two years. The phone's own time zone data may be years
+  /// old or not know the zone, and the widgets would show another time than
+  /// the app.
+  static Map<String, Object> _offsets(String timeZone) {
+    const years = Duration(days: 2 * 365);
+    final now = DateTime.now();
+    return {
+      'until': now.add(years).millisecondsSinceEpoch,
+      'changes': [
+        [0, utcOffsetOf(timeZone, now: now).inMinutes],
+        for (final (:at, :offset)
+            in offsetChanges(timeZone, now: now, within: years))
+          [at.millisecondsSinceEpoch, offset.inMinutes],
+      ],
+    };
+  }
 
   static String _encodeWeather(List<WidgetWeather> weather) => jsonEncode([
         for (final part in weather)
           {
             'from': part.from.millisecondsSinceEpoch,
+            if (part.until case final until?)
+              'until': until.millisecondsSinceEpoch,
             'icon': part.icon,
             'temperature': part.temperature,
             'text': part.text,
@@ -162,15 +192,24 @@ class HomeWidgetService {
 
   /// The city shown by the widget that opens [uri]: `worldclock://widget/42`
   /// with its ID for its own city or, like the widget, the first favorite,
-  /// and `worldclock://favorite/2` for the third favorite in the list.
+  /// and `worldclock://city?id=` with [City.id] for a city of the list, also
+  /// if it was removed from the favorites since.
   @visibleForTesting
   static Future<City> cityOfTap(Uri uri, CityRepository cities) async {
-    final number = int.tryParse(uri.pathSegments.lastOrNull ?? '');
+    if (uri.host == 'city') {
+      final favorites = await cities.loadFavorites();
+      final id = uri.queryParameters['id'];
+      return [...favorites, ...await cities.loadAllCities()]
+          .firstWhere((city) => city.id == id, orElse: () => favorites.first);
+    }
+    final widgetId = int.tryParse(uri.pathSegments.lastOrNull ?? '');
+    final city = (await cities.loadWidgetCities())[widgetId];
     final favorites = await cities.loadFavorites();
-    final city = uri.host == 'favorite'
-        ? favorites.elementAtOrNull(number ?? 0)
-        : (await cities.loadWidgetCities())[number];
-    return city ?? favorites.first;
+    if (city == null) return favorites.first;
+    return favorites.firstWhere(
+      (f) => f == city,
+      orElse: () => city.withLabel(null),
+    );
   }
 
   /// IDs of the widgets on the home screen, or `null` if unknown.
