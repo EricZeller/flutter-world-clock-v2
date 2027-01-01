@@ -11,22 +11,22 @@ import 'package:world_clock_v2/widgets/world_map/time_strip.dart';
 
 /// Draws the land dots, dimmed where it is night. Repaints when the minute,
 /// size, colors or zoom level change; panning merely moves the cached
-/// layer. From [fineLandFrom] on the fine grid is drawn, so the dots stay
-/// dots instead of growing into blobs, see [MapProjection.dotDiameter].
+/// layer. Around [fineLandFrom] the fine grid takes over, so the dots stay
+/// dots instead of growing into blobs, see [LandGrid.fineShare] and
+/// [MapProjection.dotDiameter].
 ///
 /// The dots are drawn in bands of [LandCells.bandDegrees], so that the
 /// bands off screen are skipped when the map is zoomed in.
 ///
-/// The land of [strip] is drawn in [stripColor] and stronger: the part of
-/// the world with the time of the tapped city.
+/// The land of [strip] is drawn stronger in the same color: the part of the
+/// world with the time of the tapped city.
 class LandPainter extends CustomPainter {
   LandPainter({
     required this.sun,
     required this.color,
     required this.scale,
     this.strip,
-    Color? stripColor,
-  }) : stripColor = stripColor ?? color;
+  });
 
   final LatLng sun;
   final Color color;
@@ -34,9 +34,6 @@ class LandPainter extends CustomPainter {
 
   /// See [TimeStrip]; `null` while no city is tapped.
   final TimeStrip? strip;
-  final Color stripColor;
-
-  LandGrid get grid => LandGrid.at(scale);
 
   /// Coordinates of the dots of a band by daylight, outside and inside of
   /// the strip, reused between paints.
@@ -44,7 +41,14 @@ class LandPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final grid = this.grid;
+    final fine = LandGrid.fineShare(scale);
+    if (fine < 1) _paintGrid(canvas, size, LandGrid.coarse, 1 - fine);
+    if (fine > 0) _paintGrid(canvas, size, LandGrid.fine, fine);
+  }
+
+  /// Draws the dots of [grid] with [share] of their full area, so the land
+  /// stays about as bright while one grid takes over from the other.
+  void _paintGrid(Canvas canvas, Size size, LandGrid grid, double share) {
     final cells = grid.data;
     final buffers = _buffers.putIfAbsent(grid, () {
       final longest = Iterable.generate(
@@ -56,9 +60,11 @@ class LandPainter extends CustomPainter {
           Float32List(2 * longest),
       ];
     });
-    final diameter = MapProjection(size).dotDiameter(grid: grid, scale: scale);
+    final diameter =
+        MapProjection(size).dotDiameter(grid: grid, scale: scale) *
+        math.sqrt(share);
     final paints = [
-      for (final (color, alphas) in [(color, _alphas), (stripColor, _stripAlphas)])
+      for (final alphas in [_alphas, _stripAlphas])
         for (final daylight in Daylight.values)
           Paint()
             ..color = color.withValues(alpha: alphas[daylight]!)
@@ -117,11 +123,11 @@ class LandPainter extends CustomPainter {
   };
 
   // Strong enough to stand out at night as well, where it is a little
-  // darker still.
+  // darker still, but not as strong as the markers of the cities on it.
   static const _stripAlphas = {
-    Daylight.day: 1.0,
-    Daylight.twilight: 0.9,
-    Daylight.night: 0.8,
+    Daylight.day: 0.85,
+    Daylight.twilight: 0.78,
+    Daylight.night: 0.7,
   };
 
   @override
@@ -129,8 +135,7 @@ class LandPainter extends CustomPainter {
       oldDelegate.sun != sun ||
       oldDelegate.color != color ||
       oldDelegate.scale != scale ||
-      oldDelegate.strip != strip ||
-      oldDelegate.stripColor != stripColor;
+      oldDelegate.strip != strip;
 }
 
 /// Whether the marker of [city] is drawn at the zoom level [scale]: those
