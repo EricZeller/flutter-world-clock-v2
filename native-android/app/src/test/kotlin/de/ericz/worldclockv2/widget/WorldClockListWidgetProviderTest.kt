@@ -28,7 +28,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** What the widget with a list of favorites draws, which has no test in the Flutter app. */
+/**
+ * What the widget with a list of favorites draws, which has no test in the Flutter app. How the names look is in
+ * [WidgetListNameTest].
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [24, 28, 35])
 class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProvider::class.java) {
@@ -43,7 +46,7 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
     private fun View.rows(): List<View> =
         find<ViewGroup>(R.id.widget_rows).let { rows -> List(rows.childCount, rows::getChildAt) }
 
-    private fun View.names() = rows().map { "${it.find<TextView>(R.id.widget_row_city).text}" }
+    private fun View.names() = rows().map { "${it.find<View>(R.id.widget_row_city).contentDescription}" }
 
     private fun setHeight(id: Int, portrait: Int, landscape: Int) = manager.updateAppWidgetOptions(
         id,
@@ -60,7 +63,6 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
         val row = view.rows().single()
         assertEquals("Europe/Berlin", row.find<TextClock>(R.id.widget_row_time).timeZone)
         assertEquals("HH:mm", row.find<TextClock>(R.id.widget_row_time).format12Hour)
-        assertEquals("#ff0aaea6", hex(row.find<TextView>(R.id.widget_row_city).currentTextColor))
         assertEquals("#ffffffff", hex(row.find<TextView>(R.id.widget_row_time).currentTextColor))
         assertEquals("#ff042c4d" to 204, view.background())
     }
@@ -81,7 +83,6 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
             assertEquals("Asia/Kathmandu", row.find<TextClock>(id).timeZone)
             assertEquals("#ff4f378b", hex(row.find<TextView>(id).currentTextColor))
         }
-        assertEquals("#ff6750a4", hex(row.find<TextView>(R.id.widget_row_city).currentTextColor))
         assertEquals("hh:mm a", row.find<TextClock>(R.id.widget_row_time).format12Hour)
         assertEquals("hh:mm a", row.find<TextClock>(R.id.widget_row_time).format24Hour)
         assertEquals("EEE", row.find<TextClock>(R.id.widget_row_day).format24Hour)
@@ -158,9 +159,7 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
             for ((use24Hour, timeSize) in listOf(true to 20f, false to 16f)) {
                 write("use24hr" to use24Hour)
                 val row = draw().rows().single()
-                for ((id, size) in listOf(
-                    R.id.widget_row_city to 16f, R.id.widget_row_day to 12f, R.id.widget_row_time to timeSize,
-                )) {
+                for ((id, size) in listOf(R.id.widget_row_day to 12f, R.id.widget_row_time to timeSize)) {
                     assertEquals("at $fontScale", size * factor, row.find<TextView>(id).textSize, 0.01f)
                 }
             }
@@ -294,8 +293,6 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
                 assertEquals("$key $unreadable", background to 128, view.background())
                 val primary = if (key == "primaryColor") "#ffffffff" else "#ff445566"
                 assertEquals(listOf(primary, primary), listOf(R.id.widget_row_day, R.id.widget_row_time).map(::color))
-                val secondary = if (key == "secondaryColor") "#ff0aaea6" else "#ff778899"
-                assertEquals("$key $unreadable", secondary, color(R.id.widget_row_city))
             }
         }
     }

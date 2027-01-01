@@ -7,15 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.res.ResourcesCompat
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.FlutterPreferences
 import de.ericz.worldclockv2.time.TimeZones
@@ -30,8 +26,10 @@ import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
 import de.ericz.worldclockv2.widget.WidgetTexts
 import de.ericz.worldclockv2.widget.WidgetWeatherService
 import de.ericz.worldclockv2.widget.clockZone
+import de.ericz.worldclockv2.widget.drawPacifico
 import de.ericz.worldclockv2.widget.launcherLocale
 import de.ericz.worldclockv2.widget.nextClockChange
+import de.ericz.worldclockv2.widget.pacificoPaint
 import de.ericz.worldclockv2.widget.scheduleUpdate
 import de.ericz.worldclockv2.widget.setCappedTextSize
 import de.ericz.worldclockv2.widget.widgetFontScale
@@ -400,46 +398,18 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         prefs.edit().putString(WIDGET_CITIES, result.toString()).apply()
     }
 
-    /**
-     * Renders [text] in Pacifico, which RemoteViews cannot use directly on all
-     * Android versions. The bitmap is cropped to the height of a reference text
-     * with tall accents and deep descenders, so every name is drawn at the same
-     * scale and fills its row without empty space above or below.
-     */
+    /** [text] in Pacifico; very long ones are small enough for an update. */
     private fun createPacificoText(context: Context, text: String, color: Int): Bitmap {
-        val typeface = ResourcesCompat.getFont(context, R.font.pacifico)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            textSize = 96f
-            this.typeface = typeface
-        }
+        val paint = pacificoPaint(context, color, 96f)
         val value = text.ifBlank { "Berlin" }
-        // Keep very long names small enough for the widget update.
         val naturalWidth = paint.measureText(value)
         if (naturalWidth > MAX_BITMAP_WIDTH) {
             paint.textSize *= MAX_BITMAP_WIDTH / naturalWidth
         }
-        val reference = Rect().also { paint.getTextBounds(REFERENCE_TEXT, 0, REFERENCE_TEXT.length, it) }
-        val bounds = Rect().also { paint.getTextBounds(value, 0, value.length, it) }
-        // Glyphs beyond the reference (stacked accents, other scripts) extend
-        // the bitmap instead of being cut off.
-        val top = minOf(reference.top, bounds.top)
-        val bottom = maxOf(reference.bottom, bounds.bottom)
-        val padding = 6
-        val width = (bounds.width() + 2 * padding).coerceAtLeast(1)
-        val height = bottom - top + 2 * padding
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawText(
-            value,
-            (padding - bounds.left).toFloat(),
-            (padding - top).toFloat(),
-            paint
-        )
-        return bitmap
+        return drawPacifico(value, paint, padding = 6)
     }
 
     private companion object {
-        const val REFERENCE_TEXT = "ÅHlgjy"
         const val WIDGET_CITIES = FlutterPreferences.PREFIX + CityRepository.WIDGET_CITIES
         // Keep in sync with WidgetWeather in the app.
         const val LAST_PART_MILLIS = 3 * 60 * 60 * 1000L
