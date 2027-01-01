@@ -1,7 +1,5 @@
-• Rewritten as a native Android app: a quarter of the size, faster, with your cities, settings and widgets
-• Calmer design; the world map has a tab of its own
-• New widget with up to five favorites; a tap on a widget opens its city
+• Rewritten as a native Android app: a quarter of the size and faster, with your cities, settings and widgets
 • Widgets load their weather without the app being opened
-• Give a favorite a name of your own, such as "Mum"
-• Says when a time difference is about to change
+• Narrow widgets no longer cut off the time, and city names stay readable in them
+• The start screen has the colors of the app (Android 12 and later)
 • A weather server of your own now needs https://
