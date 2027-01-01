@@ -215,13 +215,16 @@ class _MapPageState extends State<MapPage> {
           ),
         ],
       ),
-      body: WorldMap(
-        key: _mapKey,
-        cities: _namedCities(),
-        selectedCities: _favorites,
-        highlighted: _tapped,
-        onCityTap: _onCityTap,
-      ),
+      // The map opens centered on the first favorite, so it waits for them.
+      body: _cities.isEmpty
+          ? null
+          : WorldMap(
+              key: _mapKey,
+              cities: _namedCities(),
+              selectedCities: _favorites,
+              highlighted: _tapped,
+              onCityTap: _onCityTap,
+            ),
     );
   }
 }

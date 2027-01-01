@@ -471,12 +471,15 @@ class _LocationPageState extends State<LocationPage> {
       ],
     );
 
-    final worldMap = WorldMap(
-      cities: allCities,
-      selectedCities: _favorites,
-      highlighted: _mapTapped,
-      onCityTap: _onMapTap,
-    );
+    // It opens centered on the first favorite, so it waits for them.
+    final worldMap = _cities.isEmpty
+        ? const SizedBox.shrink()
+        : WorldMap(
+            cities: allCities,
+            selectedCities: _favorites,
+            highlighted: _mapTapped,
+            onCityTap: _onMapTap,
+          );
 
     // Where Clocks has the button that changes its view.
     final mapButton = IconButton(

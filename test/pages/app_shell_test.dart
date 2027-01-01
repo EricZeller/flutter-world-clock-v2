@@ -80,7 +80,25 @@ void main() {
   }
 
   group('compact layout (< 600 dp)', () {
-    testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
+    testWidgets('the map opens centered on the first favorite', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      CityRepository.favoritesKey: jsonEncode([tokyo.toJson()]),
+    });
+    await pumpShell(tester, logicalSize: const Size(400, 800));
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+
+    final controller = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    final opened = controller.value.clone();
+    await tester.tap(find.byIcon(Icons.center_focus_strong_outlined));
+    await tester.pumpAndSettle();
+
+    expect(controller.value, opened, reason: 'where resetting it leads');
+  });
+
+  testWidgets('shows FloatingTabBar without NavigationRail and switches tabs',
         (tester) async {
       // 480 dp is compact (< 600 dp) and wide enough for SettingsPage's
       // existing Show-seconds Row under the square Ahem test font.
