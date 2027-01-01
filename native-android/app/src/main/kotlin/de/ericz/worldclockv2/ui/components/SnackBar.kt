@@ -64,8 +64,8 @@ class SnackBar internal constructor(
 
 /**
  * The short messages of a page. They are shown one after another at its bottom, where the page places
- * the [SnackBarHost]. Like in Flutter a message goes after four seconds, one with a button only once
- * that is used or the message is closed.
+ * the [SnackBarHost]. Like in Flutter a message goes after four seconds, in the app also one with a
+ * button, as the time in it would grow old.
  */
 @Stable
 class SnackBars internal constructor(private val scope: CoroutineScope) {
@@ -119,7 +119,6 @@ class SnackBars internal constructor(private val scope: CoroutineScope) {
     private fun enter(bar: SnackBar) {
         timer = scope.launch {
             progress.animateTo(1f, tween(MOVE_MILLIS, easing = LinearEasing))
-            if (bar.actionLabel != null) return@launch
             delay(SHOWN_MILLIS)
             close(bar)
         }

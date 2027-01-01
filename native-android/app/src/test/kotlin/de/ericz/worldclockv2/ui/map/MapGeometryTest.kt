@@ -12,7 +12,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,16 +66,23 @@ class MapGeometryTest {
 
     @Test
     fun `the grid is coarse for the whole map and fine when zoomed in`() {
-        assertSame(coarse, landMask.at(1.0))
-        assertSame(coarse, landMask.at(FINE_LAND_FROM - 0.1))
-        assertSame(fine, landMask.at(FINE_LAND_FROM))
-        assertSame(fine, landMask.at(20.0))
+        assertEquals(0.0, fineLandShare(1.0), 0.0)
+        assertEquals(0.5, fineLandShare(FINE_LAND_FROM), 0.001)
+        assertEquals(1.0, fineLandShare(20.0), 0.0)
         assertEquals(
             "the fine dots are as big at 3x as the coarse ones at 1x",
             coarse.step,
             fine.step * 3,
             0.001,
         )
+    }
+
+    @Test
+    fun `changes from coarse to fine without a jump`() {
+        val shares = (20..100).map { fineLandShare(it * 0.05) }
+        for ((last, share) in shares.zipWithNext()) assertTrue("$last to $share", share - last in 0.0..0.05)
+        assertEquals(0.0, shares.first(), 0.0)
+        assertEquals(1.0, shares.last(), 0.0)
     }
 
     @Test

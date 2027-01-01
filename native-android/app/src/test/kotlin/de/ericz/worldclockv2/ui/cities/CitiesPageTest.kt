@@ -117,21 +117,19 @@ class CitiesPageTest {
         tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
         assertEquals("the tap alone adds nothing", listOf(City.Berlin), app.container.cities.loadFavorites())
-        mainClock.advanceTimeBy(60_000)
-        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
 
         onNodeWithText("Add").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin, cairo), app.container.cities.loadFavorites())
-        onNodeWithText("Cairo added · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo added · 13:20").assertIsDisplayed()
         mainClock.advanceTimeBy(4_600)
-        onAllNodesWithText("Cairo added · 13:21").assertCountEquals(0)
+        onAllNodesWithText("Cairo added · 13:20").assertCountEquals(0)
 
         tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Remove").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
-        onNodeWithText("Cairo removed · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo removed · 13:20").assertIsDisplayed()
     }
 
     @Test

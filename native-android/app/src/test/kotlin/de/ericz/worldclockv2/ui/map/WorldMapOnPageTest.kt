@@ -3,9 +3,11 @@ package de.ericz.worldclockv2.ui.map
 import android.content.Context
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
@@ -22,6 +24,7 @@ import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
@@ -36,6 +39,7 @@ import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -47,7 +51,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WorldMapOnPageTest {
-    /** The Flutter app does not wait for the favorites, here and beside the list, and stays on Berlin. */
     @Test
     fun `opens on the first favorite once it is known`() = uiTest {
         val stored = favorites(tokyo, City.Berlin)
@@ -73,6 +76,19 @@ class WorldMapOnPageTest {
         assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
         tapOnMap(tokyo, center = tokyo, left = besideTheList)
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the message of a tapped city beside the list goes after a while and leaves the city marked`() = uiTest(Screen.Tablet) {
+        val cairo = LogicData.city("Cairo")
+        showCities(TestApp(this, cities = listOf(City.Berlin, cairo)))
+        val before = screenshot("map/beside_untouched", window())
+        tapOnMap(cairo, center = City.Berlin, left = besideTheList)
+        mainClock.advanceTimeBy(3_000)
+        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
+        mainClock.advanceTimeBy(1_600)
+        onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
+        assertFalse("still marked", screenshot("map/beside_marked", window()).sameAs(before))
     }
 
     @Test

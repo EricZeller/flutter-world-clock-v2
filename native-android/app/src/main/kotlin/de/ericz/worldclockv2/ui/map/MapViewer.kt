@@ -214,7 +214,7 @@ class MapViewer {
 
         /**
          * How far the map zooms in: enough to tell cities 20 km apart on a
-         * phone, with the fine dot grid from [FINE_LAND_FROM] on.
+         * phone, with the fine dot grid, see [fineLandShare].
          */
         const val MAX_SCALE = 20.0
 

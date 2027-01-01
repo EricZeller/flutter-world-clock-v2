@@ -191,10 +191,10 @@ class WorldMapTest {
     @Test
     fun `draws the fine land grid once zoomed in`() {
         showMap()
-        assertEquals(landMask.coarse, landMask.at(viewer.drawnScale))
+        assertEquals(0.0, fineLandShare(viewer.drawnScale), 0.0)
         change { viewer.zoomTo(4.0, 0.0, 0.0) }
         assertEquals(4.0, viewer.drawnScale, 0.0)
-        assertEquals(landMask.fine, landMask.at(viewer.drawnScale))
+        assertEquals(1.0, fineLandShare(viewer.drawnScale), 0.0)
     }
 
     @Test

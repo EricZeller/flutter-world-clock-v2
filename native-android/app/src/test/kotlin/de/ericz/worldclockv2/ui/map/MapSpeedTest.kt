@@ -59,15 +59,15 @@ class MapSpeedTest {
         val place = viewer.projection.project(LatLng(15.0, 20.0))
         val picture = Canvas(Bitmap.createBitmap(1079, 2205, Bitmap.Config.ARGB_8888))
         picture.scale(2.625f, 2.625f)
-        for (scale in listOf(1.0, 3.0, 10.0)) {
+        for (scale in listOf(1.0, 2.2, 3.0, 10.0)) {
             viewer.zoomTo(scale, 205.5 - scale * place.x, 420 - scale * place.y)
             val painter = LandPainter(landMask)
             val counter = Counter()
             time("calculate and hand over the land at zoom $scale") {
-                LandPainter(landMask).draw(counter, viewer, sun, strip, Color.Blue, Color.Red)
+                LandPainter(landMask).draw(counter, viewer, sun, strip, Color.Blue)
             }
             counter.dots = 0
-            fun draw(canvas: Canvas) = painter.draw(canvas, viewer, sun, strip, Color.Blue, Color.Red)
+            fun draw(canvas: Canvas) = painter.draw(canvas, viewer, sun, strip, Color.Blue)
             time("hand it over again") { draw(counter) }
             println("    ${counter.dots / 5} dots")
             time("rasterize it in software") { draw(picture) }

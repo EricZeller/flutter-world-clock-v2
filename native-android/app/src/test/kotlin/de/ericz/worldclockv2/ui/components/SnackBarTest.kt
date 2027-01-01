@@ -273,11 +273,21 @@ class SnackBarTest {
     }
 
     @Test
-    fun `one with a button stays until that is used`() = uiTest {
+    fun `one with a button goes after four seconds as well`() = uiTest {
+        showPage()
+        show("Tokyo", "Add")
+        pass(4050)
+        onNodeWithText("Tokyo").assertIsDisplayed()
+        pass(500)
+        onNodeWithText("Tokyo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `one with a button goes once that is used`() = uiTest {
         showPage()
         val used = mutableListOf<String>()
         show("Tokyo", "Add") { used += "Tokyo" }
-        pass(60_000)
+        pass(250)
         onNodeWithText("Tokyo").assertIsDisplayed()
 
         onNodeWithText("Add").performClick()

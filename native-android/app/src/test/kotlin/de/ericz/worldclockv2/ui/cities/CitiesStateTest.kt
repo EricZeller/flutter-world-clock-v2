@@ -628,13 +628,14 @@ class CitiesStateTest {
     }
 
     @Test
-    fun `an edited or deleted city takes back the one tapped on the map`() = runBlocking {
+    fun `an edited, deleted or new city takes back the one tapped on the map`() = runBlocking {
         val repository = repository(listOf(City.Berlin))
         repository.saveCustomCities(listOf(custom()))
         val state = open(repository)
         for (change in listOf<() -> Unit>(
             { state.saveCustomCity(state.cities.last(), custom("Home")) },
             { state.deleteCustomCity(state.cities.last()) },
+            { state.saveCustomCity(editing = null, custom("New")) },
         )) {
             state.onMapTap(state.cities.last())
             takenBack = 0

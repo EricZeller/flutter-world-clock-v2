@@ -9,10 +9,23 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The zoom level from which the fine dot grid is drawn: its dots are then as
- * big on screen as the coarse ones are without zoom.
+ * The zoom level in the middle of the change to the fine dot grid: its dots
+ * are then as big on screen as the coarse ones are without zoom.
  */
 const val FINE_LAND_FROM = 3.0
+
+/** How far below and above [FINE_LAND_FROM] both grids are drawn. */
+private const val FINE_LAND_BLEND = 0.9
+
+/**
+ * How much of the land is drawn with the fine grid at the zoom level [scale],
+ * from 0 to 1; the coarse one draws the rest. Around [FINE_LAND_FROM] the
+ * coarse dots shrink while the fine ones grow.
+ */
+fun fineLandShare(scale: Double): Double {
+    val done = ((scale - FINE_LAND_FROM) / (2 * FINE_LAND_BLEND) + 0.5).coerceIn(0.0, 1.0)
+    return done * done * (3 - 2 * done)
+}
 
 const val COARSE_COLUMNS = 300
 const val COARSE_ROWS = 120
@@ -20,16 +33,13 @@ const val COARSE_STEP = 1.2
 
 /**
  * The dot grids of the map, written by `tools/generate_land_mask.dart`: the
- * coarse one for the map as a whole, the fine one from [FINE_LAND_FROM] on,
- * where the coarse dots would have grown into blobs. Each is decoded when it
- * is used first.
+ * coarse one for the map as a whole, the fine one around [FINE_LAND_FROM] and
+ * on, where the coarse dots would have grown into blobs. Each is decoded when
+ * it is used first.
  */
 class LandMask(data: ByteArray) {
     val coarse by lazy { LandGrid(data, start = 0, drawnFrom = 1.0) }
     val fine by lazy { LandGrid(data, start = LandGrid.byteCount(data, 0), drawnFrom = FINE_LAND_FROM) }
-
-    /** The grid drawn at the zoom level [scale]. */
-    fun at(scale: Double): LandGrid = if (scale >= FINE_LAND_FROM) fine else coarse
 
     companion object {
         const val ASSET = "data/land_mask.bin"

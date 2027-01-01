@@ -119,12 +119,11 @@ class WorldMapPictureTest {
 
     private fun dotColor(daylight: Daylight, isInStrip: Boolean): Color {
         val alpha = when (daylight) {
-            Daylight.Day -> if (isInStrip) 1f else 0.5f
-            Daylight.Twilight -> if (isInStrip) 0.9f else 0.3f
-            Daylight.Night -> if (isInStrip) 0.8f else 0.14f
+            Daylight.Day -> if (isInStrip) 0.85f else 0.5f
+            Daylight.Twilight -> if (isInStrip) 0.78f else 0.3f
+            Daylight.Night -> if (isInStrip) 0.7f else 0.14f
         }
-        val color = if (isInStrip) colors.tertiary else colors.primary
-        return color.copy(alpha = alpha).compositeOver(colors.surfaceContainer)
+        return colors.primary.copy(alpha = alpha).compositeOver(colors.surfaceContainer)
     }
 
     private val Color.hex get() = toArgb().toUInt().toString(16)
@@ -149,7 +148,7 @@ class WorldMapPictureTest {
     }
 
     @Test
-    fun `without a tapped city all land has one color`() {
+    fun `without a tapped city no land stands out`() {
         showMap(ThemeMode.Light, highlighted = null)
         assertDots(picture(), landMask.coarse)
     }
@@ -157,7 +156,7 @@ class WorldMapPictureTest {
     @Test
     fun `the fine grid has the same colors`() {
         showMap(ThemeMode.Dark)
-        compose.runOnUiThread { viewer.zoomTo(3.0, 200 - 3 * 1105.0, 400 - 3 * 420.0) }
+        compose.runOnUiThread { viewer.zoomTo(4.0, 200 - 4 * 1128.0, 400 - 4 * 500.0) }
         compose.waitForIdle()
         assertDots(picture(), landMask.fine)
     }
