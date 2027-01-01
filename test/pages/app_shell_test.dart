@@ -107,7 +107,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LocationPage), findsOneWidget);
-      expect(find.text('Manage cities'), findsOneWidget);
+      expect(find.text('Cities'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.byType(WorldMap), findsNothing,
           reason: 'compact layout toggles between list and map');
       expect(find.byIcon(Icons.check), findsNothing,
@@ -168,7 +169,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(FloatingTabBar), findsOneWidget);
-      expect(find.text('Clocks'), findsOneWidget);
+      expect(find.text('Clocks'), findsNWidgets(2),
+          reason: 'the title and the tab');
       expect(find.text('Cities'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
@@ -445,8 +447,13 @@ void main() {
       expect(find.byType(LocationPage), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(WorldMap), findsOneWidget);
-      expect(find.byIcon(Icons.map_rounded), findsNothing,
-          reason: 'map toggle FAB is hidden when map is always visible');
+      expect(
+          find.descendant(
+            of: find.byType(LocationPage),
+            matching: find.byIcon(Icons.map_outlined),
+          ),
+          findsNothing,
+          reason: 'map toggle button is hidden when map is always visible');
       expect(find.byTooltip('Add custom city'), findsOneWidget);
 
       final listRect = tester.getRect(find.byType(TextField));
@@ -604,6 +611,26 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  for (final (tab, size) in [('Map', phone), ('Cities', tablet)]) {
+    testWidgets('the message of a city tapped on the map in $tab goes away',
+        (tester) async {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, tab);
+      tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBar, 'Add'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      // The city and its time zone stay marked.
+      expect(
+        tester.widget<WorldMap>(find.byType(WorldMap)).highlighted,
+        tokyo,
+      );
+    });
+  }
+
   testWidgets('a custom city dialog that loads slowly stays in its tab',
       (tester) async {
     final repository = _SlowZonesRepository();
@@ -618,6 +645,44 @@ void main() {
     await openTab(tester, 'Cities');
     expect(find.byType(CustomCityDialog), findsNothing);
     await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+  });
+
+  testWidgets('a widget tap does not discard a custom city dialog on the Map tab',
+      (tester) async {
+    final taps = StreamController<City>.broadcast();
+    addTearDown(taps.close);
+    final loadedSettings = await loadSettings();
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: loadedSettings),
+          Provider<CityRepository>.value(
+            value: FakeCityRepository([City.berlin, tokyo]),
+          ),
+          Provider<WeatherService>.value(value: FakeWttr().service),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AppShell(tappedCities: taps.stream),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Map');
+    await tester.tap(find.byTooltip('Add custom city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomCityDialog), findsOneWidget);
+
+    taps.add(tokyo);
     await tester.pumpAndSettle();
     expect(find.byType(CustomCityDialog), findsOneWidget);
   });
@@ -1060,6 +1125,51 @@ void main() {
       expect(tester.widget<CheckboxListTile>(tile).value, isTrue);
       expect(tester.getTopLeft(tile).dy, moreOrLessEquals(before, epsilon: 1));
     });
+
+    testWidgets(
+        'swiping cities and toggling overview keeps status-bar scroll safe',
+        (tester) async {
+      storeFavorites(cities.take(15).toList());
+      tester.view.padding = const FakeViewPadding(top: 40);
+      await pumpShell(
+        tester,
+        logicalSize: const Size(480, 480),
+        cities: FakeCityRepository(cities),
+      );
+
+      // Swipe to the second city and scroll it down.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      final activeCityScroll =
+          positionIn(tester, CityPage, SingleChildScrollView);
+      activeCityScroll.jumpTo(50);
+      await tester.pumpAndSettle();
+
+      await tapStatusBar(tester);
+      expect(activeCityScroll.pixels, 0);
+
+      // Switch to Overview, scroll the list, and tap status bar.
+      activeCityScroll.jumpTo(50);
+      await tester.tap(find.byTooltip('Show all cities'));
+      await tester.pumpAndSettle();
+      final overviewScroll =
+          positionIn(tester, FavoritesOverview, ListView);
+      overviewScroll.jumpTo(150);
+      await tester.pumpAndSettle();
+
+      await tapStatusBar(tester);
+      expect(overviewScroll.pixels, 0);
+      expect(activeCityScroll.pixels, 50,
+          reason: 'offstage city page is not scrolled while overview is open');
+
+      // Closing Overview restores primary scroll control and preserves offset.
+      await tester.tap(find.byTooltip('Show one city'));
+      await tester.pumpAndSettle();
+      expect(positionIn(tester, CityPage, SingleChildScrollView).pixels, 50);
+      await tapStatusBar(tester);
+      expect(positionIn(tester, CityPage, SingleChildScrollView).pixels, 0);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   group('nothing covers anything', () {
@@ -1084,20 +1194,21 @@ void main() {
         expect(dots.bottom, lessThan(bar.top));
 
         await openTab(tester, 'Cities');
-        expect(tester.getRect(find.byTooltip('Show map')).bottom,
+        expect(tester.getRect(find.byTooltip('Add custom city')).bottom,
             lessThan(bar.top));
 
-        // The message of an added city moves the buttons up.
+        // Adding a city and showing a map SnackBar stays clear of the floating bar.
+        await tester.ensureVisible(find.text('New York').last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('New York').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Show map'));
-        await tester.pumpAndSettle();
+        await openTab(tester, 'Map');
         final map = tester.widget<WorldMap>(find.byType(WorldMap));
         map.onCityTap(tokyo);
         await tester.pumpAndSettle();
         final message = tester.getRect(find.textContaining('Tokyo ·'));
         expect(message.bottom, lessThan(bar.top));
-        expect(tester.getRect(find.byTooltip('Show list')).bottom,
+        expect(tester.getRect(find.text('Map').first).bottom,
             lessThan(message.top));
 
         await openTab(tester, 'Clocks');

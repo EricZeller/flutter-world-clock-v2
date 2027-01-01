@@ -110,6 +110,18 @@ void main() {
       expect(find('gmt'), [london]);
       expect(find('+1 germany'), [berlin]);
       expect(find('+13'), [auckland]);
+      expect(find('UTC+1, Germany'), [berlin]);
+      expect(find('Germany, UTC+1'), [berlin]);
+      expect(find('GMT, London'), [london]);
+      expect(find('UTC + 1, Germany'), [berlin]);
+      expect(find('UTC - 4'), [caracas]);
+      expect(find('UTC − 4'), [caracas]);
+      expect(find('UTC -'), isEmpty);
+      expect(find('UTC +'), isEmpty);
+      expect(find('+0:60'), isEmpty);
+      expect(find('+1:99'), isEmpty);
+      expect(find('UTC+0:60'), isEmpty);
+      expect(find('+0060'), isEmpty);
     });
 
     test('ignores punctuation and knows common abbreviations', () {
@@ -119,8 +131,31 @@ void main() {
           _city('Jerusalem', 'Israel', 'Asia/Jerusalem', '+03:00');
       final petersburg = _city(
           'Saint Petersburg', 'Russia', 'Europe/Moscow', '+03:00');
-      final kyiv = _city('Bukavu', 'DR Congo', 'Africa/Lubumbashi', '+02:00');
-      final all = [...cities, washington, jerusalem, petersburg, kyiv];
+      final bukavu = _city('Bukavu', 'DR Congo', 'Africa/Lubumbashi', '+02:00');
+      final stockholm =
+          _city('Stockholm', 'Sweden', 'Europe/Stockholm', '+02:00');
+      final kingston =
+          _city('Kingston', 'Jamaica', 'America/Jamaica', '-05:00');
+      final istanbul =
+          _city('Istanbul', 'Turkey', 'Europe/Istanbul', '+03:00');
+      final kyiv = _city('Kyiv', 'Ukraine', 'Europe/Kyiv', '+03:00');
+      final tashkent = _city('Tashkent', 'Uzbekistan', 'Asia/Tashkent', '+05:00',
+          flag: 'uz.webp');
+      final sydney =
+          _city('Sydney', 'Australia', 'Australia/Sydney', '+10:00');
+      final all = [
+        ...cities,
+        washington,
+        jerusalem,
+        petersburg,
+        bukavu,
+        stockholm,
+        kingston,
+        istanbul,
+        kyiv,
+        tashkent,
+        sydney,
+      ];
 
       expect(filterCities(all, 'Washington DC'), [washington]);
       expect(filterCities(all, 'New-York'), [washington]);
@@ -128,8 +163,15 @@ void main() {
       expect(filterCities(all, 'st petersburg'), [petersburg]);
       expect(filterCities(all, 'St. John\'s'), [stJohns]);
       expect(filterCities(all, 'st johns'), [stJohns]);
+      expect(filterCities(all, 'st'),
+          [stJohns, washington, petersburg, stockholm]);
       expect(filterCities(all, 'USA'), [washington]);
-      expect(filterCities(all, 'UK'), isEmpty);
+      expect(filterCities(all, '(USA)'), [washington]);
+      expect(filterCities(all, '(St.) Johns'), [stJohns]);
+      expect(filterCities(all, 'UK'), [kyiv]);
+      expect(filterCities(all, '(UK)'), [kyiv]);
+      expect(filterCities(all, 'us', const PlaceNames('de')),
+          [washington, tashkent]);
     });
 
     test('returns everything for an empty query', () {

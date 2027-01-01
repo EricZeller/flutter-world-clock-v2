@@ -55,7 +55,7 @@ class HomeMenu extends StatelessWidget {
       value: value,
       child: ListTile(
         title: Text(label),
-        leading: Icon(icon, semanticLabel: label),
+        leading: Icon(icon),
       ),
     );
   }

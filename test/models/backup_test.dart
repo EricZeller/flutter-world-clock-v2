@@ -170,6 +170,43 @@ void main() {
     expect(decoded.settings.widgetLayout, 'detailed');
   });
 
+  test('accepts local, LAN and IPv6 wttrServer URLs and rejects invalid ones',
+      () {
+    for (final valid in [
+      'http://localhost:8002',
+      'http://wttr:8002',
+      'http://[::1]:8002',
+      'https://example.org:65535',
+    ]) {
+      final settings = BackupSettings.fromJson({'wttrServer': valid});
+      expect(settings.wttrServer, valid, reason: valid);
+    }
+
+    for (final invalid in [
+      'https://${'a' * 2048}.org',
+      'http://example.org:0',
+      'http://example.org:65536',
+      'http://example.org:99999',
+      'ftp://wttr.in',
+      'https://',
+      'http://a b',
+      'wttr.in',
+      'http://user:pass@example.org',
+      'https://wttr.in/',
+    ]) {
+      final settings = BackupSettings.fromJson({'wttrServer': invalid});
+      expect(settings.wttrServer, SettingsProvider.defaultWttrServer,
+          reason: invalid);
+    }
+
+    expect(
+      BackupSettings.fromJson({
+        'widget': {'opacity': double.nan},
+      }).widgetOpacity,
+      0.8,
+    );
+  });
+
   test('rejects invalid JSON and non-object roots', () {
     expect(
       () => AppBackup.fromJsonString('{broken'),

@@ -10,7 +10,7 @@ import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/city_sun.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_labels.dart';
-import 'package:world_clock_v2/widgets/info_chip.dart';
+import 'package:world_clock_v2/widgets/fact_list.dart';
 import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 Future<void> showForecastSheet(
@@ -91,8 +91,12 @@ class ForecastSheet extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text(current.symbol(night: isNight(cityNow)),
-                  style: const TextStyle(fontSize: 48)),
+              ExcludeSemantics(
+                child: Text(
+                  current.symbol(night: isNight(cityNow)),
+                  style: const TextStyle(fontSize: 48),
+                ),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -111,58 +115,47 @@ class ForecastSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              InfoChip(
-                icon: Icons.thermostat_rounded,
-                label: l10n.feelsLike(formatTemperature(
-                    current.feelsLike(fahrenheit),
-                    fahrenheit: fahrenheit)),
+          FactList(
+            color: colorScheme.onSurface,
+            facts: [
+            (
+              l10n.feelsLike,
+              formatTemperature(current.feelsLike(fahrenheit),
+                  fahrenheit: fahrenheit),
+            ),
+            (l10n.humidity, '${current.humidity}%'),
+            (l10n.wind, wind),
+            if (uvIndex != null) (l10n.uvIndex, uvIndexText(l10n, uvIndex)),
+            if (sunTimes != null)
+              SunTimesChip.describe(
+                l10n,
+                sunTimes,
+                timeZone: city.timeZone,
+                use24hr: settings.use24hr,
               ),
-              InfoChip(
-                icon: Icons.water_drop_outlined,
-                tooltip: l10n.humidity,
-                label: '${current.humidity}%',
+            if (moonPhase != null)
+              (
+                l10n.moonPhase,
+                '${moonPhase.symbol} ${moonPhaseText(l10n, moonPhase, illumination: today?.moonIllumination)}',
               ),
-              InfoChip(
-                icon: Icons.air_rounded,
-                tooltip: l10n.wind,
-                label: wind,
-              ),
-              if (uvIndex != null)
-                InfoChip(
-                  icon: Icons.wb_sunny_rounded,
-                  tooltip: l10n.uvIndex,
-                  label: uvIndexText(l10n, uvIndex),
-                ),
-              if (sunTimes != null)
-                SunTimesChip(times: sunTimes, timeZone: city.timeZone),
-              if (moonPhase != null)
-                InfoChip(
-                  symbol: moonPhase.symbol,
-                  tooltip: l10n.moonPhase,
-                  label: moonPhaseText(l10n, moonPhase,
-                      illumination: today?.moonIllumination),
-                ),
-            ],
-          ),
+          ]),
           if (hours.isNotEmpty) ...[
             const SizedBox(height: 24),
             Text(l10n.nextHours, style: textTheme.titleMedium),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 112,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: hours.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) => _HourTile(
-                  slot: hours[index],
-                  isNight: isNight(hours[index].time),
-                  use24hr: settings.use24hr,
-                ),
+            // As high as its texts are with the font size of the device.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final hour in hours)
+                    _HourTile(
+                      slot: hour,
+                      isNight: isNight(hour.time),
+                      use24hr: settings.use24hr,
+                    ),
+                ],
               ),
             ),
           ],
@@ -195,16 +188,19 @@ class ForecastSheet extends StatelessWidget {
                 isOffline ? Icons.cloud_off_rounded : Icons.update_rounded,
                 size: 14,
                 color: colorScheme.onSurfaceVariant,
+                semanticLabel: isOffline ? l10n.connectionError : null,
               ),
               const SizedBox(width: 4),
-              Text(
-                l10n.lastUpdated(formatUpdateTime(
-                  report.fetchedAt,
-                  use24hr: settings.use24hr,
-                  locale: l10n.localeName,
-                )),
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+              Flexible(
+                child: Text(
+                  l10n.lastUpdated(formatUpdateTime(
+                    report.fetchedAt,
+                    use24hr: settings.use24hr,
+                    locale: l10n.localeName,
+                  )),
+                  style: textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),
@@ -234,30 +230,37 @@ class _HourTile extends StatelessWidget {
     final time = (use24hr ? DateFormat('HH:mm') : DateFormat('h a'))
         .format(slot.time);
 
-    return Tooltip(
-      message: forecast.description,
-      child: Container(
-        width: 68,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(time, style: textTheme.labelMedium),
-            Text(forecast.symbol(night: isNight),
-                style: const TextStyle(fontSize: 24)),
-            Text('${forecast.temperature(fahrenheit)}°',
-                style: textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w600)),
-            _RainOrSnowChance(
-              rain: forecast.chanceOfRain,
-              snow: forecast.chanceOfSnow,
-            ),
-          ],
+    return MergeSemantics(
+      child: Tooltip(
+        message: forecast.description,
+        child: Container(
+          constraints: BoxConstraints(
+              minWidth: MediaQuery.textScalerOf(context).scale(68)),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            spacing: 2,
+            children: [
+              Text(time, style: textTheme.labelMedium),
+              ExcludeSemantics(
+                child: Text(
+                  forecast.symbol(night: isNight),
+                  style: const TextStyle(fontSize: 24),
+                ),
+              ),
+              Text('${forecast.temperature(fahrenheit)}°',
+                  style: textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w600)),
+              _RainOrSnowChance(
+                rain: forecast.chanceOfRain,
+                snow: forecast.chanceOfSnow,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -287,41 +290,70 @@ class _DayTile extends StatelessWidget {
     };
     final representative = day.representative;
 
-    return ListTile(
-      leading: Text(representative?.symbol(night: isNight) ?? '✨',
-          style: const TextStyle(fontSize: 28)),
-      title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: representative == null
-          ? null
-          : Text(representative.description,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-      textColor: colorScheme.onPrimaryContainer,
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onPrimaryContainer,
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _RainOrSnowChance(
-                rain: day.chanceOfRain,
-                snow: day.chanceOfSnow,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                representative?.symbol(night: isNight) ?? '✨',
+                style: const TextStyle(fontSize: 28),
               ),
-              if (day.uvIndex case final uvIndex?) ...[
-                const SizedBox(width: 8),
-                _UvIndex(value: uvIndex),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  if (representative != null)
+                    Text(
+                      representative.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colorScheme.onPrimaryContainer),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _RainOrSnowChance(
+                      rain: day.chanceOfRain,
+                      snow: day.chanceOfSnow,
+                    ),
+                    // From 3 on the WHO recommends protection.
+                    if (day.uvIndex case final uvIndex? when uvIndex >= 3) ...[
+                      const SizedBox(width: 8),
+                      _UvIndex(value: uvIndex),
+                    ],
+                  ],
+                ),
               ],
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -337,7 +369,7 @@ class _UvIndex extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final color = Theme.of(context).colorScheme.primary;
     return Semantics(
-      label: uvIndexText(l10n, value),
+      label: '${l10n.uvIndex} ${uvIndexText(l10n, value)}',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

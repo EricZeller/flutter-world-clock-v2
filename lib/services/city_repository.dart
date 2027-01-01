@@ -95,9 +95,21 @@ class CityRepository {
   static const countryZonesAsset = 'assets/data/country_zones.json';
   Future<Map<String, List<CountryZone>>>? _countryZones;
 
+  static String? _readString(SharedPreferences prefs, String key) =>
+      switch (prefs.get(key)) {
+        final String value => value,
+        _ => null,
+      };
+
+  static int? _readInt(SharedPreferences prefs, String key) =>
+      switch (prefs.get(key)) {
+        final int value => value,
+        _ => null,
+      };
+
   Future<List<City>> loadCustomCities() async {
     final prefs = await SharedPreferences.getInstance();
-    return _decodeCities(prefs.getString(customCitiesKey));
+    return _decodeCities(_readString(prefs, customCitiesKey));
   }
 
   /// The cities of a stored list. One that cannot be read is left out, so it
@@ -137,8 +149,9 @@ class CityRepository {
   /// a single city, which becomes the first favorite.
   Future<List<City>> loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
-    final favorites =
-        await resolveCities(_decodeCities(prefs.getString(favoritesKey)));
+    final favorites = await resolveCities(
+      _decodeCities(_readString(prefs, favoritesKey)),
+    );
     if (favorites.isNotEmpty) return favorites;
     return [await loadSelectedCity() ?? (await _resolver())(City.berlin)];
   }
@@ -171,7 +184,7 @@ class CityRepository {
   /// Index of the favorite shown last on the home screen.
   Future<int> loadCurrentIndex() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(currentIndexKey) ?? 0;
+    return _readInt(prefs, currentIndexKey) ?? 0;
   }
 
   /// Returns `false` if the platform could not store it.
@@ -185,7 +198,7 @@ class CityRepository {
       // Android configures a widget in a second instance of the app, whose
       // writes this instance's cached preferences would not see.
       await prefs.reload();
-      return prefs.getString(widgetCitiesKey);
+      return _readString(prefs, widgetCitiesKey);
     });
     if (stored == null) return {};
     final Object? cities;
@@ -256,7 +269,7 @@ class CityRepository {
   /// Returns the stored selection, or `null` if there is none or it is broken.
   Future<City?> loadSelectedCity() async {
     final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString(selectedCityKey);
+    final stored = _readString(prefs, selectedCityKey);
     if (stored == null) return null;
     try {
       final city = City.fromJson(jsonDecode(stored) as Map<String, dynamic>);

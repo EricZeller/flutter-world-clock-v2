@@ -11,7 +11,9 @@ import 'package:world_clock_v2/services/backup_service.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/home_widget_service.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
+import 'package:world_clock_v2/services/weather_service.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
+import 'package:world_clock_v2/widgets/page_app_bar.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -57,6 +59,14 @@ class SettingsPageState extends State<SettingsPage> {
   bool _isUnsaved(SettingsProvider settings) =>
       settings.wttrServer != _urlController.text.trim();
 
+  void _forgetWeatherServerFailures() {
+    try {
+      context.read<WeatherService>().forgetServerFailures();
+    } on ProviderNotFoundException catch (_) {
+      // Widget tests may mount SettingsPage without WeatherService.
+    }
+  }
+
   void _saveUrl(AppLocalizations l10n) {
     if (!_hasUnsavedServer) {
       showInfoDialog(context, l10n.noChanges, '');
@@ -65,6 +75,7 @@ class SettingsPageState extends State<SettingsPage> {
     final enteredUrl = _urlController.text.trim();
     if (WttrServerTile.isValidUrl(enteredUrl)) {
       context.read<SettingsProvider>().setWttrServer(enteredUrl);
+      _forgetWeatherServerFailures();
       showInfoDialog(context, l10n.urlSaved, l10n.serverSuccessNotice);
     } else {
       setState(() => _isValidUrl = false);
@@ -79,7 +90,8 @@ class SettingsPageState extends State<SettingsPage> {
     context
         .read<SettingsProvider>()
         .setWttrServer(SettingsProvider.defaultWttrServer);
-    showInfoDialog(context, l10n.urlRestored, l10n.apiUpdateNotice);
+    _forgetWeatherServerFailures();
+    showInfoDialog(context, l10n.urlRestored, l10n.serverSuccessNotice);
   }
 
   /// Whether the page may be left; asks to save a changed server first.
@@ -195,6 +207,7 @@ class SettingsPageState extends State<SettingsPage> {
       showInfoDialog(context, l10n.backupImport, l10n.backupRestoreFailed);
       return;
     }
+    if (mounted) _forgetWeatherServerFailures();
     widget.onRestored?.call();
     if (!mounted) return;
     setState(() {
@@ -222,28 +235,10 @@ class SettingsPageState extends State<SettingsPage> {
 
     final scaffold = Scaffold(
         backgroundColor: colorScheme.surfaceContainer,
-        appBar: AppBar(
+        appBar: PageAppBar(
+          title: l10n.settings,
           automaticallyImplyLeading: !widget.embedded,
-          centerTitle: true,
-          title: Text(
-            l10n.settings,
-            style: TextStyle(
-              color: colorScheme.onPrimaryContainer,
-              fontFamily: AppTheme.accentFontFamily,
-              fontSize: 24,
-            ),
-          ),
-          backgroundColor: colorScheme.primaryContainer,
-          leading: widget.embedded
-              ? null
-              : IconButton(
-                  icon: Icon(
-                    Icons.arrow_back,
-                    color: colorScheme.onPrimaryContainer,
-                    semanticLabel: l10n.ok,
-                  ),
-                  onPressed: _close,
-                ),
+          leading: widget.embedded ? null : BackButton(onPressed: _close),
         ),
         body: SingleChildScrollView(
           child: Center(
@@ -256,23 +251,24 @@ class SettingsPageState extends State<SettingsPage> {
                 SettingsCard(
                   child: Column(
                     children: [
-                      ListTile(
-                        title: Text(l10n.defaultTheme),
-                        leading: Icon(Icons.light_mode_outlined,
-                            semanticLabel: l10n.defaultTheme),
-                        trailing: DropdownButton<ThemeMode>(
-                          value: settings.themeMode,
-                          onChanged: (ThemeMode? value) {
-                            if (value == null) return;
-                            HapticFeedback.lightImpact();
-                            settings.setThemeMode(value);
-                          },
-                          items: ThemeMode.values
-                              .map((mode) => DropdownMenuItem(
-                                    value: mode,
-                                    child: Text(_themeModeLabel(l10n, mode)),
-                                  ))
-                              .toList(),
+                      MergeSemantics(
+                        child: ListTile(
+                          title: Text(l10n.defaultTheme),
+                          leading: const Icon(Icons.light_mode_outlined),
+                          trailing: DropdownButton<ThemeMode>(
+                            value: settings.themeMode,
+                            onChanged: (ThemeMode? value) {
+                              if (value == null) return;
+                              HapticFeedback.lightImpact();
+                              settings.setThemeMode(value);
+                            },
+                            items: ThemeMode.values
+                                .map((mode) => DropdownMenuItem(
+                                      value: mode,
+                                      child: Text(_themeModeLabel(l10n, mode)),
+                                    ))
+                                .toList(),
+                          ),
                         ),
                       ),
                       SwitchSettingTile(
@@ -281,19 +277,21 @@ class SettingsPageState extends State<SettingsPage> {
                         value: settings.useCustomColor,
                         onChanged: settings.setUseCustomColor,
                       ),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 750),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 300),
                         curve: Curves.easeInOut,
-                        height: settings.useCustomColor ? 70 : 0,
-                        child: Visibility(
-                          visible: settings.useCustomColor,
-                          child: ColorPickerTile(
-                            colors: materialColors,
-                            selectedColor: materialColors[settings.colorIndex],
-                            onColorSelected: (color) => settings.setColorIndex(
-                                materialColors.indexWhere((c) => c == color)),
-                          ),
-                        ),
+                        alignment: Alignment.topCenter,
+                        child: settings.useCustomColor
+                            ? ColorPickerTile(
+                                colors: materialColors,
+                                selectedColor:
+                                    materialColors[settings.colorIndex],
+                                onColorSelected: (color) =>
+                                    settings.setColorIndex(
+                                  materialColors.indexWhere((c) => c == color),
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
                       ),
                     ],
                   ),
@@ -317,32 +315,20 @@ class SettingsPageState extends State<SettingsPage> {
                 SettingsCard(
                   child: Column(
                     children: [
-                      ListTile(
-                        title: Text(l10n.showSeconds),
-                        leading: Icon(Icons.schedule,
-                            semanticLabel: l10n.showSeconds),
-                        subtitle: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(l10n.worldClock),
-                            SettingsSwitch(
-                              onIcon: Icons.public,
-                              offIcon: Icons.public_off,
-                              value: settings.showSeconds,
-                              onChanged: settings.setShowSeconds,
-                            ),
-                            Text(l10n.local),
-                            SettingsSwitch(
-                              onIcon: Icons.location_on,
-                              offIcon: Icons.location_off,
-                              value: settings.showSecondsLocal,
-                              onChanged: settings.setShowSecondsLocal,
-                            ),
-                          ],
-                        ),
+                      SwitchSettingTile(
+                        icon: Icons.timer_outlined,
+                        title: l10n.showSecondsCities,
+                        value: settings.showSeconds,
+                        onChanged: settings.setShowSeconds,
                       ),
                       SwitchSettingTile(
-                        icon: Icons.travel_explore,
+                        icon: Icons.timer_outlined,
+                        title: l10n.showSecondsLocal,
+                        value: settings.showSecondsLocal,
+                        onChanged: settings.setShowSecondsLocal,
+                      ),
+                      SwitchSettingTile(
+                        icon: Icons.schedule,
                         title: l10n.use24hrFormat,
                         value: settings.use24hr,
                         onChanged: (value) {

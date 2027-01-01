@@ -199,6 +199,17 @@ void main() {
         isNull,
       );
     });
+
+    test('ignores a wrong stored value type for the cache', () async {
+      SharedPreferences.setMockInitialValues({
+        WeatherService.cacheKey: 42,
+      });
+
+      expect(
+        await FakeWttr().service.loadCached(server: server, zone: 'Berlin'),
+        isNull,
+      );
+    });
   });
 
   group('sharing', () {
@@ -357,6 +368,81 @@ void main() {
 
       final other = await wttr.service.refresh(server: server, zone: 'Paris');
       expect(other.report, isNull);
+    });
+
+    test('offline, finds a cached custom zone containing pipes', () async {
+      final wttr = FakeWttr();
+      await wttr.service.refresh(
+        server: server,
+        zone: 'Home | Work',
+        lang: 'de',
+      );
+      wttr.offline = true;
+
+      final result = await wttr.service.refresh(
+        server: server,
+        zone: 'Home | Work',
+      );
+      expect(result.failure, WeatherFailure.network);
+      expect(result.report!.current.description, 'Wolkig');
+    });
+
+    test('offline, compares UTC instants and skips corrupt newer entries',
+        () async {
+      final wttr = FakeWttr(clock: () => DateTime.utc(2026, 10, 3, 12));
+      await wttr.service.refresh(server: server, zone: 'Berlin', lang: 'de');
+      await wttr.service.refresh(server: server, zone: 'Berlin', lang: 'fr');
+      final prefs = await SharedPreferences.getInstance();
+      final cache = jsonDecode(prefs.getString(WeatherService.cacheKey)!)
+          as Map<String, dynamic>;
+      // Older entry with a +05:00 timestamp string that sorts lexicographically
+      // greater than the newer UTC Z timestamp.
+      final older = Map<String, dynamic>.from(
+        cache[WeatherService.cacheKeyFor(
+          server: server,
+          zone: 'Berlin',
+          lang: 'fr',
+        )],
+      )..['fetchedAt'] = '2026-10-03T15:00:00.000+05:00'; // 10:00 UTC
+      final newer = Map<String, dynamic>.from(
+        cache[WeatherService.cacheKeyFor(
+          server: server,
+          zone: 'Berlin',
+          lang: 'de',
+        )],
+      )..['fetchedAt'] = '2026-10-03T12:00:00.000Z'; // 12:00 UTC
+
+      await prefs.setString(
+        WeatherService.cacheKey,
+        jsonEncode({
+          // Corrupt newest entry should be skipped in favor of `newer`.
+          WeatherService.cacheKeyFor(
+            server: 'https://other.example',
+            zone: 'Berlin',
+            lang: 'es',
+          ): {'fetchedAt': '2026-10-03T13:00:00.000Z', 'current': 'broken'},
+          WeatherService.cacheKeyFor(
+            server: server,
+            zone: 'Berlin',
+            lang: 'fr',
+          ): older,
+          WeatherService.cacheKeyFor(
+            server: server,
+            zone: 'Berlin',
+            lang: 'de',
+          ): newer,
+        }),
+      );
+      wttr.offline = true;
+
+      final result = await wttr.service.refresh(server: server, zone: 'Berlin');
+      expect(result.failure, WeatherFailure.network);
+      expect(result.report, isNotNull);
+      expect(result.report!.current.description, 'Wolkig');
+      expect(
+        result.report!.fetchedAt.toUtc(),
+        DateTime.utc(2026, 10, 3, 12),
+      );
     });
   });
 }
