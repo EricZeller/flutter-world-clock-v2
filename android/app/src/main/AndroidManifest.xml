@@ -16,6 +16,9 @@
                  to determine the Window background behind the Flutter UI. -->
             <meta-data android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
+            <!-- The data of the intents names a home screen widget, no route. -->
+            <meta-data android:name="flutter_deeplinking_enabled"
+                android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -36,6 +39,15 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/world_clock_widget_info" />
+        </receiver>
+        <receiver android:name="de.ericz.worldclockv2.WorldClockListWidgetProvider"
+            android:label="@string/widget_list_name" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="es.antonborri.home_widget.action.UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/world_clock_list_widget_info" />
         </receiver>
     </application>
     <!-- Required to query activities that can process text, see:

@@ -94,16 +94,19 @@ class DeviceCityTile extends StatelessWidget {
 }
 
 /// Entry of the favorites; must be placed in a reorderable list at [index].
+/// A tap edits the name.
 class FavoriteTile extends StatelessWidget {
   const FavoriteTile({
     super.key,
     required this.city,
     required this.index,
+    required this.onEdit,
     required this.onRemove,
   });
 
   final City city;
   final int index;
+  final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   @override
@@ -112,10 +115,25 @@ class FavoriteTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: ListTile(
+        onTap: onEdit,
         leading: cityFlag(city),
-        title: Text(
-          PlaceNames.of(context).name(city),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                PlaceNames.of(context).name(city),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.edit_outlined,
+              size: 16,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              semanticLabel: l10n.edit,
+            ),
+          ],
         ),
         subtitle: Text(PlaceNames.of(context).details(city)),
         trailing: Row(

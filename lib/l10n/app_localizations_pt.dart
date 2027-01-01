@@ -232,6 +232,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get edit => 'Editar';
 
   @override
+  String get ownName => 'Nome personalizado';
+
+  @override
+  String ownNameHelp(String city) {
+    return 'Deixe em branco para mostrar $city.';
+  }
+
+  @override
   String get delete => 'Excluir';
 
   @override
@@ -262,6 +270,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sunset => 'Pôr do sol';
+
+  @override
+  String get polarDay => 'Dia polar';
+
+  @override
+  String get polarNight => 'Noite polar';
 
   @override
   String forecast(int count) {
@@ -415,6 +429,25 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get offsetChangeTooltip => 'Mudança de horário de verão nesta cidade';
+
+  @override
+  String differenceChangeToday(String difference) {
+    return 'Diferença horária a partir de hoje: $difference';
+  }
+
+  @override
+  String differenceChangeTomorrow(String difference) {
+    return 'Diferença horária a partir de amanhã: $difference';
+  }
+
+  @override
+  String differenceChangeInDays(int days, String difference) {
+    return 'Diferença horária em $days dias: $difference';
+  }
+
+  @override
+  String get differenceChangeTooltip =>
+      'A mudança de horário ocorre em apenas um dos dois lugares';
 
   @override
   String get deviceTimeZone => 'Seu fuso horário';

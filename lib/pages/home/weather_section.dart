@@ -6,6 +6,7 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/services/weather_service.dart';
+import 'package:world_clock_v2/utils/city_sun.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_labels.dart';
 import 'package:world_clock_v2/utils/weather_status.dart';
@@ -41,16 +42,11 @@ class WeatherSection extends StatelessWidget {
         weatherStatusText(l10n, failure: failure, isLoading: isLoading);
 
     final today = report?.dayOf(wallClockIn(city.timeZone));
-    final sunrise = today == null
-        ? null
-        : formatWttrTime(today.sunrise, use24hr: settings.use24hr);
-    final sunset = today == null
-        ? null
-        : formatWttrTime(today.sunset, use24hr: settings.use24hr);
+    final sunTimes =
+        citySunTimes(city, weatherLocation: report?.current.location);
     final moonPhase = today?.moonPhase;
 
-    final showSunTimes =
-        settings.showSunTimes && (sunrise != null || sunset != null);
+    final showSunTimes = settings.showSunTimes && sunTimes != null;
     final showMoon = settings.showMoonPhase && moonPhase != null;
 
     return Column(
@@ -119,7 +115,8 @@ class WeatherSection extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (showSunTimes) SunTimesChip(sunrise: sunrise, sunset: sunset),
+                if (showSunTimes)
+                  SunTimesChip(times: sunTimes, timeZone: city.timeZone),
                 if (showMoon)
                   InfoChip(
                     symbol: moonPhase.symbol,

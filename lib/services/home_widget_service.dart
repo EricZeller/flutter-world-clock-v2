@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:world_clock_v2/models/city.dart';
+import 'package:world_clock_v2/services/city_repository.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 
 typedef WidgetCity = ({
@@ -31,7 +33,13 @@ typedef WidgetWeather = ({
 /// Pushes data to the Android home screen widget. Failures are only logged,
 /// since the app must keep working on platforms without the widget.
 class HomeWidgetService {
-  static const _providerName = 'WorldClockWidgetProvider';
+  static const _providerNames = [
+    'WorldClockWidgetProvider',
+    'WorldClockListWidgetProvider',
+  ];
+
+  /// How many favorites the widget with a list of them shows at most.
+  static const maxListed = 5;
 
   // Updates run one after another so their writes never interleave.
   static Future<void> _queue = Future.value();
@@ -43,9 +51,12 @@ class HomeWidgetService {
 
   /// Writes the cities of all widgets and refreshes them once. Entries
   /// without a widget ID are the default for widgets without their own city.
+  /// The first of the [favorites], by the names shown, are listed in the
+  /// other kind of widget.
   static Future<void> update({
     required List<WidgetCity> cities,
     Iterable<int> removedWidgetIds = const [],
+    required List<({String name, String timeZone})> favorites,
     required ColorScheme colorScheme,
     required SettingsProvider settings,
   }) {
@@ -69,6 +80,13 @@ class HomeWidgetService {
               '$key${keySuffix(widgetId)}', null);
         }
       }
+      await HomeWidget.saveWidgetData<String>(
+        'favorites',
+        jsonEncode([
+          for (final (:name, :timeZone) in favorites.take(maxListed))
+            {'name': name, 'timeZone': timeZone},
+        ]),
+      );
       await HomeWidget.saveWidgetData<String>(
           'bgColor', colorToHex(colorScheme.primaryContainer));
       await HomeWidget.saveWidgetData<String>(
@@ -122,6 +140,39 @@ class HomeWidgetService {
     }
   }
 
+  /// The city of the widget whose tap started the app, if one did.
+  static Future<City?> launchCity(CityRepository cities) async {
+    try {
+      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      return uri == null ? null : await cityOfTap(uri, cities);
+    } catch (_) {
+      return null; // Not on Android.
+    }
+  }
+
+  /// The cities of the widgets that are tapped while the app is running.
+  static Stream<City> tappedCities(CityRepository cities) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const Stream.empty();
+    }
+    return HomeWidget.widgetClicked
+        .where((uri) => uri != null)
+        .asyncMap((uri) => cityOfTap(uri!, cities));
+  }
+
+  /// The city shown by the widget that opens [uri]: `worldclock://widget/42`
+  /// with its ID for its own city or, like the widget, the first favorite,
+  /// and `worldclock://favorite/2` for the third favorite in the list.
+  @visibleForTesting
+  static Future<City> cityOfTap(Uri uri, CityRepository cities) async {
+    final number = int.tryParse(uri.pathSegments.lastOrNull ?? '');
+    final favorites = await cities.loadFavorites();
+    final city = uri.host == 'favorite'
+        ? favorites.elementAtOrNull(number ?? 0)
+        : (await cities.loadWidgetCities())[number];
+    return city ?? favorites.first;
+  }
+
   /// IDs of the widgets on the home screen, or `null` if unknown.
   static Future<List<int>?> installedWidgetIds() async {
     try {
@@ -163,10 +214,11 @@ class HomeWidgetService {
     });
   }
 
-  static Future<void> _refresh() => HomeWidget.updateWidget(
-        name: _providerName,
-        androidName: _providerName,
-      );
+  static Future<void> _refresh() async {
+    for (final name in _providerNames) {
+      await HomeWidget.updateWidget(name: name, androidName: name);
+    }
+  }
 
   static String colorToHex(Color color) =>
       '#${color.toARGB32().toRadixString(16).padLeft(8, '0')}';

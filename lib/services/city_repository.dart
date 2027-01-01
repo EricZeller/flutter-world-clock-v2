@@ -53,8 +53,9 @@ class CityRepository {
 
   /// Replaces stored copies of bundled cities by their current bundled
   /// version, so fixes to the city list (e.g. a corrected UTC offset) reach
-  /// favorites and widget cities saved by older versions. Custom cities and
-  /// cities that are no longer bundled stay as stored.
+  /// favorites and widget cities saved by older versions. They keep the name
+  /// the user gave them. Custom cities and cities that are no longer bundled
+  /// stay as stored.
   Future<City Function(City)> _resolver() async {
     final Map<City, City> bundled;
     try {
@@ -65,7 +66,11 @@ class CityRepository {
       debugPrint('Could not load $citiesAsset: $error');
       return (City city) => city;
     }
-    return (City city) => city.isCustom ? city : bundled[city] ?? city;
+    return (City city) {
+      final current = city.isCustom ? null : bundled[city];
+      if (current == null) return city;
+      return city.label == null ? current : current.withLabel(city.label);
+    };
   }
 
   /// Replaces bundled cities in [cities] with their current bundled version,
@@ -135,7 +140,7 @@ class CityRepository {
         // Fall back to the migration below.
       }
     }
-    return [await loadSelectedCity() ?? City.berlin];
+    return [await loadSelectedCity() ?? (await _resolver())(City.berlin)];
   }
 
   /// Returns `false` if the platform could not store them.

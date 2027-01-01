@@ -75,6 +75,16 @@ void main() {
     });
   });
 
+  test('the name the user gave a city comes first', () {
+    final named = munich.withLabel('Oma');
+    final winter = DateTime.utc(2026, 12, 24);
+
+    expect(german.name(named), 'Oma');
+    expect(german.cityName(named), 'München');
+    expect(german.details(named, now: winter),
+        'München, Deutschland, UTC+01:00');
+  });
+
   test('details show the country and the offset of the day', () {
     final summer = DateTime.utc(2026, 7, 1);
     final winter = DateTime.utc(2026, 12, 24);

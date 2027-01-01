@@ -455,6 +455,99 @@ void main() {
     expect((custom.latitude, custom.longitude), (28.1, -15.4));
   });
 
+  group('a name of the user\'s own', () {
+    Future<void> rename(WidgetTester tester, String city, String name) async {
+      await tester.tap(find.descendant(
+          of: find.byType(FavoriteTile), matching: find.text(city)));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(AlertDialog), matching: find.byType(TextField)),
+          name);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is shown for the favorite and its widget', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = FakeCityRepository();
+      await repository.saveFavorites([City.berlin, tokyo]);
+      await repository.saveWidgetCity(7, tokyo);
+      var changes = 0;
+      await pumpPage(
+          tester, LocationPage(onFavoritesChanged: () => changes++),
+          settings: await loadSettings(), cities: repository);
+
+      await rename(tester, 'Tokyo', ' Mama ');
+
+      expect(find.text('Mama'), findsOneWidget);
+      expect(find.text('Tokyo, Japan, UTC+09:00'), findsOneWidget);
+      expect(isFavorite(tester, 'Tokyo'), isTrue,
+          reason: 'the list of all cities has the name of the city');
+      expect((await repository.loadFavorites()).map((city) => city.label),
+          [null, 'Mama']);
+      expect((await repository.loadWidgetCities())[7]!.label, 'Mama');
+      expect(changes, 1);
+    });
+
+    testWidgets('is gone when it is empty or the one of the city',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = FakeCityRepository();
+      for (final name in ['', '  ', 'Tokyo']) {
+        await repository.saveFavorites([tokyo.withLabel('Mama')]);
+        await pumpPage(tester, LocationPage(key: UniqueKey()),
+            settings: await loadSettings(), cities: repository);
+
+        await rename(tester, 'Mama', name);
+
+        expect(find.text('Mama'), findsNothing);
+        expect((await repository.loadFavorites()).single.label, isNull,
+            reason: '"$name"');
+      }
+    });
+
+    testWidgets('stays when the dialog is canceled', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = FakeCityRepository();
+      await repository.saveFavorites([tokyo.withLabel('Mama')]);
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings(), cities: repository);
+
+      await tester.tap(find.text('Mama'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave empty to show Tokyo.'), findsOneWidget);
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(AlertDialog), matching: find.byType(TextField)),
+          'Papa');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mama'), findsOneWidget);
+      expect((await repository.loadFavorites()).single.label, 'Mama');
+    });
+
+    testWidgets('of a custom city is edited with the rest of it',
+        (tester) async {
+      final custom =
+          City.fromJson({...tokyo.toJson(), 'name': 'Home', 'isCustom': true});
+      SharedPreferences.setMockInitialValues({
+        CityRepository.customCitiesKey: jsonEncode([custom.toJson()]),
+      });
+      final repository = FakeCityRepository();
+      await repository.saveFavorites([custom]);
+      await pumpPage(tester, const LocationPage(),
+          settings: await loadSettings(), cities: repository);
+
+      await tester.tap(find.descendant(
+          of: find.byType(FavoriteTile), matching: find.text('Home')));
+      await tester.pumpAndSettle();
+
+      expect(countryField, findsOneWidget);
+    });
+  });
+
   testWidgets('editing a favorite custom city keeps its place',
       (tester) async {
     const custom = City(

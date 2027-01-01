@@ -100,6 +100,24 @@ void main() {
     expect(await cities.loadCurrentIndex(), 1);
   });
 
+  test('restores the names the user gave cities', () async {
+    final cities = CityRepository();
+    final settings = SettingsProvider();
+    await cities.saveFavorites([City.berlin.withLabel('Oma')]);
+    final service = BackupService(appVersionLoader: () async => '1.15.0');
+    final backup =
+        await service.createBackup(cities: cities, settings: settings);
+    SharedPreferences.setMockInitialValues({});
+
+    await service.restoreBackup(
+      backup: AppBackup.fromJsonString(backup.toJsonString()),
+      cities: cities,
+      settings: settings,
+    );
+
+    expect((await cities.loadFavorites()).single.label, 'Oma');
+  });
+
   test('returns null when user cancels file picker', () async {
     final service = BackupService(
       readFile: ({dialogTitle}) async => null,

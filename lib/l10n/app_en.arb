@@ -83,6 +83,15 @@
   "cancel": "Cancel",
   "editCustomCity": "Edit custom city",
   "edit": "Edit",
+  "ownName": "Your own name",
+  "ownNameHelp": "Leave empty to show {city}.",
+  "@ownNameHelp": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
   "delete": "Delete",
   "@searchHint": {
     "placeholders": {
@@ -107,6 +116,8 @@
   },
   "sunrise": "Sunrise",
   "sunset": "Sunset",
+  "polarDay": "Polar day",
+  "polarNight": "Polar night",
   "forecast": "{count, plural, =1{1-day forecast} other{{count}-day forecast}}",
   "@forecast": {
     "placeholders": {
@@ -228,6 +239,34 @@
     }
   },
   "offsetChangeTooltip": "Daylight saving time change in this city",
+  "differenceChangeToday": "Time difference from today: {difference}",
+  "@differenceChangeToday": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "differenceChangeTomorrow": "Time difference from tomorrow: {difference}",
+  "@differenceChangeTomorrow": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "differenceChangeInDays": "Time difference in {days} days: {difference}",
+  "@differenceChangeInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "differenceChangeTooltip": "The clocks change in only one of the two places",
   "deviceTimeZone": "Your time zone",
   "backupExport": "Export backup",
   "backupExportSubtitle": "Save cities and settings as a JSON file",

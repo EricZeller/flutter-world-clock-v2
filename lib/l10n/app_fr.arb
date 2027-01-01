@@ -83,6 +83,8 @@
   "cancel": "Annuler",
   "editCustomCity": "Modifier la ville personnalisée",
   "edit": "Modifier",
+  "ownName": "Nom personnalisé",
+  "ownNameHelp": "Laissez vide pour afficher {city}.",
   "delete": "Supprimer",
   "@searchHint": {
     "placeholders": {
@@ -100,6 +102,8 @@
   "lastUpdated": "Dernière mise à jour {time}",
   "sunrise": "Lever du soleil",
   "sunset": "Coucher du soleil",
+  "polarDay": "Jour polaire",
+  "polarNight": "Nuit polaire",
   "forecast": "{count, plural, =1{Prévisions sur 1 jour} other{Prévisions sur {count} jours}}",
   "nextHours": "Prochaines heures",
   "today": "Aujourd'hui",
@@ -143,6 +147,10 @@
   "offsetChangeTomorrow": "Changement d'heure demain : {change}",
   "offsetChangeInDays": "Changement d'heure dans {days} jours : {change}",
   "offsetChangeTooltip": "Changement d'heure dans cette ville",
+  "differenceChangeToday": "Décalage horaire dès aujourd'hui : {difference}",
+  "differenceChangeTomorrow": "Décalage horaire dès demain : {difference}",
+  "differenceChangeInDays": "Décalage horaire dans {days} jours : {difference}",
+  "differenceChangeTooltip": "Le changement d'heure n'a lieu que dans l'un des deux endroits",
   "deviceTimeZone": "Votre fuseau horaire",
   "backupExport": "Exporter la sauvegarde",
   "backupExportSubtitle": "Enregistrer les villes et paramètres en fichier JSON",

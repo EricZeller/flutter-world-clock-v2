@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Hora y clima de tu ciudad</string>
+    <string name="widget_list_name">Favoritos</string>
+    <string name="widget_list_description">Hora en hasta cinco de tus favoritos</string>
 </resources>

@@ -518,6 +518,18 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get edit;
 
+  /// No description provided for @ownName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own name'**
+  String get ownName;
+
+  /// No description provided for @ownNameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to show {city}.'**
+  String ownNameHelp(String city);
+
   /// No description provided for @delete.
   ///
   /// In en, this message translates to:
@@ -577,6 +589,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sunset'**
   String get sunset;
+
+  /// No description provided for @polarDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Polar day'**
+  String get polarDay;
+
+  /// No description provided for @polarNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Polar night'**
+  String get polarNight;
 
   /// No description provided for @forecast.
   ///
@@ -835,6 +859,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daylight saving time change in this city'**
   String get offsetChangeTooltip;
+
+  /// No description provided for @differenceChangeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference from today: {difference}'**
+  String differenceChangeToday(String difference);
+
+  /// No description provided for @differenceChangeTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference from tomorrow: {difference}'**
+  String differenceChangeTomorrow(String difference);
+
+  /// No description provided for @differenceChangeInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference in {days} days: {difference}'**
+  String differenceChangeInDays(int days, String difference);
+
+  /// No description provided for @differenceChangeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'The clocks change in only one of the two places'**
+  String get differenceChangeTooltip;
 
   /// No description provided for @deviceTimeZone.
   ///

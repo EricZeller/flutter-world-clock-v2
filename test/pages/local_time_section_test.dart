@@ -13,11 +13,25 @@ void main() {
   setUpAll(initializeAppTimeZones);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<void> pumpSection(WidgetTester tester, City city, DateTime now) async {
+  /// The section on a device in Berlin or [deviceZone].
+  Future<void> pumpSection(
+    WidgetTester tester,
+    City city,
+    DateTime now, {
+    String deviceZone = 'Europe/Berlin',
+    Locale locale = const Locale('en'),
+  }) async {
     await pumpPage(
       tester,
-      Scaffold(body: LocalTimeSection(city: city, clock: () => now)),
+      Scaffold(
+        body: LocalTimeSection(
+          city: city,
+          clock: () => now,
+          deviceOffset: offsetsOf(deviceZone),
+        ),
+      ),
       settings: await loadSettings(),
+      locale: locale,
     );
   }
 
@@ -36,8 +50,38 @@ void main() {
         reason: 'already the 25th in Berlin');
   });
 
-  testWidgets('shows nothing without a change', (tester) async {
+  testWidgets('announces that the difference to the device changes',
+      (tester) async {
     await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 23, 12));
+    expect(find.text('Time difference in 2 days: +08:00'),
+        findsOneWidget,
+        reason: 'the clocks change in Berlin only');
+    expect(find.byTooltip('The clocks change in only one of the two places'),
+        findsOneWidget);
+
+    await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 24, 12),
+        locale: const Locale('de'));
+    expect(find.text('Zeitunterschied ab morgen: +08:00'),
+        findsOneWidget);
+
+    // Already the 25th in Berlin.
+    await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 24, 23));
+    expect(find.text('Time difference from today: +08:00'),
+        findsOneWidget);
+  });
+
+  testWidgets('announces only one of both changes', (tester) async {
+    await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 23, 12),
+        deviceZone: 'Asia/Tokyo');
+
+    expect(find.byIcon(Icons.more_time_rounded), findsOneWidget);
+    expect(find.text('Time difference in 2 days: -08:00'),
+        findsOneWidget);
+  });
+
+  testWidgets('shows nothing without a change', (tester) async {
+    await pumpSection(tester, tokyo, DateTime.utc(2026, 10, 23, 12),
+        deviceZone: 'Asia/Seoul');
     expect(find.byIcon(Icons.more_time_rounded), findsNothing);
 
     await pumpSection(tester, City.berlin, DateTime.utc(2026, 10, 1));

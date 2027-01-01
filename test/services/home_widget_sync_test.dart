@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -49,6 +51,28 @@ void main() {
     expect(widget.current['timeZone'], 'Asia/Tokyo');
     expect(widget.weather(), ('☁️', '20°', '☁️ Cloudy +20°C'));
     expect(widget.methods.last, 'updateWidget');
+  });
+
+  testWidgets('the list shows the first five favorites', (tester) async {
+    final widget = HomeWidgetRecorder.install();
+    const zones = ['Asia/Seoul', 'Asia/Dubai', 'Africa/Cairo', 'Asia/Kabul'];
+    await CityRepository().saveFavorites([
+      tokyo.withLabel('Mama'),
+      City.berlin,
+      for (final zone in zones)
+        City.fromJson(
+            {...tokyo.toJson(), 'name': zone, 'timeZone': zone, 'isCustom': true}),
+    ]);
+
+    await sync(tester);
+
+    expect(jsonDecode(widget.current['favorites'] as String), [
+      {'name': 'Mama', 'timeZone': 'Asia/Tokyo'},
+      {'name': 'Berlin', 'timeZone': 'Europe/Berlin'},
+      for (final zone in zones.take(3)) {'name': zone, 'timeZone': zone},
+    ]);
+    expect(widget.updated.toSet(),
+        {'WorldClockWidgetProvider', 'WorldClockListWidgetProvider'});
   });
 
   testWidgets('a widget with its own city gets suffixed keys',

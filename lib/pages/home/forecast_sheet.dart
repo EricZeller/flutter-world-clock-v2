@@ -7,6 +7,7 @@ import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/models/weather.dart';
 import 'package:world_clock_v2/services/settings_provider.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
+import 'package:world_clock_v2/utils/city_sun.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_labels.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
@@ -51,12 +52,7 @@ class ForecastSheet extends StatelessWidget {
     final current = report.current;
     final cityNow = wallClockIn(city.timeZone);
     final today = report.dayOf(cityNow);
-    final sunrise = today == null
-        ? null
-        : formatWttrTime(today.sunrise, use24hr: settings.use24hr);
-    final sunset = today == null
-        ? null
-        : formatWttrTime(today.sunset, use24hr: settings.use24hr);
+    final sunTimes = citySunTimes(city, weatherLocation: current.location);
     final uvIndex = current.uvIndex;
     final moonPhase = today?.moonPhase;
     final days = report.upcomingDays(cityNow);
@@ -127,8 +123,8 @@ class ForecastSheet extends StatelessWidget {
                   tooltip: l10n.uvIndex,
                   label: uvIndexText(l10n, uvIndex),
                 ),
-              if (sunrise != null || sunset != null)
-                SunTimesChip(sunrise: sunrise, sunset: sunset),
+              if (sunTimes != null)
+                SunTimesChip(times: sunTimes, timeZone: city.timeZone),
               if (moonPhase != null)
                 InfoChip(
                   symbol: moonPhase.symbol,
