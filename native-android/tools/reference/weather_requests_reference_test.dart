@@ -5,7 +5,8 @@
 //
 //   flutter test native-android/tools/reference/weather_requests_reference_test.dart
 //
-// It runs as a copy with a clock of its own, see with_clock.dart.
+// The page takes the time from the weather service, whose clock goes with that
+// of the test here.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,19 +26,12 @@ import 'package:world_clock_v2/services/weather_service.dart';
 import '../../../test/helpers/fake_wttr.dart';
 import '../../../test/helpers/test_app.dart';
 import '../../../test/helpers/time_zones.dart';
-import 'with_clock.dart';
+import 'with_clock.dart' show now;
 
-const _isCopy = false;
 const _result = 'native-android/app/src/test/resources/reference/weather_requests.json';
 const _servers = ['https://wttr.in', 'https://example.org'];
 
 void main() {
-  if (_isCopy) return _playAll();
-  test('plays with a clock of its own', () => runWithClock('weather_requests_reference_test.dart'),
-      timeout: const Timeout(Duration(minutes: 10)));
-}
-
-void _playAll() {
   final sequences = <List<String>>[];
   setUpAll(initializeAppTimeZones);
   for (var seed = 0; seed < 250; seed++) {

@@ -4,7 +4,8 @@
 //
 //   flutter test native-android/tools/reference/data_reference_test.dart
 //
-// The values do not depend on the time or the time zone of the computer.
+// The values do not depend on the time or the time zone of the computer. Times
+// without an offset, which do, are only read in `local_times.dart`.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -490,9 +491,22 @@ Future<Map<String, Object?>> _syncWidgets(WidgetTester tester, _WidgetSync sync)
     },
     'fahrenheit': sync.fahrenheit,
     'colors': [background, primary, secondary],
-    'written': widgets.current,
+    'written': _withoutOffsets(widgets.current),
   };
 }
+
+/// [written] without the offsets of the next two years, which begin with the
+/// present time. The native widgets read the time zones of the app instead.
+Map<String, Object?> _withoutOffsets(Map<String, Object?> written) => {
+      for (final MapEntry(:key, :value) in written.entries)
+        if (!key.startsWith('offsets'))
+          key: key == 'favorites'
+              ? jsonEncode([
+                  for (final row in jsonDecode(value as String) as List)
+                    (row as Map)..remove('offsets'),
+                ])
+              : value,
+    };
 
 /// A backup with everything that is written in a way of its own: texts with
 /// quotation marks, line breaks and symbols, numbers with an exponent in
@@ -556,7 +570,7 @@ AppBackup _backup({required String appVersion}) {
       useFahrenheit: true,
       homeOverview: true,
       wttrServer: 'https://weather.example.org',
-      widgetOpacity: 0.0004,
+      widgetOpacity: 0.35,
       widgetLayout: 'compact',
     ),
   );
@@ -667,6 +681,12 @@ Iterable<(String, String)> _backupSources() sync* {
         city({'name': 'Potsdam'}),
       ]
       ..['currentCityIndex'] = 2),
+    for (final index in [0, 1, 3, 4, 99])
+      ('city $index after duplicates', (json, data) => data
+        ..['favorites'] = [
+          for (final name in ['A', 'A', 'B', 'A', 'C']) city({'name': name}),
+        ]
+        ..['currentCityIndex'] = index),
     ('custom favorites missing from the custom cities', (json, data) => data
       ..['favorites'] = [
         city({}),
@@ -677,11 +697,19 @@ Iterable<(String, String)> _backupSources() sync* {
         city({'name': 'B', 'isCustom': true, 'utc': '+05:00'}),
         city({'name': 'C'}),
       ]),
+    ('equal custom cities', (json, data) => data['customCities'] = [
+        city({'name': 'A', 'isCustom': true}),
+        city({'name': 'A', 'isCustom': true, 'utc': '+05:00'}),
+      ]),
     ('a custom city as the only favorite', (json, data) =>
         data['favorites'] = [city({'name': 'A', 'isCustom': true})]),
     ('an unknown time zone', (json, data) => data['favorites'] = [city({'timeZone': 'Europe/Kyiv'})]),
     for (final field in ['name', 'country', 'timeZone', 'flag', 'utc', 'weatherZone']) ...[
       ('an empty $field', (json, data) => data['favorites'] = [city({field: ''})]),
+      ('a blank $field', (json, data) => data['favorites'] = [city({field: ' \n'})]),
+      ('$field with 300 characters', (json, data) => data['favorites'] = [city({field: 'x' * 300})]),
+      ('$field with 301 characters', (json, data) => data['favorites'] = [city({field: 'x' * 301})]),
+      ('$field with 151 symbols', (json, data) => data['favorites'] = [city({field: '👵' * 151})]),
       ('no $field', (json, data) => data['favorites'][0].remove(field)),
       ('$field as a number', (json, data) => data['favorites'] = [city({field: 1})]),
     ],
@@ -699,6 +727,9 @@ Iterable<(String, String)> _backupSources() sync* {
         data['favorites'] = [city({'capital': 'true', 'isCustom': 1})]),
     ('a label', (json, data) => data['favorites'] = [city({'label': 'Oma'})]),
     ('an empty label', (json, data) => data['favorites'] = [city({'label': ''})]),
+    ('a blank label', (json, data) => data['favorites'] = [city({'label': ' \t'})]),
+    ('a label with 300 characters', (json, data) => data['favorites'] = [city({'label': 'x' * 300})]),
+    ('a label with 301 characters', (json, data) => data['favorites'] = [city({'label': 'x' * 301})]),
     ('a label as a number', (json, data) => data['favorites'] = [city({'label': 1})]),
     ('a label that is null', (json, data) => data['favorites'] = [city({'label': null})]),
     for (final theme in ['dark', 'LIGHT', 'System', 'unknown', '', 1, null])
@@ -707,10 +738,19 @@ Iterable<(String, String)> _backupSources() sync* {
       ('color $index', (json, data) => data['settings']['colorIndex'] = index),
     for (final server in [
       'https://weather.example.org', 'http://weather.example.org', 'not-a-valid-url', //
-      'https://wttr.in/', 'https://wttr.in\n', 'https://localhost', 1, null,
+      'https://wttr.in/', 'https://wttr.in\n', 'https://localhost', 1, null, //
+      'https://wttr.in:8443', 'http://192.168.1.10:8002', 'https://wttr.in:', //
+      'https://wttr.in:123456', 'https://wttr.in:8443/', ' https://wttr.in', //
+      'https://wttr:8002', 'https://[::1]:8002', 'http://[2001:db8::1]', 'https://wttr.in:0', //
+      'https://wttr.in:65535', 'https://wttr.in:65536', 'https://user@wttr.in', //
+      'https://999.1.1.1', 'HTTPS://WTTR.IN', 'https://-bad.example.org', 'https://wttr.in?x',
     ])
       ('server $server', (json, data) => data['settings']['wttrServer'] = server),
-    for (final opacity in [0, 0.0, 0.05, 1, 5.0, -0.1, '0.5', null])
+    ('a server with 2048 characters', (json, data) =>
+        data['settings']['wttrServer'] = 'https://${'a' * 2036}.org'),
+    ('a server with 2049 characters', (json, data) =>
+        data['settings']['wttrServer'] = 'https://${'a' * 2037}.org'),
+    for (final opacity in [0, 0.0, 0.05, 0.1, 0.11, 1, 5.0, -0.1, '0.5', null])
       ('opacity $opacity', (json, data) => data['settings']['widget']['opacity'] = opacity),
     for (final layout in ['compact', 'detailed', 'huge', 'Compact', 1, null])
       ('layout $layout', (json, data) => data['settings']['widget']['layout'] = layout),
@@ -727,8 +767,10 @@ Iterable<(String, String)> _backupSources() sync* {
   ]) {
     yield (name, edited(edit));
   }
-  yield ('an infinite opacity', edited((json, data) => data['settings']['widget']['opacity'] = 0.25)
-      .replaceFirst('"opacity":0.25', '"opacity":1e999'));
+  for (final opacity in ['1e999', '-1e999']) {
+    yield ('an opacity of $opacity', edited((json, data) => data['settings']['widget']['opacity'] = 0.25)
+        .replaceFirst('"opacity":0.25', '"opacity":$opacity'));
+  }
   yield ('an infinite latitude', edited((json, data) => data['favorites'] = [city({'latitude': 0.25})])
       .replaceFirst('"latitude":0.25', '"latitude":1e999'));
 }
@@ -736,7 +778,7 @@ Iterable<(String, String)> _backupSources() sync* {
 /// The text of the weather cache after each of three downloads.
 Future<List<String>> _storedCaches() async {
   _emptyPreferences();
-  var now = DateTime(2026, 10, 3, 12);
+  var now = DateTime.utc(2026, 10, 3, 12);
   final service = WeatherService(
     clock: () => now,
     client: MockClient(
@@ -746,8 +788,8 @@ Future<List<String>> _storedCaches() async {
   final stored = <String>[];
   for (final (zone, lang, time) in [
     ('Berlin', 'de', now),
-    ('São Paulo', null, DateTime(2026, 10, 3, 12, 1)),
-    ('Berlin', 'de', DateTime(2026, 10, 3, 12, 2, 0, 0, 5)),
+    ('São Paulo', null, DateTime.utc(2026, 10, 3, 12, 1)),
+    ('Berlin', 'de', DateTime.utc(2026, 10, 3, 12, 2, 0, 0, 5)),
   ]) {
     now = time;
     await service.refresh(server: 'https://wttr.in', zone: zone, lang: lang);
@@ -766,7 +808,7 @@ Map<String, Object?> _answer(String name, String? lang, String source) => {
         () => _report(
           WeatherReport.fromWttr(
             jsonDecode(source),
-            fetchedAt: DateTime(2026, 10, 3, 17, 20, 1, 234, 567),
+            fetchedAt: DateTime.utc(2026, 10, 3, 17, 20, 1, 234, 567),
             lang: lang,
           ),
         ),
@@ -776,12 +818,7 @@ Map<String, Object?> _answer(String name, String? lang, String source) => {
 Map<String, Object?> _report(WeatherReport report) => {
       'json': jsonEncode(report.toJson()),
       'symbols': [
-        for (final hour in [0, 6, 12, 18])
-          report.current.symbolAt(DateTime.utc(2026, 10, 3, hour)),
-      ],
-      'nights': [
-        for (final day in report.days)
-          [for (final hour in day.hours) hour.isNight ? 1 : 0].join(),
+        for (final night in [false, true]) report.current.symbol(night: night),
       ],
       'days': [
         for (final day in report.days)
@@ -789,7 +826,7 @@ Map<String, Object?> _report(WeatherReport report) => {
             day.chanceOfRain,
             day.chanceOfSnow,
             day.representative?.hour,
-            day.representative?.summary(fahrenheit: true),
+            day.representative?.summary(fahrenheit: true, night: true),
           ],
       ],
       if (report.days.length > 1)
@@ -819,30 +856,6 @@ String _edited(void Function(Map<String, dynamic> json) edit) {
   return jsonEncode(json);
 }
 
-/// One day with an hour every three hours at [latitude].
-String _polar(String date, double? latitude, Object? sunrise, Object? sunset) =>
-    jsonEncode({
-      'current_condition': [
-        {'weatherCode': '113', 'temp_C': '-3', 'weatherDesc': <Object?>[]},
-      ],
-      if (latitude != null)
-        'nearest_area': [
-          {'latitude': '$latitude', 'longitude': '18.957'},
-        ],
-      'weather': [
-        {
-          'date': date,
-          'astronomy': [
-            {'sunrise': sunrise, 'sunset': sunset},
-          ],
-          'hourly': [
-            for (var hour = 0; hour < 24; hour += 3)
-              {'time': '${hour * 100}', 'weatherCode': '113'},
-          ],
-        },
-      ],
-    });
-
 /// Name, language and body of answers a server could send.
 Iterable<(String, String?, String)> _answers() sync* {
   yield ('Berlin', null, wttrBerlinFixture);
@@ -867,7 +880,11 @@ Iterable<(String, String?, String)> _answers() sync* {
     );
   }
 
-  const current = '"current_condition":[{"weatherCode":"113","temp_C":"5"}]';
+  const current =
+      '"current_condition":[{"weatherCode":"113","temp_C":"5","temp_F":"41"}]';
+  String describedBy(String description) =>
+      '{"current_condition":[{"temp_C":"5","temp_F":"41",$description}]}';
+  String at(String area) => '{$current,"nearest_area":[$area]}';
   for (final (name, source) in [
     ('no JSON', '<html>'),
     ('empty', ''),
@@ -877,7 +894,7 @@ Iterable<(String, String?, String)> _answers() sync* {
     ('no current weather', '{"weather":[]}'),
     ('empty current weather', '{"current_condition":[]}'),
     ('current weather is null', '{"current_condition":null}'),
-    ('current weather is an object', '{"current_condition":{"temp_C":"5"}}'),
+    ('current weather is an object', '{"current_condition":{"temp_C":"5","temp_F":"41"}}'),
     ('current weather is a text', '{"current_condition":["5"]}'),
     ('only current weather', '{$current}'),
     ('days are null', '{$current,"weather":null}'),
@@ -895,42 +912,82 @@ Iterable<(String, String?, String)> _answers() sync* {
     ('astronomy is empty', '{$current,"weather":[{"date":"2026-10-03","astronomy":[]}]}'),
     ('astronomy is a text', '{$current,"weather":[{"date":"2026-10-03","astronomy":["x"]}]}'),
     ('astronomy is an object', '{$current,"weather":[{"date":"2026-10-03","astronomy":{}}]}'),
+    ('sun times of any form', '{$current,"weather":[{"date":"2026-10-03","astronomy":[{"sunrise":711,"sunset":[null]}]}]}'),
     ('area is empty', '{$current,"nearest_area":[]}'),
     ('area is null', '{$current,"nearest_area":[null]}'),
     ('area is a text', '{$current,"nearest_area":["x"]}'),
+    ('area is a number', '{$current,"nearest_area":[5]}'),
+    ('area is a list', '{$current,"nearest_area":[[{"latitude":"52.5","longitude":"13"}]]}'),
     ('area is an object', '{$current,"nearest_area":{}}'),
+    for (final (latitude, longitude) in [
+      ('90', '-180'), ('-90', '180'), ('90.0001', '0'), ('-91', '13.4'), ('52.5', '180.5'), //
+      ('52.5', '-181'), ('NaN', '13.4'), ('Infinity', '13.4'), ('52.5', '-Infinity'), //
+      ('1e999', '13.4'), ('52.5d', '13.4'), ('0x10', '13.4'), ('5.25e1', '+13.4'), //
+      ('\n52.5', '13.4\t'), ('52,5', '13.4'), ('.5', '5.'), (52, true), (-0.0, 0),
+    ])
+      ('at ${jsonEncode(latitude)}, ${jsonEncode(longitude)}',
+          at(jsonEncode({'latitude': latitude, 'longitude': longitude, 'areaName': [{'value': 'A'}]}))),
     ('area without a longitude', '{$current,"nearest_area":[{"latitude":"52.5"}]}'),
     ('area with numbers', '{$current,"nearest_area":[{"latitude":52.5,"longitude":-0.0004}]}'),
     ('area with spaces', '{$current,"nearest_area":[{"latitude":" 52.5 ","longitude":"13"}]}'),
     ('area with words', '{$current,"nearest_area":[{"latitude":"north","longitude":"13"}]}'),
+    ('a place', at('{"areaName":[{"value":"Steinrode"}],"region":[{"value":" Thuringen "}],"country":[{"value":"Germany"}]}')),
+    ('a place named like its region', at('{"areaName":[{"value":"Berlin"}],"region":[{"value":"Berlin "}]}')),
+    ('a place without a region', at('{"areaName":[{"value":"Berlin"}],"region":[]}')),
+    ('a region without a place', at('{"areaName":[{"value":" "}],"region":[{"value":"Thuringen"}]}')),
+    ('a place without a name', at('{"areaName":[{"value":""}],"region":[{"value":" "}]}')),
+    ('places of other forms', at('{"areaName":"Berlin","region":[{"value":5}]}')),
+    ('places in other lists', at('{"areaName":["Berlin"],"region":[{"name":"Berlin"},{"value":"Berlin"}]}')),
+    ('the first of two places', at('{"areaName":[{"value":"A"},{"value":"B"}],"region":[{"value":"C"}]}')),
     ('numbers instead of texts', '{"current_condition":[{"weatherCode":116,"temp_C":-5,"temp_F":23,"humidity":70.0,"uvIndex":3}]}'),
     ('odd numbers', '{"current_condition":[{"weatherCode":" 116 ","temp_C":"+5","temp_F":"41.0","humidity":"70%","windspeedKmph":true,"uvIndex":"-1"}]}'),
-    ('a description as a number', '{"current_condition":[{"weatherDesc":[{"value":5}]}]}'),
-    ('a description that is null', '{"current_condition":[{"weatherDesc":[{"value":null}]}]}'),
-    ('no description', '{"current_condition":[{"weatherDesc":[]}]}'),
-    ('a description as a text', '{"current_condition":[{"weatherDesc":"Sunny"}]}'),
-    ('a description in a text', '{"current_condition":[{"weatherDesc":["Sunny"]}]}'),
+    ('odd UV indexes', '{$current,"weather":[{"date":"2026-10-03","uvIndex":"4.5"},{"date":"2026-10-04","uvIndex":"+4"},{"date":"2026-10-05","uvIndex":4.0}]}'),
+    ('no temperature', '{"current_condition":[{"weatherCode":"113"}]}'),
+    ('no Fahrenheit', '{"current_condition":[{"weatherCode":"113","temp_C":"5"}]}'),
+    ('no Celsius', '{"current_condition":[{"weatherCode":"113","temp_F":"41"}]}'),
+    ('no temperature in the forecast', '{$current,"weather":[{"date":"2026-10-03","mintempC":"","hourly":[{"time":"0","tempC":"n/a"}]}]}'),
+    ('a description as a number', describedBy('"weatherDesc":[{"value":5}]')),
+    ('a description that is null', describedBy('"weatherDesc":[{"value":null}]')),
+    ('no description', describedBy('"weatherDesc":[]')),
+    ('a description as a text', describedBy('"weatherDesc":"Sunny"')),
+    ('a description in a text', describedBy('"weatherDesc":["Sunny"]')),
     ('moon and UV index', '{$current,"weather":[{"date":"2026-10-03","uvIndex":7,"astronomy":[{"moon_phase":" full MOON ","moon_illumination":" 100 "}]}]}'),
     ('unknown moon and UV index', '{$current,"weather":[{"date":"2026-10-03","uvIndex":"n/a","astronomy":[{"moon_phase":"Blue Moon","moon_illumination":"-1"}]}]}'),
   ]) {
     yield (name, null, source);
   }
-  yield ('an empty translation', 'de', '{"current_condition":[{"lang_de":[],"weatherDesc":[{"value":"Sunny"}]}]}');
-  yield ('no translation', 'de', '{"current_condition":[{"weatherDesc":[{"value":"Sunny "}]}]}');
-  yield ('a translation as a text', 'de', '{"current_condition":[{"lang_de":"Sonnig","weatherDesc":[{"value":"Sunny"}]}]}');
-
-  for (final latitude in [69.649, 78.0, 0.5, -77.846, null]) {
-    for (final date in ['2026-06-21', '2026-12-15', '2026-03-21', '2026-09-23']) {
-      yield ('polar $latitude $date', null, _polar(date, latitude, 'No sunrise', 'No sunset'));
-    }
-  }
-  for (final (sunrise, sunset) in [
-    ('12:00 AM', '12:00 AM'), ('01:24 AM', 'No sunset'), ('No sunrise', '08:30 PM'), //
-    ('03:30 AM', '12:40 AM'), ('07:11 AM', '06:39 PM'), ('12:00 PM', '12:01 PM'),
-    ('7:11 AM', '6:39 PM'), (' 07:11 AM ', '06:39 PM\n'), ('07:11am', '18:39'),
-    ('07:11 AM', ''), ('', '06:39 PM'), (null, '06:39 PM'), (null, null), (711, 1839),
+  for (final (name, translation) in [
+    ('no translation', null), ('an empty translation', '[]'), //
+    ('a translation that is null', 'null'), ('a blank translation', '[{"value":" "}]'),
+    ('a translation as a text', '"Sonnig"'), ('a translation in a text', '["Sonnig"]'),
+    ('a translation without a value', '[{"text":"Sonnig"}]'),
+    ('a translation as an object', '{"value":"Sonnig"}'),
+    ('a translation', '[{"value":" Sonnig "},{"value":"Heiter"}]'),
   ]) {
-    yield ('sun $sunrise $sunset', null, _polar('2026-12-15', 69.649, sunrise, sunset));
+    yield (
+      name,
+      'de',
+      describedBy([
+        if (translation != null) '"lang_de":$translation',
+        '"weatherDesc":[{"value":"Sunny "}]',
+      ].join(',')),
+    );
+  }
+  for (final temperature in [
+    '18.5', '18.49', '-0.5', '-18.5', '0.5', '05', '-05', '+5', '5.', '.5', //
+    '-.5', '1e1', '1.25E1', '1e-1', ' 5 ', '5\n', '5 5', '5,5', '5d', '5f', //
+    '5L', '٥', '−5', '--5', '+', '.', 'e1', '1e', 'NaN', 'Infinity', //
+    '-Infinity', '1e999', '', ' ', 'n/a', 5, -5, 5.5, 1e1, true, null, [5], {},
+  ]) {
+    yield (
+      'a temperature of ${jsonEncode(temperature)}',
+      null,
+      jsonEncode({
+        'current_condition': [
+          {'temp_C': temperature, 'temp_F': '41', 'FeelsLikeC': temperature},
+        ],
+      }),
+    );
   }
 }
 
@@ -938,7 +995,7 @@ Iterable<(String, String?, String)> _answers() sync* {
 Iterable<(String, String)> _cachedReports() sync* {
   Map<String, dynamic> report() => WeatherReport.fromWttr(
         jsonDecode(wttrBerlinFixture),
-        fetchedAt: DateTime(2026, 10, 3, 17, 20, 1, 234, 567),
+        fetchedAt: DateTime.utc(2026, 10, 3, 17, 20, 1, 234, 567),
         lang: 'de',
       ).toJson();
   String edited(void Function(Map<String, dynamic> report) edit) {
@@ -971,14 +1028,19 @@ Iterable<(String, String)> _cachedReports() sync* {
   for (final (name, edit) in <(String, void Function(Map<String, dynamic>))>[
     ('an unknown moon', (json) => day(json)['moonPhase'] = 'blueMoon'),
     ('a moon as a number', (json) => day(json)['moonPhase'] = 3),
-    ('midnight for both', (json) => day(json)
-      ..['sunrise'] = '12:00 AM'
-      ..['sunset'] = '12:00 AM'),
-    ('no sun times', (json) => day(json)
-      ..remove('sunrise')
-      ..remove('sunset')),
-    ('a time with microseconds', (json) => json['fetchedAt'] = '2026-10-03T17:20:00.000001'),
-    ('a time without', (json) => json['fetchedAt'] = '2026-10-03T17:20:00.000'),
+    ('the sun times of older versions', (json) => day(json)
+      ..['sunrise'] = '07:11 AM'
+      ..['sunset'] = '06:39 PM'),
+    ('sun times of another form', (json) => day(json)
+      ..['sunrise'] = 711
+      ..['sunset'] = null),
+    ('a time with microseconds', (json) => json['fetchedAt'] = '2026-10-03T17:20:00.000001Z'),
+    ('a time without', (json) => json['fetchedAt'] = '2026-10-03T17:20:00.000Z'),
+    ('a time with an offset', (json) => json['fetchedAt'] = '2026-10-03T17:20:00.000+02:00'),
+    ('a place', (json) => json['place'] = 'Steinrode, Thuringen'),
+    ('an empty place', (json) => json['place'] = ''),
+    ('a place that is null', (json) => json['place'] = null),
+    ('a place as a number', (json) => json['place'] = 5),
     ('no time', (json) => json.remove('fetchedAt')),
     ('an unreadable time', (json) => json['fetchedAt'] = 'yesterday'),
     ('a time as a number', (json) => json['fetchedAt'] = 1790000000000),

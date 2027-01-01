@@ -19,6 +19,7 @@ import 'package:world_clock_v2/widgets/world_map/world_map_data.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map_painter.dart';
 
 import '../../../test/helpers/time_zones.dart';
+import 'design.dart' show loadFonts;
 
 const folder = 'native-android/app/src/test/resources/reference';
 
@@ -32,7 +33,11 @@ final bundledCities = [
 ];
 
 void main() {
-  setUpAll(initializeAppTimeZones);
+  setUpAll(() {
+    initializeAppTimeZones();
+    // Before the first label, as the painter keeps them all.
+    return loadFonts();
+  });
 
   test('geometry', () {
     write('map_geometry', {
@@ -63,6 +68,7 @@ void main() {
             },
           },
       ],
+      'fineShares': [for (final scale in scales) LandGrid.fineShare(scale)],
       'grids': {
         for (final (name, grid) in grids)
           name: {
@@ -178,13 +184,14 @@ void main() {
     write('map_centering', {'views': views});
   });
 
-  test('painting', () {
+  test('painted land', () {
     final nearest = NearestCities(bundledCities);
-    write('map_painting', {
+    write('map_land', {
       'land': [
         for (final (scale, size) in const [
           (1.0, Size(2000, 800)),
-          (3.0, Size(2000, 800)),
+          // With both grids.
+          (2.5, Size(2000, 800)),
           (1.0, Size(2096.190476190476, 838.4761904761905)),
         ])
           for (final now in [
@@ -195,6 +202,11 @@ void main() {
             for (final name in const [null, 'Tokyo', 'Berlin'])
               _paintedLand(nearest, scale, size, now, name),
       ],
+    });
+  });
+
+  test('painted markers', () {
+    write('map_markers', {
       'markers': [
         for (final (scale, drawnScale, x, y) in const [
           (1.0, 1.0, -874.5, 0.0),
@@ -204,9 +216,36 @@ void main() {
           (5.04, 5.0, -5100.0, -800.0),
           (16.0, 16.0, -17000.0, -2700.0),
         ])
-          for (final name in const [null, 'Dortmund'])
+          // Behind the favorite in the list of the cities and before it.
+          for (final name in const [null, 'Dortmund', 'Prague'])
             _paintedMarkers(scale, drawnScale, x, y, name),
+        _paintedMarkers(1.0, 1.0, -874.5, 0.0, 'Berlin', [
+          'Berlin',
+          'Dortmund',
+        ]),
+        // At the right edge, where the name is on the left.
+        _paintedMarkers(1.0, 1.0, -1600.0, 0.0, 'Funafuti'),
       ],
+    });
+  });
+
+  test('labels', () {
+    write('map_labels', {
+      'bubbles': {
+        for (final name in const [
+          'Berlin',
+          'New York',
+          'Reykjavik',
+          'São Paulo',
+          'Ürümqi',
+          'Frankfurt am Main',
+          'The house by the lake behind the mountains',
+        ])
+          name: [
+            _bubbleOf(name, isSelected: false),
+            _bubbleOf(name, isSelected: true),
+          ],
+      },
     });
   });
 
@@ -736,8 +775,10 @@ class Sketch implements Canvas {
   final points = <(Paint, Float32List)>[];
 
   /// Circles with their color, center and radius, and the bubbles of labels
-  /// with their color, where they begin and the radius of their corners.
+  /// with their color, their end beside the marker, which does not depend on
+  /// the font, and the radius of their corners.
   final shapes = <(Color, Offset, double)>[];
+  final bubbles = <Size>[];
   Offset _origin = Offset.zero;
   double _scale = 1;
 
@@ -750,11 +791,14 @@ class Sketch implements Canvas {
       shapes.add((paint.color, c, radius));
 
   @override
-  void drawRRect(RRect rrect, Paint paint) => shapes.add((
-    paint.color,
-    _origin + Offset(rrect.left, rrect.center.dy) * _scale,
-    rrect.tlRadiusX * _scale,
-  ));
+  void drawRRect(RRect rrect, Paint paint) {
+    bubbles.add(rrect.outerRect.size);
+    shapes.add((
+      paint.color,
+      _origin + Offset(rrect.left > 0 ? rrect.left : rrect.right, rrect.center.dy) * _scale,
+      rrect.tlRadiusX * _scale,
+    ));
+  }
 
   @override
   void translate(double dx, double dy) => _origin = Offset(dx, dy);
@@ -773,21 +817,18 @@ class Sketch implements Canvas {
 }
 
 const landColor = Color(0xff112233);
-const stripColor = Color(0xff445566);
 const markerColor = Color(0xff778899);
 const labelBackground = Color(0xffaabbcc);
 const labelColor = Color(0xffddeeff);
 
 /// Which of the colors above [color] is, whatever its opacity.
 String _nameOf(Color color) => const {
-  0x112233: 'land',
-  0x445566: 'strip',
   0x778899: 'marker',
   0xaabbcc: 'label',
 }[color.toARGB32() & 0xffffff]!;
 
-/// The dots of the land: for each call its color, the opacity in hundredths,
-/// the number of dots and a hash of them in any order.
+/// The dots of the land: for each call the opacity in hundredths, the diameter
+/// and number of the dots and a hash of them in any order.
 Map<String, Object?> _paintedLand(
   NearestCities nearest,
   double scale,
@@ -807,19 +848,17 @@ Map<String, Object?> _paintedLand(
     color: landColor,
     scale: scale,
     strip: strip,
-    stripColor: stripColor,
   ).paint(sketch, size);
   return {
     'scale': scale,
     'size': [size.width, size.height],
     'now': now.toIso8601String(),
     'tapped': tapped,
-    'strokeWidth': sketch.points.first.$1.strokeWidth,
     'dots': [
       for (final (paint, points) in sketch.points)
         [
-          _nameOf(paint.color),
           (paint.color.a * 100).round(),
+          paint.strokeWidth,
           points.length ~/ 2,
           _hashInAnyOrder(points),
         ],
@@ -843,9 +882,12 @@ Map<String, Object?> _paintedMarkers(
   double drawnScale,
   double x,
   double y,
-  String? highlighted,
-) {
+  String? highlighted, [
+  List<String> favorites = const ['Berlin'],
+]) {
   final sketch = Sketch();
+  City cityOf(String name) =>
+      bundledCities.firstWhere((city) => city.name == name);
   MarkerPainter(
     cities: [
       ...bundledCities,
@@ -861,10 +903,8 @@ Map<String, Object?> _paintedMarkers(
         isCustom: true,
       ),
     ],
-    selectedCities: {City.berlin},
-    highlighted: highlighted == null
-        ? null
-        : bundledCities.firstWhere((city) => city.name == highlighted),
+    selectedCities: {for (final name in favorites) cityOf(name)},
+    highlighted: highlighted == null ? null : cityOf(highlighted),
     nameOf: (city) => city.name,
     language: 'en',
     scale: drawnScale,
@@ -878,6 +918,7 @@ Map<String, Object?> _paintedMarkers(
     'drawnScale': drawnScale,
     'x': x,
     'y': y,
+    'favorites': favorites,
     'highlighted': highlighted,
     'shapes': [
       for (final (color, center, radius) in sketch.shapes)
@@ -891,6 +932,31 @@ Map<String, Object?> _paintedMarkers(
           ],
     ],
   };
+}
+
+/// The width and height of the bubble behind [name] on screen.
+List<double> _bubbleOf(String name, {required bool isSelected}) {
+  final sketch = Sketch();
+  final city = City(
+    name: name,
+    country: '',
+    timeZone: 'Europe/Berlin',
+    flag: '',
+    utc: '',
+    weatherZone: '',
+  );
+  MarkerPainter(
+    cities: [city],
+    selectedCities: {if (isSelected) city},
+    nameOf: (city) => city.name,
+    language: 'en',
+    scale: 5,
+    markerColor: markerColor,
+    labelBackground: labelBackground,
+    labelColor: labelColor,
+  ).paint(sketch, const Size(2000, 800));
+  final Size(:width, :height) = sketch.bubbles.single;
+  return [double.parse(width.toStringAsFixed(3)), height];
 }
 
 bool _isOnScreen(Offset place) =>

@@ -206,6 +206,21 @@ void main() {
         );
       }
     }
+    final starts = LineGroups('logic_changes/starts');
+    for (final zone in _zoneNames) {
+      for (final now in [winter, summer]) {
+        for (final (:at, :offset) in offsetChanges(
+          zone,
+          now: now,
+          within: const Duration(days: 730),
+        )) {
+          starts.add(
+            zone,
+            '${now.millisecondsSinceEpoch} ${at.millisecondsSinceEpoch} ${offset.inSeconds}',
+          );
+        }
+      }
+    }
     final differences = LineGroups('logic_changes/differences');
     final samples = <String>[];
     for (final device in deviceZones) {
@@ -236,6 +251,7 @@ void main() {
       {
         'differences to Berlin': samples,
         'offsets': offsets.toJson(),
+        'starts': starts.toJson(),
         'differences': differences.toJson(),
       },
       inputs: const [timeZoneAsset],
@@ -254,7 +270,6 @@ void main() {
             _date(day): [
               DateFormat.EEEE(language).format(day),
               DateFormat.MMMd(language).format(day),
-              DateFormat('EEE, d. MMM', language).format(day),
             ],
         },
     });
@@ -326,8 +341,8 @@ void main() {
         ].join('|');
         for (final now in [winter, summer]) {
           yield names.details(city, now: now);
-          yield names.searchText(city, now: now);
         }
+        yield names.searchText(city);
       }
     }
 
@@ -361,52 +376,39 @@ void main() {
     for (final (index, city) in cities.indexed) {
       position[city] = index;
     }
+    List<int?> positions(List<City> cities) => [
+      for (final city in cities) position[city],
+    ];
     writeReference(
       'logic_sorting',
       {
         // The names decide completely, except between cities with the same one.
-        for (final sort in [CitySort.city, CitySort.country])
-          sort.name: {
-            for (final language in languages)
-              language: [
-                for (final city in sortCities(
-                  cities,
-                  sort,
-                  PlaceNames(language),
-                  winter,
-                ))
-                  position[city],
-              ],
+        for (final (name, sort, now, compared) in [
+          ('city', CitySort.city, winter, languages),
+          ('country', CitySort.country, winter, languages),
+          ('utc in winter', CitySort.utc, winter, ['en', 'de']),
+          ('utc in summer', CitySort.utc, summer, ['en', 'de']),
+          ('continent', CitySort.continent, winter, ['en', 'de']),
+        ])
+          name: {
+            for (final language in compared)
+              language: positions(
+                sortCities(cities, sort, PlaceNames(language), now),
+              ),
           },
-        // The order of cities with the same offset or zone is not defined.
-        for (final (season, now) in [('winter', winter), ('summer', summer)])
-          'utc in $season': _counted([
-            for (final city in sortCities(
-              cities,
-              CitySort.utc,
-              PlaceNames.english,
-              now,
-            ))
-              '${city.isCustom ? 'custom ' : ''}'
-                  '${liveUtcOffset(city.timeZone, now: now)}',
-          ]),
-        'continent': _counted([
-          for (final city in sortCities(cities, CitySort.continent))
-            '${city.isCustom ? 'custom ' : ''}${city.timeZone}',
-        ]),
         for (final language in languages)
           'found in $language': {
             for (final query in _cityQueries)
-              query: [
-                // Like filterCities, which always takes the present offsets.
-                for (final city in cities)
-                  if (matchesSearch(
-                    PlaceNames(language).searchText(city, now: winter),
-                    query,
-                  ))
-                    position[city],
-              ],
+              query: positions(
+                filterCities(cities, query, PlaceNames(language), winter),
+              ),
           },
+        'offsets in summer': {
+          for (final query in _offsetQueries)
+            query: positions(
+              filterCities(cities, query, PlaceNames.english, summer),
+            ),
+        },
       },
       inputs: const [timeZoneAsset, citiesAsset, placeNamesSource],
     );
@@ -446,6 +448,14 @@ void main() {
                     Daylight.twilight => 'T',
                     Daylight.night => 'N',
                   },
+              ].join(),
+        },
+        // N for night and D for day, city by city.
+        'nights': {
+          for (var hour = 0; hour < 8760; hour += 1461)
+            if (DateTime.utc(2026, 1, 1, hour) case final now)
+              '${now.millisecondsSinceEpoch}': [
+                for (final city in bundled) isNightIn(city, now) ? 'N' : 'D',
               ].join(),
         },
         'days': [for (final day in _sunDays) day.millisecondsSinceEpoch],
@@ -544,19 +554,6 @@ String _id(City city) => '${city.name}|${CountryZone.countryCode(city.flag)}';
 LatLng _position(City city) =>
     (latitude: city.latitude!, longitude: city.longitude!);
 
-/// Each of [values] with the number of times it follows itself.
-List<List<Object>> _counted(List<String> values) {
-  final counted = <List<Object>>[];
-  for (final value in values) {
-    if (counted.isNotEmpty && counted.last.first == value) {
-      counted.last[1] = (counted.last[1] as int) + 1;
-    } else {
-      counted.add([value, 1]);
-    }
-  }
-  return counted;
-}
-
 const _texts = [
   '', ' ', 'Berlin', 'São Tomé', 'ZÜRICH', 'Zürich', 'Österreich', 'Köln', //
   'KÖLN', 'Straße', 'STRASSE', 'ẞ', 'Œuvre Æther', 'Þórshöfn', 'Reykjavík', //
@@ -565,20 +562,43 @@ const _texts = [
   'UTC+05:30', 'UTC-04:00', 'Reyk\u00adja\u00advík', 'Sa\u0303o Tome\u0301', //
   'Zu\u0308rich', 'a\u0300\u036fb\u0370', 'ΑΘΗΝΑΣ', 'Αθήνας', 'ΟΔΟΣ ΟΔΟΣ', //
   'МОСКВА', 'Київ', '東京', 'القاهرة', '😀 \u{10400}', 'a\ud83d', 'tab\there', //
-  'no\u00a0break', 'Port-au-Prince', 'ǅ ǈ Ǆ', '①ⅣⓐⒶ', 'Å Å K', 'ﬁn ŉ',
+  'no\u00a0break', 'Port-au-Prince', 'ǅ ǈ Ǆ', '①ⅣⓐⒶ', 'Å Å K', 'ﬁn ŉ', //
+  'Washington, D.C.', "St. John's", 'Saint-Étienne', 'a,b', 'a, b', '-', '.', //
+  '...', ',.-', 'Sankt-Peterburg, UTC-03:00', '–', '۔', '，', //
+  'Kingston (Jamaica)', '(USA)', '(St.) Johns', 'a(b)c', '()', '[a]', '（a）',
 ];
 
 const _searchedTexts = [
   ['São Tomé', 'Sao Tome and Principe', 'Africa/Sao_Tome', 'UTC+00:00'],
   ['Munich', 'München', 'Germany', 'Deutschland', 'Europe/Berlin', 'UTC+01:00'],
   ['Port-au-Prince', 'Haiti', 'America/Port-au-Prince', 'UTC-05:00'],
+  ['Washington, D.C.', 'United States', 'America/New_York'],
+  ['Jerusalem', 'Israel', 'Asia/Jerusalem'],
+  ['Saint Petersburg', 'Sankt Petersburg', 'Russia', 'Europe/Moscow'],
+  ["St. John's", 'Antigua and Barbuda', 'America/Antigua'],
+  ['Stockholm', 'Schweden', 'Europe/Stockholm'],
+  ['Dubai', 'United Arab Emirates', 'Asia/Dubai'],
+  ['UK', 'United Kingdom'],
+  ['Kyiv', 'Kiew', 'Ukraine', 'Europe/Kiev'],
+  ['Bukavu', 'Demokratische Republik Kongo', 'Africa/Lubumbashi'],
+  ['Tashkent', 'Taschkent', 'Usbekistan', 'Asia/Tashkent'],
+  ['Brussels', 'Brüssel', 'Belgium', 'Belgien', 'Europe/Brussels'],
+  ['Kingston (Jamaica)', 'America/Jamaica'],
   <String>[],
 ];
 
 const _wordQueries = [
   '', '  ', 'sao tome', 'SÃO', 'tomé sao', 'münchen', 'munchen', 'Muenchen', //
   'muenchen munich', 'munich haiti', 'port au prince', 'haiti  port ', 'utc', //
-  '+01:00', '-05', 'europe/', 'new_york', 'port_au', 'a', 'zz', '\tport', "'",
+  '+01:00', '-05', 'europe/', 'new_york', 'port_au', 'a', 'zz', '\tport', //
+  "'", //
+  'usa', 'USA', 'us', 'U.S.', 'u.s.a.', 'uk', 'UAE', 'st', 'St.', 'st johns', //
+  'st petersburg', 'saint', 'usa washington', 'dc', 'D.C.', 'New-York', //
+  'washington, d.c.', 'port-au-prince', 'port,haiti', '-', '.', ',', ' , ', //
+  'united states', 'arab', 'st.stockholm', 'uk uk', //
+  '(USA)', '(UK)', '(St.) Johns', 'uae)', '(', ')', '()', 'u(s)a', 'us(a)', //
+  'sto', 'ukr', 'usb', 'bruessel', 'brussel', 'kingston jamaica', '(jam', //
+  '[usa]', 'st-', 'st,', 'uk/',
 ];
 
 /// Cities with names in several languages, with diacritics, of countries that
@@ -601,7 +621,7 @@ final _otherCities = [
     ('zuhause', '', 'de.webp', 'Asia/Kathmandu', null),
     ('Übersee', 'Österreich', 'AT.png', 'America/St_Johns', null),
     ('Oma', 'Germany', 'DE.webp', 'Europe/Berlin', 'Oma & Opa'),
-    ('Oma', 'United States', 'us', 'America/New_York', ''),
+    ('Oma', 'United States', 'us', 'America/New_York', null),
   ])
     City(
       name: name,
@@ -615,7 +635,7 @@ final _otherCities = [
     ),
   for (final (name, country, flag, label) in const [
     ('Munich', 'Germany', 'de.webp', 'Oma'),
-    ('Munich', 'Germany', 'de.webp', ''),
+    ('Munich', 'Germany', 'de.webp', null),
     ('Munich', 'Germany', 'xx.webp', null),
     ('Atlantis', 'Greece', 'gr.webp', 'Zürich'),
   ])
@@ -646,7 +666,35 @@ const _cityQueries = [
   '-03:30', '-02:30', '+14', '05', ':30', ':45', '+13:45', '-', //
   'zuhause', 'oma', 'opa', 'bayern', 'atlantis', 'uebersee', 'a', 'e', 'x', //
   'zz', 'q', 'ß', 'æ', '東京', '_', '/', ',', '.', "'", '1', //
-  'de', 'in', 'ch', 'port au', 'port-au-prince', 'port spain', '   berlin  ',
+  'de', 'in', 'ch', 'port au', 'port-au-prince', 'port spain', '   berlin  ', //
+  'us', 'uk', 'uae', 'u.s.a.', 'washington dc', 'washington, d.c.', //
+  'new-york', //
+  'berlin, germany', "st. john's", 'st johns', 'st petersburg', 'oma & opa', //
+  'gmt', 'gmt+1', '+1 deutschland', 'deutschland utc', 'utc berlin', //
+  '-5 new', //
+  '(usa)', '(uk)', '(st.) john', 'saint, st', 'ukr', 'usb', 'uk uk', 'us st', //
+  'brüssel', 'bruessel', 'brussel', 'brussels', 'bruxelles', 'bruselas', //
+  'genf', 'nizza', 'mailand', 'warschau', 'münchen (de', //
+  'utc+1, deutschland', //
+  'deutschland, utc + 1', 'gmt, london', 'utc -', '+0:60 berlin',
+];
+
+/// Offsets as they could be written, some of them wrong.
+const _offsetQueries = [
+  'utc', 'UTC', 'gmt', 'Gmt ', ' utc', 'utcx', 'xutc', 'utc utc', 'utc+', //
+  '+', '+1', '-1', '+01', '+1:00', '+01:00', '+0100', '+100', '+10', '+010', //
+  '+1:0', '+1:000', '+1:', '+001', '+5:30', '+530', '+0530', '+5.30', '+05', //
+  'utc+1', 'UTC +1', 'utc  +1', 'utc+ 1', 'gmt-4', 'GMT -04:00', '−4', //
+  'utc−04:00', '–4', '1', '01:00', '5:30', '+13', '+14', '-11', '-12', '+99', //
+  '+0', '-0', '-00:00', '+1 europe', 'europe +1', 'eur+1ope', '+1europe', //
+  'berlin +2', '+2 berlin', '+1 berlin', '+1 +2', '-4 new york', 'st -2:30', //
+  '+5:75', '+٥', 'utc\t+1', '\u00a0+1', //
+  'UTC+1, Germany', 'Germany, UTC+1', 'Germany,UTC+1', 'GMT, London', 'utc,', //
+  ',utc', 'UTC + 1, Germany', 'UTC + 1', 'UTC - 4', 'UTC \u2212 4', //
+  'gmt  - 4', //
+  'UTC -', 'UTC +', 'utc - x', 'gmt - 4:30', '+ 1', '- 4', '+0:60', '+1:99', //
+  'UTC+0:60', '+0060', '+1:59', '+1:60', '+1,', ',+1', 'a,+1,b', '+1,+2', //
+  '+1:75 +2', 'st, +2', '(+1)', '+1)', 'utc(+1', 'utc\u2003+\u20031', '+1.',
 ];
 
 /// The seasons, days on which the clocks change, and leap days, each at an
