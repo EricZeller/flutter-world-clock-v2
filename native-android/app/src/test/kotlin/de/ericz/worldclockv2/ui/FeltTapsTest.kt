@@ -87,7 +87,7 @@ class FeltTapsTest {
         val dialogs = FakeFileDialogs()
         setAppContent(TestApp(this, preferences = mapOf("useCustomColor" to true))) {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) {
-                SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
+                SettingsPage(rememberSettingsPageState(), onShowAbout = {}, onShowWidgetSettings = {}, onRestored = {})
             }
         }
         assertFelt(VIRTUAL_KEY, "the theme") { chooseInMenu("System", "Dark") }

@@ -40,6 +40,7 @@ import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.LocalPageActive
+import de.ericz.worldclockv2.ui.components.MoreMenu
 import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
@@ -118,7 +119,7 @@ fun HomePage(
                     }
                 },
                 actions = {
-                    HomeMenu(onShowAbout, onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) })
+                    MoreMenu(onShowAbout, onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) })
                 },
             )
             val sides =

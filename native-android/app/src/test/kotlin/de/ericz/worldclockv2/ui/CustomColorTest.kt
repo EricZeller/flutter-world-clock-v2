@@ -38,7 +38,7 @@ class CustomColorTest {
         lateinit var updateWidgets: () -> Unit
         setAppContent(app) {
             updateWidgets = rememberHomeWidgetSync()
-            SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
+            SettingsPage(rememberSettingsPageState(), onShowAbout = {}, onShowWidgetSettings = {}, onRestored = {})
         }
         onNodeWithText("Select color").assertTextEquals("Select color", seedColorNames[9])
 

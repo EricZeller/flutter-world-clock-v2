@@ -28,7 +28,7 @@ class IconsTest {
     @Test
     fun `every icon of the Flutter app can be drawn`() = uiTest {
         val icons = R.drawable::class.java.fields.filter { it.name.startsWith("ic_") }
-        assertEquals("all that the app can show, see tools/generate_icons.py", 62, icons.size)
+        assertEquals("all that the app can show, see tools/generate_icons.py", 61, icons.size)
         setContent {
             FlowRow {
                 for (icon in icons) {

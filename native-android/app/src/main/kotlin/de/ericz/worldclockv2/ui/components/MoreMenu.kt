@@ -1,4 +1,4 @@
-package de.ericz.worldclockv2.ui.home
+package de.ericz.worldclockv2.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -6,16 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import de.ericz.worldclockv2.R
-import de.ericz.worldclockv2.ui.components.MenuButton
-import de.ericz.worldclockv2.ui.components.MenuItem
-import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.openInCustomTab
 
 private const val REPOSITORY = "https://github.com/EricZeller/flutter-world-clock-v2"
 
-/** The menu in the app bar of the clocks. [onLinkFailed] gets the address of a link that no app can open. */
+/** The menu with the three dots in the app bar of the clocks and of the settings. [onLinkFailed] gets the address of a link that no app can open. */
 @Composable
-fun HomeMenu(onShowAbout: () -> Unit, onLinkFailed: (String) -> Unit) {
+fun MoreMenu(onShowAbout: () -> Unit, onLinkFailed: (String) -> Unit) {
     val context = LocalContext.current
     fun open(url: String) {
         if (!context.openInCustomTab(url)) onLinkFailed(url)

@@ -119,7 +119,7 @@ class SettingsIconsTest {
     @Test
     fun `of the settings`() = uiTest {
         show(TestApp(this, preferences = mapOf(PrefKeys.USE_CUSTOM_COLOR to true))) {
-            SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
+            SettingsPage(rememberSettingsPageState(), onShowAbout = {}, onShowWidgetSettings = {}, onRestored = {})
         }
         val leading = mapOf(
             "Default theme" to "ic_light_mode_outlined",
@@ -149,7 +149,7 @@ class SettingsIconsTest {
     @Test
     fun `of the switches in the settings`() = uiTest {
         show(TestApp(this)) {
-            SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {})
+            SettingsPage(rememberSettingsPageState(), onShowAbout = {}, onShowWidgetSettings = {}, onRestored = {})
         }
         val on = onNodeWithText("24-hour clock").inView()
         assertIcon("ic_check", on.right - 44.dp, on.middle, size = 16.dp)

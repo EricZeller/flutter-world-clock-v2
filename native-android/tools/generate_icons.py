@@ -30,6 +30,8 @@ UNREACHABLE = {
     "home_menu.dart": {"edit_location_alt"},
     "location_page.dart": {"arrow_back_ios_new", "map_outlined"},
 }
+# Where the native app has another icon.
+REPLACED = {"map_page.dart": {"center_focus_strong_outlined"}}
 SIZE = 24
 
 root = Path(__file__).resolve().parents[2]
@@ -40,7 +42,7 @@ if not (flutter / "packages").is_dir():
 names = set(FROM_FLUTTER)
 for file in (root / "lib").rglob("*.dart"):
     source = file.read_text()
-    names |= set(re.findall(r"\bIcons\.(\w+)", source)) - UNREACHABLE.get(file.name, set())
+    names |= set(re.findall(r"\bIcons\.(\w+)", source)) - UNREACHABLE.get(file.name, set()) - REPLACED.get(file.name, set())
     names |= {icon for widget, icon in BY_WIDGET.items() if f"{widget}(" in source}
 
 code_points = {

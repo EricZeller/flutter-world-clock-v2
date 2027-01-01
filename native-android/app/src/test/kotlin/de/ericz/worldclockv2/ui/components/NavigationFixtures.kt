@@ -83,7 +83,7 @@ fun AppBarOf(
         val addCity = R.drawable.ic_add_location_alt_outlined to R.string.add_custom_city
         val buttons = when (page) {
             BarPage.Home -> listOf(R.drawable.ic_more_vert to R.string.show_menu)
-            BarPage.Map -> listOf(R.drawable.ic_center_focus_strong_outlined to R.string.reset_map_zoom, addCity)
+            BarPage.Map -> listOf(R.drawable.ic_restart_alt_rounded to R.string.reset_map_zoom, addCity)
             BarPage.Cities -> listOf(R.drawable.ic_sort to R.string.sort_list, addCity)
             else -> emptyList()
         }

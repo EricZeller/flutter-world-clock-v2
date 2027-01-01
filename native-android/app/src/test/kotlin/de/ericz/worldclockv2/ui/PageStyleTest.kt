@@ -148,7 +148,7 @@ class PageStyleTest {
      */
     @Test
     fun `the bars of the other pages are tinted while something is scrolled`() {
-        assertTintedBar { SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {}) }
+        assertTintedBar { SettingsPage(rememberSettingsPageState(), onShowAbout = {}, onShowWidgetSettings = {}, onRestored = {}) }
         assertTintedBar { WidgetCityPage(tokyo, onBack = {}) }
         assertTintedBar { WidgetCityPickerPage(widgetId = 5, onDone = {}) }
         assertTintedBar { WidgetSettingsPage(onBack = {}) }

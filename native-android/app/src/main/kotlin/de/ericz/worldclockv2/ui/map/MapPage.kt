@@ -38,7 +38,7 @@ fun MapPage(
                 title = stringResource(R.string.nav_map),
                 actions = {
                     AppIconButton(
-                        icon = R.drawable.ic_center_focus_strong_outlined,
+                        icon = R.drawable.ic_restart_alt_rounded,
                         label = stringResource(R.string.reset_map_zoom),
                         onClick = {
                             haptics.lightImpact()

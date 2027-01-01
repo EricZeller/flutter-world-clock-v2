@@ -84,6 +84,7 @@ class SettingsPageTest {
     private lateinit var state: SettingsPageState
     private lateinit var colors: ColorScheme
     private lateinit var view: View
+    private var aboutShown = 0
     private var widgetSettingsShown = 0
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPage(app: TestApp = TestApp(this)): TestApp {
@@ -91,7 +92,7 @@ class SettingsPageTest {
             colors = MaterialTheme.colorScheme
             view = LocalView.current
             state = rememberSettingsPageState()
-            SettingsPage(state, onShowWidgetSettings = { widgetSettingsShown++ }, onRestored = {})
+            SettingsPage(state, onShowAbout = { aboutShown++ }, onShowWidgetSettings = { widgetSettingsShown++ }, onRestored = {})
         }
         return app
     }
@@ -338,6 +339,27 @@ class SettingsPageTest {
     }
 
     @Test
+    fun `has the menu of the clocks`() = uiTest {
+        showPage()
+        onNodeWithContentDescription("Show menu").performClick()
+        onNodeWithText("Source code").assertIsDisplayed()
+        onNodeWithText("About").performClick()
+        waitForIdle()
+        assertEquals(1, aboutShown)
+        onNodeWithText("Source code").assertDoesNotExist()
+    }
+
+    @Test
+    fun `shows the address of a link that no app can open`() = uiTest {
+        showPage()
+        shadowOf(activity!!.application).checkActivities(true)
+        onNodeWithContentDescription("Show menu").performClick()
+        onNodeWithText("Report a bug").performClick()
+        waitForIdle()
+        onNodeWithText("Could not open https://github.com/EricZeller/flutter-world-clock-v2/issues").assertIsDisplayed()
+    }
+
+    @Test
     fun `rejects an invalid wttr_in server`() = uiTest {
         val app = showPage()
         // The last one was allowed in the Flutter app.
@@ -466,12 +488,12 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `icons say what the Flutter app says about them`() = uiTest {
+    fun `icons say what they are for, as in the Flutter app`() = uiTest {
         showPage()
         val icons = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
         val names = icons.fetchSemanticsNodes().flatMap { it.config[SemanticsProperties.ContentDescription] }
         // The others are beside their text.
-        assertEquals(setOf("Save server", "Reset to wttr.in"), names.toSet())
+        assertEquals(setOf("Show menu", "Save server", "Reset to wttr.in"), names.toSet())
         val nameless = onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
             it.label == null && it.config.getOrNull(SemanticsProperties.ContentDescription) == null &&
                 !it.config.contains(SemanticsActions.SetText)
