@@ -61,10 +61,13 @@ class HomeWidgetSync(
 
     /**
      * Shows the cities as they are now with the weather that is known, and
-     * then, unless without [download], with new weather where that is older
-     * than [WeatherService.REFRESH_INTERVAL]. An edited favorite does not wait
-     * for a slow server that way. A city without any weather shows meanwhile
-     * that it is loading.
+     * then with new weather where that is older than
+     * [WeatherService.REFRESH_INTERVAL]. An edited favorite does not wait for
+     * a slow server that way. A city without any weather shows meanwhile that
+     * it is loading.
+     *
+     * Every sync loads what is missing, so one that is stopped by a newer one
+     * leaves no widget without its weather.
      *
      * Reads the texts of [resources] right away. [names] gives the name a city
      * is shown with.
@@ -73,7 +76,6 @@ class HomeWidgetSync(
         resources: Resources,
         names: (City) -> String,
         colors: WidgetColors,
-        download: Boolean = true,
     ): Job {
         val sync = Sync(
             name = names,
@@ -87,7 +89,7 @@ class HomeWidgetSync(
         latest = sync
         return launchLogged {
             val outdated = write(sync)
-            if (!download || outdated.isEmpty() || sync !== latest) return@launchLogged
+            if (outdated.isEmpty() || sync !== latest) return@launchLogged
             val results = coroutineScope {
                 outdated.map { city -> async { city to weather.current(requestFor(city, sync.weatherLanguage)) } }.awaitAll()
             }

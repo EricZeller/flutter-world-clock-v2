@@ -1,6 +1,9 @@
 package de.ericz.worldclockv2.ui.cities
 
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -71,6 +78,7 @@ fun CitiesPage(
         appBar = {
             PageAppBar(
                 title = stringResource(R.string.nav_cities),
+                modifier = Modifier.leavesSearch(),
                 isScrolledUnder = isScrolledUnder,
                 actions = {
                     SortMenu(state.sort, onSelected = { scope.launch { state.sortBy(it) } })
@@ -95,7 +103,7 @@ fun CitiesPage(
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 )
-                CityMap(state, Modifier.weight(1f))
+                CityMap(state, Modifier.weight(1f).leavesSearch())
             }
         } else {
             CityListPane(state, search, position, onScroll = { isScrolledUnder = it })
@@ -140,6 +148,23 @@ private fun CityListPane(
 ) {
     Column(modifier) {
         SearchField(search, results = state.visibleCities.size)
-        CityList(state, position, onScroll, Modifier.weight(1f))
+        CityList(state, position, onScroll, Modifier.weight(1f).leavesSearch())
+    }
+}
+
+/**
+ * A touch here takes the focus from the search, which closes the keyboard. Belongs to all that is around the
+ * field. Before Android 9 a window gives a focus that is taken from a field right back to it, and the keyboard
+ * would open again, so there it is only closed.
+ */
+@Composable
+private fun Modifier.leavesSearch(): Modifier {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    return pointerInput(focusManager, keyboard) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) focusManager.clearFocus() else keyboard?.hide()
+        }
     }
 }

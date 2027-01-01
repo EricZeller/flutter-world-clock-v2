@@ -77,8 +77,8 @@ class HomeWidgetSyncTest {
         return AppContainer(context, http, { now }, readAsset, store, backgroundScope, dispatcher, dispatcher)
     }
 
-    private suspend fun AppContainer.sync(language: String = "en", download: Boolean = true) =
-        homeWidgetSync.sync(resourcesIn(language), LogicData.placeNames(language)::name, colors, download).join()
+    private suspend fun AppContainer.sync(language: String = "en") =
+        homeWidgetSync.sync(resourcesIn(language), LogicData.placeNames(language)::name, colors).join()
 
     private fun placeWidgets(vararg ids: Int, provider: Class<*> = WorldClockWidgetProvider::class.java) {
         val shadow = shadowOf(AppWidgetManager.getInstance(context))
@@ -432,6 +432,25 @@ class HomeWidgetSyncTest {
         assertEquals("#0000000a", written()["primaryColor"])
     }
 
+    /** In the Flutter app "a non-downloading sync does not discard an in-flight download". */
+    @Test
+    fun `another look chosen during a download stays and does not keep the weather away`() = runTest {
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        assertEquals(listOf("🛰️", "", "Loading..."), weather())
+
+        app.settings.setWidgetOpacity(0.5)
+        app.homeWidgets.updateAppearance(0.5, WidgetLayout.Detailed).join()
+        assertEquals("0.5", written()["widgetOpacity"])
+
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertEquals("0.5", written()["widgetOpacity"])
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
+    }
+
     // While the app is closed
 
     /** The app is ended and started again by a widget: what was stored is all that is left. */
@@ -656,21 +675,6 @@ class HomeWidgetSyncTest {
     }
 
     // Beyond the Dart tests
-
-    @Test
-    fun `without a download only cached weather is used`() = runTest {
-        val wttr = FakeWttr()
-        val app = app(wttr)
-        app.sync(download = false)
-        assertEquals(listOf("🛰️", "", "Loading..."), weather())
-        assertTrue(wttr.requests.isEmpty())
-
-        app.sync()
-        now += Duration.ofDays(1)
-        app.sync(download = false)
-        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
-        assertEquals(1, wttr.requests.size)
-    }
 
     @Test
     fun `weather is asked for in the language of the app`() = runTest {
