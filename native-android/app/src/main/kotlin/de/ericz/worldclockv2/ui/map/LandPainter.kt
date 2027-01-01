@@ -12,6 +12,7 @@ import java.util.IdentityHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** The dots by day, at twilight and by night, first outside and then inside of the strip. */
 private const val SHADES = 6
@@ -19,15 +20,17 @@ private const val STRIP_SHADE = 3
 
 /**
  * How strong the dots of each shade are. In the strip strong enough to stand
- * out at night as well, where it is a little darker still.
+ * out at night as well, where it is a little darker still, but not as strong
+ * as the markers of the cities on it.
  */
-private val alphas = floatArrayOf(0.5f, 0.3f, 0.14f, 1f, 0.9f, 0.8f)
+private val alphas = floatArrayOf(0.5f, 0.3f, 0.14f, 0.85f, 0.78f, 0.7f)
 
 /**
- * Draws the land dots, dimmed where it is night. From [FINE_LAND_FROM] on the
- * fine grid is drawn, so the dots stay dots instead of growing into blobs, see
- * [MapProjection.dotDiameter]. The land of a [TimeStrip] is drawn in another
- * color and stronger: the part of the world with the time of the tapped city.
+ * Draws the land dots, dimmed where it is night. Around [FINE_LAND_FROM] the
+ * fine grid takes over, so the dots stay dots instead of growing into blobs,
+ * see [fineLandShare] and [MapProjection.dotDiameter]. The land of a
+ * [TimeStrip] is drawn stronger in the same color: the part of the world with
+ * the time of the tapped city.
  *
  * The dots are calculated anew only when the minute, the strip or the size of
  * the map change. While the map moves, each frame merely hands those on
@@ -48,23 +51,36 @@ class LandPainter(private val mask: LandMask) {
         sun: LatLng,
         strip: TimeStrip?,
         color: Color,
-        stripColor: Color,
+    ) {
+        for (shade in paints.indices) paints[shade].color = color.copy(alpha = alphas[shade]).toArgb()
+        canvas.save()
+        canvas.translate(viewer.x.toFloat(), viewer.y.toFloat())
+        canvas.scale(viewer.scale.toFloat(), viewer.scale.toFloat())
+        val fine = fineLandShare(viewer.drawnScale)
+        if (fine < 1) drawGrid(canvas, viewer, sun, strip, mask.coarse, share = 1 - fine)
+        if (fine > 0) drawGrid(canvas, viewer, sun, strip, mask.fine, share = fine)
+        canvas.restore()
+    }
+
+    /**
+     * Draws the dots of [grid] with [share] of their full area, so the land
+     * stays about as bright while one grid takes over from the other.
+     */
+    private fun drawGrid(
+        canvas: Canvas,
+        viewer: MapViewer,
+        sun: LatLng,
+        strip: TimeStrip?,
+        grid: LandGrid,
+        share: Double,
     ) {
         val x = viewer.x
         val y = viewer.y
         val scale = viewer.scale
-        val grid = mask.at(viewer.drawnScale)
         val dots = dotsOf[grid] ?: LandDots(grid).also { dotsOf[grid] = it }
         dots.update(viewer.projection, sun, strip)
-        val diameter = viewer.projection.dotDiameter(grid, viewer.drawnScale).toFloat()
-        for (shade in paints.indices) {
-            val shadeColor = if (shade < STRIP_SHADE) color else stripColor
-            paints[shade].color = shadeColor.copy(alpha = alphas[shade]).toArgb()
-            paints[shade].strokeWidth = diameter
-        }
-        canvas.save()
-        canvas.translate(x.toFloat(), y.toFloat())
-        canvas.scale(scale.toFloat(), scale.toFloat())
+        val diameter = (viewer.projection.dotDiameter(grid, viewer.drawnScale) * sqrt(share)).toFloat()
+        for (paint in paints) paint.strokeWidth = diameter
         dots.draw(
             canvas,
             paints,
@@ -73,7 +89,6 @@ class LandPainter(private val mask: LandMask) {
             right = ((viewer.viewport.width - x) / scale).toFloat() + diameter,
             bottom = ((viewer.viewport.height - y) / scale).toFloat(),
         )
-        canvas.restore()
     }
 }
 

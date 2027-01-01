@@ -35,6 +35,11 @@ class MapGeometryReferenceTest {
     }
 
     @Test
+    fun `changes to the fine grid at the zoom levels of Dart`() {
+        assertEquals(reference.getValue("fineShares").doubles(), scales().map(::fineLandShare))
+    }
+
+    @Test
     fun `has the land of the Dart grids`() {
         for ((name, grid) in grids) {
             val expected = reference.getValue("grids").jsonObject.getValue(name).jsonObject

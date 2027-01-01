@@ -68,6 +68,7 @@ void main() {
             },
           },
       ],
+      'fineShares': [for (final scale in scales) LandGrid.fineShare(scale)],
       'grids': {
         for (final (name, grid) in grids)
           name: {
@@ -189,7 +190,8 @@ void main() {
       'land': [
         for (final (scale, size) in const [
           (1.0, Size(2000, 800)),
-          (3.0, Size(2000, 800)),
+          // With both grids.
+          (2.5, Size(2000, 800)),
           (1.0, Size(2096.190476190476, 838.4761904761905)),
         ])
           for (final now in [
@@ -815,21 +817,18 @@ class Sketch implements Canvas {
 }
 
 const landColor = Color(0xff112233);
-const stripColor = Color(0xff445566);
 const markerColor = Color(0xff778899);
 const labelBackground = Color(0xffaabbcc);
 const labelColor = Color(0xffddeeff);
 
 /// Which of the colors above [color] is, whatever its opacity.
 String _nameOf(Color color) => const {
-  0x112233: 'land',
-  0x445566: 'strip',
   0x778899: 'marker',
   0xaabbcc: 'label',
 }[color.toARGB32() & 0xffffff]!;
 
-/// The dots of the land: for each call its color, the opacity in hundredths,
-/// the number of dots and a hash of them in any order.
+/// The dots of the land: for each call the opacity in hundredths, the diameter
+/// and number of the dots and a hash of them in any order.
 Map<String, Object?> _paintedLand(
   NearestCities nearest,
   double scale,
@@ -849,19 +848,17 @@ Map<String, Object?> _paintedLand(
     color: landColor,
     scale: scale,
     strip: strip,
-    stripColor: stripColor,
   ).paint(sketch, size);
   return {
     'scale': scale,
     'size': [size.width, size.height],
     'now': now.toIso8601String(),
     'tapped': tapped,
-    'strokeWidth': sketch.points.first.$1.strokeWidth,
     'dots': [
       for (final (paint, points) in sketch.points)
         [
-          _nameOf(paint.color),
           (paint.color.a * 100).round(),
+          paint.strokeWidth,
           points.length ~/ 2,
           _hashInAnyOrder(points),
         ],

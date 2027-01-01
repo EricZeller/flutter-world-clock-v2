@@ -98,7 +98,6 @@ fun WorldMap(
 
     val description = stringResource(R.string.world_map)
     val color = MaterialTheme.colorScheme.primary
-    val stripColor = MaterialTheme.colorScheme.tertiary
     val markerColors = MarkerColors(
         marker = MaterialTheme.colorScheme.secondary,
         labelBackground = MaterialTheme.colorScheme.inverseSurface,
@@ -120,7 +119,7 @@ fun WorldMap(
                 val canvas = drawContext.canvas.nativeCanvas
                 canvas.save()
                 canvas.scale(density.density, density.density)
-                state.land.draw(canvas, viewer, state.sun, state.strip, color, stripColor)
+                state.land.draw(canvas, viewer, state.sun, state.strip, color)
                 canvas.restore()
                 with(painter) { drawMarkers(viewer, markerColors) }
             },
