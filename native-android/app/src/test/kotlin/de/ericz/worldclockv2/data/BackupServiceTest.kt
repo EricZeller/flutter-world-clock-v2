@@ -229,12 +229,12 @@ class BackupServiceTest {
     }
 
     @Test
-    fun `an http server of a backup becomes the default one, since the app only loads over https`() = runBlocking {
+    fun `an http server of a backup is kept, so that wttr_in does not get the cities unasked`() = runBlocking {
         val app = App()
         val file = backup(settings = Settings(wttrServer = "http://weather.example.org")).toJsonString()
         assertTrue("the export keeps what is stored", "http://weather.example.org" in file)
         app.backups.restoreBackup(AppBackup.fromJsonString(file))
-        assertEquals(Settings.DEFAULT_WTTR_SERVER, app.settings.settings.value.wttrServer)
+        assertEquals("http://weather.example.org", app.settings.settings.value.wttrServer)
     }
 
     @Test

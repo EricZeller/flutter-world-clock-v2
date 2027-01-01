@@ -60,17 +60,23 @@ class SplashTest {
     }
 
     @Test
-    fun `has the colors of the clocks page for each color, in the light and in the dark`() {
-        for (isDark in listOf(false, true)) {
-            RuntimeEnvironment.setQualifiers(if (isDark) "+night" else "+notnight")
+    fun `has the colors of the clocks page for each color, in the mode of the settings`() {
+        for (isDeviceDark in listOf(false, true)) for (mode in ThemeMode.entries) {
+            RuntimeEnvironment.setQualifiers(if (isDeviceDark) "+night" else "+notnight")
+            val isDark = when (mode) {
+                ThemeMode.System -> isDeviceDark
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
             for (seed in listOf(null) + seedColors) {
                 val settings =
-                    if (seed == null) Settings() else Settings(useCustomColor = true, customColor = seed)
+                    if (seed == null) Settings(themeMode = mode)
+                    else Settings(themeMode = mode, useCustomColor = true, customColor = seed)
                 val colors =
                     if (seed != null) seedColorScheme(seed, isDark)
                     else systemColorScheme(isDark) { resources.getColor(it, null) }
                 val splash = settings.splash()
-                val case = "$settings, dark: $isDark"
+                val case = "$settings, dark device: $isDeviceDark"
                 val background = splash.read(android.R.attr.windowSplashScreenBackground) { getColor(0, 0) }
                 val content = colors.onPrimaryContainer.toArgb()
                 assertEquals(case, colors.primaryContainer.toArgb(), background)
@@ -81,21 +87,18 @@ class SplashTest {
         }
     }
 
+    /** Android would lose the language chosen for the app, see [SplashColors]. */
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `is in the mode that is chosen in the settings`() = uiTest {
+    fun `does not tell Android the mode of the app`() = uiTest {
         var settings by mutableStateOf(Settings())
         setContent { SplashColors(settings) }
         val manager = shadowOf(checkNotNull(activity).getSystemService(UiModeManager::class.java))
-        for ((mode, expected) in listOf(
-            ThemeMode.System to UiModeManager.MODE_NIGHT_AUTO,
-            ThemeMode.Dark to UiModeManager.MODE_NIGHT_YES,
-            ThemeMode.Light to UiModeManager.MODE_NIGHT_NO,
-            ThemeMode.System to UiModeManager.MODE_NIGHT_AUTO,
-        )) {
+        val before = manager.applicationNightMode
+        for (mode in listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System)) {
             settings = Settings(themeMode = mode)
             waitForIdle()
-            assertEquals("$mode", expected, manager.applicationNightMode)
+            assertEquals("$mode", before, manager.applicationNightMode)
         }
     }
 
@@ -111,7 +114,7 @@ class SplashTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `Android gets the theme of the next start with each color that is chosen`() = uiTest {
+    fun `Android gets the theme of the next start with each color and mode that is chosen`() = uiTest {
         var settings by mutableStateOf(Settings())
         setContent { SplashColors(settings) }
         val splash = checkNotNull(activity).splashScreen as RoboSplashScreen
@@ -119,6 +122,8 @@ class SplashTest {
             settings to R.style.LaunchTheme,
             Settings(useCustomColor = true, customColor = seedColors[8]) to R.style.Splash_009688,
             Settings(useCustomColor = false, customColor = seedColors[8]) to R.style.LaunchTheme,
+            Settings(themeMode = ThemeMode.Dark) to R.style.Splash_Dark,
+            Settings(ThemeMode.Light, useCustomColor = true, customColor = seedColors[8]) to R.style.Splash_009688_Light,
         )) {
             settings = changed
             waitForIdle()

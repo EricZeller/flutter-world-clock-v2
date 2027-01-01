@@ -141,10 +141,7 @@ class BackupTest {
         assertTrue(cases.size > 100)
         for (case in cases) {
             val name = case["name"].string!!
-            // The owner's decision for the native app: servers are only asked
-            // over https, so a backup with another one gets the default server.
             val expected = case["backup"].string
-                ?.replace(Regex("\"wttrServer\":\"http://[^\"]*\""), "\"wttrServer\":\"https://wttr.in\"")
             try {
                 val backup = AppBackup.fromJsonString(case["source"].string!!)
                 assertEquals(name, expected, backup.toJson().toDartJson())
@@ -236,8 +233,7 @@ class BackupTest {
         assertEquals(Settings(widgetOpacity = 1.0), backup.settings)
     }
 
-    // Port of "accepts local, LAN and IPv6 wttrServer URLs and rejects invalid ones". By the
-    // owner's decision the native app only takes encrypted ones.
+    // Port of "accepts local, LAN and IPv6 wttrServer URLs and rejects invalid ones".
     @Test
     fun `takes servers in the network at home and refuses what is no address`() {
         fun server(url: String) = backupOf(
@@ -245,7 +241,7 @@ class BackupTest {
         ).settings.wttrServer
         for (host in listOf("localhost:8002", "wttr:8002", "[::1]:8002", "example.org:65535")) {
             assertEquals("https://$host", server("https://$host"))
-            assertEquals(host, Settings.DEFAULT_WTTR_SERVER, server("http://$host"))
+            assertEquals("is kept, but not asked", "http://$host", server("http://$host"))
         }
         for (url in listOf(
             "https://${"a".repeat(2048)}.org", "https://example.org:0", "https://example.org:65536",
