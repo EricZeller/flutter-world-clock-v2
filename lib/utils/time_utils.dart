@@ -94,6 +94,13 @@ String formatUpdateTime(
   return sameDay ? clock : '${DateFormat.MMMd(locale).format(time)}, $clock';
 }
 
+/// Whether [since] is less than [age] before [now]. A time in the future is
+/// not: the clock was set back since.
+bool isWithin(Duration age, {required DateTime since, required DateTime now}) {
+  final passed = now.difference(since);
+  return !passed.isNegative && passed < age;
+}
+
 /// Current wall-clock time of [timeZone], suitable for comparing with the
 /// local times in a weather forecast. It is stored as a UTC [DateTime] so
 /// that the device's own daylight saving time never shifts it.
@@ -104,6 +111,16 @@ DateTime wallClockIn(String timeZone, {DateTime? now}) {
       time.year, time.month, time.day, time.hour, time.minute, time.second);
 }
 
+/// The instant at which the clocks of [timeZone] show [wallClock], a time
+/// like those of [wallClockIn].
+DateTime instantIn(String timeZone, DateTime wallClock) => tz.TZDateTime(
+    findLocation(timeZone),
+    wallClock.year,
+    wallClock.month,
+    wallClock.day,
+    wallClock.hour,
+    wallClock.minute);
+
 /// Number of calendar days from [from] to [to], ignoring the time of day.
 /// Computed on UTC dates so a daylight saving change (a 23 or 25 hour day)
 /// does not distort the result.
@@ -113,6 +130,29 @@ int calendarDaysBetween(DateTime from, DateTime to) {
       .inDays;
 }
 
+/// The changes of the UTC offset of [timeZone] after [now] and within
+/// [within] of it, each with the offset from then on.
+Iterable<({DateTime at, Duration offset})> offsetChanges(
+  String timeZone, {
+  required DateTime now,
+  required Duration within,
+}) sync* {
+  final location = findLocation(timeZone);
+  final start = now.millisecondsSinceEpoch;
+  var offset = location.timeZone(start).offset;
+  for (final transition in location.transitionAt) {
+    if (transition <= start) continue;
+    if (transition > start + within.inMilliseconds) break;
+    final next = location.timeZone(transition).offset;
+    if (next == offset) continue;
+    offset = next;
+    yield (
+      at: DateTime.fromMillisecondsSinceEpoch(transition, isUtc: true),
+      offset: next,
+    );
+  }
+}
+
 /// The next change of the UTC offset of [timeZone] (daylight saving time)
 /// within [within] from [now], or `null` if there is none.
 ({DateTime at, Duration change})? nextOffsetChange(
@@ -120,22 +160,12 @@ int calendarDaysBetween(DateTime from, DateTime to) {
   DateTime? now,
   Duration within = const Duration(days: 14),
 }) {
-  final location = findLocation(timeZone);
-  final start = (now ?? DateTime.now()).millisecondsSinceEpoch;
-  final end = start + within.inMilliseconds;
-  final before = location.timeZone(start).offset;
-  for (final transition in location.transitionAt) {
-    if (transition <= start) continue;
-    if (transition > end) break;
-    final after = location.timeZone(transition).offset;
-    if (after != before) {
-      return (
-        at: DateTime.fromMillisecondsSinceEpoch(transition, isUtc: true),
-        change: after - before,
-      );
-    }
-  }
-  return null;
+  final start = now ?? DateTime.now();
+  final next =
+      offsetChanges(timeZone, now: start, within: within).firstOrNull;
+  return next == null
+      ? null
+      : (at: next.at, change: next.offset - utcOffsetOf(timeZone, now: start));
 }
 
 /// When the time difference between [timeZone] and the device changes next
@@ -144,8 +174,8 @@ int calendarDaysBetween(DateTime from, DateTime to) {
 /// New York is five hours behind Berlin instead of six for two or three weeks
 /// each March.
 ///
-/// Changes that last less than half a day are left out, such as the hour
-/// between the clocks of New York and Chicago changing.
+/// Changes that last less than a day are left out, such as the hour between
+/// the clocks of New York and Chicago changing.
 ({DateTime at, Duration difference})? nextDifferenceChange(
   String timeZone, {
   required Duration Function(DateTime instant) deviceOffset,
@@ -161,10 +191,7 @@ int calendarDaysBetween(DateTime from, DateTime to) {
 
   for (var day = 1; day <= within.inDays; day++) {
     var after = start.add(Duration(days: day));
-    if (!isChanged(after) ||
-        !isChanged(after.add(const Duration(hours: 12)))) {
-      continue;
-    }
+    if (!isChanged(after)) continue;
     // The device only tells its offset, not when it changes, so the minute
     // is searched for within the day.
     var until = after.subtract(const Duration(days: 1));
@@ -176,10 +203,8 @@ int calendarDaysBetween(DateTime from, DateTime to) {
         until = middle;
       }
     }
-    return (
-      at: after,
-      difference: difference(start.add(Duration(days: day))),
-    );
+    final settled = after.add(const Duration(days: 1));
+    if (isChanged(settled)) return (at: after, difference: difference(settled));
   }
   return null;
 }

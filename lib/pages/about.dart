@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:world_clock_v2/l10n/app_localizations.dart';
 import 'package:world_clock_v2/theme/app_theme.dart';
+import 'package:world_clock_v2/utils/open_link.dart';
 
 final _versionLine = RegExp(
   r'''^version:[ \t]*["']?([^\s"'#]+)''',
@@ -111,7 +112,11 @@ class AboutPage extends StatelessWidget {
                     semanticLabel: l10n.openWebsite,
                     color: colorScheme.onSecondaryContainer,
                   ),
-                  onTap: () => _launchUrl(source.url),
+                  onTap: () => openLink(
+                    context,
+                    source.url,
+                    mode: LaunchMode.externalApplication,
+                  ),
                 ),
               divider,
               Text(l10n.contact, style: heading),
@@ -162,9 +167,3 @@ List<({String name, String credit, Uri url})> _dataSources(
     url: Uri.parse('https://fonts.google.com'),
   ),
 ];
-
-Future<void> _launchUrl(Uri url) async {
-  if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-    throw Exception('Could not launch $url');
-  }
-}

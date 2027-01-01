@@ -22,7 +22,7 @@ class WttrServerTile extends StatelessWidget {
   final VoidCallback onReset;
 
   static final _urlPattern =
-      RegExp(r'^(https?:\/\/)([a-zA-Z0-9\-]+\.)+[a-zA-Z0-9\-]+$');
+      RegExp(r'^(https?:\/\/)([a-zA-Z0-9\-]+\.)+[a-zA-Z0-9\-]+(:\d{1,5})?$');
 
   static bool isValidUrl(String url) =>
       _urlPattern.hasMatch(url) && !url.endsWith('/');

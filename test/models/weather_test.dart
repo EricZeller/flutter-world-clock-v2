@@ -18,7 +18,7 @@ void main() {
       final current = parse(lang: 'de').current;
 
       expect(current.code, 119);
-      expect(current.symbol, '☁️');
+      expect(current.symbol(night: false), '☁️');
       expect(current.description, 'Wolkig');
       expect(current.temperature(false), 20);
       expect(current.temperature(true), 68);
@@ -44,8 +44,6 @@ void main() {
       expect(today.max(false), 20);
       expect(today.min(true), 59);
       expect(today.max(true), 69);
-      expect(today.sunrise, '07:11 AM');
-      expect(today.sunset, '06:39 PM');
       expect(today.hours, hasLength(8));
       expect(today.hours.map((hour) => hour.hour),
           [0, 3, 6, 9, 12, 15, 18, 21]);
@@ -58,7 +56,7 @@ void main() {
     test('tolerates missing optional fields', () {
       final report = WeatherReport.fromWttr({
         'current_condition': [
-          {'temp_C': '5', 'weatherCode': '113'}
+          {'temp_C': '5', 'temp_F': '41', 'weatherCode': '113'}
         ],
         'weather': [
           {'date': '2026-01-01'}
@@ -67,7 +65,6 @@ void main() {
 
       expect(report.current.tempC, 5);
       expect(report.current.description, '');
-      expect(report.days.first.sunrise, '');
       expect(report.days.first.hours, isEmpty);
       expect(report.days.first.representative, isNull);
       expect(report.days.first.chanceOfRain, 0);
@@ -82,7 +79,7 @@ void main() {
     WeatherReport parseWith({Object? uvIndex, Object? phase, Object? lit}) =>
         WeatherReport.fromWttr({
           'current_condition': [
-            {'uvIndex': uvIndex}
+            {'temp_C': '5', 'temp_F': '41', 'uvIndex': uvIndex}
           ],
           'weather': [
             {
@@ -195,7 +192,7 @@ void main() {
       expect(restored.days.first.uvIndex, isNull);
       expect(restored.days.first.moonPhase, isNull);
       expect(restored.days.first.moonIllumination, isNull);
-      expect(restored.summary(fahrenheit: false), '☁️ Cloudy +20°C');
+      expect(restored.summary(fahrenheit: false, night: false), '☁️ Cloudy +20°C');
     });
 
     test('an unknown cached phase is dropped', () {
@@ -208,8 +205,8 @@ void main() {
 
   group('summary', () {
     test('matches the wttr.in one-line format', () {
-      expect(parse(lang: 'de').summary(fahrenheit: false), '☁️ Wolkig +20°C');
-      expect(parse().summary(fahrenheit: true), '☁️ Cloudy +68°F');
+      expect(parse(lang: 'de').summary(fahrenheit: false, night: false), '☁️ Wolkig +20°C');
+      expect(parse().summary(fahrenheit: true, night: false), '☁️ Cloudy +68°F');
     });
 
     test('formats temperatures with sign', () {
@@ -227,7 +224,7 @@ void main() {
 
     expect(restored.toJson(), report.toJson());
     expect(restored.fetchedAt, fetchedAt);
-    expect(restored.summary(fahrenheit: false), '☁️ Wolkig +20°C');
+    expect(restored.summary(fahrenheit: false, night: false), '☁️ Wolkig +20°C');
   });
 
   group('the day in the city', () {
@@ -251,7 +248,7 @@ void main() {
   group('the chance of snow', () {
     WeatherReport snowy() => WeatherReport.fromWttr({
           'current_condition': [
-            {'weatherCode': '326'}
+            {'temp_C': '-3', 'temp_F': '27', 'weatherCode': '326'}
           ],
           'weather': [
             {
@@ -328,10 +325,6 @@ void main() {
   });
 
   group('night', () {
-    // Berlin, 2026-10-03: sunrise 07:11, sunset 18:39 local time (UTC+2).
-    final noon = DateTime.utc(2026, 10, 3, 10);
-    final midnight = DateTime.utc(2026, 10, 3, 22);
-
     test('a clear sky shows the moon at night', () {
       expect(weatherSymbol(113, night: true), '🌙');
       expect(weatherSymbol(116, night: true), '☁️');
@@ -342,147 +335,16 @@ void main() {
       expect(weatherSymbol(113), '☀️');
     });
 
-    test('the current symbol follows the sun at the weather location', () {
+    test('the summary has the symbol of the night', () {
       final json = jsonDecode(wttrBerlinFixture) as Map<String, dynamic>;
       (json['current_condition'] as List).first['weatherCode'] = '113';
-      final current = WeatherReport.fromWttr(json, fetchedAt: fetchedAt).current;
+      final report = WeatherReport.fromWttr(json, fetchedAt: fetchedAt);
 
-      expect(current.location, (latitude: 52.517, longitude: 13.4));
-      expect(current.symbolAt(noon), '☀️');
-      expect(current.symbolAt(midnight), '🌙');
-    });
-
-    test('without a location the sun is assumed', () {
-      final report = WeatherReport.fromWttr({
-        'current_condition': [
-          {'weatherCode': '113'}
-        ],
-      }, fetchedAt: fetchedAt);
-
-      expect(report.current.symbolAt(midnight), '☀️');
-    });
-
-    test('hours before sunrise and after sunset are night', () {
-      final today = parse().days.first;
-
-      expect([for (final hour in today.hours) hour.isNight],
-          [true, true, true, false, false, false, false, true]);
-    });
-
-    group('without sunrise or sunset', () {
-      // Tromsø, where the sun does not rise in December and does not set
-      // in June.
-      WeatherReport polar(
-        String date, {
-        bool withLocation = true,
-        String latitude = '69.649',
-        String longitude = '18.957',
-        String sunrise = 'No sunrise',
-        String sunset = 'No sunset',
-      }) =>
-          WeatherReport.fromWttr({
-            'current_condition': [
-              {'weatherCode': '113'}
-            ],
-            if (withLocation)
-              'nearest_area': [
-                {'latitude': latitude, 'longitude': longitude}
-              ],
-            'weather': [
-              {
-                'date': date,
-                'astronomy': [
-                  {'sunrise': sunrise, 'sunset': sunset}
-                ],
-                'hourly': [
-                  for (var hour = 0; hour < 24; hour += 3)
-                    {'time': '${hour * 100}', 'weatherCode': '113'}
-                ],
-              }
-            ],
-          }, fetchedAt: fetchedAt);
-
-      List<bool> nights(WeatherReport report) =>
-          [for (final hour in report.days.first.hours) hour.isNight];
-
-      test('polar night has night all day', () {
-        final report = polar('2026-12-15');
-
-        expect(nights(report), everyElement(isTrue));
-        expect(report.days.first.hours[4].symbol, '🌙');
-        final restored =
-            WeatherReport.fromJson(jsonDecode(jsonEncode(report.toJson())));
-        expect(nights(restored), everyElement(isTrue));
-      });
-
-      test('midnight for both means neither', () {
-        // What wttr.in sends for Longyearbyen in winter and McMurdo in
-        // summer.
-        WeatherReport midnight(String date, String latitude) => polar(date,
-            latitude: latitude, sunrise: '12:00 AM', sunset: '12:00 AM');
-        final night = midnight('2026-12-24', '78.223');
-        final day = midnight('2026-12-24', '-77.846');
-
-        expect(nights(night), everyElement(isTrue));
-        expect(nights(day), everyElement(isFalse));
-        expect(night.days.first.sunrise, isEmpty);
-        expect(night.days.first.sunset, isEmpty);
-      });
-
-      test('midnight for both in an older cache means neither as well', () {
-        final json = polar('2026-12-24', latitude: '-77.846').toJson();
-        (json['days'] as List).first
-          ..['sunrise'] = '12:00 AM'
-          ..['sunset'] = '12:00 AM';
-        final restored = WeatherReport.fromJson(json);
-
-        expect(nights(restored), everyElement(isFalse));
-        expect(restored.days.first.sunrise, isEmpty);
-      });
-
-      test('polar day has day all day', () {
-        expect(nights(polar('2026-06-21')), everyElement(isFalse));
-      });
-
-      test('without a location the sun is assumed', () {
-        expect(nights(polar('2026-12-15', withLocation: false)),
-            everyElement(isFalse));
-      });
-
-      test('do not depend on how far the clocks are from the sun', () {
-        // Longyearbyen keeps Central European (summer) time, about an hour
-        // ahead of the sun; McMurdo keeps New Zealand time on the south.
-        WeatherReport longyearbyen(String date) =>
-            polar(date, latitude: '78.000', longitude: '16.000');
-        WeatherReport mcMurdo(String date) =>
-            polar(date, latitude: '-77.846', longitude: '166.676');
-
-        expect(nights(longyearbyen('2026-04-23')), everyElement(isFalse));
-        expect(nights(longyearbyen('2026-06-21')), everyElement(isFalse));
-        expect(nights(longyearbyen('2026-08-22')), everyElement(isFalse));
-        expect(nights(longyearbyen('2026-12-15')), everyElement(isTrue));
-        expect(nights(mcMurdo('2026-06-21')), everyElement(isTrue));
-        expect(nights(mcMurdo('2026-12-21')), everyElement(isFalse));
-      });
-
-      test('a sunrise without a sunset is night only before it', () {
-        // Tromsø on the day the midnight sun begins.
-        expect(nights(polar('2026-05-18', sunrise: '01:24 AM')),
-            [true, false, false, false, false, false, false, false]);
-      });
-
-      test('a sunset without a sunrise is night only after it', () {
-        expect(nights(polar('2026-07-28', sunset: '08:30 PM')),
-            [false, false, false, false, false, false, false, true]);
-      });
-
-      test('a short night after midnight is only night until sunrise', () {
-        // The sun sets at 00:40 and rises again at 03:30.
-        final report =
-            polar('2026-07-27', sunrise: '03:30 AM', sunset: '12:40 AM');
-        expect(nights(report),
-            [false, true, false, false, false, false, false, false]);
-      });
+      expect(report.summary(fahrenheit: false, night: true),
+          startsWith('🌙 '));
+      expect(report.summary(fahrenheit: false, night: false),
+          startsWith('☀️ '));
+      expect(report.days.first.hours.first.symbol(night: true), '☁️');
     });
 
     test('survives the cache', () {
@@ -490,9 +352,7 @@ void main() {
       final restored =
           WeatherReport.fromJson(jsonDecode(jsonEncode(report.toJson())));
 
-      expect(restored.current.location, report.current.location);
-      expect(restored.days.first.hours.first.isNight, isTrue);
-      expect(restored.days.first.hours[4].isNight, isFalse);
+      expect(restored.current.location, (latitude: 52.517, longitude: 13.4));
     });
 
     test('older caches without a location still load', () {
@@ -502,5 +362,102 @@ void main() {
 
       expect(WeatherReport.fromJson(json).current.location, isNull);
     });
+  });
+
+  group('the age of a report', () {
+    test('does not depend on the time zone the device is in', () {
+      final json = parse().toJson();
+
+      expect(json['fetchedAt'], fetchedAt.toUtc().toIso8601String());
+      expect(json['fetchedAt'], endsWith('Z'));
+      final restored = WeatherReport.fromJson(json);
+      expect(restored.fetchedAt.isAtSameMomentAs(fetchedAt), isTrue);
+      expect(restored.fetchedAt.isUtc, isFalse);
+    });
+
+    test('of older versions is read as local time', () {
+      final json = parse().toJson();
+      json['fetchedAt'] = '2026-10-03T17:20:00.000';
+
+      expect(WeatherReport.fromJson(json).fetchedAt, fetchedAt);
+    });
+
+    test('is not young when it comes from the future', () {
+      final report = parse();
+      const quarter = Duration(minutes: 15);
+      bool isYoung(Duration after) =>
+          report.isYoungerThan(quarter, fetchedAt.add(after));
+
+      expect(isYoung(Duration.zero), isTrue);
+      expect(isYoung(const Duration(minutes: 14)), isTrue);
+      expect(isYoung(quarter), isFalse);
+      expect(isYoung(const Duration(minutes: -1)), isFalse);
+    });
+  });
+
+  group('odd answers', () {
+    WeatherReport parseCurrent(Map<String, Object?> current, {String? lang}) =>
+        WeatherReport.fromWttr({
+          'current_condition': [current],
+        }, fetchedAt: fetchedAt, lang: lang);
+
+    test('a missing temperature is an error, not zero degrees', () {
+      for (final broken in [null, '', 'n/a']) {
+        expect(() => parseCurrent({'temp_C': broken, 'temp_F': '50'}),
+            throwsFormatException);
+        expect(() => parseCurrent({'temp_C': '10', 'temp_F': broken}),
+            throwsFormatException);
+      }
+    });
+
+    test('decimals are rounded', () {
+      final report = parseCurrent({'temp_C': '18.5', 'temp_F': 65.3});
+
+      expect(report.current.tempC, 19);
+      expect(report.current.tempF, 65);
+    });
+
+    test('an empty translation falls back to English', () {
+      for (final translation in [
+        const <Object>[],
+        [
+          {'value': ' '}
+        ],
+        null,
+      ]) {
+        final report = parseCurrent({
+          'temp_C': '18',
+          'temp_F': '64',
+          'lang_de': translation,
+          'weatherDesc': [
+            {'value': 'Cloudy '}
+          ],
+        }, lang: 'de');
+
+        expect(report.current.description, 'Cloudy');
+      }
+    });
+  });
+
+  test('knows the place wttr.in found', () {
+    WeatherReport at(Object? area) => WeatherReport.fromWttr({
+          'current_condition': [
+            {'temp_C': '7', 'temp_F': '45'}
+          ],
+          'nearest_area': [area],
+        }, fetchedAt: fetchedAt);
+    List<Map<String, String>> named(String name) => [
+          {'value': name}
+        ];
+
+    final report =
+        at({'areaName': named('Steinrode'), 'region': named('Thuringen')});
+    expect(report.place, 'Steinrode, Thuringen');
+    expect(WeatherReport.fromJson(jsonDecode(jsonEncode(report.toJson()))).place,
+        'Steinrode, Thuringen');
+    expect(at({'areaName': named('Berlin'), 'region': named('Berlin')}).place,
+        'Berlin');
+    expect(at({'latitude': '52.5'}).place, isNull);
+    expect(at(null).place, isNull);
   });
 }

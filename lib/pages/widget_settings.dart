@@ -101,7 +101,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage> {
                   ),
                   Slider(
                     value: settings.widgetOpacity,
-                    min: 0.1,
+                    min: SettingsProvider.minWidgetOpacity,
                     max: 1.0,
                     onChanged: settings.setWidgetOpacity,
                     // Redrawing the home screen widget is expensive, so it

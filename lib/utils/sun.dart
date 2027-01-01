@@ -2,20 +2,13 @@ import 'dart:math' as math;
 
 typedef LatLng = ({double latitude, double longitude});
 
-/// The point where the sun is directly overhead at [time]. Accurate to about
-/// a degree, which is plenty for shading day and night.
+/// The point where the sun is directly overhead at [time].
 LatLng subsolarPoint(DateTime time) {
   final utc = time.toUtc();
-  final day = utc.difference(DateTime.utc(utc.year)).inMinutes / 1440;
-  final declination = -23.44 * math.cos(2 * math.pi / 365 * (day + 10));
-  // Equation of time in minutes: how far solar noon drifts from 12:00.
-  final b = 2 * math.pi * (day - 81) / 364;
-  final equationOfTime =
-      9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b);
+  final (:declination, :equationOfTime) = _solarPosition(utc);
   final hours = utc.hour + utc.minute / 60 + utc.second / 3600;
-  var longitude = -15 * (hours - 12 + equationOfTime / 60);
-  longitude = (longitude + 540) % 360 - 180;
-  return (latitude: declination, longitude: longitude);
+  final longitude = -15 * (hours - 12 + equationOfTime / 60);
+  return (latitude: declination, longitude: (longitude + 540) % 360 - 180);
 }
 
 /// Sine of the sun's elevation above the horizon at [point].
@@ -29,20 +22,27 @@ double sunElevation(LatLng point, LatLng sun) {
 
 enum Daylight { day, twilight, night }
 
+/// How high the middle of the sun is when it rises or sets, in degrees: its
+/// upper edge, bent up by the air, is then at the horizon.
+const _riseElevation = -0.833;
+
+/// The sine of the elevation above which it is day.
+final dayLimit = math.sin(_riseElevation * math.pi / 180);
+
 /// Civil twilight ends when the sun is 6° below the horizon: the sine of
 /// the elevation below which it is night.
 final twilightLimit = -math.sin(6 * math.pi / 180);
 
 Daylight daylightAt(LatLng point, LatLng sun) {
   final elevation = sunElevation(point, sun);
-  if (elevation > 0) return Daylight.day;
+  if (elevation > dayLimit) return Daylight.day;
   if (elevation > twilightLimit) return Daylight.twilight;
   return Daylight.night;
 }
 
-/// Whether the sun is below the horizon at [point] at [time].
+/// Whether the sun is down at [point] at [time], see [sunTimes].
 bool isNightAt(LatLng point, DateTime time) =>
-    sunElevation(point, subsolarPoint(time)) < 0;
+    sunElevation(point, subsolarPoint(time)) < dayLimit;
 
 /// Sunrise and sunset of a day. One without the other is `null` on the days
 /// the midnight sun or the polar night begins or ends. Without both the sun
@@ -53,13 +53,11 @@ typedef SunTimes = ({DateTime? sunrise, DateTime? sunset, bool isPolarDay});
 /// day whose [noon] is 12:00 on the clocks there. The sunset can be after
 /// midnight in a northern summer.
 ///
-/// Follows the NOAA solar calculator, which is accurate to the minute
-/// ([subsolarPoint] is not). The sun moves on between noon and its rise, so
-/// each time is calculated again with the sun of the time found before.
+/// Follows the NOAA solar calculator, which is accurate to the minute. The sun
+/// moves on between noon and its rise, so each time is calculated again with
+/// the sun of the time found before.
 SunTimes sunTimes(LatLng point, DateTime noon) {
   const rad = math.pi / 180;
-  // The upper edge of the sun, bent up by the air, is what rises and sets.
-  const horizon = -0.833;
   final utc = noon.toUtc();
 
   /// The highest sun next to [noon], by the equation of time at [at].
@@ -76,12 +74,18 @@ SunTimes sunTimes(LatLng point, DateTime noon) {
   var isPolarDay = false;
   DateTime? crossing(int direction) {
     var at = highest;
-    for (var pass = 0; pass < 3; pass++) {
+    for (var pass = 0; pass < 4; pass++) {
       final declination = _solarPosition(at).declination * rad;
       final latitude = point.latitude * rad;
-      final cosine = (math.sin(horizon * rad) -
+      final cosine = (dayLimit -
               math.sin(latitude) * math.sin(declination)) /
           (math.cos(latitude) * math.cos(declination));
+      if (pass == 0 && cosine < -1) {
+        // On the days around the midnight sun it may still touch the horizon
+        // half a day from noon.
+        at = highest.add(Duration(hours: 12 * direction));
+        continue;
+      }
       if (cosine.abs() > 1) {
         isPolarDay = cosine < 0;
         return null;

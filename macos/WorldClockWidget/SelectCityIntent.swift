@@ -9,12 +9,17 @@ import WidgetKit
 /// team ID, so every widget fell back to Berlin.
 struct CityOptionsProvider: DynamicOptionsProvider {
     func results() async throws -> ItemCollection<String> {
-        let groups = Dictionary(grouping: City.all) { String($0.name.prefix(1)).uppercased() }
+        // Without its accent, so Ürümqi is among the cities with a U.
+        let groups = Dictionary(grouping: City.all) {
+            String($0.localizedName.prefix(1))
+                .folding(options: .diacriticInsensitive, locale: nil)
+                .uppercased()
+        }
         let sections = groups.keys.sorted().map { letter in
             ItemSection<String>(
                 "\(letter)",
                 items: (groups[letter] ?? []).map { city in
-                    IntentItem(city.label, title: "\(city.name)", subtitle: "\(city.localizedCountry)")
+                    IntentItem(city.label, title: "\(city.localizedName)", subtitle: "\(city.localizedCountry)")
                 }
             )
         }

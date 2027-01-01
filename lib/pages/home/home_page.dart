@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -339,8 +340,11 @@ class _HomePageState extends State<HomePage> {
                             top: 12,
                             bottom: widget.embedded ? bottomInset + 16 : 28,
                           ),
-                          child:
-                              _PageDots(count: favorites.length, index: _index),
+                          child: _PageDots(
+                            count: favorites.length,
+                            index: _index,
+                            onSelected: _jumpTo,
+                          ),
                         ),
                     ],
                   ),
@@ -392,6 +396,11 @@ class _CityPagerState extends State<_CityPager> {
   @override
   Widget build(BuildContext context) => PageView.builder(
     controller: _controller,
+    // On the desktop the pages can be swiped with the mouse as well.
+    scrollBehavior: ScrollConfiguration.of(context).copyWith(
+      scrollbars: false,
+      dragDevices: PointerDeviceKind.values.toSet(),
+    ),
     itemCount: widget.count,
     onPageChanged: widget.onPageChanged,
     itemBuilder: widget.itemBuilder,
@@ -399,10 +408,15 @@ class _CityPagerState extends State<_CityPager> {
 }
 
 class _PageDots extends StatelessWidget {
-  const _PageDots({required this.count, required this.index});
+  const _PageDots({
+    required this.count,
+    required this.index,
+    required this.onSelected,
+  });
 
   final int count;
   final int index;
+  final ValueChanged<int> onSelected;
 
   // Width of an inactive dot with its margins, and the extra of the active.
   static const _dotExtent = 16.0;
@@ -429,14 +443,18 @@ class _PageDots extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 0; i < count; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: i == index ? 18 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: i == index ? color : color.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(4),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onSelected(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: i == index ? 18 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i == index ? color : color.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
             ],

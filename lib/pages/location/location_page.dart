@@ -253,12 +253,13 @@ class _LocationPageState extends State<LocationPage> {
 
     setState(() {
       _dismissMapTap();
+      // An equal one is replaced: the app could not tell the two apart.
       final position = _cities.indexWhere((item) => identical(item, editing));
-      if (position >= 0) {
-        _cities[position] = city;
-      } else {
-        _cities.add(city);
-      }
+      _cities = [
+        for (final (index, item) in _cities.indexed)
+          if (index == position) city else if (item != city) item,
+        if (position < 0) city,
+      ];
       // A new city is shown right away; an edited one keeps its place and
       // stays a favorite only if it was one.
       final favoriteIndex = editing == null ? -1 : _favorites.indexOf(editing);
@@ -281,7 +282,7 @@ class _LocationPageState extends State<LocationPage> {
   Future<void> _deleteCustomCity(City city) async {
     setState(() {
       _dismissMapTap();
-      _cities.removeWhere((item) => identical(item, city));
+      _cities = _cities.where((item) => !identical(item, city)).toList();
       final favorites = _favorites.where((item) => item != city).toList();
       _favorites = favorites.isEmpty ? [City.berlin] : favorites;
     });
@@ -302,6 +303,38 @@ class _LocationPageState extends State<LocationPage> {
     HapticFeedback.lightImpact();
     Navigator.pop(context);
   }
+
+  /// All cities, with the names the user gave the favorites, and those of
+  /// them that match the search, in order. Kept until something they depend
+  /// on changes: sorting hundreds of cities takes a phone longer than a
+  /// frame, and the keyboard alone rebuilds the page with every frame.
+  ({List<City> all, List<City> visible}) _lists(PlaceNames names) {
+    final named = {
+      for (final city in _favorites)
+        if (city.label != null) city: city,
+    };
+    final inputs = (
+      _cities,
+      named.values.map((city) => '${city.name}|${city.label}').join('|'),
+      _query,
+      _sort,
+      names,
+    );
+    if (inputs != _listInputs) {
+      final all = named.isEmpty
+          ? _cities
+          : [for (final city in _cities) named[city] ?? city];
+      _listInputs = inputs;
+      _cityLists = (
+        all: all,
+        visible: sortCities(filterCities(all, _query, names), _sort, names),
+      );
+    }
+    return _cityLists;
+  }
+
+  Object? _listInputs;
+  late ({List<City> all, List<City> visible}) _cityLists;
 
   Widget _header(String text) {
     return Padding(
@@ -330,11 +363,7 @@ class _LocationPageState extends State<LocationPage> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final names = PlaceNames.of(context);
-    final visibleCities = sortCities(
-      filterCities(_cities, _query, names),
-      _sort,
-      names,
-    );
+    final (all: allCities, visible: visibleCities) = _lists(names);
     final showFavorites = _query.trim().isEmpty;
     final deviceCity = _deviceCity;
     final isExpanded = MediaQuery.sizeOf(context).width >= 840;
@@ -358,6 +387,8 @@ class _LocationPageState extends State<LocationPage> {
         ),
         Expanded(
           child: CustomScrollView(
+            // Keeps the place when the map comes beside the list.
+            key: const PageStorageKey('cities'),
             primary: true,
             slivers: [
               if (showFavorites) ...[
@@ -406,7 +437,7 @@ class _LocationPageState extends State<LocationPage> {
     );
 
     final worldMap = WorldMap(
-      cities: _cities,
+      cities: allCities,
       selectedCities: _favorites,
       highlighted: _mapTapped,
       onCityTap: _onMapTap,
@@ -437,7 +468,10 @@ class _LocationPageState extends State<LocationPage> {
       body: isExpanded
           ? Row(
               children: [
-                SizedBox(width: 380, child: cityListPane),
+                SizedBox(
+                  width: 380,
+                  child: FocusTraversalGroup(child: cityListPane),
+                ),
                 VerticalDivider(
                   width: 1,
                   thickness: 1,
