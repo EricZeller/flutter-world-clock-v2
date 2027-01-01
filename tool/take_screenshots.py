@@ -17,6 +17,12 @@ The weather, the cities and the date are made up here, so the pictures look the
 same with every run. Writes
   fastlane/metadata/android/<locale>/images/phoneScreenshots/*.png and
   docs/play-store-screenshots/<locale>/*.jpg.
+
+The pictures of tablets, only for Google Play and without the one of the home
+screen, need an emulator made with "-d pixel_tablet" (2560x1600):
+  tool/take_screenshots.py --form tablet-7
+  tool/take_screenshots.py --form tablet-10
+They are written to docs/play-store-screenshots/<locale>/<form>/*.jpg.
 """
 
 import argparse
@@ -36,6 +42,15 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "de.ericz.worldclockv2"
 APK = ROOT / "build/app/outputs/flutter-apk/app-release.apk"
 SCREEN = (1080, 2424)
+
+# Tablets for Google Play, which wants 16:9 or 9:16: the size of the screen in
+# pixels of 320 dpi and of the picture. The first is 600 dp wide, as on a 7 inch
+# tablet, the second 1280 dp, where the lists are beside the clock and the map.
+TABLET = (2560, 1600)
+TABLETS = {
+    "tablet-7": ((1200, 1920), (1440, 2560)),
+    "tablet-10": ((2560, 1600), (2560, 1440)),
+}
 
 # 16:55 in Berlin, 10:55 in New York: day on both sides of the Atlantic.
 NOW = datetime(2027, 5, 20, 14, 55, 40, tzinfo=timezone.utc)
@@ -107,8 +122,9 @@ class Device:
         self.sh("input keyevent BACK")
         time.sleep(1)
 
-    def keyboard_is_open(self):
-        return "mInputShown=true" in self.sh("dumpsys input_method")
+    def close_keyboard(self):
+        if "mInputShown=true" in self.sh("dumpsys input_method"):
+            self.back()
 
     def set_clock(self):
         self.sh(f"date -u {NOW:%m%d%H%M%Y.%S} >/dev/null")
@@ -217,7 +233,34 @@ def framed(screen):
     return canvas
 
 
-def save(screen, locale, name):
+def framed_tablet(screen, size):
+    """[screen] in a drawn tablet, as large as fits on a white canvas."""
+    scale, bezel = 2, 44
+    ratio = min((size[0] - 2 * bezel) / screen.width, (size[1] - 2 * bezel) / screen.height)
+    inner = [round(side * ratio) * scale for side in screen.size]
+    canvas = Image.new("RGB", [side * scale for side in size], "white")
+    draw = ImageDraw.Draw(canvas)
+    left, top = ((whole - part) // 2 for whole, part in zip(canvas.size, inner))
+
+    def box(margin):
+        margin *= scale
+        return [left - margin, top - margin, left + inner[0] + margin - 1, top + inner[1] + margin - 1]
+
+    draw.rounded_rectangle(box(bezel), 72 * scale, fill=(79, 80, 84))
+    draw.rounded_rectangle(box(bezel - 5), 67 * scale, fill=(13, 13, 15))
+    mask = Image.new("L", inner, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, inner[0] - 1, inner[1] - 1], 30 * scale, fill=255)
+    canvas.paste(screen.resize(inner, Image.LANCZOS), (left, top), mask)
+    return canvas.resize(size, Image.LANCZOS)
+
+
+def save(screen, locale, name, form):
+    if form in TABLETS:
+        jpg = ROOT / f"docs/play-store-screenshots/{locale}/{form}/{name}.jpg"
+        jpg.parent.mkdir(exist_ok=True)
+        framed_tablet(screen, TABLETS[form][1]).save(jpg, quality=92, optimize=True)
+        print(f"  {locale} {form} {name}", flush=True)
+        return
     image = framed(screen)
     png = ROOT / f"fastlane/metadata/android/{locale}/images/phoneScreenshots/{name}.png"
     small = image.resize((829, 1658), Image.LANCZOS)
@@ -243,8 +286,9 @@ def half_dark(light, dark):
 class Session:
     """The app in one language, started anew with the data from above."""
 
-    def __init__(self, device, locale):
+    def __init__(self, device, locale, form):
         self.device = device
+        self.form = form
         self.locale = locale
         self.language = LANGUAGES[locale]
         arb = self.language["arb"]
@@ -279,6 +323,12 @@ class Session:
     def tab(self, key):
         self.device.tap(self.text(key), last=True, wait=2)
 
+    def typed(self):
+        """A screenshot after typing. On tablets the keyboard hides too much."""
+        if self.form in TABLETS:
+            self.device.close_keyboard()
+        return self.device.screenshot()
+
     def shot_01_light_dark(self):
         light = self.device.screenshot()
         self.device.sh("cmd uimode night yes >/dev/null")
@@ -302,9 +352,9 @@ class Session:
         self.tab("navCities")
         self.device.tap("", kind="EditText")
         self.device.type(self.language["search"])
-        image = self.device.screenshot()
+        image = self.typed()
         self.device.sh("input keyevent MOVE_END " + "DEL " * 20)
-        self.device.back()
+        self.device.close_keyboard()
         return image
 
     def shot_05_custom_city(self):
@@ -318,9 +368,8 @@ class Session:
         time.sleep(1.5)
         self.device.type(self.language["country"])
         self.device.tap(f"^{self.language['country']}$", kind="ImageView")
-        image = self.device.screenshot()
-        if self.device.keyboard_is_open():
-            self.device.back()
+        image = self.typed()
+        self.device.close_keyboard()
         self.device.back()
         return image
 
@@ -368,15 +417,21 @@ def add_widgets(device):
         time.sleep(1.5)
 
 
-def prepare(device):
+def prepare(device, form):
     if not device.sh("getprop ro.kernel.qemu").strip() == "1":
         sys.exit("This is no emulator. The script replaces the data of the app.")
     device.adb("root")
     time.sleep(2)
     device.adb("wait-for-device")
     size = tuple(map(int, re.findall(r"\d+", device.sh("wm size"))[:2]))
-    if size != SCREEN:
-        sys.exit(f"The screen is {size}, the frame is made for {SCREEN}.")
+    expected = TABLET if form in TABLETS else SCREEN
+    if size != expected:
+        sys.exit(f"The screen is {size}, the frame is made for {expected}.")
+    if form in TABLETS:
+        width, height = TABLETS[form][0]
+        device.sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0")
+        device.sh(f"wm size {width}x{height}")
+        time.sleep(3)
     if not APK.exists():
         sys.exit(f"{APK} is missing, see the top of this script.")
     device.adb("install", "-r", str(APK))
@@ -402,21 +457,27 @@ def main():
     parser.add_argument("--serial", default="emulator-5554")
     parser.add_argument("--only", nargs="*", help="numbers of the screenshots, such as 03 08")
     parser.add_argument("--locale", choices=LANGUAGES, action="append")
+    parser.add_argument("--form", choices=["phone", *TABLETS], default="phone")
     options = parser.parse_args()
 
     device = Device(options.serial)
-    prepare(device)
+    prepare(device, options.form)
     shots = [name for name in sorted(dir(Session)) if name.startswith("shot_")]
+    if options.form in TABLETS:
+        # The steps in the widget picker only fit the launcher of a phone.
+        shots.remove("shot_08_widget")
     if options.only:
         shots = [name for name in shots if name.split("_")[1] in options.only]
     for locale in options.locale or LANGUAGES:
-        session = Session(device, locale)
+        session = Session(device, locale, options.form)
         for name in shots:
             if "widget" == name.split("_", 2)[2]:
                 add_widgets(device)
                 session.open()
-            save(getattr(session, name)(), locale, "screenshot_" + name.removeprefix("shot_"))
+            save(getattr(session, name)(), locale, "screenshot_" + name.removeprefix("shot_"), options.form)
     device.sh("am broadcast -a com.android.systemui.demo -e command exit >/dev/null")
+    if options.form in TABLETS:
+        device.sh("wm size reset")
 
 
 if __name__ == "__main__":
