@@ -3,8 +3,10 @@ package de.ericz.worldclockv2.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +17,7 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockListWidgetProvider
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import java.time.Instant
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -203,30 +206,109 @@ class NarrowWidgetTest : WidgetTestBase(WorldClockWidgetProvider::class.java) {
     private fun row(width: Int): View =
         drawn(width, WorldClockListWidgetProvider::class.java).find<ViewGroup>(R.id.widget_rows).getChildAt(1)
 
+    /** The name in a row of the list: how large its picture was drawn, and how large the row shows it. */
+    private class Name(private val image: ImageView, private val density: Float) {
+        val picture: Bitmap = (image.drawable as BitmapDrawable).bitmap
+        private val shown = RectF(image.drawable.bounds).also(image.imageMatrix::mapRect)
+
+        /** Of the letters in dp, which are 1.648 times as high in this font from the deepest to the highest. */
+        val size = (picture.height - 2) / density / 1.648f
+        val shownSize = size * shown.height() / picture.height
+
+        /** From the left end of its row to that of the picture, in dp. */
+        val end = ((image.parent as View).left + image.left + shown.right) / density
+        val width = shown.width() / density
+
+        /** From the top of its row, in dp. */
+        val middle = ((image.parent as View).top + image.top + shown.centerY()) / density
+        val isDistorted = abs(shown.width() / picture.width - shown.height() / picture.height) > 0.02f
+    }
+
+    /** The 10 dp of the provider, less what a launcher takes for letters of whole pixels and for the margins. */
+    private val leastSize = 9.2f
+
+    private fun View.name() = Name(find(R.id.widget_row_city), density)
+
     @Test
-    fun `the names of the list keep room beside the time`() = forEachLook { look, width ->
+    fun `the names of the list can be read beside the time`() = forEachLook { look, width ->
         if (width < 137) return@forEachLook
         val row = row(width)
         assertWhole(look, row.find(R.id.widget_row_time))
-        val name = row.find<TextView>(R.id.widget_row_city)
-        // Three letters of the usual width.
-        assertTrue("$look: ${name.width} for ${name.textSize}", name.width > name.textSize * 2.8f)
-        assertTrue("$look: ${name.textSize / density}", name.textSize / density >= 12)
         if (row.shows(R.id.widget_row_day)) assertWhole(look, row.find(R.id.widget_row_day))
+        val name = row.name()
+        assertTrue("$look: ${name.shownSize}", name.shownSize > leastSize)
+        assertFalse(look, name.isDistorted)
+        val next = if (row.shows(R.id.widget_row_day)) R.id.widget_row_day else R.id.widget_row_time
+        assertTrue("$look: ${name.end}", name.end <= row.find<View>(next).left / density - 7.5f)
+        assertEquals(look, row.height / density / 2, name.middle, 1f)
     }
 
     @Test
     fun `the list has the weekday where the names have room beside it, and letters as large as they fit`() {
-        fun look(width: Int) = row(width).let { it.shows(R.id.widget_row_day) to it.find<TextView>(R.id.widget_row_city).textSize / density }
-        assertEquals(true to 16f, look(214))
-        assertEquals(false to 16f, look(160))
+        fun look(width: Int) = row(width).let { it.shows(R.id.widget_row_day) to it.name().size }
+        fun assertLook(hasDay: Boolean, size: Float, width: Int) {
+            val look = look(width)
+            assertEquals("$width dp", hasDay, look.first)
+            assertEquals("$width dp", size, look.second, 0.4f)
+        }
+        assertLook(true, 17f, width = 214)
+        assertLook(false, 17f, width = 160)
         write("use24hr" to false)
-        assertEquals(false to 16f, look(184))
+        assertLook(false, 17f, width = 184)
         RuntimeEnvironment.setFontScale(2f)
-        assertEquals(true to 16f * 1.3f, look(300))
+        assertLook(true, 17f * 1.3f, width = 300)
         val (hasDay, size) = look(184)
         assertFalse(hasDay)
-        assertTrue("$size", size > 16f && size < 16f * 1.3f)
+        assertTrue("$size", size > 17.5f && size < 17f * 1.3f - 0.5f)
+    }
+
+    private fun writeName(name: String) =
+        write("favorites" to HomeWidgetService.encodeFavorites(listOf("Berlin", name).map { ListedCity(it, it, "Asia/Tokyo") }))
+
+    @Test
+    fun `a name that is too long for the list shrinks as a whole`() {
+        val whole = row(400).name()
+        assertEquals(whole.size, whole.shownSize, 0.1f)
+        for (width in listOf(137, 180)) {
+            val name = row(width).name()
+            assertTrue("$width dp", name.picture.sameAs(whole.picture) || name.size < whole.size - 0.3f)
+            assertTrue("$width dp: ${name.shownSize}", name.shownSize < 15)
+        }
+        writeName("Rom")
+        assertEquals("a short one does not", 17f, row(160).name().shownSize, 0.4f)
+    }
+
+    /** The Flutter app goes on shrinking it, to letters of less than 5 dp. */
+    @Test
+    fun `a very long name is cut off in the list before it gets too small to read`() {
+        writeName("San Pedro de Atacama")
+        val whole = row(400).name().picture.width
+        writeName("Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch")
+        forEachLook { look, width ->
+            if (width < 137) return@forEachLook
+            val row = row(width)
+            assertWhole(look, row.find(R.id.widget_row_time))
+            val name = row.name()
+            assertTrue("$look: ${name.shownSize}", name.shownSize > leastSize)
+            assertTrue("$look: ${name.width}", name.width > 24)
+        }
+        RuntimeEnvironment.setFontScale(1f)
+        write("use24hr" to true)
+        assertTrue(row(180).name().picture.width < whole)
+        assertEquals("Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch", row(180).find<View>(R.id.widget_row_city).contentDescription)
+    }
+
+    @Test
+    fun `turned on its side the list has room for more of a long name`() {
+        writeName("San Pedro de Atacama")
+        fun name() = shadowOf(manager).getViewFor(7).find<ViewGroup>(R.id.widget_rows).getChildAt(1).name().picture
+        shadowOf(manager).bindAppWidgetId(7, ComponentName(context, WorldClockListWidgetProvider::class.java))
+        setWidth(7, portrait = 180, landscape = 400)
+        WorldClockListWidgetProvider().onUpdate(context, manager, intArrayOf(7))
+        val portrait = name()
+        RuntimeEnvironment.setQualifiers("+land")
+        shadowOf(manager).reconstructWidgetViewAsIfPhoneWasRotated(7)
+        assertTrue("${portrait.width} < ${name().width}", portrait.width < name().width)
     }
 
     @Test

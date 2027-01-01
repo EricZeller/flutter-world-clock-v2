@@ -1,7 +1,5 @@
-• Réécrite en app Android native : quatre fois plus légère, plus rapide, avec vos villes, réglages et widgets
-• Design plus calme ; la carte du monde a son propre onglet
-• Nouveau widget avec jusqu'à cinq favoris ; le toucher ouvre la ville
+• Réécrite en app Android native : quatre fois plus légère et plus rapide, avec vos villes, réglages et widgets
 • Les widgets chargent la météo sans ouvrir l'app
-• Donnez un nom à vos favoris, comme « Maman »
-• Indique quand un décalage horaire va changer
+• Les widgets étroits ne coupent plus l'heure, et les noms des villes y restent lisibles
+• L'écran de démarrage a les couleurs de l'app (à partir d'Android 12)
 • Un serveur météo personnel doit désormais être en https://
