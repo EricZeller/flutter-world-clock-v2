@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,9 +63,10 @@ fun CityTile(
     modifier = modifier,
     subtitle = { Text("$details \n$timeZone") },
     secondary = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row {
             CityFlag(flag)
-            if (isCustom) CustomCityMenu(onEdit, onDelete)
+            // The flag is as high up as that of any other city, and the icon of the menu beside it.
+            if (isCustom) CustomCityMenu(onEdit, onDelete, Modifier.offset(y = (-8).dp))
         }
     },
     isCheckboxFirst = true,
@@ -72,13 +74,14 @@ fun CityTile(
 )
 
 @Composable
-private fun CustomCityMenu(onEdit: () -> Unit, onDelete: () -> Unit) = MenuButton(
+private fun CustomCityMenu(onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier) = MenuButton(
     icon = R.drawable.ic_more_vert,
     description = stringResource(R.string.show_menu),
     items = listOf(
         MenuItem(stringResource(R.string.edit), onClick = onEdit),
         MenuItem(stringResource(R.string.delete), onClick = onDelete),
     ),
+    modifier = modifier,
 )
 
 /** Suggests the city of the device's time zone as a favorite. */
