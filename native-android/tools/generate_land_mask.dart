@@ -31,7 +31,7 @@ void main(List<String> args) {
   final finest = rasterize(readCoastlines(args.single), finestStep);
   final root = File.fromUri(Platform.script).parent.parent.parent.path;
   final file = File(
-    '$root/native-android/app/src/main/assets/data/land_mask.bin',
+    '$root/native-android/app/src/main/assets/data/land_mask.dat',
   );
   final bytes = BytesBuilder();
   for (final (columns, rows, step, bits) in [
