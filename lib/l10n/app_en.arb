@@ -6,7 +6,6 @@
   "sourceCode": "Source Code",
   "reportBug": "Report a bug",
   "localTime": "Local time: {time}",
-  "timeDifferenceTooltip": "Difference to local time",
   "@localTime": {
     "placeholders": {
       "time": {
@@ -221,5 +220,56 @@
     }
   },
   "offsetChangeTooltip": "Daylight saving time change in this city",
-  "deviceTimeZone": "Your time zone"
+  "deviceTimeZone": "Your time zone",
+  "backupExport": "Export backup",
+  "backupExportSubtitle": "Save cities and settings as a JSON file",
+  "backupImport": "Import backup",
+  "backupImportSubtitle": "Restore cities and settings from a JSON file",
+  "backupExported": "Backup exported",
+  "backupExportFailed": "Could not export the backup.",
+  "backupImportConfirmTitle": "Restore backup?",
+  "backupImportConfirmBody": "This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}",
+  "@backupImportConfirmBody": {
+    "placeholders": {
+      "favorites": {
+        "type": "int"
+      },
+      "custom": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportServer": "The wttr.in server changes to {server}.",
+  "@backupImportServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoreAction": "Restore",
+  "backupRestored": "Backup restored",
+  "backupInvalidFile": "The selected file is not a valid World Clock backup.",
+  "backupUnsupportedVersion": "This backup was created by a newer version of the app (schema v{version}). Please update the app first.",
+  "@backupUnsupportedVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportFailed": "Could not read the backup file.",
+  "backupRestoreFailed": "Could not restore the backup.",
+  "backupExportInterrupted": "The app was closed during the last export, so the saved file may be empty. Please export the backup again.",
+  "chipSunTimes": "Sunrise & sunset",
+  "chipMoonPhase": "Moon phase",
+  "chipTimeDiff": "Time difference",
+  "chipCalendarWeek": "Calendar week",
+  "chipDayOfYear": "Day of year",
+  "chipUtcOffset": "UTC offset",
+  "chipIanaZone": "IANA time zone",
+  "chipCoordinates": "Coordinates",
+  "navClocks": "Clocks",
+  "navCities": "Cities",
+  "navSettings": "Settings"
 }

@@ -10,6 +10,7 @@ import 'package:world_clock_v2/theme/app_theme.dart';
 import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/utils/weather_labels.dart';
 import 'package:world_clock_v2/widgets/info_chip.dart';
+import 'package:world_clock_v2/widgets/sun_times_chip.dart';
 
 Future<void> showForecastSheet(
   BuildContext context, {
@@ -103,31 +104,36 @@ class ForecastSheet extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _chip(
-                  Icons.thermostat_rounded,
-                  null,
-                  l10n.feelsLike(formatTemperature(
-                      current.feelsLike(fahrenheit),
-                      fahrenheit: fahrenheit))),
-              _chip(Icons.water_drop_outlined, l10n.humidity,
-                  '${current.humidity}%'),
-              _chip(Icons.air_rounded, l10n.wind, wind),
+              InfoChip(
+                icon: Icons.thermostat_rounded,
+                label: l10n.feelsLike(formatTemperature(
+                    current.feelsLike(fahrenheit),
+                    fahrenheit: fahrenheit)),
+              ),
+              InfoChip(
+                icon: Icons.water_drop_outlined,
+                tooltip: l10n.humidity,
+                label: '${current.humidity}%',
+              ),
+              InfoChip(
+                icon: Icons.air_rounded,
+                tooltip: l10n.wind,
+                label: wind,
+              ),
               if (uvIndex != null)
-                _chip(Icons.wb_sunny_rounded, l10n.uvIndex,
-                    uvIndexText(l10n, uvIndex)),
-              if (sunrise != null)
-                _chip(Icons.wb_twilight_rounded, l10n.sunrise, sunrise),
-              if (sunset != null)
-                _chip(Icons.nights_stay_rounded, l10n.sunset, sunset),
+                InfoChip(
+                  icon: Icons.wb_sunny_rounded,
+                  tooltip: l10n.uvIndex,
+                  label: uvIndexText(l10n, uvIndex),
+                ),
+              if (sunrise != null || sunset != null)
+                SunTimesChip(sunrise: sunrise, sunset: sunset),
               if (moonPhase != null)
-                Tooltip(
-                  triggerMode: TooltipTriggerMode.tap,
-                  message: l10n.moonPhase,
-                  child: InfoChip(
-                    symbol: moonPhase.symbol,
-                    label: moonPhaseText(l10n, moonPhase,
-                        illumination: today?.moonIllumination),
-                  ),
+                InfoChip(
+                  symbol: moonPhase.symbol,
+                  tooltip: l10n.moonPhase,
+                  label: moonPhaseText(l10n, moonPhase,
+                      illumination: today?.moonIllumination),
                 ),
             ],
           ),
@@ -184,16 +190,6 @@ class ForecastSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _chip(IconData icon, String? tooltip, String value) {
-    final chip = InfoChip(icon: icon, label: value);
-    if (tooltip == null) return chip;
-    return Tooltip(
-      triggerMode: TooltipTriggerMode.tap,
-      message: tooltip,
-      child: chip,
     );
   }
 }

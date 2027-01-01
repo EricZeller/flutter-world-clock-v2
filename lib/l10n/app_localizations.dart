@@ -140,12 +140,6 @@ abstract class AppLocalizations {
   /// **'Local time: {time}'**
   String localTime(String time);
 
-  /// No description provided for @timeDifferenceTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Difference to local time'**
-  String get timeDifferenceTooltip;
-
   /// No description provided for @loading.
   ///
   /// In en, this message translates to:
@@ -841,6 +835,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your time zone'**
   String get deviceTimeZone;
+
+  /// No description provided for @backupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export backup'**
+  String get backupExport;
+
+  /// No description provided for @backupExportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save cities and settings as a JSON file'**
+  String get backupExportSubtitle;
+
+  /// No description provided for @backupImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backup'**
+  String get backupImport;
+
+  /// No description provided for @backupImportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore cities and settings from a JSON file'**
+  String get backupImportSubtitle;
+
+  /// No description provided for @backupExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exported'**
+  String get backupExported;
+
+  /// No description provided for @backupExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the backup.'**
+  String get backupExportFailed;
+
+  /// No description provided for @backupImportConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup?'**
+  String get backupImportConfirmTitle;
+
+  /// No description provided for @backupImportConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This replaces your current cities and settings with those of the backup.\n\nFavorites: {favorites}\nCustom cities: {custom}'**
+  String backupImportConfirmBody(int favorites, int custom);
+
+  /// No description provided for @backupImportServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The wttr.in server changes to {server}.'**
+  String backupImportServer(String server);
+
+  /// No description provided for @backupRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreAction;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestored;
+
+  /// No description provided for @backupInvalidFile.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected file is not a valid World Clock backup.'**
+  String get backupInvalidFile;
+
+  /// No description provided for @backupUnsupportedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup was created by a newer version of the app (schema v{version}). Please update the app first.'**
+  String backupUnsupportedVersion(int version);
+
+  /// No description provided for @backupImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the backup file.'**
+  String get backupImportFailed;
+
+  /// No description provided for @backupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the backup.'**
+  String get backupRestoreFailed;
+
+  /// No description provided for @backupExportInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The app was closed during the last export, so the saved file may be empty. Please export the backup again.'**
+  String get backupExportInterrupted;
+
+  /// No description provided for @chipSunTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunrise & sunset'**
+  String get chipSunTimes;
+
+  /// No description provided for @chipMoonPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Moon phase'**
+  String get chipMoonPhase;
+
+  /// No description provided for @chipTimeDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Time difference'**
+  String get chipTimeDiff;
+
+  /// No description provided for @chipCalendarWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar week'**
+  String get chipCalendarWeek;
+
+  /// No description provided for @chipDayOfYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Day of year'**
+  String get chipDayOfYear;
+
+  /// No description provided for @chipUtcOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'UTC offset'**
+  String get chipUtcOffset;
+
+  /// No description provided for @chipIanaZone.
+  ///
+  /// In en, this message translates to:
+  /// **'IANA time zone'**
+  String get chipIanaZone;
+
+  /// No description provided for @chipCoordinates.
+  ///
+  /// In en, this message translates to:
+  /// **'Coordinates'**
+  String get chipCoordinates;
+
+  /// No description provided for @navClocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Clocks'**
+  String get navClocks;
+
+  /// No description provided for @navCities.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities'**
+  String get navCities;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
 }
 
 class _AppLocalizationsDelegate

@@ -46,6 +46,7 @@ dependencies:
   flutter_native_splash: ^2.4.0
   colornames: ^0.2.0
   home_widget: ^0.10.0
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

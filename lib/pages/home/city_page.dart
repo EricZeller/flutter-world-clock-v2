@@ -19,9 +19,12 @@ class CityPage extends StatefulWidget {
     super.key,
     required this.city,
     required this.isActive,
+    required this.isShown,
     required this.refreshGeneration,
     required this.onWeatherUpdated,
     required this.onManageCities,
+    this.showManageButton = true,
+    this.bottomPadding = 80,
   });
 
   final City city;
@@ -29,21 +32,24 @@ class CityPage extends StatefulWidget {
   /// Only the page on screen refreshes its weather in the background.
   final bool isActive;
 
+  /// Whether the tab with this page is shown. The weather of a hidden one
+  /// waits until then.
+  final bool isShown;
+
   /// Incremented by the home page to request a refresh, e.g. after the
   /// wttr.in server was changed in the settings.
   final int refreshGeneration;
 
   final VoidCallback onWeatherUpdated;
   final VoidCallback onManageCities;
+  final bool showManageButton;
+  final double bottomPadding;
 
   @override
   State<CityPage> createState() => _CityPageState();
 }
 
 class _CityPageState extends State<CityPage> {
-  // Retry sooner while offline so the weather recovers quickly.
-  static const _offlineRetryInterval = Duration(minutes: 2);
-
   late final Timer _timer;
   late final AppLifecycleListener _lifecycle;
   WeatherReport? _weather;
@@ -62,12 +68,12 @@ class _CityPageState extends State<CityPage> {
     // The clocks tick on their own; this only checks whether the weather is
     // due for a refresh.
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (widget.isActive && _isDue) _refreshWeather();
+      if (widget.isActive && widget.isShown && _isDue) _refreshWeather();
     });
     _lifecycle = AppLifecycleListener(onResume: () {
-      if (widget.isActive && (_weatherFailure != null || _isDue)) {
-        _refreshWeather();
-      }
+      // After a failure the weather is due as soon as the server may be asked.
+      if (_weatherFailure != null) _lastWeatherAttempt = null;
+      if (widget.isActive && widget.isShown && _isDue) _refreshWeather();
     });
   }
 
@@ -87,10 +93,19 @@ class _CityPageState extends State<CityPage> {
     if (_shownRequest != _request) {
       // Other place, or the server changed in the settings.
       _loadWeather();
-    } else if (widget.isActive &&
-        (oldWidget.refreshGeneration != widget.refreshGeneration ||
-            (!oldWidget.isActive && _isDue))) {
+    } else if (!widget.isActive || !widget.isShown) {
+      return;
+    } else if (oldWidget.refreshGeneration != widget.refreshGeneration ||
+        (!oldWidget.isActive && _isDue)) {
       _refreshWeather();
+    } else if (!oldWidget.isShown) {
+      if (_weatherFailure == WeatherFailure.network) {
+        _refreshWeather();
+      } else if (_isDue) {
+        // From the cache if a sync of the home screen widgets got it while
+        // the tab was hidden.
+        _loadWeather();
+      }
     }
   }
 
@@ -102,6 +117,9 @@ class _CityPageState extends State<CityPage> {
         lang: _weatherLanguage,
       );
 
+  WeatherResult? get _recentServerFailure =>
+      context.read<WeatherService>().recentServerFailure(_request);
+
   @override
   void dispose() {
     _timer.cancel();
@@ -110,10 +128,12 @@ class _CityPageState extends State<CityPage> {
   }
 
   bool get _isDue {
+    if (_recentServerFailure != null) return false;
     final last = _lastWeatherAttempt;
     if (last == null) return true;
+    // Retry sooner while offline so the weather recovers quickly.
     final interval = _weatherFailure == WeatherFailure.network
-        ? _offlineRetryInterval
+        ? WeatherService.retryInterval
         : WeatherService.refreshInterval;
     return DateTime.now().difference(last) >= interval;
   }
@@ -121,22 +141,29 @@ class _CityPageState extends State<CityPage> {
   /// Shows the cached report at once and only downloads a new one when the
   /// cached one is outdated, so swiping between cities costs no data.
   Future<void> _loadWeather() async {
+    final weather = context.read<WeatherService>();
     final request = _request;
+    // A changed server or language is asked at once; a page built anew, as
+    // in another layout, waits like the one before.
+    if (_shownRequest != null && _shownRequest != request) {
+      weather.forgetServerFailures();
+    }
     _shownRequest = request;
-    final cached = await context.read<WeatherService>().loadCached(
+    final cached = await weather.loadCached(
           server: _server,
           zone: widget.city.weatherZone,
           lang: _weatherLanguage,
         );
     // A newer load (other place, server or language) supersedes this one.
     if (!mounted || _shownRequest != request) return;
+    final failed = _recentServerFailure;
     setState(() {
-      _weather = cached;
-      _weatherFailure = null;
+      _weather = cached ?? failed?.report;
+      _weatherFailure = failed?.failure;
       _lastWeatherAttempt = cached?.fetchedAt;
       _weatherLoading = _isDue;
     });
-    if (_isDue) await _refreshWeather();
+    if (widget.isShown && _isDue) await _refreshWeather();
   }
 
   /// Fetches the weather unless the same request is already running.
@@ -156,7 +183,7 @@ class _CityPageState extends State<CityPage> {
 
   Future<void> _fetchWeather(
       String request, City city, String server, String? language) async {
-    _lastWeatherAttempt = DateTime.now();
+    final attempt = _lastWeatherAttempt = DateTime.now();
     final result = await context.read<WeatherService>().refresh(
           server: server,
           zone: city.weatherZone,
@@ -173,6 +200,8 @@ class _CityPageState extends State<CityPage> {
       _weather = result.report ?? _weather;
       _weatherFailure = result.failure;
       _weatherLoading = false;
+      // The app may have been left and opened again meanwhile.
+      _lastWeatherAttempt = attempt;
     });
     widget.onWeatherUpdated();
   }
@@ -209,34 +238,30 @@ class _CityPageState extends State<CityPage> {
                 isLoading: _weatherLoading,
                 onTap: _showForecast,
               ),
-              Divider(
-                height: 64.0,
-                thickness: 2,
-                indent: 30,
-                endIndent: 30,
-                color: colorScheme.primary,
-              ),
+              const SizedBox(height: 24),
               LocalTimeSection(city: widget.city),
-              const SizedBox(height: 20),
-              TextButton.icon(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  widget.onManageCities();
-                },
-                label: Text(
-                  l10n.manageCities,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
+              if (widget.showManageButton) ...[
+                const SizedBox(height: 20),
+                TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    widget.onManageCities();
+                  },
+                  label: Text(
+                    l10n.manageCities,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.edit_location_alt_outlined,
                     color: colorScheme.primary,
+                    semanticLabel: l10n.manageCities,
                   ),
                 ),
-                icon: Icon(
-                  Icons.edit_location_alt_outlined,
-                  color: colorScheme.primary,
-                  semanticLabel: l10n.manageCities,
-                ),
-              ),
-              const SizedBox(height: 80),
+              ],
+              SizedBox(height: widget.bottomPadding),
             ],
           ),
         ),

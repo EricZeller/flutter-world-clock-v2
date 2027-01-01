@@ -37,7 +37,8 @@ void main() {
         (tester) async {
       expect(await appLocaleFor(tester, const Locale('it', 'IT')),
           const Locale('en'));
-      expect(find.text('Manage cities'), findsOneWidget);
+      expect(find.text('Clocks'), findsOneWidget);
+      expect(find.text('Cities'), findsOneWidget);
     });
 
     testWidgets('is English for a device language of another script',

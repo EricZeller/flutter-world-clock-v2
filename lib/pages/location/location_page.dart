@@ -21,11 +21,24 @@ class LocationPage extends StatefulWidget {
   const LocationPage({
     super.key,
     this.deviceOffset = deviceTimeZoneOffset,
+    this.embedded = false,
+    this.onFavoritesChanged,
+    this.scrollController,
   });
 
   /// The UTC offset of the device's time zone at an instant, by which its
   /// city is suggested.
   final Duration Function(DateTime instant) deviceOffset;
+
+  /// Whether this page is hosted inside [AppShell] as a persistent tab.
+  final bool embedded;
+
+  /// Called after favorites or custom cities are persisted.
+  final VoidCallback? onFavoritesChanged;
+
+  /// Scrolls the list of cities, one of its own by default. The [AppShell]
+  /// passes one to scroll the list from its own scaffold.
+  final AnchoredScrollController? scrollController;
 
   @override
   State<LocationPage> createState() => _LocationPageState();
@@ -40,16 +53,23 @@ class _LocationPageState extends State<LocationPage> {
   String _query = '';
   CitySort _sort = CitySort.city;
   bool _showMap = false;
-  final _scrollController = AnchoredScrollController();
+  late final _scrollController =
+      widget.scrollController ?? AnchoredScrollController();
+
+  // The field is built anew when the layout changes and must keep its text.
+  final _searchController = TextEditingController();
 
   // Read once, so saving after an await never needs this page's context.
   late final CityRepository _repository;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _repository = context.read<CityRepository>();
     _loadCities();
+    // The tab stays open while the device travels to another time zone.
+    _lifecycle = AppLifecycleListener(onResume: _suggestDeviceCity);
   }
 
   /// The name and time of the city last tapped on the map, with its button.
@@ -63,19 +83,28 @@ class _LocationPageState extends State<LocationPage> {
     // A SnackBar with an action stays until dismissed, also on the page
     // this one returns to, where its button would act on a disposed state.
     _mapSnackBar?.close();
-    _scrollController.dispose();
+    _lifecycle.dispose();
+    if (widget.scrollController == null) _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _loadCities() async {
     final cities = await _repository.loadAllCities();
     final favorites = await _repository.loadFavorites();
+    if (!mounted) return;
+    setState(() {
+      _cities = cities;
+      _favorites = favorites;
+    });
+    await _suggestDeviceCity();
+  }
+
+  Future<void> _suggestDeviceCity() async {
     final bundled = await _repository.loadBundledCities();
     if (!mounted) return;
     final locale = WidgetsBinding.instance.platformDispatcher.locale;
     setState(() {
-      _cities = cities;
-      _favorites = favorites;
       _deviceCity = deviceCity(
         bundled,
         countryCode: locale.countryCode,
@@ -84,10 +113,22 @@ class _LocationPageState extends State<LocationPage> {
     });
   }
 
+  /// Takes back the message of a city tapped on the map, whose button would
+  /// add a city as it was before it was edited or deleted.
+  void _dismissMapTap() {
+    _mapSnackBar?.close();
+    _mapTapped = null;
+  }
+
   void _showMessage(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _persistFavorites() async {
+    await _repository.saveFavorites(_favorites);
+    widget.onFavoritesChanged?.call();
   }
 
   /// Adds or removes [city]; returns whether it is a favorite afterwards.
@@ -110,7 +151,7 @@ class _LocationPageState extends State<LocationPage> {
           ? _favorites.where((item) => item != city).toList()
           : [..._favorites, city];
     });
-    _repository.saveFavorites(_favorites);
+    _persistFavorites();
     return !isFavorite;
   }
 
@@ -170,12 +211,17 @@ class _LocationPageState extends State<LocationPage> {
       favorites.insert(newIndex, favorites.removeAt(oldIndex));
       _favorites = favorites;
     });
-    _repository.saveFavorites(_favorites);
+    _persistFavorites();
   }
 
   Future<void> _editCustomCity({City? editing}) async {
     final countryZones = await _repository.loadCountryZones();
-    if (!mounted) return;
+    // Another tab may have been opened meanwhile, which turns the tickers of
+    // this one off.
+    if (!mounted ||
+        !TickerMode.getValuesNotifier(context).value.enabled) {
+      return;
+    }
     final city = await showCustomCityDialog(
       context,
       cities: _cities,
@@ -185,6 +231,7 @@ class _LocationPageState extends State<LocationPage> {
     if (city == null || !mounted) return;
 
     setState(() {
+      _dismissMapTap();
       final position = _cities.indexWhere((item) => identical(item, editing));
       if (position >= 0) {
         _cities[position] = city;
@@ -207,10 +254,12 @@ class _LocationPageState extends State<LocationPage> {
     await _repository.saveFavorites(_favorites);
     await _repository.saveCustomCities(_cities.where((item) => item.isCustom));
     if (editing != null) await _repository.replaceWidgetCity(editing, city);
+    widget.onFavoritesChanged?.call();
   }
 
   Future<void> _deleteCustomCity(City city) async {
     setState(() {
+      _dismissMapTap();
       _cities.removeWhere((item) => identical(item, city));
       final favorites = _favorites.where((item) => item != city).toList();
       _favorites = favorites.isEmpty ? [City.berlin] : favorites;
@@ -219,6 +268,7 @@ class _LocationPageState extends State<LocationPage> {
     await _repository.saveCustomCities(_cities.where((item) => item.isCustom));
     // The home page syncs the widgets as soon as this page closes.
     await _repository.replaceWidgetCity(city, null);
+    widget.onFavoritesChanged?.call();
   }
 
   /// Leaves the page; with the map showing a tapped city that is no
@@ -266,10 +316,84 @@ class _LocationPageState extends State<LocationPage> {
     );
     final showFavorites = _query.trim().isEmpty;
     final deviceCity = _deviceCity;
+    final isExpanded = MediaQuery.sizeOf(context).width >= 840;
+
+    final cityListPane = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (query) => setState(() => _query = query),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: l10n.searchHint(visibleCities.length),
+              prefixIcon: Icon(
+                Icons.search,
+                semanticLabel: l10n.searchCity,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: CustomScrollView(
+            primary: true,
+            slivers: [
+              if (showFavorites) ...[
+                if (deviceCity != null && !_favorites.contains(deviceCity))
+                  SliverToBoxAdapter(
+                    child: DeviceCityTile(
+                      city: deviceCity,
+                      onAdd: () => _toggleFavorite(deviceCity),
+                    ),
+                  ),
+                SliverToBoxAdapter(child: _header(l10n.favorites)),
+                SliverReorderableList(
+                  itemCount: _favorites.length,
+                  onReorderItem: _reorder,
+                  itemBuilder: (context, index) => FavoriteTile(
+                    key: ValueKey(_favorites[index]),
+                    city: _favorites[index],
+                    index: index,
+                    onRemove: () => _toggleFavorite(_favorites[index]),
+                  ),
+                ),
+                SliverToBoxAdapter(child: _header(l10n.allCities)),
+              ],
+              SliverList.builder(
+                itemCount: visibleCities.length,
+                itemBuilder: (context, index) {
+                  final city = visibleCities[index];
+                  return Builder(
+                    builder: (tile) => CityTile(
+                      city: city,
+                      isFavorite: _favorites.contains(city),
+                      onToggleFavorite: () =>
+                          _toggleFavorite(city, tapped: tile),
+                      onEdit: () => _editCustomCity(editing: city),
+                      onDelete: () => _deleteCustomCity(city),
+                    ),
+                  );
+                },
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 240)),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final worldMap = WorldMap(
+      cities: _cities,
+      selectedCities: _favorites,
+      highlighted: _mapTapped,
+      onCityTap: _onMapTap,
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         actions: [SortMenu(onSelected: (sort) => setState(() => _sort = sort))],
         centerTitle: true,
         title: Text(
@@ -281,96 +405,68 @@ class _LocationPageState extends State<LocationPage> {
           ),
         ),
         backgroundColor: colorScheme.primaryContainer,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, semanticLabel: l10n.ok),
-          onPressed: _close,
-        ),
+        leading: widget.embedded
+            ? null
+            : IconButton(
+                icon: Icon(Icons.arrow_back_ios_new, semanticLabel: l10n.ok),
+                onPressed: _close,
+              ),
       ),
-      body: _showMap
-          ? WorldMap(
-              cities: _cities,
-              selectedCities: _favorites,
-              highlighted: _mapTapped,
-              onCityTap: _onMapTap,
-            )
-          : Column(
+      body: isExpanded
+          ? Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                  child: TextField(
-                    onChanged: (query) => setState(() => _query = query),
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      labelText: l10n.searchHint(visibleCities.length),
-                      prefixIcon: Icon(
-                        Icons.search,
-                        semanticLabel: l10n.searchCity,
-                      ),
-                    ),
-                  ),
+                SizedBox(width: 380, child: cityListPane),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                 ),
-                Expanded(
-                  child: CustomScrollView(
-                    primary: true,
-                    slivers: [
-                      if (showFavorites) ...[
-                        if (deviceCity != null &&
-                            !_favorites.contains(deviceCity))
-                          SliverToBoxAdapter(
-                            child: DeviceCityTile(
-                              city: deviceCity,
-                              onAdd: () => _toggleFavorite(deviceCity),
-                            ),
-                          ),
-                        SliverToBoxAdapter(child: _header(l10n.favorites)),
-                        SliverReorderableList(
-                          itemCount: _favorites.length,
-                          onReorderItem: _reorder,
-                          itemBuilder: (context, index) => FavoriteTile(
-                            key: ValueKey(_favorites[index]),
-                            city: _favorites[index],
-                            index: index,
-                            onRemove: () => _toggleFavorite(_favorites[index]),
-                          ),
-                        ),
-                        SliverToBoxAdapter(child: _header(l10n.allCities)),
-                      ],
-                      SliverList.builder(
-                        itemCount: visibleCities.length,
-                        itemBuilder: (context, index) {
-                          final city = visibleCities[index];
-                          return Builder(
-                            builder: (tile) => CityTile(
-                              city: city,
-                              isFavorite: _favorites.contains(city),
-                              onToggleFavorite: () =>
-                                  _toggleFavorite(city, tapped: tile),
-                              onEdit: () => _editCustomCity(editing: city),
-                              onDelete: () => _deleteCustomCity(city),
-                            ),
-                          );
-                        },
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 240)),
-                    ],
-                  ),
-                ),
+                Expanded(child: worldMap),
               ],
-            ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton.small(
-            heroTag: 'addCustomCity',
-            tooltip: l10n.addCustomCity,
-            backgroundColor: colorScheme.tertiary,
-            foregroundColor: colorScheme.onTertiary,
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              _editCustomCity();
-            },
-            child: const Icon(Icons.add_location_alt_rounded),
-          ),
+            )
+          : (_showMap ? worldMap : cityListPane),
+      floatingActionButton: _buildFloatingActionButtons(
+        l10n: l10n,
+        colorScheme: colorScheme,
+        isExpanded: isExpanded,
+      ),
+    );
+  }
+
+  Widget _buildFloatingActionButtons({
+    required AppLocalizations l10n,
+    required ColorScheme colorScheme,
+    required bool isExpanded,
+  }) {
+    if (widget.embedded && isExpanded) {
+      return FloatingActionButton(
+        heroTag: 'addCustomCity',
+        tooltip: l10n.addCustomCity,
+        backgroundColor: colorScheme.tertiary,
+        foregroundColor: colorScheme.onTertiary,
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          _editCustomCity();
+        },
+        child: const Icon(Icons.add_location_alt_rounded),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FloatingActionButton.small(
+          heroTag: 'addCustomCity',
+          tooltip: l10n.addCustomCity,
+          backgroundColor: colorScheme.tertiary,
+          foregroundColor: colorScheme.onTertiary,
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            _editCustomCity();
+          },
+          child: const Icon(Icons.add_location_alt_rounded),
+        ),
+        if (!isExpanded) ...[
           const SizedBox(height: 12),
           FloatingActionButton.small(
             heroTag: 'toggleMap',
@@ -378,14 +474,15 @@ class _LocationPageState extends State<LocationPage> {
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
             onPressed: () {
-              _mapSnackBar?.close();
               setState(() {
+                _dismissMapTap();
                 _showMap = !_showMap;
-                _mapTapped = null;
               });
             },
             child: Icon(_showMap ? Icons.list_rounded : Icons.map_rounded),
           ),
+        ],
+        if (!widget.embedded) ...[
           const SizedBox(height: 12),
           FloatingActionButton(
             heroTag: 'confirmCity',
@@ -395,7 +492,7 @@ class _LocationPageState extends State<LocationPage> {
             child: Icon(Icons.check, semanticLabel: l10n.ok),
           ),
         ],
-      ),
+      ],
     );
   }
 }

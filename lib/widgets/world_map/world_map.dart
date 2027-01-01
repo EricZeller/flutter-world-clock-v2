@@ -46,7 +46,7 @@ class _WorldMapState extends State<WorldMap> {
   static const maxMapScale = 20.0;
   Size? _viewport;
   late LatLng _sun;
-  late final Timer _sunTimer;
+  Timer? _sunTimer;
 
   /// Which city is nearest to each part of the map, found once per list of
   /// cities when the first one is tapped.
@@ -58,15 +58,25 @@ class _WorldMapState extends State<WorldMap> {
   @override
   void initState() {
     super.initState();
-    _sun = subsolarPoint(DateTime.now());
     _updateStrip();
-    // The day/night boundary moves a quarter degree per minute.
-    _sunTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      setState(() => _sun = subsolarPoint(DateTime.now()));
-    });
     _controller.addListener(() {
       final scale = _controller.value.getMaxScaleOnAxis();
       if ((scale - _scale).abs() > .05) setState(() => _scale = scale);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also called when the tickers of a hidden tab are turned off or on; the
+    // rebuild that follows shows the current sun again.
+    _sun = subsolarPoint(DateTime.now());
+    _sunTimer?.cancel();
+    _sunTimer = null;
+    if (!TickerMode.valuesOf(context).enabled) return;
+    // The day/night boundary moves a quarter degree per minute.
+    _sunTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      setState(() => _sun = subsolarPoint(DateTime.now()));
     });
   }
 
@@ -94,7 +104,7 @@ class _WorldMapState extends State<WorldMap> {
 
   @override
   void dispose() {
-    _sunTimer.cancel();
+    _sunTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

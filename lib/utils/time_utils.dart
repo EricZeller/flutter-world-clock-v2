@@ -155,3 +155,37 @@ int calendarDaysBetween(DateTime from, DateTime to) {
   }
   return null;
 }
+
+/// ISO 8601 week number (1..53) for [date].
+int isoWeekNumber(DateTime date) {
+  final thursday = DateTime.utc(date.year, date.month, date.day)
+      .add(Duration(days: DateTime.thursday - date.weekday));
+  final firstJan = DateTime.utc(thursday.year, 1, 1);
+  return (thursday.difference(firstJan).inDays ~/ 7) + 1;
+}
+
+/// 1-based day of the year (1..366) for [date].
+int dayOfYear(DateTime date) {
+  final utcDate = DateTime.utc(date.year, date.month, date.day);
+  final firstJan = DateTime.utc(date.year, 1, 1);
+  return utcDate.difference(firstJan).inDays + 1;
+}
+
+/// Formats the current live UTC offset of [timeZone], e.g. `UTC+01:00`.
+String liveUtcOffset(String timeZone, {DateTime? now}) {
+  final offset = tz.TZDateTime.from(
+    now ?? DateTime.now(),
+    findLocation(timeZone),
+  ).timeZoneOffset;
+  return 'UTC${formatOffset(offset)}';
+}
+
+/// Formats geographic coordinates with 2 decimal places, e.g. `52.52° N, 13.41° E`.
+String formatCoordinates(double latitude, double longitude) {
+  final lat = (latitude * 100).round() / 100;
+  final lon = (longitude * 100).round() / 100;
+  final latDir = lat >= 0 ? 'N' : 'S';
+  final lonDir = lon >= 0 ? 'E' : 'W';
+  return '${lat.abs().toStringAsFixed(2)}° $latDir, '
+      '${lon.abs().toStringAsFixed(2)}° $lonDir';
+}

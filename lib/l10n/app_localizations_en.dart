@@ -29,9 +29,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get timeDifferenceTooltip => 'Difference to local time';
-
-  @override
   String get loading => 'Loading...';
 
   @override
@@ -409,4 +406,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceTimeZone => 'Your time zone';
+
+  @override
+  String get backupExport => 'Export backup';
+
+  @override
+  String get backupExportSubtitle => 'Save cities and settings as a JSON file';
+
+  @override
+  String get backupImport => 'Import backup';
+
+  @override
+  String get backupImportSubtitle =>
+      'Restore cities and settings from a JSON file';
+
+  @override
+  String get backupExported => 'Backup exported';
+
+  @override
+  String get backupExportFailed => 'Could not export the backup.';
+
+  @override
+  String get backupImportConfirmTitle => 'Restore backup?';
+
+  @override
+  String backupImportConfirmBody(int favorites, int custom) {
+    return 'This replaces your current cities and settings with those of the backup.\n\nFavorites: $favorites\nCustom cities: $custom';
+  }
+
+  @override
+  String backupImportServer(String server) {
+    return 'The wttr.in server changes to $server.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restore';
+
+  @override
+  String get backupRestored => 'Backup restored';
+
+  @override
+  String get backupInvalidFile =>
+      'The selected file is not a valid World Clock backup.';
+
+  @override
+  String backupUnsupportedVersion(int version) {
+    return 'This backup was created by a newer version of the app (schema v$version). Please update the app first.';
+  }
+
+  @override
+  String get backupImportFailed => 'Could not read the backup file.';
+
+  @override
+  String get backupRestoreFailed => 'Could not restore the backup.';
+
+  @override
+  String get backupExportInterrupted =>
+      'The app was closed during the last export, so the saved file may be empty. Please export the backup again.';
+
+  @override
+  String get chipSunTimes => 'Sunrise & sunset';
+
+  @override
+  String get chipMoonPhase => 'Moon phase';
+
+  @override
+  String get chipTimeDiff => 'Time difference';
+
+  @override
+  String get chipCalendarWeek => 'Calendar week';
+
+  @override
+  String get chipDayOfYear => 'Day of year';
+
+  @override
+  String get chipUtcOffset => 'UTC offset';
+
+  @override
+  String get chipIanaZone => 'IANA time zone';
+
+  @override
+  String get chipCoordinates => 'Coordinates';
+
+  @override
+  String get navClocks => 'Clocks';
+
+  @override
+  String get navCities => 'Cities';
+
+  @override
+  String get navSettings => 'Settings';
 }

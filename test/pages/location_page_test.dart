@@ -639,6 +639,18 @@ void main() {
       expect(tester.widget<DeviceCityTile>(suggestion()).city, newYork);
     });
 
+    testWidgets('changes when the app is opened again after a journey',
+        (tester) async {
+      await pumpIn(tester, 'Europe/Berlin', [tokyo]);
+      expect(tester.widget<DeviceCityTile>(suggestion()).city, City.berlin);
+
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'JP');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(suggestion(), findsNothing);
+    });
+
     testWidgets('is not guessed in another country than the device\'s',
         (tester) async {
       await pumpIn(tester, 'Europe/Berlin', [tokyo], country: 'US');

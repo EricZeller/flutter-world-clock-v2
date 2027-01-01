@@ -29,9 +29,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get timeDifferenceTooltip => 'Diferença em relação à hora local';
-
-  @override
   String get loading => 'Carregando...';
 
   @override
@@ -410,4 +407,95 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get deviceTimeZone => 'Seu fuso horário';
+
+  @override
+  String get backupExport => 'Exportar backup';
+
+  @override
+  String get backupExportSubtitle =>
+      'Salvar cidades e configurações em um arquivo JSON';
+
+  @override
+  String get backupImport => 'Importar backup';
+
+  @override
+  String get backupImportSubtitle =>
+      'Restaurar cidades e configurações de um arquivo JSON';
+
+  @override
+  String get backupExported => 'Backup exportado';
+
+  @override
+  String get backupExportFailed => 'Não foi possível exportar o backup.';
+
+  @override
+  String get backupImportConfirmTitle => 'Restaurar backup?';
+
+  @override
+  String backupImportConfirmBody(int favorites, int custom) {
+    return 'Isso substitui suas cidades e configurações atuais pelas do backup.\n\nFavoritos: $favorites\nCidades personalizadas: $custom';
+  }
+
+  @override
+  String backupImportServer(String server) {
+    return 'O servidor wttr.in muda para $server.';
+  }
+
+  @override
+  String get backupRestoreAction => 'Restaurar';
+
+  @override
+  String get backupRestored => 'Backup restaurado';
+
+  @override
+  String get backupInvalidFile =>
+      'O arquivo selecionado não é um backup válido do World Clock.';
+
+  @override
+  String backupUnsupportedVersion(int version) {
+    return 'Este backup foi criado por uma versão mais recente do aplicativo (esquema v$version). Atualize o aplicativo primeiro.';
+  }
+
+  @override
+  String get backupImportFailed => 'Não foi possível ler o arquivo de backup.';
+
+  @override
+  String get backupRestoreFailed => 'Não foi possível restaurar o backup.';
+
+  @override
+  String get backupExportInterrupted =>
+      'O aplicativo foi fechado durante a última exportação, por isso o arquivo salvo pode estar vazio. Exporte o backup novamente.';
+
+  @override
+  String get chipSunTimes => 'Nascer e pôr do sol';
+
+  @override
+  String get chipMoonPhase => 'Fase da lua';
+
+  @override
+  String get chipTimeDiff => 'Diferença horária';
+
+  @override
+  String get chipCalendarWeek => 'Semana do ano';
+
+  @override
+  String get chipDayOfYear => 'Dia do ano';
+
+  @override
+  String get chipUtcOffset => 'Desvio UTC';
+
+  @override
+  String get chipIanaZone => 'Fuso horário IANA';
+
+  @override
+  String get chipCoordinates => 'Coordenadas';
+
+  @override
+  String get navClocks => 'Relógios';
+
+  @override
+  String get navCities => 'Cidades';
+
+  @override
+  String get navSettings => 'Configurações';
 }
