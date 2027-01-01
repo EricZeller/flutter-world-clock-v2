@@ -54,8 +54,12 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      # Without the last option visitors would load the engine from Google,
+      # although it is part of the build.
       - name: Build web app
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --base-href "/${{ github.event.repository.name }}/"
 
       - name: Upload web app
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
