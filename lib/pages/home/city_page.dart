@@ -233,6 +233,7 @@ class _CityPageState extends State<CityPage> {
               CityClock(city: widget.city),
               const SizedBox(height: 12.0),
               WeatherSection(
+                city: widget.city,
                 report: _weather,
                 failure: _weatherFailure,
                 isLoading: _weatherLoading,

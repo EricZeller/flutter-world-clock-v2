@@ -752,13 +752,13 @@ void main() {
       final wttr = FakeWttr();
       await pumpShell(tester, logicalSize: phone, weather: wttr.service);
       expect(wttr.requests, hasLength(1));
-      expect(widget.current['weather_temp'], '20°');
+      expect(widget.weather().$2, '20°');
 
       await openTab(tester, 'Settings');
       await tester.tap(find.text('Use °F'));
       await openTab(tester, 'Clocks');
       expect(find.text('☁️ Cloudy +68°F'), findsOneWidget);
-      expect(widget.current['weather_temp'], '68°');
+      expect(widget.weather().$2, '68°');
       expect(wttr.requests, hasLength(1));
     });
 

@@ -9,6 +9,7 @@ import 'package:world_clock_v2/models/country_zone.dart';
 import 'package:world_clock_v2/pages/location/city_tile.dart';
 import 'package:world_clock_v2/pages/location/location_page.dart';
 import 'package:world_clock_v2/services/city_repository.dart';
+import 'package:world_clock_v2/utils/time_utils.dart';
 import 'package:world_clock_v2/widgets/world_map/world_map.dart';
 
 import '../helpers/custom_city_dialog.dart';
@@ -323,9 +324,9 @@ void main() {
     testWidgets('the countries are shown in German', (tester) async {
       await pumpGerman(tester);
 
-      expect(find.text('Deutschland, UTC+02:00'), findsOneWidget,
+      expect(find.text('Deutschland, ${liveUtcOffset('Europe/Berlin')}'), findsOneWidget,
           reason: 'the favorite Berlin');
-      expect(find.text('Deutschland, UTC+02:00 \nEurope/Berlin'),
+      expect(find.text('Deutschland, ${liveUtcOffset('Europe/Berlin')} \nEurope/Berlin'),
           findsNWidgets(2));
       expect(find.text('Japan, UTC+09:00 \nAsia/Tokyo'), findsOneWidget);
       expect(find.text('Atlantis, UTC+09:00 \nAsia/Tokyo'), findsOneWidget);

@@ -3,6 +3,8 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 import 'package:world_clock_v2/utils/search.dart';
 
+import '../helpers/time_zones.dart';
+
 City _city(
   String name,
   String country,
@@ -20,6 +22,8 @@ City _city(
     );
 
 void main() {
+  setUpAll(initializeAppTimeZones);
+
   const german = PlaceNames('de');
   final munich = _city('Munich', 'Germany', 'de.webp');
   final hongKong = _city('Hong Kong', 'China', 'hk.webp');
@@ -71,16 +75,20 @@ void main() {
     });
   });
 
-  test('details show the country and the offset', () {
-    expect(german.details(City.berlin), 'Deutschland, UTC+02:00');
-    expect(PlaceNames.english.details(City.berlin), 'Germany, UTC+02:00');
-    expect(german.details(_city('Zuhause', '', '', custom: true)),
-        'UTC+02:00');
+  test('details show the country and the offset of the day', () {
+    final summer = DateTime.utc(2026, 7, 1);
+    final winter = DateTime.utc(2026, 12, 24);
+    expect(german.details(City.berlin, now: summer), 'Deutschland, UTC+02:00');
+    expect(german.details(City.berlin, now: winter), 'Deutschland, UTC+01:00');
+    expect(PlaceNames.english.details(City.berlin, now: winter),
+        'Germany, UTC+01:00');
+    expect(german.details(_city('Zuhause', '', '', custom: true), now: winter),
+        'UTC+01:00');
   });
 
   group('searchText', () {
     test('finds a city by its names and countries', () {
-      final text = german.searchText(munich);
+      final text = german.searchText(munich, now: DateTime.utc(2026, 12, 24));
       for (final query in [
         'munich',
         'München',
@@ -88,7 +96,7 @@ void main() {
         'germany',
         'deutschland',
         'europe/berlin',
-        '+02:00',
+        '+01:00',
       ]) {
         expect(matchesSearch(text, query), isTrue, reason: query);
       }

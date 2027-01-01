@@ -581,8 +581,8 @@ abstract class AppLocalizations {
   /// No description provided for @forecast.
   ///
   /// In en, this message translates to:
-  /// **'3-day forecast'**
-  String get forecast;
+  /// **'{count, plural, =1{1-day forecast} other{{count}-day forecast}}'**
+  String forecast(int count);
 
   /// No description provided for @nextHours.
   ///
@@ -643,6 +643,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chance of rain'**
   String get chanceOfRain;
+
+  /// No description provided for @chanceOfSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Chance of snow'**
+  String get chanceOfSnow;
 
   /// No description provided for @uvIndex.
   ///

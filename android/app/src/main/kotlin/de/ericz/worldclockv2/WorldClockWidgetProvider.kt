@@ -1,8 +1,11 @@
 package de.ericz.worldclockv2
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,6 +18,7 @@ import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import kotlin.math.roundToInt
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -30,6 +34,7 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             data = context.getSharedPreferences("${context.packageName}.HomeWidgetPreferences", Context.MODE_PRIVATE)
         }
 
+        val now = System.currentTimeMillis()
         for (appWidgetId in appWidgetIds) {
             // A widget with its own city has keys like "city_42"; all others
             // show the app's first city from the plain keys.
@@ -40,9 +45,7 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                     ?: default
             val views = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
                 val city = cityValue("city", "Berlin").ifBlank { "Berlin" }
-                val weather = cityValue("weather", "")
-                val weatherIcon = cityValue("weather_icon", "☀️")
-                val temperature = cityValue("weather_temp", "")
+                val weather = weatherParts(cityValue("weather", "")).at(now)
                 val timeZone = cityValue("timeZone", "Europe/Berlin")
 
                 // Settings
@@ -55,13 +58,16 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
                 val primaryColor = data.getString("primaryColor", "#FFFFFF")
                 val secondaryColor = data.getString("secondaryColor", "#0aaea6")
 
-                val weatherShort = if (temperature.isEmpty()) weatherIcon else "$weatherIcon $temperature"
-                setTextViewText(R.id.widget_weather_icon, weatherShort)
+                setViewVisibility(
+                    R.id.widget_weather_icon,
+                    if (weather == null) View.GONE else View.VISIBLE
+                )
+                setTextViewText(R.id.widget_weather_icon, weather?.short)
                 // Screen readers read the city image, the full weather text and
                 // then the time and date of the TextClocks.
                 setContentDescription(R.id.widget_city, city)
                 setContentDescription(R.id.widget_city_compact, city)
-                setContentDescription(R.id.widget_weather_icon, weather.ifBlank { weatherShort })
+                setContentDescription(R.id.widget_weather_icon, weather?.text)
 
                 // Apply layout logic
                 if (widgetLayout == "compact") {
@@ -139,6 +145,63 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
+        scheduleWeatherChange(context, appWidgetManager, data, now)
+    }
+
+    /** What a widget shows as the weather from a time on. */
+    private class WeatherPart(val from: Long, val short: String, val text: String)
+
+    /**
+     * The weather and forecast that the app's HomeWidgetService stored; none
+     * before the first time and after an update from version 1.14 or older.
+     */
+    private fun weatherParts(stored: String?): List<WeatherPart> = try {
+        val parts = JSONArray(stored ?: "[]")
+        List(parts.length()) { index ->
+            val part = parts.getJSONObject(index)
+            val short = "${part.getString("icon")} ${part.getString("temperature")}".trim()
+            WeatherPart(part.getLong("from"), short, part.getString("text"))
+        }
+    } catch (e: JSONException) {
+        emptyList()
+    }
+
+    /**
+     * The part for [time], or `null` once the last one is over. The first one
+     * also counts before its time, in case the clock was set back since.
+     */
+    private fun List<WeatherPart>.at(time: Long): WeatherPart? =
+        if (isEmpty() || time >= last().from + LAST_PART_MILLIS) null
+        else lastOrNull { it.from <= time } ?: first()
+
+    /**
+     * Updates the widgets again when the weather of one of them changes next.
+     * The alarm does not wake the device; it waits until it is used. It is
+     * lost with a restart, but then Android updates the widgets itself.
+     */
+    private fun scheduleWeatherChange(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        data: android.content.SharedPreferences,
+        now: Long
+    ) {
+        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+        val next = (widgetIds.map { "weather_$it" } + "weather")
+            .map { weatherParts(data.getString(it, null)) }
+            .filter { it.isNotEmpty() }
+            .flatMap { parts -> parts.map { it.from } + (parts.last().from + LAST_PART_MILLIS) }
+            .filter { it > now }
+            .minOrNull() ?: return
+        val update = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, javaClass)
+                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarms.setWindow(AlarmManager.RTC, next, ALARM_WINDOW_MILLIS, update)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -297,7 +360,11 @@ class WorldClockWidgetProvider : HomeWidgetProvider() {
         const val FLUTTER_PREFERENCES = "FlutterSharedPreferences"
         const val FLUTTER_WIDGET_CITIES = "flutter.widgetCities"
         // Keep in sync with HomeWidgetService.cityKeys.
-        val CITY_KEYS = listOf("city", "weather", "weather_icon", "weather_temp", "timeZone")
+        val CITY_KEYS = listOf("city", "weather", "timeZone")
+        // Keep in sync with WidgetWeather in the app.
+        const val LAST_PART_MILLIS = 3 * 60 * 60 * 1000L
+        // The shortest one Android allows without an exact alarm.
+        const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
         const val MAX_BITMAP_WIDTH = 1200f
     }
 }

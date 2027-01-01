@@ -99,19 +99,6 @@ void main() {
     });
   });
 
-  group('parseUtcOffset', () {
-    test('parses offsets into minutes', () {
-      expect(parseUtcOffset('+02:00'), 120);
-      expect(parseUtcOffset('-03:30'), -210);
-      expect(parseUtcOffset('+00:00'), 0);
-    });
-
-    test('returns null for malformed values', () {
-      expect(parseUtcOffset('UTC'), isNull);
-      expect(parseUtcOffset(''), isNull);
-    });
-  });
-
   group('formatWttrTime', () {
     test('converts wttr.in times to the clock format', () {
       expect(formatWttrTime('07:11 AM', use24hr: true), '07:11');

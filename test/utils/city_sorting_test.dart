@@ -3,6 +3,8 @@ import 'package:world_clock_v2/models/city.dart';
 import 'package:world_clock_v2/utils/city_sorting.dart';
 import 'package:world_clock_v2/utils/place_names.dart';
 
+import '../helpers/time_zones.dart';
+
 City _city(String name, String country, String timeZone, String utc,
         {bool custom = false, String flag = ''}) =>
     City(
@@ -16,6 +18,8 @@ City _city(String name, String country, String timeZone, String utc,
     );
 
 void main() {
+  setUpAll(initializeAppTimeZones);
+
   final tokyo = _city('Tokyo', 'Japan', 'Asia/Tokyo', '+09:00');
   final berlin = _city('Berlin', 'Germany', 'Europe/Berlin', '+02:00');
   final caracas = _city('Caracas', 'Venezuela', 'America/Caracas', '-04:00');
@@ -40,6 +44,19 @@ void main() {
           [home, caracas, stJohns, berlin, tokyo]);
     });
 
+    test('sorts by the UTC offset of the season', () {
+      final lagos = _city('Lagos', 'Nigeria', 'Africa/Lagos', '+01:00');
+      final sofia = _city('Sofia', 'Bulgaria', 'Europe/Sofia', '+03:00');
+      final cairo = _city('Tripoli', 'Libya', 'Africa/Tripoli', '+02:00');
+      List<City> sorted(DateTime now) => sortCities(
+          [cairo, sofia, berlin, lagos], CitySort.utc, PlaceNames.english, now);
+
+      expect(sorted(DateTime.utc(2026, 7, 1)), [lagos, cairo, berlin, sofia],
+          reason: 'Berlin is level with Tripoli in summer');
+      expect(sorted(DateTime.utc(2026, 12, 24)), [berlin, lagos, cairo, sofia],
+          reason: 'and with Lagos in winter');
+    });
+
     test('sorts by time zone region', () {
       expect(sortCities(cities, CitySort.continent),
           [home, caracas, stJohns, tokyo, berlin]);
@@ -52,21 +69,12 @@ void main() {
     });
   });
 
-  group('compareUtc', () {
-    test('orders negative offsets before positive ones', () {
-      expect(compareUtc('-05:00', '-03:00'), lessThan(0));
-      expect(compareUtc('-01:00', '+01:00'), lessThan(0));
-      expect(compareUtc('+05:30', '+05:00'), greaterThan(0));
-      expect(compareUtc('+02:00', '+02:00'), 0);
-    });
-  });
-
   group('filterCities', () {
     test('matches name, country, time zone and UTC case-insensitively', () {
       expect(filterCities(cities, 'tok'), [tokyo]);
       expect(filterCities(cities, 'GERMANY'), [berlin]);
       expect(filterCities(cities, 'america/'), [caracas, stJohns]);
-      expect(filterCities(cities, '+02:00'), [berlin, home]);
+      expect(filterCities(cities, '-04:00'), [caracas]);
     });
 
     test('returns everything for an empty query', () {
