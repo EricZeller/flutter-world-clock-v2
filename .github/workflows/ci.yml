@@ -1,7 +1,7 @@
 name: CI
 
-# Checks every pull request without secrets: the APK is signed with the debug
-# key. Signed builds of main come from release-apk.yaml.
+# Checks the Flutter app for the web and the desktop with every pull request. The
+# Android app is checked by ci-android.yml.
 on:
   pull_request:
   workflow_dispatch:
@@ -34,39 +34,8 @@ jobs:
           cache: true
           cache-key: "flutter-:os:-:channel:-:version:-:arch:-:${{ hashFiles('**/pubspec.lock') }}"
 
-      - name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Cache Gradle packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
       - name: Get dependencies
         run: flutter pub get
-
-      # A release that forgets one of these is only refused once it is public.
-      - name: Check version and release notes
-        if: github.event_name == 'pull_request'
-        run: |
-          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-            git fetch --no-tags --unshallow origin "${{ github.base_ref }}"
-          else
-            git fetch --no-tags origin "${{ github.base_ref }}"
-          fi
-          if git diff --quiet FETCH_HEAD...HEAD -- pubspec.yaml; then
-            echo "pubspec.yaml is unchanged relative to ${{ github.base_ref }}."
-            exit 0
-          fi
-          tool/check_release.sh "$(git show FETCH_HEAD:pubspec.yaml | sed -n 's/^version: *//p')"
 
       - name: Analyze
         run: flutter analyze
@@ -74,33 +43,5 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      # Maven Central sometimes answers Gradle with 429 Too Many Requests.
-      - name: Build release APK
-        run: |
-          for attempt in 1 2 3; do
-            flutter build apk --release --target-platform android-arm64 && exit 0
-            if [ "$attempt" -lt 3 ]; then
-              echo "::warning::Build attempt $attempt failed, retrying in 60 seconds."
-              sleep 60
-            fi
-          done
-          exit 1
-
-      # The arm64 APK has to stay below 10 MiB.
-      - name: Check APK size
-        run: |
-          SIZE=$(stat -c %s build/app/outputs/flutter-apk/app-release.apk)
-          echo "APK size: $SIZE bytes"
-          if [ "$SIZE" -ge 10485760 ]; then
-            echo "::error::The APK has $SIZE bytes, more than 10 MiB."
-            exit 1
-          fi
-
-      - name: Upload APK artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: worldclockv2-apks-${{ github.run_number }}
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Build web app
+        run: flutter build web --release --no-web-resources-cdn

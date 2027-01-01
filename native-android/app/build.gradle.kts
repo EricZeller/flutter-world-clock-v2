@@ -24,8 +24,8 @@ android {
         applicationId = "de.ericz.worldclockv2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 43
-        versionName = "2.0.0"
+        versionCode = 44
+        versionName = "2.0.0-beta.1"
     }
 
     signingConfigs {
