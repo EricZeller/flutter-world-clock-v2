@@ -106,8 +106,11 @@ class _AppShellState extends State<AppShell> {
       top = route;
       return true;
     });
-    // A city or name that is being entered in Cities is not thrown away.
-    if (_selectedTab == _citiesTab && top is RawDialogRoute) return;
+    // A city or name that is being entered in Cities or Map is not thrown away.
+    if ((_selectedTab == _citiesTab || _selectedTab == _mapTab) &&
+        top is RawDialogRoute) {
+      return;
+    }
     navigator.popUntil((route) => route.isFirst);
     _selectTab(_clocksTab);
     // Settings keeps its tab while the server is not saved.
@@ -217,7 +220,10 @@ class _AppShellState extends State<AppShell> {
             key: _settingsKey,
             embedded: true,
             onRestored: () {
-              if (mounted) setState(() => _restores++);
+              if (mounted) {
+                _favoritesEdited = false;
+                setState(() => _restores++);
+              }
             },
           ),
         ),

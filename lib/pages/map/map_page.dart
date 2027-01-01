@@ -122,6 +122,8 @@ class _MapPageState extends State<MapPage> {
         content: Text(
           '${PlaceNames.of(context).name(city)} · ${_timeIn(city)}',
         ),
+        // With a button it would stay, and the time in it grow old.
+        persist: false,
         action: SnackBarAction(
           label: isFavorite ? l10n.removeFromFavorites : l10n.add,
           onPressed: () => _toggleFavorite(city, add: !isFavorite),
@@ -170,8 +172,9 @@ class _MapPageState extends State<MapPage> {
       countryZones: countryZones,
     );
     if (city == null || !mounted) return;
+    _snackBar?.close();
     setState(() {
-      _dismissTap();
+      _tapped = null;
       _cities = [
         for (final item in _cities)
           if (item != city) item,
@@ -212,13 +215,16 @@ class _MapPageState extends State<MapPage> {
           ),
         ],
       ),
-      body: WorldMap(
-        key: _mapKey,
-        cities: _namedCities(),
-        selectedCities: _favorites,
-        highlighted: _tapped,
-        onCityTap: _onCityTap,
-      ),
+      // The map opens centered on the first favorite, so it waits for them.
+      body: _cities.isEmpty
+          ? null
+          : WorldMap(
+              key: _mapKey,
+              cities: _namedCities(),
+              selectedCities: _favorites,
+              highlighted: _tapped,
+              onCityTap: _onCityTap,
+            ),
     );
   }
 }

@@ -1,0 +1,9 @@
+• Neues Design: ruhigere Uhren, Tabs unten und eigener Karten-Tab; auch mit großer Schrift wird nichts abgeschnitten
+• Neues Widget mit bis zu fünf Städten; Antippen öffnet die Stadt
+• Eigene Namen für Städte, zum Beispiel „Mama“
+• Sonnenauf- und -untergang offline
+• Städte und Einstellungen in einer Datei sichern
+• Ansicht für Tablets
+• Zusatzinfos einzeln wählbar
+• Kündigt Zeitumstellungen an
+• Behoben: UTC-Versatz im Winter, altes Wetter im Widget und vieles mehr

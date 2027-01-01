@@ -87,14 +87,14 @@ void main() {
     await pumpMap(tester, tokyo);
     LandPainter painter() =>
         tester.widget<CustomPaint>(_land).painter as LandPainter;
-    expect(painter().grid, LandGrid.coarse);
+    expect(LandGrid.fineShare(painter().scale), 0);
 
     tester
         .widget<InteractiveViewer>(find.byType(InteractiveViewer))
         .transformationController!
         .value = Matrix4.diagonal3Values(4, 4, 1);
     await tester.pump();
-    expect(painter().grid, LandGrid.fine);
+    expect(LandGrid.fineShare(painter().scale), 1);
     expect(painter().shouldRepaint(LandPainter(
         sun: painter().sun, color: painter().color, scale: 2)), isTrue);
   });
@@ -232,8 +232,7 @@ void main() {
     LandPainter land(WidgetTester tester) =>
         tester.widget<CustomPaint>(_land).painter as LandPainter;
 
-    testWidgets('is drawn in another color once a city is tapped',
-        (tester) async {
+    testWidgets('is marked once a city is tapped', (tester) async {
       await pumpWithTapped(tester, null);
       expect(land(tester).strip, isNull);
       final untouched = land(tester);
@@ -242,7 +241,6 @@ void main() {
       final strip = land(tester).strip!;
       expect(inStrip(strip, tokyo), isTrue);
       expect(inStrip(strip, City.berlin), isFalse);
-      expect(land(tester).stripColor, isNot(land(tester).color));
       expect(land(tester).shouldRepaint(untouched), isTrue);
 
       await pumpWithTapped(tester, City.berlin);
@@ -255,14 +253,21 @@ void main() {
 
     testWidgets('is painted on both grids without errors', (tester) async {
       await pumpWithTapped(tester, tokyo);
-      expect(land(tester).grid, LandGrid.coarse);
+      expect(LandGrid.fineShare(land(tester).scale), 0);
       expect(tester.takeException(), isNull);
       tester
           .widget<InteractiveViewer>(find.byType(InteractiveViewer))
           .transformationController!
           .value = Matrix4.diagonal3Values(4, 4, 1);
       await tester.pump();
-      expect(land(tester).grid, LandGrid.fine);
+      expect(LandGrid.fineShare(land(tester).scale), 1);
+      expect(tester.takeException(), isNull);
+      tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!
+          .value = Matrix4.diagonal3Values(3, 3, 1);
+      await tester.pump();
+      expect(LandGrid.fineShare(land(tester).scale), closeTo(0.5, 0.001));
       expect(tester.takeException(), isNull);
     });
   });
