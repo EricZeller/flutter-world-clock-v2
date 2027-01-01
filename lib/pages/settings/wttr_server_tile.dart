@@ -106,6 +106,8 @@ class WttrServerTile extends StatelessWidget {
       ),
       trailing: IconButton.filled(
         tooltip: l10n.saveServer,
+        // The tile would give the icon its own color, unreadable on this one.
+        style: IconButton.styleFrom(foregroundColor: colorScheme.onPrimary),
         icon: const Icon(Icons.save_outlined),
         onPressed: () {
           HapticFeedback.lightImpact();

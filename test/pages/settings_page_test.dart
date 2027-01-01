@@ -105,6 +105,13 @@ void main() {
     expect(settings.wttrServer, 'https://wttr.in');
   });
 
+  testWidgets('the icon that saves the server is readable', (tester) async {
+    await pumpPage(tester, const SettingsPage(), settings: await loadSettings());
+
+    final icon = tester.element(find.byIcon(Icons.save_outlined));
+    expect(IconTheme.of(icon).color, Theme.of(icon).colorScheme.onPrimary);
+  });
+
   testWidgets('saves a valid wttr.in server', (tester) async {
     final settings = await loadSettings();
     await pumpPage(tester, const SettingsPage(), settings: settings);

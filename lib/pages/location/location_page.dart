@@ -101,8 +101,8 @@ class _LocationPageState extends State<LocationPage> {
 
   @override
   void dispose() {
-    // A SnackBar with an action stays until dismissed, also on the page
-    // this one returns to, where its button would act on a disposed state.
+    // The SnackBar would stay for a while on the page this one returns to,
+    // where its button would act on a disposed state.
     widget.reloadSignal?.removeListener(_onReloadSignal);
     _mapSnackBar?.close();
     _lifecycle.dispose();
@@ -190,6 +190,8 @@ class _LocationPageState extends State<LocationPage> {
         content: Text(
           '${PlaceNames.of(context).name(city)} · ${_timeIn(city)}',
         ),
+        // With a button it would stay, and the time in it grow old.
+        persist: false,
         action: SnackBarAction(
           label: isFavorite ? l10n.removeFromFavorites : l10n.add,
           onPressed: () => _toggleFromMap(city, add: !isFavorite),
@@ -402,6 +404,8 @@ class _LocationPageState extends State<LocationPage> {
           child: TextField(
             controller: _searchController,
             onChanged: (query) => setState(() => _query = query),
+            // Else the keyboard comes back once a menu or dialog closes.
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: l10n.searchCity,

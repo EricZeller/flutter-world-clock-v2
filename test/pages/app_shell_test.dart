@@ -611,6 +611,26 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  for (final (tab, size) in [('Map', phone), ('Cities', tablet)]) {
+    testWidgets('the message of a city tapped on the map in $tab goes away',
+        (tester) async {
+      await pumpShell(tester, logicalSize: size);
+      await openTab(tester, tab);
+      tester.widget<WorldMap>(find.byType(WorldMap)).onCityTap(tokyo);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBar, 'Add'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      // The city and its time zone stay marked.
+      expect(
+        tester.widget<WorldMap>(find.byType(WorldMap)).highlighted,
+        tokyo,
+      );
+    });
+  }
+
   testWidgets('a custom city dialog that loads slowly stays in its tab',
       (tester) async {
     final repository = _SlowZonesRepository();

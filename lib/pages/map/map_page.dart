@@ -122,6 +122,8 @@ class _MapPageState extends State<MapPage> {
         content: Text(
           '${PlaceNames.of(context).name(city)} · ${_timeIn(city)}',
         ),
+        // With a button it would stay, and the time in it grow old.
+        persist: false,
         action: SnackBarAction(
           label: isFavorite ? l10n.removeFromFavorites : l10n.add,
           onPressed: () => _toggleFavorite(city, add: !isFavorite),
