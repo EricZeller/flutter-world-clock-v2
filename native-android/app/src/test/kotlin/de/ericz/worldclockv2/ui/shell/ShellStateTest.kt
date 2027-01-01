@@ -120,7 +120,6 @@ class ShellStateTest {
         assertEquals(0, state.settingsRevision)
     }
 
-    /** On the map the Flutter app closes it. */
     @Test
     fun `a tapped widget does not throw away what is being entered`() {
         var closed = 0
