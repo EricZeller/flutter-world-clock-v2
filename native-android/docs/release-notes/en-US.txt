@@ -1,0 +1,6 @@
+• Rewritten as a native Android app: a quarter of the size, with the same cities, settings and widgets
+• New widget with up to five favorites; tapping a widget opens its city
+• Give a favorite a name of your own, such as "Mum"
+• Says when the time difference to a city is about to change
+• Sunrise and sunset without a connection
+• A weather server of your own now needs an address with https://

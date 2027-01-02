@@ -1,0 +1,164 @@
+package de.ericz.worldclockv2.ui.map
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ericz.worldclockv2.model.City
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MapLabelsTest {
+    private fun layouts(fontScale: Float = 1f): LabelLayouts {
+        val fonts = createFontFamilyResolver(ApplicationProvider.getApplicationContext<Context>())
+        val density = Density(density = 2f, fontScale)
+        return LabelLayouts(TextMeasurer(fonts, LocaleList("en"), density, LayoutDirection.Ltr), density)
+    }
+
+    @Test
+    fun `labels are as big as in the system font of the Flutter app`() {
+        // Roboto as Flutter lays it out: 55.7 x 15 and 46.9 x 13 logical pixels.
+        val selected = layouts().of("New York", isSelected = true)
+        assertEquals(55.7f, selected.size.width / 2f, 0.6f)
+        assertEquals(15f, selected.size.height / 2f, 0.6f)
+        val plain = layouts().of("New York", isSelected = false)
+        assertEquals(46.9f, plain.size.width / 2f, 0.6f)
+        assertEquals(13f, plain.size.height / 2f, 0.6f)
+    }
+
+    @Test
+    fun `labels are 11 pixels and medium, those of selected cities 13 and bold`() {
+        val plain = layouts().of("Berlin", isSelected = false).layoutInput.style
+        assertEquals(11.sp to FontWeight.Medium, plain.fontSize to plain.fontWeight)
+        val selected = layouts().of("Berlin", isSelected = true).layoutInput.style
+        assertEquals(13.sp to FontWeight.Bold, selected.fontSize to selected.fontWeight)
+    }
+
+    @Test
+    fun `a label is 8 pixels beside its marker with 5 and 2 pixels around the text`() {
+        val cities = MapCities(listOf(City.Berlin))
+        val layouts = layouts()
+        val painter = MarkerPainter(
+            MapMarkers(cities, selected = listOf(City.Berlin), highlighted = null),
+            MapLabels(cities, City::name, layouts),
+        )
+        val viewer = MapViewer().apply { resize(MapSize(400.0, 800.0), cityPosition(City.Berlin)) }
+        val canvas = LabelCanvas()
+        CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(800f, 1600f)) {
+            with(painter) { drawMarkers(viewer, MarkerColors(Color.Blue, Color.Black, Color.White)) }
+        }
+        val marker = viewer.projection.project(cityPosition(City.Berlin))
+        val x = 2 * (viewer.x + marker.x).toFloat()
+        val y = 2 * (viewer.y + marker.y).toFloat()
+        val label = layouts.of("Berlin", isSelected = true)
+        val bubble = canvas.bubble!!
+        assertEquals(x + 2 * 8, bubble.left, 0.01f)
+        assertEquals(label.size.width + 2 * 10f, bubble.width(), 0.01f)
+        assertEquals(label.size.height + 2 * 4f, bubble.height(), 0.01f)
+        assertEquals("in the middle beside the marker", y, bubble.centerY(), 0.01f)
+        assertEquals("Berlin", canvas.text)
+        assertEquals(bubble.left + 2 * 5, canvas.textLeft, 0.01f)
+        assertEquals(bubble.top + 2 * 2 + label.firstBaseline, canvas.baseline, 0.01f)
+    }
+
+    /** Notes where the bubble of a label and its text are drawn. */
+    private class LabelCanvas : Canvas() {
+        var bubble: RectF? = null
+        var text: String? = null
+        var textLeft = 0f
+        var baseline = 0f
+        private val saved = ArrayDeque<Pair<Float, Float>>()
+        private var origin = 0f to 0f
+
+        /** Everything is in sight, or the text would be left out. */
+        override fun getClipBounds(bounds: Rect): Boolean {
+            bounds.set(-9999, -9999, 9999, 9999)
+            return true
+        }
+
+        override fun save(): Int = saved.size.also { saved += origin }
+
+        override fun restore() {
+            origin = saved.removeLast()
+        }
+
+        override fun translate(dx: Float, dy: Float) {
+            origin = origin.first + dx to origin.second + dy
+        }
+
+        override fun scale(sx: Float, sy: Float) = assertEquals("not zoomed", 1f to 1f, sx to sy)
+
+        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) = Unit
+
+        override fun drawRoundRect(
+            left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint,
+        ) {
+            bubble = RectF(left, top, right, bottom).apply { offset(origin.first, origin.second) }
+        }
+
+        override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+            this.text = text
+            textLeft = origin.first + x
+            baseline = origin.second + y
+        }
+    }
+
+    @Test
+    fun `labels do not follow the text size of the device`() {
+        assertEquals(
+            layouts().of("New York", isSelected = false).size,
+            layouts(fontScale = 2f).of("New York", isSelected = false).size,
+        )
+    }
+
+    @Test
+    fun `a long name is cut at 140 pixels`() {
+        val layouts = layouts()
+        val short = layouts.of("Berlin", isSelected = true)
+        assertFalse(short.multiParagraph.isLineEllipsized(0))
+        val long = layouts.of("The house by the lake behind the mountains", isSelected = true)
+        assertTrue(long.multiParagraph.isLineEllipsized(0))
+        assertEquals(1, long.lineCount)
+        assertEquals("the bubble keeps the full width", 280, long.size.width)
+    }
+
+    @Test
+    fun `each name is asked for and laid out once`() {
+        val asked = mutableListOf<City>()
+        val cities = MapCities(listOf(City.Berlin, tokyo))
+        val layouts = layouts()
+        val labels = MapLabels(cities, { city -> city.name.also { asked += city } }, layouts)
+        val label = labels.of(1, isSelected = false)
+        assertSame(label, labels.of(1, isSelected = false))
+        assertEquals(listOf(tokyo), asked)
+        assertEquals("Tokyo", label.layoutInput.text.text)
+
+        val inGerman = MapLabels(cities, { "Tokio" }, layouts)
+        assertEquals("Tokio", inGerman.of(1, isSelected = false).layoutInput.text.text)
+        val again = MapLabels(cities, City::name, layouts)
+        assertSame("the same text looks the same", label, again.of(1, isSelected = false))
+    }
+}

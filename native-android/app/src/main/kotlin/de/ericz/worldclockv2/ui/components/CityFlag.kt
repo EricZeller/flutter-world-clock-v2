@@ -1,0 +1,69 @@
+package de.ericz.worldclockv2.ui.components
+
+import android.content.res.AssetManager
+import android.graphics.BitmapFactory
+import android.util.Log
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.ThemeExtras
+import java.io.IOException
+
+/** The bundled flag pictures, `flags/de.webp`. */
+object Flags {
+    private const val KEPT = 64
+    private val cache = LruCache<String, ImageBitmap>(KEPT)
+
+    /** `null` if there is no picture of that name. */
+    fun load(assets: AssetManager, flag: String): ImageBitmap? = cache[flag] ?: try {
+        assets.open("flags/$flag").use(BitmapFactory::decodeStream)?.asImageBitmap()
+            ?.also { cache.put(flag, it) }
+    } catch (e: IOException) {
+        Log.w("Flags", "No flag $flag", e)
+        null
+    }
+}
+
+/** A flag that is [width] wide, as high as the flag of the country is. */
+@Composable
+fun Flag(flag: String, modifier: Modifier = Modifier, width: Dp = 40.dp) {
+    val assets = LocalContext.current.assets
+    val picture = remember(assets, flag) { Flags.load(assets, flag) }
+    Box(modifier.width(width), contentAlignment = Alignment.Center) {
+        if (picture != null) {
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                modifier = Modifier
+                    .width(width)
+                    .aspectRatio(picture.width.toFloat() / picture.height),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
+    }
+}
+
+/** The flag of [city], or a star for a custom city without one. */
+@Composable
+fun CityFlag(city: City, modifier: Modifier = Modifier) {
+    if (city.flag.isNotEmpty()) return Flag(city.flag, modifier)
+    Box(modifier.width(40.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_star_rounded), contentDescription = null, tint = ThemeExtras.iconColor)
+    }
+}
