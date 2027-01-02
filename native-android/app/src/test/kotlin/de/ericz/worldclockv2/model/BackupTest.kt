@@ -89,7 +89,7 @@ class BackupTest {
             useCustomColor = true,
             colorIndex = 2,
             wttrServer = "https://weather.example.org",
-            widgetOpacity = 0.0004,
+            widgetOpacity = 0.35,
             widgetLayout = WidgetLayout.Compact,
             homeOverview = true,
         ),
@@ -144,7 +144,7 @@ class BackupTest {
             // The owner's decision for the native app: servers are only asked
             // over https, so a backup with another one gets the default server.
             val expected = case["backup"].string
-                ?.replace("\"wttrServer\":\"http://weather.example.org\"", "\"wttrServer\":\"https://wttr.in\"")
+                ?.replace(Regex("\"wttrServer\":\"http://[^\"]*\""), "\"wttrServer\":\"https://wttr.in\"")
             try {
                 val backup = AppBackup.fromJsonString(case["source"].string!!)
                 assertEquals(name, expected, backup.toJson().toDartJson())
@@ -288,6 +288,44 @@ class BackupTest {
     fun `rejects a city without a name, time zone or weather place`() {
         for (field in listOf("name", "timeZone", "utc", "weatherZone")) {
             assertInvalid(field) { backupOf("favorites" to list(berlin(field to JsonPrimitive("")))) }
+        }
+    }
+
+    @Test
+    fun `rejects endless names and lists`() {
+        val endless = JsonPrimitive("x".repeat(1000))
+        for ((field, value) in listOf(
+            "name" to endless, "name" to JsonPrimitive(" "), "label" to endless, "label" to JsonPrimitive(7),
+        )) {
+            assertInvalid("$field $value") { backupOf("favorites" to list(berlin(field to value))) }
+        }
+        fun cities(count: Int) = JsonArray(List(count) { berlin() })
+        assertInvalid("favorites") { backupOf("favorites" to cities(20_000)) }
+        assertInvalid("custom cities") { backupOf("favorites" to cities(1), "customCities" to cities(2001)) }
+        assertEquals(1, backupOf("favorites" to cities(2000), "customCities" to cities(2000)).favorites.size)
+    }
+
+    @Test
+    fun `a blank name of the user is none`() {
+        val backup = backupOf("favorites" to list(berlin("label" to JsonPrimitive(" "))))
+        assertNull(backup.favorites.single().label)
+    }
+
+    @Test
+    fun `only custom cities become custom cities`() {
+        val custom = berlin("isCustom" to JsonPrimitive(true))
+        val backup = backupOf("favorites" to list(berlin()), "customCities" to list(berlin(), custom))
+        assertEquals(listOf(City.fromJson(custom)), backup.customCities)
+    }
+
+    @Test
+    fun `opens the same city although doubles before it are dropped`() {
+        val names = listOf("A", "A", "B", "C")
+        val cities = JsonArray(names.map { berlin("name" to JsonPrimitive(it)) })
+        for ((index, name) in names.withIndex()) {
+            val backup = backupOf("favorites" to cities, "currentCityIndex" to JsonPrimitive(index))
+            assertEquals(3, backup.favorites.size)
+            assertEquals(name, backup.favorites[backup.currentCityIndex].name)
         }
     }
 

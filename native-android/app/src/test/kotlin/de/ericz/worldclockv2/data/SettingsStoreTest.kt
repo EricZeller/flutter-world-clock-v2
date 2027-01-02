@@ -90,6 +90,18 @@ class SettingsStoreTest {
         }
     }
 
+    @Test
+    fun `leaves out values of another type`() = runTest {
+        store.values += mapOf(
+            "flutter.use24hr" to "no",
+            "flutter.colorIndex" to "red",
+            "flutter.widgetOpacity" to true,
+            "flutter.themeMode" to 3L,
+            "flutter.useFahrenheit" to true,
+        )
+        assertEquals("the others are read", Settings(useFahrenheit = true), load().settings.value)
+    }
+
     // The owner's decision for the native app: such a server is not asked any
     // more, see WeatherService, but nothing the user has stored is changed.
     @Test

@@ -10,10 +10,9 @@
     <string name="source_code">Código-fonte</string>
     <string name="report_bug">Relatar um erro</string>
     <string name="local_time">Hora local: %1$s</string>
-    <string name="loading">Carregando...</string>
-    <string name="weather_loading">🛰️ Carregando...</string>
-    <string name="connection_error">🛜 Erro de conexão</string>
-    <string name="api_error">🛜 Não foi possível conectar à API</string>
+    <string name="weather_loading">Carregando...</string>
+    <string name="connection_error">Erro de conexão</string>
+    <string name="api_error">Clima indisponível</string>
     <string name="search_city">Pesquisar cidade</string>
     <string name="about_this_app">Sobre este aplicativo</string>
     <string name="license">Licença</string>
@@ -71,6 +70,7 @@
     <string name="custom_city_offline_hint">O horário funciona offline. O clima pode não estar disponível se o wttr.in não reconhecer esta cidade.</string>
     <string name="add">Adicionar</string>
     <string name="cancel">Cancelar</string>
+    <string name="link_failed">Não foi possível abrir %1$s</string>
     <string name="edit_custom_city">Editar cidade personalizada</string>
     <string name="edit">Editar</string>
     <string name="own_name">Nome personalizado</string>
@@ -102,6 +102,7 @@
     <string name="humidity">Umidade</string>
     <string name="wind">Vento</string>
     <string name="chance_of_rain">Chance de chuva</string>
+    <string name="weather_for">Clima de %1$s</string>
     <string name="chance_of_snow">Chance de neve</string>
     <string name="uv_index">Índice UV</string>
     <string name="uv_index_value">UV %1$s · %2$s</string>
@@ -148,6 +149,7 @@
     <string name="backup_import_confirm_title">Restaurar backup?</string>
     <string name="backup_import_confirm_body">Isso substitui suas cidades e configurações atuais pelas do backup.\n\nFavoritos: %1$s\nCidades personalizadas: %2$s</string>
     <string name="backup_import_server">O servidor wttr.in muda para %1$s.</string>
+    <string name="backup_import_widgets">As cidades escolhidas para widgets específicos não fazem parte do backup.</string>
     <string name="backup_restore_action">Restaurar</string>
     <string name="backup_restored">Backup restaurado</string>
     <string name="backup_invalid_file">O arquivo selecionado não é um backup válido do World Clock.</string>

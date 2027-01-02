@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyListState
  * The exception is a row that was tapped: it keeps its place on screen
  * although others above it come or go, so it stays under the finger.
  */
-class ListPosition(private val list: LazyListState) {
+class ListPosition(val list: LazyListState) {
     private class Place(val key: String, val offset: Int)
 
     private var rows: List<CityRow>? = null

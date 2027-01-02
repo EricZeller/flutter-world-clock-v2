@@ -181,10 +181,50 @@ class CityRepositoryTest {
     }
 
     @Test
+    fun `one unreadable city does not take the others with it`() = runTest {
+        val unreadable = JsonObject(mapOf("name" to JsonPrimitive(1)))
+        val cities = list(City.Berlin.toJson(), unreadable, JsonPrimitive("x"), custom.toJson())
+        store(CityRepository.FAVORITES, cities)
+        store(CityRepository.CUSTOM_CITIES, cities)
+        store(
+            CityRepository.WIDGET_CITIES,
+            """{"3": ${City.Berlin.toJson()}, "4": $unreadable, "x": ${custom.toJson()}, "5": ${custom.toJson()}}""",
+        )
+        val repository = repository()
+        assertEquals(listOf(City.Berlin, custom), repository.loadFavorites())
+        assertEquals(listOf(City.Berlin, custom), repository.loadCustomCities())
+        assertEquals(mapOf(3 to City.Berlin, 5 to custom), repository.loadWidgetCities())
+    }
+
+    @Test
+    fun `without a readable favorite the single city of older versions counts`() = runTest {
+        store(CityRepository.FAVORITES, """[{"name": 1}]""")
+        store(CityRepository.SELECTED_CITY, "${custom.toJson()}")
+        assertEquals(listOf(custom), repository().loadFavorites())
+    }
+
+    /** They could be stored up to version 1.14, and the second could not be deleted alone. */
+    @Test
+    fun `equal custom cities are loaded once`() = runTest {
+        store(CityRepository.CUSTOM_CITIES, list(custom.toJson(), custom.json("utc" to "+05:00")))
+        assertEquals(listOf("+02:00"), repository().loadCustomCities().map { it.utc })
+    }
+
+    /** The Flutter app lost them when the widget cities were read meanwhile. */
+    @Test
+    fun `favorites saved while the preferences are read again stay`() = runTest {
+        val repository = repository()
+        repository.saveFavorites(listOf(City.Berlin))
+        listOf(
+            launch { repository.loadWidgetCities() },
+            launch { repository.saveFavorites(listOf(City.Berlin, custom)) },
+        ).joinAll()
+        assertEquals(listOf(City.Berlin, custom), repository.loadFavorites())
+    }
+
+    @Test
     fun `ignores broken stored data`() = runTest {
-        for (broken in listOf(
-            "{not json", """[{"name": 1}]""", "[1]", "{}", "null", "1", """[${City.Berlin.toJson()}, {}]""",
-        )) {
+        for (broken in listOf("{not json", """[{"name": 1}]""", "[1]", "{}", "null", "1")) {
             for (key in listOf(CityRepository.SELECTED_CITY, CityRepository.CUSTOM_CITIES, CityRepository.FAVORITES)) {
                 store(key, broken)
             }
@@ -202,6 +242,7 @@ class CityRepositoryTest {
         val favorites = repository().loadFavorites()
         assertEquals(listOf(City.Berlin), favorites)
         assertTrue("the bundled one", favorites.single().population!! > 3_000_000)
+        assertEquals("for the sun times without a connection", 52.5, favorites.single().latitude!!, 0.1)
     }
 
     @Test

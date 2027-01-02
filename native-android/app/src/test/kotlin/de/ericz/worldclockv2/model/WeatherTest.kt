@@ -1,12 +1,14 @@
 package de.ericz.worldclockv2.model
 
 import de.ericz.worldclockv2.testing.resourceText
+import de.ericz.worldclockv2.testing.withDeviceZone
 import de.ericz.worldclockv2.util.StrictJson
+import de.ericz.worldclockv2.util.string
 import de.ericz.worldclockv2.util.weatherSymbol
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -16,12 +18,13 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Port of test/models/weather_test.dart. */
 class WeatherTest {
-    private val fetchedAt = LocalDateTime.of(2026, 10, 3, 17, 20).atZone(ZoneId.systemDefault()).toInstant()
+    private val fetchedAt = Instant.parse("2026-10-03T15:20:00Z")
     private val fixture = StrictJson.parseToJsonElement(resourceText("/fixtures/wttr_berlin_de.json"))
 
     private fun parse(lang: String? = null) = WeatherReport.fromWttr(fixture, fetchedAt, lang)
@@ -45,7 +48,7 @@ class WeatherTest {
     fun `parses the current conditions`() {
         val current = parse(lang = "de").current
         assertEquals(119, current.code)
-        assertEquals("☁️", current.symbolAt(fetchedAt))
+        assertEquals("☁️", current.symbol(night = false))
         assertEquals("Wolkig", current.description)
         assertEquals(20, current.temperature(fahrenheit = false))
         assertEquals(68, current.temperature(fahrenheit = true))
@@ -72,8 +75,6 @@ class WeatherTest {
         assertEquals(20, today.max(fahrenheit = false))
         assertEquals(59, today.min(fahrenheit = true))
         assertEquals(69, today.max(fahrenheit = true))
-        assertEquals("07:11 AM", today.sunrise)
-        assertEquals("06:39 PM", today.sunset)
         assertEquals(listOf(0, 3, 6, 9, 12, 15, 18, 21), today.hours.map { it.hour })
         assertEquals("Örtlich Regen", today.hours[3].description)
         assertEquals(27, today.chanceOfRain)
@@ -84,12 +85,14 @@ class WeatherTest {
     @Test
     fun `tolerates missing optional fields`() {
         val report = parseAnswer(
-            """{"current_condition": [{"temp_C": "5", "weatherCode": "113"}], "weather": [{"date": "2026-01-01"}]}""",
+            """
+            {"current_condition": [{"temp_C": "5", "temp_F": "41", "weatherCode": "113"}],
+            "weather": [{"date": "2026-01-01"}]}
+            """,
         )
         assertEquals(5, report.current.tempC)
         assertEquals("", report.current.description)
         val day = report.days.first()
-        assertEquals("", day.sunrise)
         assertEquals(emptyList<HourlyForecast>(), day.hours)
         assertNull(day.representative)
         assertEquals(0, day.chanceOfRain)
@@ -103,7 +106,8 @@ class WeatherTest {
 
     private fun parseWith(value: JsonPrimitive, phase: String, lit: String) = parseAnswer(
         """
-        {"current_condition": [{"uvIndex": $value}], "weather": [{"date": "2026-01-01", "uvIndex": $value,
+        {"current_condition": [{"temp_C": "5", "temp_F": "41", "uvIndex": $value}],
+        "weather": [{"date": "2026-01-01", "uvIndex": $value,
         "astronomy": [{"moon_phase": "$phase", "moon_illumination": "$lit"}]}]}
         """,
     )
@@ -179,7 +183,7 @@ class WeatherTest {
         assertNull(restored.days.first().uvIndex)
         assertNull(restored.days.first().moonPhase)
         assertNull(restored.days.first().moonIllumination)
-        assertEquals("☁️ Cloudy +20°C", restored.summary(fahrenheit = false, now = fetchedAt))
+        assertEquals("☁️ Cloudy +20°C", restored.summary(fahrenheit = false, night = false))
     }
 
     @Test
@@ -194,8 +198,8 @@ class WeatherTest {
 
     @Test
     fun `summary matches the wttr_in one-line format`() {
-        assertEquals("☁️ Wolkig +20°C", parse(lang = "de").summary(fahrenheit = false, now = fetchedAt))
-        assertEquals("☁️ Cloudy +68°F", parse().summary(fahrenheit = true, now = fetchedAt))
+        assertEquals("☁️ Wolkig +20°C", parse(lang = "de").summary(fahrenheit = false, night = false))
+        assertEquals("☁️ Cloudy +68°F", parse().summary(fahrenheit = true, night = false))
     }
 
     @Test
@@ -220,7 +224,8 @@ class WeatherTest {
         val answer = parseAnswer(
             """
             {"current_condition": [{"temp_C": "5", "temp_F": "41", "weatherDesc": $text}],
-            "weather": [{"date": "2026-01-01", "hourly": [{"weatherDesc": $text}]}]}
+            "weather": [{"date": "2026-01-01", "hourly": [{"weatherDesc": $text}]}],
+            "nearest_area": [{"areaName": $text}]}
             """,
         )
         val normal = parse()
@@ -228,8 +233,10 @@ class WeatherTest {
         val cached = normal.copy(
             current = normal.current.copy(description = long),
             days = listOf(day.copy(hours = day.hours.map { it.copy(description = long) })),
+            place = long,
         ).cached()
         for (report in listOf(answer, cached)) {
+            assertEquals("x".repeat(300), report.place)
             assertEquals("x".repeat(300), report.current.description)
             assertEquals(setOf("x".repeat(300)), report.days.single().hours.map { it.description }.toSet())
         }
@@ -272,7 +279,8 @@ class WeatherTest {
 
     private fun snowy() = parseAnswer(
         """
-        {"current_condition": [{"weatherCode": "326"}], "weather": [{"date": "2026-12-26", "hourly": [
+        {"current_condition": [{"temp_C": "-3", "temp_F": "27", "weatherCode": "326"}],
+        "weather": [{"date": "2026-12-26", "hourly": [
         {"time": "0", "chanceofrain": "0", "chanceofsnow": "58"},
         {"time": "300", "chanceofrain": "7", "chanceofsnow": "31"}]}]}
         """,
@@ -344,10 +352,6 @@ class WeatherTest {
 
     // night
 
-    // Berlin, 2026-10-03: sunrise 07:11, sunset 18:39 local time (UTC+2).
-    private val noon = Instant.parse("2026-10-03T10:00:00Z")
-    private val midnight = Instant.parse("2026-10-03T22:00:00Z")
-
     @Test
     fun `a clear sky shows the moon at night`() {
         assertEquals("🌙", weatherSymbol(113, night = true))
@@ -360,127 +364,19 @@ class WeatherTest {
     }
 
     @Test
-    fun `the current symbol follows the sun at the weather location`() {
-        val current = parse().current.copy(code = 113)
-        assertEquals(LatLng(52.517, 13.4), current.location)
-        assertEquals("☀️", current.symbolAt(noon))
-        assertEquals("🌙", current.symbolAt(midnight))
+    fun `the summary has the symbol of the night`() {
+        val report = parse().let { it.copy(current = it.current.copy(code = 113)) }
+        assertEquals("🌙 Cloudy +20°C", report.summary(fahrenheit = false, night = true))
+        assertEquals("☀️ Cloudy +20°C", report.summary(fahrenheit = false, night = false))
+        val evening = report.days.last().hours.last()
+        assertEquals("⛅️", evening.symbol(night = false))
+        assertEquals("☁️", evening.symbol(night = true))
+        assertEquals("☁️ Partly Cloudy +62°F", evening.summary(fahrenheit = true, night = true))
     }
 
     @Test
-    fun `without a location the sun is assumed`() {
-        val report = parseAnswer("""{"current_condition": [{"weatherCode": "113"}]}""")
-        assertEquals("☀️", report.current.symbolAt(midnight))
-    }
-
-    @Test
-    fun `hours before sunrise and after sunset are night`() {
-        assertEquals("nnn....n", nights(parse()))
-    }
-
-    // night without sunrise or sunset
-
-    /** Tromsø, where the sun does not rise in December and does not set in June. */
-    private fun polar(
-        date: String,
-        withLocation: Boolean = true,
-        latitude: String = "69.649",
-        longitude: String = "18.957",
-        sunrise: String = "No sunrise",
-        sunset: String = "No sunset",
-    ) = parseAnswer(
-        """
-        {"current_condition": [{"weatherCode": "113"}],
-        ${if (withLocation) """"nearest_area": [{"latitude": "$latitude", "longitude": "$longitude"}],""" else ""}
-        "weather": [{"date": "$date", "astronomy": [{"sunrise": "$sunrise", "sunset": "$sunset"}],
-        "hourly": [${(0..21 step 3).joinToString { """{"time": "${it * 100}", "weatherCode": "113"}""" }}]}]}
-        """,
-    )
-
-    /** An `n` for each hour of the first day at night. */
-    private fun nights(report: WeatherReport): String =
-        report.days.first().hours.joinToString("") { if (it.isNight) "n" else "." }
-
-    private val allDay = "........"
-    private val allNight = "nnnnnnnn"
-
-    @Test
-    fun `polar night has night all day`() {
-        val report = polar("2026-12-15")
-        assertEquals(allNight, nights(report))
-        assertEquals("🌙", report.days.first().hours[4].symbol)
-        assertEquals(allNight, nights(report.cached()))
-    }
-
-    @Test
-    fun `midnight for both means neither`() {
-        // What wttr.in sends for Longyearbyen in winter and McMurdo in summer.
-        fun midnight(latitude: String) =
-            polar("2026-12-24", latitude = latitude, sunrise = "12:00 AM", sunset = "12:00 AM")
-        val night = midnight("78.223")
-        assertEquals(allNight, nights(night))
-        assertEquals(allDay, nights(midnight("-77.846")))
-        assertEquals("", night.days.first().sunrise)
-        assertEquals("", night.days.first().sunset)
-    }
-
-    @Test
-    fun `midnight for both in an older cache means neither as well`() {
-        val midnight = JsonPrimitive("12:00 AM")
-        val restored = polar("2026-12-24", latitude = "-77.846").cached { report ->
-            report.editDays { JsonObject(it + mapOf("sunrise" to midnight, "sunset" to midnight)) }
-        }
-        assertEquals(allDay, nights(restored))
-        assertEquals("", restored.days.first().sunrise)
-    }
-
-    @Test
-    fun `polar day has day all day`() {
-        assertEquals(allDay, nights(polar("2026-06-21")))
-    }
-
-    @Test
-    fun `without a location a polar night counts as day`() {
-        assertEquals(allDay, nights(polar("2026-12-15", withLocation = false)))
-    }
-
-    @Test
-    fun `nights do not depend on how far the clocks are from the sun`() {
-        // Longyearbyen keeps Central European (summer) time, about an hour
-        // ahead of the sun; McMurdo keeps New Zealand time on the south.
-        fun longyearbyen(date: String) = nights(polar(date, latitude = "78.000", longitude = "16.000"))
-        fun mcMurdo(date: String) = nights(polar(date, latitude = "-77.846", longitude = "166.676"))
-        assertEquals(allDay, longyearbyen("2026-04-23"))
-        assertEquals(allDay, longyearbyen("2026-06-21"))
-        assertEquals(allDay, longyearbyen("2026-08-22"))
-        assertEquals(allNight, longyearbyen("2026-12-15"))
-        assertEquals(allNight, mcMurdo("2026-06-21"))
-        assertEquals(allDay, mcMurdo("2026-12-21"))
-    }
-
-    @Test
-    fun `a sunrise without a sunset is night only before it`() {
-        // Tromsø on the day the midnight sun begins.
-        assertEquals("n.......", nights(polar("2026-05-18", sunrise = "01:24 AM")))
-    }
-
-    @Test
-    fun `a sunset without a sunrise is night only after it`() {
-        assertEquals(".......n", nights(polar("2026-07-28", sunset = "08:30 PM")))
-    }
-
-    @Test
-    fun `a short night after midnight is only night until sunrise`() {
-        // The sun sets at 00:40 and rises again at 03:30.
-        assertEquals(".n......", nights(polar("2026-07-27", sunrise = "03:30 AM", sunset = "12:40 AM")))
-    }
-
-    @Test
-    fun `night and location survive the cache`() {
-        val restored = parse().cached()
-        assertEquals(LatLng(52.517, 13.4), restored.current.location)
-        assertTrue(restored.days.first().hours.first().isNight)
-        assertFalse(restored.days.first().hours[4].isNight)
+    fun `the location survives the cache`() {
+        assertEquals(LatLng(52.517, 13.4), parse().cached().current.location)
     }
 
     @Test
@@ -489,5 +385,94 @@ class WeatherTest {
             report.edit("current") { JsonObject(it.jsonObject - "latitude" - "longitude") }
         }
         assertNull(restored.current.location)
+    }
+
+    // the age of a report
+
+    @Test
+    fun `the age does not depend on the time zone the device is in`() {
+        val json = withDeviceZone("Asia/Tokyo") { parse().toJson() }
+        assertEquals("2026-10-03T15:20:00.000Z", json["fetchedAt"].string)
+        for (zone in listOf("America/New_York", "Europe/Berlin", "UTC")) {
+            withDeviceZone(zone) { assertEquals(zone, fetchedAt, WeatherReport.fromJson(json).fetchedAt) }
+        }
+    }
+
+    @Test
+    fun `the age of older versions is read as local time`() {
+        val json = JsonObject(parse().toJson() + ("fetchedAt" to JsonPrimitive("2026-10-03T17:20:00.000")))
+        withDeviceZone("Europe/Berlin") { assertEquals(fetchedAt, WeatherReport.fromJson(json).fetchedAt) }
+        withDeviceZone("America/New_York") {
+            assertEquals(fetchedAt + Duration.ofHours(6), WeatherReport.fromJson(json).fetchedAt)
+        }
+    }
+
+    @Test
+    fun `a report is not young when it comes from the future`() {
+        val quarter = Duration.ofMinutes(15)
+        fun isYoung(after: Duration) = parse().isYoungerThan(quarter, now = fetchedAt + after)
+        assertTrue(isYoung(Duration.ZERO))
+        assertTrue(isYoung(Duration.ofMinutes(14)))
+        assertFalse(isYoung(quarter))
+        assertFalse(isYoung(Duration.ofMinutes(-1)))
+    }
+
+    // odd answers
+
+    private fun parseCurrent(vararg current: Pair<String, String>, lang: String? = null): CurrentWeather {
+        val values = current.joinToString { (key, value) -> "\"$key\": $value" }
+        val answer = StrictJson.parseToJsonElement("""{"current_condition": [{$values}]}""")
+        return WeatherReport.fromWttr(answer, fetchedAt, lang).current
+    }
+
+    @Test
+    fun `a missing temperature is an error, not zero degrees`() {
+        for (broken in listOf("null", "\"\"", "\"n/a\"", "\"NaN\"", "\"5d\"", "\"1e999\"", "true", "[5]")) {
+            for (key in listOf("temp_C", "temp_F")) {
+                val values = mapOf("temp_C" to "\"10\"", "temp_F" to "\"50\"") + (key to broken)
+                assertThrows("$key $broken", IllegalArgumentException::class.java) {
+                    parseCurrent(*values.toList().toTypedArray())
+                }
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { parseCurrent("temp_C" to "\"10\"") }
+    }
+
+    @Test
+    fun `decimals are rounded`() {
+        val current = parseCurrent("temp_C" to "\"18.5\"", "temp_F" to "65.3", "FeelsLikeC" to "\"-0.5\"")
+        assertEquals(19, current.tempC)
+        assertEquals(65, current.tempF)
+        assertEquals("away from zero", -1, current.feelsLikeC)
+        assertEquals("a missing one", 0, current.feelsLikeF)
+    }
+
+    @Test
+    fun `an empty translation falls back to English`() {
+        for (translation in listOf("[]", """[{"value": " "}]""", "null", """"Sonnig"""", "[{}]", """["x"]""")) {
+            val current = parseCurrent(
+                "temp_C" to "\"18\"", "temp_F" to "\"64\"", "lang_de" to translation,
+                "weatherDesc" to """[{"value": "Cloudy "}]""", lang = "de",
+            )
+            assertEquals(translation, "Cloudy", current.description)
+        }
+    }
+
+    @Test
+    fun `knows the place wttr_in found`() {
+        fun at(area: String) = parseAnswer(
+            """{"current_condition": [{"temp_C": "7", "temp_F": "45"}], "nearest_area": [$area]}""",
+        )
+        fun named(area: String, region: String) =
+            """{"areaName": [{"value": "$area"}], "region": [{"value": "$region"}]}"""
+
+        val report = at(named("Steinrode", "Thuringen"))
+        assertEquals("Steinrode, Thuringen", report.place)
+        assertEquals("Steinrode, Thuringen", report.cached().place)
+        assertEquals("Berlin", at(named("Berlin", " Berlin ")).place)
+        assertEquals("Hessen", at(named(" ", "Hessen")).place)
+        assertNull(at("""{"latitude": "52.5"}""").place)
+        assertNull(at("null").place)
+        assertFalse("is only stored if it is known", "place" in at("null").toJson())
     }
 }

@@ -58,6 +58,23 @@ class HomeWidgetServiceTest {
         assertEquals(City.Berlin, cityOf("worldclock://favorite/1"))
         assertEquals("the list is older than the favorites", tokyo, cityOf("worldclock://favorite/9"))
         assertEquals(tokyo, cityOf("worldclock://favorite/"))
+
+        suspend fun cityOfRow(city: City) = app.homeWidgets.cityOfTap(WidgetIntents.cityUri(city.id), app.cities)
+        assertEquals(City.Berlin, cityOfRow(City.Berlin))
+        assertEquals("the list is older than the favorites", newYork, cityOfRow(newYork))
+        assertEquals("unknown", tokyo, cityOfRow(City("Lost", "", "UTC", "", "", "")))
+        assertEquals(tokyo, cityOf("worldclock://city?id="))
+        assertEquals(tokyo, cityOf("worldclock://city"))
+    }
+
+    @Test
+    fun `finds a city of the list with the name the user gave it, and custom cities`() = runBlocking {
+        val custom = City("A|B", "", "Asia/Tokyo", "", "+09:00", "A", isCustom = true)
+        app.cities.saveFavorites(listOf(City.Berlin, tokyo.withLabel("Mama")))
+        app.cities.saveCustomCities(listOf(custom))
+        suspend fun cityOfRow(city: City) = app.homeWidgets.cityOfTap(WidgetIntents.cityUri(city.id), app.cities)
+        assertEquals("Mama", cityOfRow(tokyo).label)
+        assertEquals(custom, cityOfRow(custom))
     }
 
     @Test
@@ -104,6 +121,26 @@ class HomeWidgetServiceTest {
         assertTrue(shadow.flags and PendingIntent.FLAG_IMMUTABLE != 0)
         assertEquals(ComponentName(context, MainActivity::class.java), shadow.savedIntent.component)
         assertEquals("worldclock://widget/1", shadow.savedIntent.dataString)
+    }
+
+    /**
+     * What the app has on top of itself is closed. Otherwise a second instance
+     * would open above it, and the first overwrite its favorites later.
+     */
+    @Test
+    fun `a tap returns to the running app instead of opening it a second time`() {
+        val uri = WidgetIntents.widgetUri(1)
+        // What the Flutter app left on the home screen, which keeps its flags.
+        val old = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java).setAction(WidgetIntents.LAUNCH_ACTION).setData(uri),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val new = WidgetIntents.launch(context, uri)
+        assertNotEquals(old, new)
+        assertEquals(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            shadowOf(new).savedIntent.flags,
+        )
     }
 
     @Test

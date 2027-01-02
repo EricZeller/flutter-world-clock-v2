@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.widget
 
 import android.appwidget.AppWidgetManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -10,14 +11,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.MainActivity
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockListWidgetProvider
+import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.DataReference
+import de.ericz.worldclockv2.testing.LogicData
+import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.util.string
+import java.time.Instant
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -32,7 +37,7 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
 
     private fun writeFavorites(count: Int) = write(
         "favorites" to HomeWidgetService.encodeFavorites(
-            zones.take(count).map { ListedCity(it.substringAfter('/'), it) },
+            zones.take(count).map { ListedCity(id = it, name = it.substringAfter('/'), timeZone = it) },
         ),
     )
 
@@ -97,20 +102,22 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
 
     @Test
     fun `never shows more cities than there are`() {
-        for (count in 0..3) {
+        for (count in 1..3) {
             writeFavorites(count)
             assertEquals(zones.take(count).map { it.substringAfter('/') }, draw().names())
         }
     }
 
+    /** The launcher then shows what the last update drew for it. */
     @Test
-    fun `turned on its side the lower height counts`() {
+    fun `turned on its side the widget has the rows for the lower height, without an update`() {
         writeFavorites(5)
         place(7)
         setHeight(7, portrait = 170, landscape = 102)
         assertEquals(5, draw().names().size)
         RuntimeEnvironment.setQualifiers("+land")
-        assertEquals(3, draw().names().size)
+        shadowOf(manager).reconstructWidgetViewAsIfPhoneWasRotated(7)
+        assertEquals(3, shadowOf(manager).getViewFor(7).names().size)
     }
 
     @Test
@@ -123,31 +130,123 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, manager.getAppWidgetOptions(7))
         }
-        assertSame("Android keeps the views", view, shadowOf(manager).getViewFor(7))
-        assertEquals("the old rows are gone", listOf("Tokyo", "Paris"), view.names())
+        val resized = shadowOf(manager).getViewFor(7)
+        // Android 7 makes new ones for a widget with two orientations.
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.N) assertSame("Android keeps the views", view, resized)
+        assertEquals("the old rows are gone", listOf("Tokyo", "Paris"), resized.names())
+    }
+
+    @Test
+    fun `texts grow with the font size of the phone as far as there is room`() {
+        writeFavorites(1)
+        for ((fontScale, factor) in listOf(1f to 1f, 1.15f to 1.15f, 2f to 1.3f)) {
+            RuntimeEnvironment.setFontScale(fontScale)
+            for ((use24Hour, timeSize) in listOf(true to 20f, false to 16f)) {
+                write("use24hr" to use24Hour)
+                val row = draw().rows().single()
+                for ((id, size) in listOf(
+                    R.id.widget_row_city to 16f, R.id.widget_row_day to 12f, R.id.widget_row_time to timeSize,
+                )) {
+                    assertEquals("at $fontScale", size * factor, row.find<TextView>(id).textSize, 0.01f)
+                }
+            }
+        }
+    }
+
+    // The clocks
+
+    /** See [ClockZoneTest] for phones with old rules. */
+    @Test
+    fun `the clocks go by the time zone rules of the app`() {
+        // The app takes a zone it does not know for UTC.
+        val zones = listOf("America/Vancouver", "America/Havana", "Asia/Tokyo", "Asia/Calcutta")
+        write("favorites" to HomeWidgetService.encodeFavorites(zones.map { ListedCity(it, it, it) }))
+        val expected = zones.dropLast(1).map { LogicData.timeZones.clockZone(it, Instant.now()) } + "GMT+00:00"
+        for (id in listOf(R.id.widget_row_day, R.id.widget_row_time)) {
+            assertEquals(expected, draw().rows().map { it.find<TextClock>(id).timeZone })
+        }
+    }
+
+    @Test
+    fun `an alarm is set for when the clocks of one of the cities change next`() {
+        writeFavorites(1)
+        draw()
+        assertTrue("in Tokyo they never do", alarms.scheduledAlarms.isEmpty())
+        writeFavorites(3)
+        draw()
+        val changes = zones.take(3).mapNotNull { LogicData.timeZones.nextClockChange(it, Instant.now()) }
+        assertEquals(changes.min().toEpochMilli(), alarms.scheduledAlarms.single().getTriggerAtMs())
+    }
+
+    // Taps
+
+    private fun View.uris() = rows().map { row ->
+        val intent = row.find<View>(R.id.widget_row).tap()
+        assertEquals(MainActivity::class.java.name, intent.component!!.className)
+        assertEquals("es.antonborri.home_widget.action.LAUNCH", intent.action)
+        intent.data
     }
 
     @Test
     fun `a tap on a row opens its city in the app`() {
-        writeFavorites(3)
-        for ((index, row) in draw().rows().withIndex()) {
-            val intent = row.find<View>(R.id.widget_row).tap()
-            assertEquals(MainActivity::class.java.name, intent.component!!.className)
-            assertEquals("es.antonborri.home_widget.action.LAUNCH", intent.action)
-            assertEquals("worldclock://favorite/$index", intent.dataString)
+        val cities = listOf(City.Berlin, tokyo, City("A|B & C?", "", "Asia/Tokyo", "", "+09:00", "", isCustom = true))
+        write("favorites" to HomeWidgetService.encodeFavorites(cities.map { ListedCity(it.id, it.name, it.timeZone) }))
+        val uris = draw().uris()
+        assertEquals("worldclock://city?id=Berlin%7CGermany%7CEurope%2FBerlin%7Cfalse", "${uris.first()}")
+        assertEquals(cities.map { it.id }, uris.map { it!!.getQueryParameter("id") })
+    }
+
+    /** Until the app is opened after the update. */
+    @Test
+    fun `rows stored without an ID open the favorite at their place`() {
+        write("favorites" to """[{"name":"Tokyo","timeZone":"Asia/Tokyo"},1,{"name":"Paris","timeZone":"Europe/Paris"}]""")
+        val view = draw()
+        assertEquals(listOf("Tokyo", "Paris"), view.names())
+        assertEquals(listOf("worldclock://favorite/0", "worldclock://favorite/2"), view.uris().map { "$it" })
+    }
+
+    // Before the app has handed over the favorites
+
+    private val withoutFavorites =
+        listOf(null, "[", "{}", "null", "[]", "[1]", """[{"name": "Tokyo"}]""", """[{"name": 1, "timeZone": 2}]""")
+
+    @Test
+    fun `without favorites for the widget it shows those the app has stored`() {
+        val stored = listOf(tokyo.withLabel("Mama"), City.Berlin).joinToString { "${it.toJson()}" }
+        appData.edit().putString("flutter.favoriteCities", "[$stored, {}]").commit()
+        for (favorites in withoutFavorites) {
+            write("favorites" to favorites)
+            val view = draw()
+            assertEquals(favorites, listOf("Mama", "Berlin"), view.names())
+            assertEquals(favorites, listOf(tokyo.id, City.Berlin.id), view.uris().map { it!!.getQueryParameter("id") })
         }
     }
 
-    /**
-     * A fault of the Flutter app that is kept: unlike the other widget this one
-     * does not catch it. The app never writes such data.
-     */
+    /** Version 1.10 and older stored only this one, and the later ones store favorites once they are edited. */
     @Test
-    fun `broken data ends the update with an error`() {
-        for (broken in listOf("[", "{}", """[{"name": "Tokyo"}]""", "[1]")) {
-            write("favorites" to broken)
-            assertThrows(broken, JSONException::class.java) { draw() }
+    fun `without any favorites it shows the single city of older versions`() {
+        appData.edit().putString("flutter.selectedOption", "${tokyo.toJson()}").commit()
+        for (favorites in withoutFavorites) {
+            write("favorites" to favorites)
+            val view = draw()
+            assertEquals("$favorites", listOf("Tokyo"), view.names())
+            assertEquals("$favorites", listOf(tokyo.id), view.uris().map { it!!.getQueryParameter("id") })
         }
+        appData.edit().putString("flutter.selectedOption", "[").commit()
+        assertEquals("unreadable", listOf("Berlin"), draw().names())
+    }
+
+    @Test
+    fun `without any favorites it shows Berlin`() {
+        for (favorites in withoutFavorites) {
+            write("favorites" to favorites)
+            assertEquals(favorites, listOf("Berlin"), draw().names())
+        }
+    }
+
+    /** A fault of the Flutter app that is kept. The app never writes such colors. */
+    @Test
+    fun `unreadable colors end the update with an error`() {
         writeFavorites(1)
         for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
             write("bgColor" to null, "primaryColor" to null, "secondaryColor" to null, key to "blueish")

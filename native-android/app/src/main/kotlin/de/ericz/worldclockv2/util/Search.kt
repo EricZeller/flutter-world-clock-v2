@@ -65,21 +65,43 @@ fun foldForSearch(text: String, german: Boolean = false): String = buildString(t
  * just like `Munchen` and `münchen` do.
  */
 fun searchTextOf(parts: Iterable<String>): String {
-    val text = parts.filter { it.isNotEmpty() }.joinToString(" ")
+    val text = withoutPunctuation(parts.filter { it.isNotEmpty() }.joinToString(" "))
     val folded = foldForSearch(text)
     val german = foldForSearch(text, german = true)
     return if (german == folded) folded else "$folded $german"
 }
 
+/**
+ * `New-York`, `Berlin, Germany` and `Washington, D.C.` are searched as they are
+ * spoken. Sorting does not leave these out.
+ */
+private fun withoutPunctuation(text: String): String =
+    text.replace(',', ' ').replace('-', ' ').replace(".", "")
+
+/**
+ * What is typed instead of a name, and the name it stands for. Such a short
+ * word only counts as a whole: `usa` is also in Jerusalem.
+ */
+private val abbreviations = mapOf(
+    "usa" to "united states",
+    "us" to "united states",
+    "uk" to "united kingdom",
+    "uae" to "united arab emirates",
+    "st" to "saint",
+)
+
 /** What was typed into a search field, folded once for all texts it is compared with. */
 class SearchQuery(text: String) {
-    private val words = foldForSearch(text).split(' ').filter { it.isNotEmpty() }
+    private val words = foldForSearch(withoutPunctuation(text)).split(' ').filter { it.isNotEmpty() }
 
     /**
      * Whether [searchText] of [searchTextOf] contains every word, ignoring case
      * and diacritics. An empty query matches everything.
      */
-    fun matches(searchText: String): Boolean = words.all { it in searchText }
+    fun matches(searchText: String): Boolean = words.all { word ->
+        val name = abbreviations[word]
+        if (name == null) word in searchText else name in searchText || " $word " in " $searchText "
+    }
 }
 
 fun matchesSearch(searchText: String, query: String): Boolean = SearchQuery(query).matches(searchText)

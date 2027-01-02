@@ -13,17 +13,20 @@ import de.ericz.worldclockv2.ui.openInCustomTab
 
 private const val REPOSITORY = "https://github.com/EricZeller/flutter-world-clock-v2"
 
-/** The menu in the app bar of the clocks. */
+/** The menu in the app bar of the clocks. [onLinkFailed] gets the address of a link that no app can open. */
 @Composable
-fun HomeMenu(onShowAbout: () -> Unit) {
+fun HomeMenu(onShowAbout: () -> Unit, onLinkFailed: (String) -> Unit) {
     val context = LocalContext.current
+    fun open(url: String) {
+        if (!context.openInCustomTab(url)) onLinkFailed(url)
+    }
     MenuButton(
         icon = R.drawable.ic_more_vert,
         description = stringResource(R.string.show_menu),
         items = listOf(
             entry(R.string.about, R.drawable.ic_info, onShowAbout),
-            entry(R.string.source_code, R.drawable.ic_code) { context.openInCustomTab(REPOSITORY) },
-            entry(R.string.report_bug, R.drawable.ic_bug_report) { context.openInCustomTab("$REPOSITORY/issues") },
+            entry(R.string.source_code, R.drawable.ic_code) { open(REPOSITORY) },
+            entry(R.string.report_bug, R.drawable.ic_bug_report) { open("$REPOSITORY/issues") },
         ),
     )
 }

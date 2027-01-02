@@ -17,17 +17,39 @@ import de.ericz.worldclockv2.MainActivity
 object WidgetIntents {
     const val LAUNCH_ACTION = "es.antonborri.home_widget.action.LAUNCH"
 
+    /**
+     * Android keeps the flags of an intent that is there already. Those of
+     * widgets drawn by the Flutter app have the code 0, and other flags.
+     */
+    private const val LAUNCH_REQUEST = 1
+
     /** Opens the city of the widget: its own, or like the widget the first favorite. */
     fun widgetUri(widgetId: Int): Uri = Uri.parse("worldclock://widget/$widgetId")
+
+    /** Opens the city with this [id], see `City.id`, also if it is no favorite any more. */
+    fun cityUri(id: String): Uri =
+        Uri.Builder().scheme("worldclock").authority("city").appendQueryParameter("id", id).build()
 
     /** Opens the favorite at [index], counted from 0. */
     fun favoriteUri(index: Int): Uri = Uri.parse("worldclock://favorite/$index")
 
+    /**
+     * Opens the city of [uri] in the app. The flags close what the app has on
+     * top of itself, such as a web page or the file dialog: a second instance
+     * of the app above it would overwrite the favorites of the first.
+     */
     fun launch(context: Context, uri: Uri): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).setAction(LAUNCH_ACTION).setData(uri)
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(LAUNCH_ACTION)
+            .setData(uri)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            return PendingIntent.getActivity(context, 0, intent, flags)
+            return PendingIntent.getActivity(context, LAUNCH_REQUEST, intent, flags)
         }
         val options = ActivityOptions.makeBasic()
         @Suppress("DEPRECATION")
@@ -37,7 +59,7 @@ object WidgetIntents {
         } else {
             options.pendingIntentBackgroundActivityStartMode = allowed
         }
-        return PendingIntent.getActivity(context, 0, intent, flags, options.toBundle())
+        return PendingIntent.getActivity(context, LAUNCH_REQUEST, intent, flags, options.toBundle())
     }
 
     /**

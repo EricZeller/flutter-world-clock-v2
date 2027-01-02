@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
@@ -56,6 +57,7 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.WorldClockApp
 import de.ericz.worldclockv2.ui.cities.isPlaced
 import java.time.Duration
+import java.time.LocalDate
 import java.time.Instant
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -180,6 +182,32 @@ class HomePageTest : HomePageTesting() {
     }
 
     @Test
+    fun `shows the moon of the day in the city`() = uiTest {
+        // The answer begins with yesterday, as after midnight in the city.
+        show(TestApp(this, wttr = FakeWttr(today = LocalDate.of(2026, 10, 2))))
+        assertShown("Waning crescent · 42%")
+        onNodeWithText("☁️ Cloudy +20°C").performClick()
+        assertShown("2-day forecast")
+        assertEquals("on the page and in the forecast", 2, count(hasText("Waning crescent · 42%")))
+    }
+
+    @Test
+    fun `shows the name the user gave a city`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin.withLabel("Oma"), tokyo))
+        show(app)
+        assertShown("Oma", "Berlin, Germany, UTC+02:00")
+        assertEquals("only in the line below", 0, count(hasText("Berlin")))
+        onNodeWithText("☁️ Cloudy +20°C").performClick()
+        waitForIdle()
+        assertEquals("on the page and in the forecast", 2, count(hasText("Oma")))
+        app.modals.dismissAll()
+        waitForIdle()
+        tap("Show all cities")
+        assertShown("Oma")
+        assertEquals(0, count(hasText("Berlin")))
+    }
+
+    @Test
     fun `hides the moon phase when wttr_in does not send it`() = uiTest {
         show(TestApp(this, wttr = withoutUvAndMoon()))
         assertEquals(1, count(sunTimes))
@@ -221,7 +249,7 @@ class HomePageTest : HomePageTesting() {
         val app = TestApp(this)
         app.wttr.hold = CompletableDeferred()
         show(app)
-        assertShown("🛰️ Loading...")
+        assertShown("Loading...")
         app.wttr.hold!!.complete(Unit)
         assertShown("☁️ Cloudy +20°C")
     }
@@ -248,15 +276,15 @@ class HomePageTest : HomePageTesting() {
     @Test
     fun `shows a connection error without cached weather`() = uiTest {
         show(TestApp(this, wttr = FakeWttr(offline = true)))
-        assertShown("🛜 Connection error")
-        onNodeWithText("🛜 Connection error").performClick()
+        assertShown("Connection error")
+        onNodeWithText("Connection error").performClick()
         assertNotShown("Feels like")
     }
 
     @Test
     fun `shows an API error when wttr_in rejects the city`() = uiTest {
         show(TestApp(this, wttr = FakeWttr(status = 500)))
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
     }
 
     @Test
@@ -481,6 +509,32 @@ class HomePageTest : HomePageTesting() {
         assertEquals(4L, app.storedIndex)
     }
 
+    // The Dart test does it with the mouse as well, which is for the desktop.
+    @Test
+    fun `the dots change the city as well`() = uiTest {
+        val app = TestApp(this, preferences = favorites(City.Berlin, tokyo, newYork, index = 1))
+        show(app)
+        val content = activity!!.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        val view = shadowOf(content.getChildAt(0))
+        fun tapAt(fromMiddle: Int) {
+            onNode(positionOfCity).performTouchInput { click(Offset(centerX + fromMiddle.dp.toPx(), centerY)) }
+            waitForIdle()
+        }
+        // The dots take 16, 26 and 16 dp, the wide one is that of the shown city.
+        tapAt(-21)
+        assertShown("Berlin", "Germany, UTC+02:00")
+        assertPosition(1, 3)
+        assertEquals(0L, app.storedIndex)
+        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, view.lastHapticFeedbackPerformed())
+
+        tapAt(21)
+        assertPosition(3, 3)
+        assertEquals(2L, app.storedIndex)
+        // Compose also takes a finger beside a small target for one on it.
+        tapAt(-31)
+        assertPosition(1, 3)
+    }
+
     @Test
     fun `shows the position as text when the dots do not fit`() {
         // Room for 33 dots.
@@ -692,6 +746,15 @@ class HomePageTest : HomePageTesting() {
         tap("OK")
         onNodeWithText("About this app").assertDoesNotExist()
         assertShown("Germany, UTC+02:00")
+    }
+
+    @Test
+    fun `shows the address of a link that no app can open`() = uiTest {
+        show(TestApp(this))
+        shadowOf(activity!!.application).checkActivities(true)
+        tap("Show menu")
+        onNodeWithText("Report a bug").performClick()
+        assertShown("Could not open https://github.com/EricZeller/flutter-world-clock-v2/issues")
     }
 
     @Test

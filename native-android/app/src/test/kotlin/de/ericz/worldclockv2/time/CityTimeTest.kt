@@ -11,6 +11,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -269,6 +270,21 @@ class CityTimeTest {
     }
 
     @Test
+    fun `the next change of the difference is the same all day long`() {
+        // Palestine changes its clocks 26 hours before Europe, Lord Howe by
+        // half an hour, half an hour before Sydney.
+        for ((zone, device, from) in listOf(
+            Triple("Asia/Hebron", "Europe/Berlin", "2027-10-26T00:00:00Z"),
+            Triple("Australia/Lord_Howe", "Australia/Sydney", "2026-03-28T00:00:00Z"),
+        )) {
+            val found = (0L..<48).map { hour ->
+                zones.nextDifferenceChange(zone, Instant.parse(from) + hours(hour), offsetsOf(device))?.difference
+            }
+            assertEquals("$zone $found", 1, found.distinct().size)
+        }
+    }
+
+    @Test
     fun `the difference stays while both change at once or neither does`() {
         for ((zone, day) in listOf(
             "Europe/Athens" to "2027-03-20",
@@ -292,6 +308,34 @@ class CityTimeTest {
             if (now == change) continue
             assertNull("$now", zones.nextDifferenceChange("America/New_York", now, inChicago))
         }
+    }
+
+    // isWithin
+
+    @Test
+    fun `a time is within an age until it is that old, and never from the future`() {
+        val quarter = Duration.ofMinutes(15)
+        fun isWithin(passed: Duration) = isWithin(quarter, since = summer, now = summer + passed)
+        assertTrue(isWithin(Duration.ZERO))
+        assertTrue(isWithin(quarter.minusNanos(1)))
+        assertFalse(isWithin(quarter))
+        assertFalse(isWithin(Duration.ofNanos(-1)))
+    }
+
+    // offsetChanges
+
+    @Test
+    fun `finds every change of the clocks with the offset from then on`() {
+        val now = Instant.parse("2026-10-01T00:00:00Z")
+        assertEquals(
+            listOf(
+                OffsetStart(Instant.parse("2026-10-25T01:00:00Z"), hours(1)),
+                OffsetStart(Instant.parse("2027-03-28T01:00:00Z"), hours(2)),
+                OffsetStart(Instant.parse("2027-10-31T01:00:00Z"), hours(1)),
+            ),
+            zones.offsetChanges("Europe/Berlin", now, within = Duration.ofDays(400)).toList(),
+        )
+        assertEquals(emptyList<OffsetStart>(), zones.offsetChanges("Asia/Tokyo", now, Duration.ofDays(730)).toList())
     }
 
     // nextOffsetChange

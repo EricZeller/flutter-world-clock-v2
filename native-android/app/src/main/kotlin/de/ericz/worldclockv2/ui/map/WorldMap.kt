@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 /**
  * Dot matrix world map with day and night shading. The map keeps its
  * proportions, covers the available space and can be panned and zoomed; it
- * opens centered on the selected city.
+ * opens centered on the selected city and stays there when its size changes.
  *
  * Screen readers pass over it: all of its cities are in the list as well. In
  * the Flutter app they stop at it, but only find something without a name. A
@@ -102,7 +102,10 @@ fun WorldMap(
     }
 
     LaunchedEffect(state, isActive) { state.followSun(isActive) }
-    LaunchedEffect(state, placed, highlighted, zones) { state.showStripOf(highlighted, placed, zones) }
+    // Found again when the map is shown again, as the clocks may have changed meanwhile.
+    LaunchedEffect(state, placed, highlighted, zones, isActive) {
+        if (isActive) state.showStripOf(highlighted, placed, zones)
+    }
     LaunchedEffect(state) { state.prepareZoom() }
 
     val color = MaterialTheme.colorScheme.primary
@@ -164,7 +167,7 @@ class WorldMapState(private val mask: LandMask, private val now: () -> Instant =
         }
     }
 
-    /** Finds the land where it is as late as in [city] now; it stays the same while the map is open. */
+    /** Finds the land where it is as late as in [city] now; it stays the same while the map is shown. */
     suspend fun showStripOf(city: City?, cities: MapCities, zones: TimeZones) {
         strip = city?.let { withContext(Dispatchers.Default) { cities.nearest.stripOf(it, zones, now()) } }
     }

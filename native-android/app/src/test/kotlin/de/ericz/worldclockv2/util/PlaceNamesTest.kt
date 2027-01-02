@@ -105,38 +105,43 @@ class PlaceNamesTest {
 
     @Test
     fun `finds a city by its names and countries`() {
-        val text = german.searchText(munich, winter)
-        for (query in listOf(
-            "munich", "München", "muenchen", "germany", "deutschland", "europe/berlin", "+01:00",
-        )) {
+        val text = german.searchText(munich)
+        for (query in listOf("munich", "München", "muenchen", "germany", "deutschland", "europe/berlin")) {
             assertTrue(query, matchesSearch(text, query))
         }
     }
 
     @Test
     fun `uses the names of the language and English only`() {
-        assertFalse(matchesSearch(german.searchText(munich, winter), "alemania"))
-        assertFalse(matchesSearch(english.searchText(munich, winter), "deutschland"))
+        assertFalse(matchesSearch(german.searchText(munich), "alemania"))
+        assertFalse(matchesSearch(english.searchText(munich), "deutschland"))
     }
 
     @Test
     fun `the search text of a custom city has no other names`() {
         val custom = city("Munich", "Germany", "de.webp", isCustom = true)
-        assertFalse(matchesSearch(german.searchText(custom, winter), "münchen"))
-        assertTrue(matchesSearch(german.searchText(custom, winter), "deutschland"))
+        assertFalse(matchesSearch(german.searchText(custom), "münchen"))
+        assertTrue(matchesSearch(german.searchText(custom), "deutschland"))
     }
 
     /** The search texts are kept, but cities that count as equal can differ in it. */
     @Test
-    fun `a city is found by its present offset and by its new flag`() {
-        assertTrue(matchesSearch(german.searchText(munich, winter), "+01:00"))
-        assertTrue(matchesSearch(german.searchText(munich, summer), "+02:00"))
-        assertFalse(matchesSearch(german.searchText(munich, summer), "+01:00"))
-
+    fun `a city is found by its new flag`() {
         val withFlag = city("Zuhause", "Germany", "de.webp", isCustom = true)
         val withoutFlag = city("Zuhause", "Germany", "", isCustom = true)
         assertEquals(withFlag, withoutFlag)
-        assertTrue(matchesSearch(german.searchText(withFlag, winter), "deutschland"))
-        assertFalse(matchesSearch(german.searchText(withoutFlag, winter), "deutschland"))
+        assertTrue(matchesSearch(german.searchText(withFlag), "deutschland"))
+        assertFalse(matchesSearch(german.searchText(withoutFlag), "deutschland"))
+    }
+
+    @Test
+    fun `a city is found by the name the user gives it, whichever was asked for first`() {
+        fun isFound(city: City) = matchesSearch(german.searchText(city), "oma")
+        val first = city("First", "Germany", "de.webp")
+        assertFalse(isFound(first))
+        assertTrue(isFound(first.withLabel("Oma")))
+        val second = city("Second", "Germany", "de.webp")
+        assertTrue(isFound(second.withLabel("Oma")))
+        assertFalse(isFound(second))
     }
 }

@@ -63,6 +63,7 @@ class HomeRequestsReferenceTest : HomePageTesting() {
                 this,
                 cities = cities,
                 preferences = favorites(*citiesOf(names).toTypedArray(), index = shown.toInt()),
+                hasSlowStorage = true,
             )
             app.size = DpSize(540.dp, 1200.dp)
             // The server answers only when a step says so.
@@ -136,7 +137,12 @@ class HomeRequestsReferenceTest : HomePageTesting() {
 
         private fun showTab() {
             isTabShown = true
-            if (isEdited) favoritesRevision++
+            if (isEdited) {
+                // Whether the widgets are updated twice if both come at once is a matter of milliseconds.
+                test.waitForIdle()
+                test.mainClock.advanceTimeBy(500)
+                favoritesRevision++
+            }
             isEdited = false
         }
 

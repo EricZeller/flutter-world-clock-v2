@@ -3,16 +3,15 @@ package de.ericz.worldclockv2.util
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.LogicReference
-import de.ericz.worldclockv2.testing.texts
 import de.ericz.worldclockv2.time.liveUtcOffset
 import java.time.Instant
-import java.util.IdentityHashMap
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CitySortingReferenceTest {
@@ -33,7 +32,7 @@ class CitySortingReferenceTest {
     fun `cities are sorted by name like in Dart in every language`() {
         for ((language, expected) in reference.map("city")) {
             val names = LogicData.placeNames(language)
-            fun shown(city: City) = "${if (city.isCustom) "custom " else ""}${names.name(city)}"
+            fun shown(city: City) = "${if (city.isCustom) "custom " else ""}${names.cityName(city)}"
             assertEquals(
                 language,
                 citiesAt(expected).map(::shown),
@@ -46,7 +45,7 @@ class CitySortingReferenceTest {
     fun `cities are sorted by country like in Dart in every language`() {
         for ((language, expected) in reference.map("country")) {
             val names = LogicData.placeNames(language)
-            fun shown(city: City) = listOf("${city.isCustom}", names.country(city), names.name(city))
+            fun shown(city: City) = listOf("${city.isCustom}", names.country(city), names.cityName(city))
             assertEquals(
                 language,
                 citiesAt(expected).map(::shown),
@@ -56,44 +55,31 @@ class CitySortingReferenceTest {
     }
 
     @Test
-    fun `cities are sorted by offset like in Dart in both seasons`() {
+    fun `cities are sorted by offset and then by name like in Dart in both seasons`() {
         for ((season, now) in listOf("winter" to winter, "summer" to summer)) {
-            val expected = repeated(reference["utc in $season"])
-            for (language in LogicData.languages) {
-                val sorted = sortCities(cities, CitySort.Utc, LogicData.placeNames(language), now)
-                val offsets = sorted.map { city ->
-                    val offset = LogicData.timeZones.liveUtcOffset(city.timeZone, now)
-                    "${if (city.isCustom) "custom " else ""}$offset"
-                }
-                assertEquals("$season in $language", expected, offsets)
+            for ((language, expected) in reference.map("utc in $season")) {
+                val names = LogicData.placeNames(language)
+                fun shown(city: City) =
+                    listOf("${city.isCustom}", LogicData.timeZones.liveUtcOffset(city.timeZone, now), names.cityName(city))
+                assertEquals(
+                    "$season in $language",
+                    citiesAt(expected).map(::shown),
+                    sortCities(cities, CitySort.Utc, names, now).map(::shown),
+                )
             }
         }
     }
 
     @Test
-    fun `cities are sorted by continent like in Dart`() {
-        val expected = repeated(reference["continent"])
-        for (language in LogicData.languages) {
-            val sorted = sortCities(cities, CitySort.Continent, LogicData.placeNames(language), winter)
-            val zones = sorted.map { "${if (it.isCustom) "custom " else ""}${it.timeZone}" }
-            assertEquals(language, expected, zones)
-        }
-    }
-
-    /** In Dart their order is not defined. */
-    @Test
-    fun `cities with the same offset or time zone keep their order`() {
-        val positions = cities.withIndex().associateTo(IdentityHashMap()) { (index, city) -> city to index }
-        for (sort in listOf(CitySort.Utc, CitySort.Continent)) {
-            val sorted = sortCities(cities, sort, LogicData.placeNames("en"), winter)
-            val groups = sorted.groupBy {
-                val key = if (sort == CitySort.Utc) LogicData.timeZones.liveUtcOffset(it.timeZone, winter) else it.timeZone
-                it.isCustom to key
-            }
-            for ((key, group) in groups) {
-                val order = group.map { positions.getValue(it) }
-                assertEquals("$sort $key", order.sorted(), order)
-            }
+    fun `cities are sorted by continent and then by name like in Dart`() {
+        for ((language, expected) in reference.map("continent")) {
+            val names = LogicData.placeNames(language)
+            fun shown(city: City) = listOf("${city.isCustom}", city.timeZone, names.cityName(city))
+            assertEquals(
+                language,
+                citiesAt(expected).map(::shown),
+                sortCities(cities, CitySort.Continent, names, winter).map(::shown),
+            )
         }
     }
 
@@ -111,9 +97,17 @@ class CitySortingReferenceTest {
         }
     }
 
-    /** Values of which each is stored with the number of times it follows itself. */
-    private fun repeated(values: JsonElement): List<String> = values.jsonArray.flatMap { entry ->
-        val (value, count) = entry.texts
-        List(count.toInt()) { value }
+    @Test
+    fun `the search finds the offsets of the season like in Dart`() {
+        val names = LogicData.placeNames("en")
+        val offsets = reference.map("offsets in summer")
+        assertTrue(offsets.size > 40)
+        for ((query, expected) in offsets) {
+            assertEquals(
+                query,
+                citiesAt(expected).map { names.details(it, summer) + it.name },
+                filterCities(cities, query, names, summer).map { names.details(it, summer) + it.name },
+            )
+        }
     }
 }

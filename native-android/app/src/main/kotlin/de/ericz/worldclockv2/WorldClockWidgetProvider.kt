@@ -1,12 +1,9 @@
 package de.ericz.worldclockv2
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,16 +11,21 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.res.ResourcesCompat
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.FlutterPreferences
+import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.widget.WidgetIntents
 import de.ericz.worldclockv2.widget.WidgetPreferences
 import de.ericz.worldclockv2.widget.WidgetPreferences.use24Hour
 import de.ericz.worldclockv2.widget.WidgetPreferences.widgetOpacity
+import de.ericz.worldclockv2.widget.clockZone
+import de.ericz.worldclockv2.widget.nextClockChange
+import de.ericz.worldclockv2.widget.scheduleUpdate
+import de.ericz.worldclockv2.widget.setCappedTextSize
+import java.time.Instant
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONException
@@ -40,6 +42,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 Context.MODE_PRIVATE
             )
         }
+        val zones = TimeZones.of(context.assets)
         val now = System.currentTimeMillis()
         for (appWidgetId in appWidgetIds) {
             // A widget with its own city has keys like "city_42"; all others
@@ -52,7 +55,8 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.world_clock_widget).apply {
                 val city = cityValue("city", "Berlin").ifBlank { "Berlin" }
                 val weather = weatherParts(cityValue("weather", "")).at(now)
-                val timeZone = cityValue("timeZone", "Europe/Berlin")
+                val timeZone =
+                    zones.clockZone(cityValue("timeZone", DEFAULT_ZONE), Instant.ofEpochMilli(now))
 
                 // Settings
                 val widgetOpacity = data.widgetOpacity()
@@ -123,19 +127,13 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
                 // smaller fixed size for the longer 12-hour format. The size is
                 // always set, since an update may reuse the existing views.
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                    setTextViewTextSize(
-                        R.id.widget_time,
-                        TypedValue.COMPLEX_UNIT_SP,
-                        if (use24Hour) 32f else 22f
-                    )
+                    setCappedTextSize(context, R.id.widget_time, if (use24Hour) 32f else 22f)
                 }
+                setCappedTextSize(context, R.id.widget_weather_icon, 16f)
+                setCappedTextSize(context, R.id.widget_date, 12f)
                 // The compact time sits next to the city name, so the longer
                 // 12-hour format is drawn smaller on every Android version.
-                setTextViewTextSize(
-                    R.id.widget_time_compact,
-                    TypedValue.COMPLEX_UNIT_SP,
-                    if (use24Hour) 25f else 19f
-                )
+                setCappedTextSize(context, R.id.widget_time_compact, if (use24Hour) 25f else 19f)
 
                 // A tap opens the city in the app, see HomeWidgetService.
                 setOnClickPendingIntent(
@@ -145,7 +143,11 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
-        scheduleWeatherChange(context, appWidgetManager, data, now)
+        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
+        (widgetIds.toList() + null)
+            .flatMap { widgetId -> nextChanges(data, widgetId, zones, now) }
+            .minOrNull()
+            ?.let { scheduleUpdate(context, appWidgetManager, Instant.ofEpochMilli(it)) }
     }
 
     /** What a widget shows as the weather from a time on. */
@@ -175,33 +177,24 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         else lastOrNull { it.from <= time } ?: first()
 
     /**
-     * Updates the widgets again when the weather of one of them changes next.
-     * The alarm does not wake the device; it waits until it is used. It is
-     * lost with a restart, but then Android updates the widgets itself.
+     * When the weather and the UTC offset of the city of a widget change next;
+     * without a [widgetId] those of the city of all others.
      */
-    private fun scheduleWeatherChange(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
+    private fun nextChanges(
         data: SharedPreferences,
+        widgetId: Int?,
+        zones: TimeZones,
         now: Long
-    ) {
-        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
-        val next = (widgetIds.map { "weather_$it" } + "weather")
-            .map { weatherParts(data.getString(it, null)) }
-            .filter { it.isNotEmpty() }
-            .flatMap { parts -> parts.map { it.from } + (parts.last().from + LAST_PART_MILLIS) }
-            .filter { it > now }
-            .minOrNull() ?: return
-        val update = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, javaClass)
-                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    ): List<Long> {
+        fun value(key: String) = data.getString(WidgetPreferences.forWidget(key, widgetId), null)
+        val parts = weatherParts(value(WidgetPreferences.WEATHER))
+        val weatherChanges = parts.map { it.from } +
+            listOfNotNull(parts.lastOrNull()?.let { it.from + LAST_PART_MILLIS })
+        val timeZone = value(WidgetPreferences.TIME_ZONE) ?: if (widgetId == null) DEFAULT_ZONE else null
+        return listOfNotNull(
+            weatherChanges.filter { it > now }.minOrNull(),
+            timeZone?.let { zones.nextClockChange(it, Instant.ofEpochMilli(now)) }?.toEpochMilli()
         )
-        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarms.setWindow(AlarmManager.RTC, next, ALARM_WINDOW_MILLIS, update)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -330,8 +323,7 @@ class WorldClockWidgetProvider : AppWidgetProvider() {
         const val WIDGET_CITIES = FlutterPreferences.PREFIX + CityRepository.WIDGET_CITIES
         // Keep in sync with WidgetWeather in the app.
         const val LAST_PART_MILLIS = 3 * 60 * 60 * 1000L
-        // The shortest one Android allows without an exact alarm.
-        const val ALARM_WINDOW_MILLIS = 10 * 60 * 1000L
+        const val DEFAULT_ZONE = "Europe/Berlin"
         const val MAX_BITMAP_WIDTH = 1200f
     }
 }

@@ -38,12 +38,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MapPaintingReferenceTest {
-    private val reference = mapReference("map_painting")
-
     @Test
     fun `draws the dots of Dart by day and night, in and outside of the strip`() {
         val nearest = NearestCities(bundledCities)
-        for (entry in reference.getValue("land").objects) {
+        for (entry in mapReference("map_land").getValue("land").objects) {
             val (width, height) = entry.getValue("size").doubles()
             val scale = entry.number("scale")
             val now = Instant.parse(entry.text("now"))
@@ -84,7 +82,7 @@ class MapPaintingReferenceTest {
         val cabin = city("Cabin", "Europe/Oslo", latitude = 47.0, longitude = 17.0, isCustom = true)
         val cities = MapCities(bundledCities + cabin)
         val labels = MapLabels(cities, City::name, LabelLayouts(measurer, density))
-        for (entry in reference.getValue("markers").objects) {
+        for (entry in mapReference("map_markers").getValue("markers").objects) {
             val viewer = MapViewer()
             viewer.resize(MapSize(400.0, 800.0), cityPosition(City.Berlin))
             viewer.zoomTo(entry.number("drawnScale"), entry.number("x"), entry.number("y"))
@@ -131,7 +129,7 @@ private val labelBackground = Color(0xffaabbcc)
 private class Sketch : Canvas() {
     class Dots(val color: String, val opacity: Int, val width: Float, val points: FloatArray)
 
-    /** A circle, or the bubble of a label with where it begins and the radius of its corners. */
+    /** A circle, or the bubble of a label with its end beside the marker and the radius of its corners. */
     class Shape(val color: String, val opacity: Int, val x: Float, val y: Float, val radius: Float)
 
     val dots = mutableListOf<Dots>()
@@ -156,7 +154,7 @@ private class Sketch : Canvas() {
 
     override fun drawRoundRect(
         left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint,
-    ) = note(left, (top + bottom) / 2, rx, paint)
+    ) = note(if (left > 0) left else right, (top + bottom) / 2, rx, paint)
 
     private fun note(x: Float, y: Float, radius: Float, paint: Paint) {
         val (dx, dy, scale) = place

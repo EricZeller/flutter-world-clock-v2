@@ -35,8 +35,34 @@ class ShellStateTest {
     fun `edited favorites are read again when the app is left`() {
         state.select(Tab.Cities)
         state.onFavoritesChanged()
-        state.reloadEditedFavorites()
+        state.onInactive()
         assertEquals(1, state.favoritesRevision)
+        assertEquals("the settings are not concerned", 0, state.settingsRevision)
+    }
+
+    @Test
+    fun `favorites saved after the app was left are read at once`() {
+        state.select(Tab.Cities)
+        state.onInactive()
+        state.onFavoritesChanged()
+        assertEquals(1, state.favoritesRevision)
+        state.onActive()
+        state.onFavoritesChanged()
+        assertEquals("back in the app they wait again", 1, state.favoritesRevision)
+    }
+
+    /** The widgets show the temperature in the unit that was just chosen. */
+    @Test
+    fun `leaving the app from the settings counts as leaving them`() {
+        state.onInactive()
+        state.select(Tab.Settings)
+        assertEquals(0, state.settingsRevision)
+        state.onInactive()
+        assertEquals(1, state.settingsRevision)
+        assertEquals(Tab.Settings, state.selected)
+        mayLeaveSettings = false
+        state.onInactive()
+        assertEquals("also with a server that is not saved", 2, state.settingsRevision)
     }
 
     @Test
@@ -52,7 +78,7 @@ class ShellStateTest {
         state.select(Tab.Clocks)
         assertEquals(Tab.Settings, state.selected)
         assertEquals(0, state.settingsRevision)
-        assertFalse(state.openForTap(isModalOpen = false))
+        assertFalse(state.openForTap(isEntryOpen = false) {})
         mayLeaveSettings = true
         state.select(Tab.Clocks)
         assertEquals(Tab.Clocks, state.selected)
@@ -70,18 +96,35 @@ class ShellStateTest {
 
     @Test
     fun `a tapped widget does not throw away what is being entered in the cities`() {
+        var closed = 0
         state.select(Tab.Cities)
-        assertFalse(state.openForTap(isModalOpen = true))
+        assertFalse(state.openForTap(isEntryOpen = true) { closed++ })
         assertEquals(Tab.Cities, state.selected)
-        assertTrue(state.openForTap(isModalOpen = false))
+        assertEquals(0, closed)
+        assertTrue(state.openForTap(isEntryOpen = false) { closed++ })
         assertEquals(Tab.Clocks, state.selected)
+        assertEquals(1, closed)
     }
 
     @Test
     fun `a tapped widget closes what is open above the other tabs`() {
-        assertTrue(state.openForTap(isModalOpen = true))
+        var closed = 0
+        assertTrue(state.openForTap(isEntryOpen = true) { closed++ })
         state.select(Tab.Settings)
-        assertTrue(state.openForTap(isModalOpen = true))
+        assertTrue(state.openForTap(isEntryOpen = true) { closed++ })
         assertEquals(Tab.Clocks, state.selected)
+        assertEquals(2, closed)
+    }
+
+    /** Else each tap would put another question about the server on top of the last. */
+    @Test
+    fun `a tapped widget closes the last question about the server before the next one`() {
+        val open = mutableListOf<String>()
+        val state = ShellState { false.also { open += "question" } }
+        state.select(Tab.Settings)
+        repeat(3) {
+            assertFalse(state.openForTap(isEntryOpen = false, closeAll = open::clear))
+            assertEquals(listOf("question"), open)
+        }
     }
 }

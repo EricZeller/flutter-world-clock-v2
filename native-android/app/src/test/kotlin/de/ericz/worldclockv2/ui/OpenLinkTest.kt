@@ -23,7 +23,7 @@ class OpenLinkTest {
 
     @Test
     fun `asks the browser for a custom tab`() {
-        activity.openInCustomTab(url)
+        assertTrue(activity.openInCustomTab(url))
 
         val intent = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)
@@ -33,7 +33,7 @@ class OpenLinkTest {
 
     @Test
     fun `opens the browser itself`() {
-        activity.openInBrowser(url)
+        assertTrue(activity.openInBrowser(url))
 
         val intent = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)
@@ -42,11 +42,11 @@ class OpenLinkTest {
     }
 
     @Test
-    fun `does not crash without a browser`() {
+    fun `tells that there is no browser`() {
         shadowOf(activity.application).checkActivities(true)
 
-        activity.openInCustomTab(url)
-        activity.openInBrowser(url)
+        assertFalse(activity.openInCustomTab(url))
+        assertFalse(activity.openInBrowser(url))
 
         assertNull(shadowOf(activity).nextStartedActivity)
     }
@@ -57,7 +57,7 @@ class OpenLinkTest {
             override fun startActivity(intent: Intent) = throw SecurityException("not exported")
         }
 
-        context.openInCustomTab(url)
-        context.openInBrowser(url)
+        assertFalse(context.openInCustomTab(url))
+        assertFalse(context.openInBrowser(url))
     }
 }

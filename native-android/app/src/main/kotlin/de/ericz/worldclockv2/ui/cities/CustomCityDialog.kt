@@ -99,6 +99,7 @@ fun CustomCityDialog(
             ) { Text(stringResource(R.string.add)) }
         },
         name = stringResource(R.string.alert),
+        isEntry = true,
     )
 }
 

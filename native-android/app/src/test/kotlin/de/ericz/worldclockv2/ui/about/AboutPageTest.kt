@@ -20,6 +20,7 @@ import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -130,6 +131,15 @@ class AboutPageTest {
             assertEquals(site, intent.dataString)
             assertFalse("not in a custom tab", intent.hasExtra("android.support.customtabs.extra.SESSION"))
         }
+    }
+
+    @Test
+    fun `shows the address of a site that no app can open`() = uiTest {
+        showPage()
+        shadowOf(activity!!.application).checkActivities(true)
+        onNodeWithText("GeoNames").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Could not open https://www.geonames.org").assertIsDisplayed()
     }
 
     @Test

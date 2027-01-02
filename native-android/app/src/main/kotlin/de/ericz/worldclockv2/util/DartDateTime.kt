@@ -57,8 +57,5 @@ private val withMicroseconds = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:s
 fun LocalDateTime.toDartIsoString(): String =
     format(if (nano / 1000 % 1000 == 0) withMilliseconds else withMicroseconds)
 
-/** This instant on the clocks of the device, as Dart writes a local time: without an offset. */
-fun Instant.toLocalIsoString(): String = LocalDateTime.ofInstant(this, ZoneId.systemDefault()).toDartIsoString()
-
 /** This instant in UTC, which Dart marks with a `Z`. */
 fun Instant.toUtcIsoString(): String = LocalDateTime.ofInstant(this, ZoneOffset.UTC).toDartIsoString() + "Z"

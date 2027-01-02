@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -27,7 +28,9 @@ import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
 import de.ericz.worldclockv2.ui.cities.CitiesPage
+import de.ericz.worldclockv2.ui.cities.PageTest
 import de.ericz.worldclockv2.ui.cities.favoriteNames
+import de.ericz.worldclockv2.ui.cities.rename
 import de.ericz.worldclockv2.ui.cities.showCities
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.cities.window
@@ -55,9 +58,9 @@ class WorldMapOnPageTest {
         onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
-    /** As in the Flutter app: the map is there before the favorites are loaded. */
+    /** The Flutter app does not wait for the favorites and stays on Berlin. */
     @Test
-    fun `opens on Berlin beside the list, whatever the first favorite is`() = uiTest(Screen.Tablet) {
+    fun `opens on the first favorite beside the list as well, once it is known`() = uiTest(Screen.Tablet) {
         val stored = favorites(tokyo, City.Berlin)
         val app = TestApp(this, cities = listOf(City.Berlin, tokyo), preferences = stored)
         val loading = Waiting()
@@ -68,35 +71,58 @@ class WorldMapOnPageTest {
         runOnIdle { loading.goOn() }
         waitForIdle()
         assertEquals(listOf("Tokyo", "Berlin"), favoriteNames())
-        tapOnMap(City.Berlin, center = City.Berlin, left = (380 + 1).dp)
-        onNodeWithText("Berlin · 12:20").assertIsDisplayed()
+        tapOnMap(tokyo, center = tokyo, left = (380 + 1).dp)
+        onNodeWithText("Tokyo · 19:20").assertIsDisplayed()
     }
 
     @Test
-    fun `calls a city as the language of the app does, not as the user`() = uiTest(language = "de") {
+    fun `calls a city as the user does`() = uiTest(language = "de") {
         val cologne = LogicData.city("Cologne")
         val stored = favorites(cologne.withLabel("Mama und Papa"))
         showCities(TestApp(this, cities = listOf(cologne), preferences = stored))
         onNodeWithContentDescription("Karte anzeigen").performClick()
         waitForIdle()
 
-        // The only label on the map ends where its bubble does, the last dark pixel beside the marker.
+        assertMapSays("Mama und Papa", at = cologne, sortLabel = "Liste sortieren")
+    }
+
+    /** Beside the list the map stays as it is, and to it the city is the same whatever it is called. */
+    @Test
+    fun `a new name is on the map at once and goes again`() = uiTest(Screen.Tablet) {
+        val cologne = LogicData.city("Cologne")
+        val left = (380 + 1).dp
+        showCities(TestApp(this, cities = listOf(cologne), preferences = favorites(cologne)))
+        assertMapSays("Cologne", at = cologne, left)
+        rename("Cologne", "Mama und Papa")
+        assertMapSays("Mama und Papa", at = cologne, left)
+        rename("Mama und Papa", "")
+        assertMapSays("Cologne", at = cologne, left)
+    }
+
+    /** Checks how long the only label on the map is, which has the city [at] in its middle. */
+    private fun PageTest.assertMapSays(
+        name: String,
+        at: City,
+        left: Dp = 0.dp,
+        sortLabel: String = "Sort the list",
+    ) {
+        // It ends where its bubble does, the last dark pixel beside the marker.
         val page = window().getUnclippedBoundsInRoot()
-        val bar = onNodeWithContentDescription("Liste sortieren").getUnclippedBoundsInRoot()
+        val bar = onNodeWithContentDescription(sortLabel).getUnclippedBoundsInRoot()
         val top = bar.top + bar.height / 2 + 28.dp
         val viewer = MapViewer()
-        val size = MapSize(page.width.value.toDouble(), (page.height - top).value.toDouble())
-        viewer.resize(size, cityPosition(cologne))
-        val marker = viewer.projection.project(cityPosition(cologne))
-        val label = with(density) { (viewer.x + marker.x + 8).toFloat().dp.toPx() }
+        val size = MapSize((page.width - left).value.toDouble(), (page.height - top).value.toDouble())
+        viewer.resize(size, cityPosition(at))
+        val marker = viewer.projection.project(cityPosition(at))
+        val label = with(density) { (left + (viewer.x + marker.x + 8).toFloat().dp).toPx() }
         val row = with(density) { (top + (viewer.y + marker.y).toFloat().dp).toPx() }.roundToInt()
         val picture = window().captureToImage().toPixelMap()
         val end = (label.roundToInt() until picture.width).last { picture[it, row].red < 0.4f } + 1
 
         val fonts = createFontFamilyResolver(ApplicationProvider.getApplicationContext<Context>())
-        val measurer = TextMeasurer(fonts, LocaleList("de"), density, LayoutDirection.Ltr)
-        val name = LabelLayouts(measurer, density).of("Köln", isSelected = true)
-        assertEquals(with(density) { name.size.width + 10.dp.toPx() }, end - label, 2f)
+        val measurer = TextMeasurer(fonts, LocaleList.current, density, LayoutDirection.Ltr)
+        val expected = LabelLayouts(measurer, density).of(name, isSelected = true)
+        assertEquals(name, with(density) { expected.size.width + 10.dp.toPx() }, end - label, 2f)
     }
 
     /** Keeps what the page calculates waiting, as it does on a device while the page is laid out. */

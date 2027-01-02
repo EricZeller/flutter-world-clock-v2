@@ -46,6 +46,14 @@ class MapViewer {
     var projection by mutableStateOf(MapProjection(viewport))
         private set
 
+    /**
+     * The place meant to be in the middle of the screen, in parts of the width
+     * and height of the map. An edge of the map can keep it from there, but only
+     * the user changes it, so the map is where it was once a keyboard has come
+     * and gone.
+     */
+    private var middle: MapPoint? = null
+
     private var gesture: Gesture? = null
     private var inertia: Inertia? = null
 
@@ -53,16 +61,23 @@ class MapViewer {
     val isMoving: Boolean get() = inertia != null
 
     /**
-     * Shows the map in a [viewport] of another size: its whole height or
-     * width, with [center] in the middle as far as the edges allow.
+     * Shows the map in a [viewport] of another size. It opens with its whole
+     * height or width and [center] in the middle, as far as its edges allow, and
+     * keeps its zoom level and its place from then on.
      */
     fun resize(viewport: MapSize, center: LatLng) {
-        if (viewport == this.viewport) return
+        if (viewport == this.viewport || viewport.width == 0.0 || viewport.height == 0.0) return
         this.viewport = viewport
         projection = MapProjection(viewport.coveringMap())
         inertia = null
-        val point = projection.project(center)
-        show(1.0, viewport.width / 2 - point.x, viewport.height / 2 - point.y)
+        val size = projection.size
+        val middle = middle ?: projection.project(center).let { MapPoint(it.x / size.width, it.y / size.height) }
+        this.middle = middle
+        moveTo(
+            scale,
+            viewport.width / 2 - scale * middle.x * size.width,
+            viewport.height / 2 - scale * middle.y * size.height,
+        )
     }
 
     /** The point of the map at a point of the screen. */
@@ -154,7 +169,14 @@ class MapViewer {
     private fun keepUnder(focus: MapPoint, place: MapPoint, scale: Double) =
         show(scale, focus.x - scale * place.x, focus.y - scale * place.y)
 
+    /** Shows what the user moved the map to. */
     private fun show(scale: Double, x: Double, y: Double) {
+        moveTo(scale, x, y)
+        val center = toMap(MapPoint(viewport.width / 2, viewport.height / 2))
+        middle = MapPoint(center.x / projection.size.width, center.y / projection.size.height)
+    }
+
+    private fun moveTo(scale: Double, x: Double, y: Double) {
         this.scale = scale
         // min: rounding can make the map a hair narrower than the viewport.
         this.x = x.coerceIn(min(0.0, viewport.width - scale * projection.size.width), 0.0)

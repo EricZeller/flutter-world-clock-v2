@@ -66,8 +66,8 @@ fun AppShell(
     onShowWidgetSettings: () -> Unit,
     onShowWidgetCity: (City) -> Unit,
 ) {
-    // The home screen widgets show the favorites as well.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.reloadEditedFavorites() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.onInactive() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.onActive() }
     // While a page is above the tabs, back closes that page.
     val isUncovered = LocalPageActive.current
     BackHandler(enabled = isUncovered && state.selected != Tab.Clocks) { state.select(Tab.Clocks) }

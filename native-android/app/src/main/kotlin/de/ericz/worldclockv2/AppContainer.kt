@@ -47,7 +47,7 @@ class AppContainer(
     val computation: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val flutterPreferences = FlutterPreferences(preferences)
-    val timeZones by lazy { TimeZones.load(context.assets) }
+    val timeZones by lazy { TimeZones.of(context.assets) }
     val settings = SettingsStore(flutterPreferences, scope, storage)
     val cities = CityRepository(flutterPreferences, storage, readAsset)
     val weather = WeatherService(flutterPreferences, scope, storage, http, clock)

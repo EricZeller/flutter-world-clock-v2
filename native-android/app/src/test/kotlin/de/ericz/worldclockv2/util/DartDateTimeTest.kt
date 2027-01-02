@@ -43,14 +43,12 @@ class DartDateTimeTest {
     }
 
     @Test
-    fun `writes local times without an offset and UTC with a Z`() {
+    fun `writes UTC with a Z, wherever the device is, and other times without`() {
         val instant = Instant.parse("2026-10-03T15:20:01.234567890Z")
         withDeviceZone("Europe/Berlin") {
-            assertEquals("2026-10-03T17:20:01.234567", instant.toLocalIsoString())
             assertEquals("2026-10-03T15:20:01.234567Z", instant.toUtcIsoString())
-            assertEquals("2026-10-03T17:20:01.234", instant.minusNanos(567_890).toLocalIsoString())
-            assertEquals("2026-10-03T17:20:01.000001", Instant.parse("2026-10-03T15:20:01.000001Z").toLocalIsoString())
-            assertEquals(instant.minusNanos(890), DartDateTime.parse(instant.toLocalIsoString()).toInstant())
+            assertEquals("2026-10-03T15:20:01.234Z", instant.minusNanos(567_890).toUtcIsoString())
+            assertEquals("2026-10-03T15:20:01.000001Z", Instant.parse("2026-10-03T15:20:01.000001Z").toUtcIsoString())
             assertEquals(instant.minusNanos(890), DartDateTime.parse(instant.toUtcIsoString()).toInstant())
         }
         assertEquals("2026-01-05T00:00:00.000", LocalDateTime.of(2026, 1, 5, 0, 0).toDartIsoString())

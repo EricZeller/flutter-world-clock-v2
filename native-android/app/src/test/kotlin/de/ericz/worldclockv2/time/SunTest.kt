@@ -113,6 +113,40 @@ class SunTest {
     }
 
     @Test
+    fun `the sun still rises or sets once when the midnight sun begins`() {
+        // The night before and after differ from midday by enough to tell.
+        val tromso = LatLng(69.65, 18.96)
+        val begins = timesOn("2030-05-18", tromso, "Europe/Oslo")
+        assertEquals("00:50", clock(begins.sunrise!!, "Europe/Oslo"))
+        assertNull(begins.sunset)
+        assertTrue(timesOn("2030-06-21", tromso, "Europe/Oslo").isPolarDay)
+
+        val ends = timesOn("2027-08-24", longyearbyen, "Arctic/Longyearbyen")
+        assertNull(ends.sunrise)
+        val sunset = clock(ends.sunset!!, "Arctic/Longyearbyen")
+        assertTrue(sunset, sunset in listOf("00:44", "00:45"))
+    }
+
+    @Test
+    fun `it is night from the sunset to the sunrise`() {
+        val minute = Duration.ofMinutes(1)
+        for ((zone, point) in listOf(
+            "Europe/Berlin" to LatLng(52.52, 13.41),
+            "Atlantic/Reykjavik" to LatLng(64.14, -21.9),
+            "Africa/Nairobi" to LatLng(-1.28, 36.82),
+            "Pacific/Auckland" to LatLng(-36.85, 174.76),
+        )) {
+            for (date in listOf("2026-03-20", "2026-06-21", "2026-12-24")) {
+                val times = timesOn(date, point, zone)
+                for ((time, isNightBefore) in listOf(times.sunrise!! to true, times.sunset!! to false)) {
+                    assertEquals("$zone $date", isNightBefore, isNightAt(point, time - minute))
+                    assertEquals("$zone $date", !isNightBefore, isNightAt(point, time + minute))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `the sunset follows the sunrise on every day of the year`() {
         for ((zone, point) in listOf(
             // Far from the sun of their time zone, on both sides of the date line.
@@ -172,6 +206,30 @@ class SunTest {
         assertEquals("08:01", clock(times.sunrise!!, "Europe/Berlin"))
         assertEquals("16:22", clock(times.sunset!!, "Europe/Berlin"))
         assertFalse(times.isPolarDay)
+    }
+
+    @Test
+    fun `tells whether it is night in the city`() {
+        fun mcMurdo(isCustom: Boolean) = City(
+            name = "McMurdo",
+            country = "Antarctica",
+            timeZone = "Pacific/Auckland",
+            flag = "aq.webp",
+            utc = "+12:00",
+            weatherZone = "McMurdo",
+            latitude = -77.85,
+            longitude = 166.67,
+            isCustom = isCustom,
+        )
+        for (hour in 0L..<24) {
+            val after = Duration.ofHours(hour)
+            assertFalse(isNightIn(mcMurdo(isCustom = false), Instant.parse("2026-12-21T00:00:00Z") + after))
+            assertTrue(isNightIn(mcMurdo(isCustom = false), Instant.parse("2026-06-21T00:00:00Z") + after))
+        }
+        val night = Instant.parse("2026-12-21T22:00:00Z")
+        val custom = mcMurdo(isCustom = true)
+        assertFalse("its place is unknown", isNightIn(custom, night))
+        assertTrue(isNightIn(custom, night, weatherLocation = LatLng(48.14, 11.58)))
     }
 
     @Test

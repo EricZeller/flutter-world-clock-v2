@@ -212,12 +212,48 @@ class CityWeatherTest {
     }
 
     @Test
-    fun `a page that stays open asks a failing server again after 15 minutes`() = runTest {
+    fun `a server that failed is asked again after two minutes`() = runTest {
         wttr.status = 503
-        Page(this)
-        advanceTimeBy(Duration.ofMinutes(15).toMillis())
+        val page = Page(this)
+        wttr.status = 200
+        advanceTimeBy(120_000)
         assertEquals(1, asked.size)
         runCurrent()
+        assertEquals(2, asked.size)
+        assertEquals(20, page.temperature)
+    }
+
+    @Test
+    fun `a server that is too slow is not asked twice in a row`() = runTest {
+        wttr.hold = CompletableDeferred()
+        val page = Page(this)
+        advanceTimeBy(15_001)
+        assertEquals(WeatherFailure.Network, page.shown.failure)
+
+        // The page has the widgets updated, which need the same weather.
+        page.service.current(request())
+        page.change(isShown = false)
+        page.change(isShown = true)
+        page.returnToApp()
+        advanceTimeBy(119_000)
+        assertEquals(1, asked.size)
+        assertEquals(WeatherFailure.Network, page.shown.failure)
+        advanceTimeBy(15_000)
+        assertEquals(2, asked.size)
+    }
+
+    /** The clock can be set, and the phone can be taken to another time zone. */
+    @Test
+    fun `an attempt in the future does not keep the page from asking`() = runTest {
+        var offset = Duration.ofHours(1)
+        val service = service { now() + offset }
+        val weather = CityWeather(service, backgroundScope, { now() + offset })
+        backgroundScope.launch { weather.keepCurrent() }
+        weather.update(request(), isActive = true, isShown = true)
+        runCurrent()
+        assertEquals(1, asked.size)
+        offset = Duration.ZERO
+        advanceTimeBy(15_001)
         assertEquals(2, asked.size)
     }
 
@@ -463,6 +499,18 @@ class CityWeatherTest {
         page.change(isShown = true)
         assertEquals(20, page.temperature)
         assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun `a page shown again tells of an error it missed`() = runTest {
+        wttr.status = 503
+        val page = Page(this, isShown = false)
+        assertTrue(page.shown.isLoading)
+        // A sync of the widgets asks meanwhile.
+        page.service.current(request())
+        page.change(isShown = true)
+        assertEquals(ShownWeather(null, WeatherFailure.Server, isLoading = false), page.shown)
+        assertEquals(1, asked.size)
     }
 
     @Test

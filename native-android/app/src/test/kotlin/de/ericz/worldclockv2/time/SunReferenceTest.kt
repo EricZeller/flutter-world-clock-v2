@@ -47,6 +47,14 @@ class SunReferenceTest {
     }
 
     @Test
+    fun `it is night in the cities of Dart`() {
+        for ((now, expected) in reference.map("nights")) {
+            val time = Instant.ofEpochMilli(now.toLong())
+            assertEquals(now, expected.text, LogicData.cities.joinToString("") { if (isNightIn(it, time)) "N" else "D" })
+        }
+    }
+
+    @Test
     fun `the sun of every city rises and sets when it does in Dart`() {
         val days = reference.list("days").map { Instant.ofEpochMilli(it.jsonPrimitive.long) }
         val expected = reference.map("cities")

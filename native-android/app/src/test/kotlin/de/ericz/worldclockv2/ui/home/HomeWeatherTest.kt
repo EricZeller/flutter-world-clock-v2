@@ -13,6 +13,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -60,7 +61,7 @@ class HomeWeatherTest : HomePageTesting() {
     fun `recovers when the connection comes back`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
 
         app.wttr.offline = false
         val requests = app.wttr.requests.size
@@ -74,7 +75,7 @@ class HomeWeatherTest : HomePageTesting() {
     fun `pulling down asks a server again that just failed`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(status = 503))
         show(app)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
         assertEquals(1, app.wttr.requests.size)
 
         app.wttr.status = 200
@@ -230,20 +231,20 @@ class HomeWeatherTest : HomePageTesting() {
     fun `returning to the app retries at once, but not a failing server`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         app.wttr.offline = false
         app.wttr.status = 503
         // A real answer takes a moment, so the page and the widgets wait for the same.
         app.wttr.hold = CompletableDeferred()
         returnToApp(app)
         app.wttr.hold!!.complete(Unit)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
 
         app.wttr.status = 200
         val requests = app.wttr.requests.size
         returnToApp(app)
         assertEquals(requests, app.wttr.requests.size)
-        assertShown("🛜 Couldn't connect to API")
+        assertShown("Weather unavailable")
 
         // The retry is made up for when the server may be asked again.
         pass(app, Duration.ofMinutes(2))
@@ -338,10 +339,23 @@ class HomeWeatherTest : HomePageTesting() {
     }
 
     @Test
+    fun `old weather says so while the new one is loading`() = uiTest {
+        val app = TestApp(this)
+        app.cacheWeather(Duration.ofDays(1))
+        app.wttr.hold = CompletableDeferred()
+        show(app)
+        assertShown("☁️ Cloudy +20°C")
+        assertEquals(1, count(hasText("Last updated", substring = true)))
+        app.wttr.hold!!.complete(Unit)
+        assertNotShown("Last updated")
+        assertShown("☁️ Cloudy +20°C")
+    }
+
+    @Test
     fun `a lost connection is retried when the clocks are shown again`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         show(app)
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         inAnotherTab { app.wttr.offline = false }
         assertShown("☁️ Cloudy +20°C")
     }
@@ -376,7 +390,7 @@ class HomeWeatherTest : HomePageTesting() {
         assertEquals(1, app.wttr.requests.size)
         for (size in listOf(rail, tablet, rail, phone, tablet)) {
             app.size = size
-            assertShown("🛜 Couldn't connect to API")
+            assertShown("Weather unavailable")
         }
         assertEquals(1, app.wttr.requests.size)
 
@@ -416,9 +430,9 @@ class HomeWeatherTest : HomePageTesting() {
             app.store { saveFavorites(listOf(tokyo)) }
             favoritesRevision++
         }
-        assertShown("🛜 Connection error")
+        assertShown("Connection error")
         assertEquals("Tokyo", app.widgets.current["city"])
-        assertEquals(listOf("🛜", "", "🛜 Connection error"), app.widgetWeather())
+        assertEquals(listOf("📡", "", "Connection error"), app.widgetWeather())
     }
 
     @Test
@@ -499,23 +513,32 @@ class HomeWeatherTest : HomePageTesting() {
 
     @Test
     fun `each answer and other colors update the widgets, but not the overview or another tab`() = uiTest {
-        val app = TestApp(this)
+        val app = TestApp(this, hasSlowStorage = true)
+        fun settle() {
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+        }
         app.wttr.hold = CompletableDeferred()
         show(app)
-        // The first update waits for the weather as well.
-        assertEquals(0, app.widgets.updates)
+        settle()
+        assertEquals("the favorites do not wait for the weather", 1, app.widgets.updates)
+        assertEquals("Berlin", app.widgets.current["city"])
+        assertEquals(listOf("🛰️", "", "Loading..."), app.widgetWeather())
         app.wttr.hold!!.complete(Unit)
-        waitForIdle()
-        assertEquals("with the favorites, then with the answer", 2, app.widgets.updates)
+        settle()
+        assertEquals("☁️ Cloudy +20°C", app.widgetWeather()[2])
+        assertEquals("the widgets and the page wait for the same answer", 1, app.wttr.requests.size)
+        assertEquals("and it is written once", 2, app.widgets.updates)
 
         app.container.settings.setUseCustomColor(true)
-        waitForIdle()
+        settle()
         app.container.settings.setColorIndex(8)
-        waitForIdle()
-        assertEquals(4, app.widgets.updates)
+        settle()
+        assertEquals("once for each color", 4, app.widgets.updates)
         tap("Show all cities")
         tap("Show one city")
         inAnotherTab {}
+        settle()
         assertEquals("not for the overview or another tab", 4, app.widgets.updates)
     }
 }

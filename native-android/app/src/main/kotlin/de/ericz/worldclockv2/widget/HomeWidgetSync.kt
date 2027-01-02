@@ -12,8 +12,10 @@ import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import de.ericz.worldclockv2.time.TimeZones
-import de.ericz.worldclockv2.time.ZoneRules
+import de.ericz.worldclockv2.time.citySunTimes
+import de.ericz.worldclockv2.time.isNightIn
 import de.ericz.worldclockv2.util.weatherStatusText
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -40,61 +42,94 @@ class HomeWidgetSync(
     private val scope: CoroutineScope,
     private val clock: () -> Instant = Instant::now,
 ) {
-    // Syncs run one after another, so an older one never overwrites a newer.
+    // The widgets are written one after another, so an older write never
+    // overwrites a newer.
     private val lock = Mutex()
 
-    /** Those running or waiting. Only used on the main thread, like [sync]. */
-    private val unfinished = mutableSetOf<Job>()
-
-    /** What depends on the language of the app. */
-    private class Texts(
+    /** What one sync writes with, read when it was asked for. */
+    private class Sync(
         val name: (City) -> String,
         /** wttr.in translates the descriptions; English is its default. */
         val weatherLanguage: String?,
         val loading: String,
         val failures: Map<WeatherFailure, String>,
+        val colors: WidgetColors,
     )
 
+    /** One that is not the latest any more stops. */
+    private var latest: Sync? = null
+
     /**
-     * Reads the texts of [resources] right away; the work itself runs after
-     * any sync that is still in progress. [names] gives the name a city is
-     * shown with. Without [download] only cached weather is used, which never
-     * waits for the network. One that [isUrgent] ends those before it, which
-     * may still wait for a download, as it writes all that they would.
+     * Shows the cities as they are now with the weather that is known, and
+     * then, unless without [download], with new weather where that is older
+     * than [WeatherService.REFRESH_INTERVAL]. An edited favorite does not wait
+     * for a slow server that way. A city without any weather shows meanwhile
+     * that it is loading.
+     *
+     * Reads the texts of [resources] right away. [names] gives the name a city
+     * is shown with.
      */
     fun sync(
         resources: Resources,
         names: (City) -> String,
         colors: WidgetColors,
         download: Boolean = true,
-        isUrgent: Boolean = false,
     ): Job {
-        val texts = Texts(
+        val sync = Sync(
             name = names,
             weatherLanguage = resources.getString(R.string.language).takeUnless { it == "en" },
             loading = weatherStatusText(resources, failure = null, isLoading = true),
             failures = WeatherFailure.entries.associateWith {
                 weatherStatusText(resources, failure = it, isLoading = false)
             },
+            colors = colors,
         )
-        if (isUrgent) unfinished.toList().forEach(Job::cancel)
-        val job = scope.launch {
-            lock.withLock {
-                try {
-                    sync(texts, colors, download)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not sync the home screen widgets", e)
-                }
+        latest = sync
+        return launchLogged {
+            val outdated = write(sync)
+            if (!download || outdated.isEmpty() || sync !== latest) return@launchLogged
+            val results = coroutineScope {
+                outdated.map { city -> async { city to weather.current(requestFor(city, sync)) } }.awaitAll()
             }
+            write(sync, results.toMap())
         }
-        unfinished += job
-        job.invokeOnCompletion { unfinished -= job }
-        return job
     }
 
-    private suspend fun sync(texts: Texts, colors: WidgetColors, download: Boolean) {
+    /**
+     * Has the widgets show no weather instead of saying that it is loading, for
+     * when the user does not wait for it any longer. They still get it as soon
+     * as it is there.
+     */
+    fun stopLoading(): Job = launchLogged { latest?.let { write(it, isLoading = false) } }
+
+    /** An error ends only this [update] and never reaches the user. */
+    private fun launchLogged(update: suspend () -> Unit): Job = scope.launch {
+        try {
+            update()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not sync the home screen widgets", e)
+        }
+    }
+
+    /**
+     * Writes the widgets once it is their turn, with the weather of [results]
+     * or else that of the cache. Returns the cities without recent weather.
+     */
+    private suspend fun write(
+        sync: Sync,
+        results: Map<City, WeatherResult> = emptyMap(),
+        isLoading: Boolean = true,
+    ): Collection<City> = lock.withLock {
+        if (sync === latest) writeCities(sync, results, isLoading) else emptyList()
+    }
+
+    private suspend fun writeCities(
+        sync: Sync,
+        results: Map<City, WeatherResult>,
+        isLoading: Boolean,
+    ): Collection<City> {
         var widgetCities = cities.loadWidgetCities()
         // Forget widgets that were removed from the home screen.
         val installed = widgets.installedWidgetIds()
@@ -108,42 +143,47 @@ class HomeWidgetSync(
         val cleared = removed + installed.orEmpty().filter { it !in widgetCities }
 
         val favorites = cities.loadFavorites()
-        // In parallel, so a slow network delays the widgets only once.
-        val shown = listOf(null to favorites.first()) + widgetCities.toList()
-        val entries = coroutineScope {
-            shown.map { (widgetId, city) -> async { entry(widgetId, city, texts, download) } }.awaitAll()
+        val shown = listOf(null to favorites.first()) +
+            // The favorite has the current name of the user's own.
+            widgetCities.map { (widgetId, city) -> widgetId to (favorites.find { it == city } ?: city) }
+        val known = shown.map { (_, city) -> city }.distinct().associateWith { city ->
+            results[city] ?: WeatherResult(weather.loadCached(requestFor(city, sync)))
         }
+        // The page that waited for the same weather may have asked for a sync of its own meanwhile, which
+        // writes the same.
+        if (sync !== latest) return emptyList()
+        val now = clock()
         widgets.update(
-            cities = entries,
+            cities = shown.map { (widgetId, city) ->
+                val (report, failure) = known.getValue(city)
+                val parts = if (report == null) statusOf(failure, sync, isLoading, now)
+                else weatherOf(report, city, timeZones(), settings.settings.value.useFahrenheit)
+                WidgetCity(widgetId, city, sync.name(city), parts)
+            },
             removedWidgetIds = cleared,
-            favorites = favorites.map { ListedCity(texts.name(it), it.timeZone) },
-            colors = colors,
+            favorites = favorites.map { ListedCity(it.id, sync.name(it), it.timeZone) },
+            colors = sync.colors,
             settings = settings.settings.value,
         )
+        return known.filterValues { it.report?.isYoungerThan(WeatherService.REFRESH_INTERVAL, now) != true }.keys
     }
 
-    private suspend fun entry(widgetId: Int?, city: City, texts: Texts, download: Boolean): WidgetCity {
-        val request = WeatherRequest(settings.settings.value.wttrServer, city.weatherZone, texts.weatherLanguage)
-        val result = if (download) weather.current(request) else WeatherResult(weather.loadCached(request))
-        val parts = if (result.report != null) {
-            weatherOf(
-                result.report,
-                timeZones().find(city.timeZone),
-                settings.settings.value.useFahrenheit,
-                now = clock(),
-            )
-        } else {
-            // Without a report the widget shows the same status as the app.
-            listOf(
-                WidgetWeather(
-                    from = clock(),
-                    icon = if (download) "🛜" else "🛰️",
-                    temperature = "",
-                    text = result.failure?.let(texts.failures::getValue) ?: texts.loading,
-                ),
-            )
+    private fun requestFor(city: City, sync: Sync) =
+        WeatherRequest(settings.settings.value.wttrServer, city.weatherZone, sync.weatherLanguage)
+
+    /** What a widget shows without any weather: the same status as the app. */
+    private fun statusOf(
+        failure: WeatherFailure?,
+        sync: Sync,
+        isLoading: Boolean,
+        now: Instant,
+    ): List<WidgetWeather> {
+        val (icon, text) = when {
+            failure != null -> "📡" to sync.failures.getValue(failure)
+            isLoading -> "🛰️" to sync.loading
+            else -> return emptyList()
         }
-        return WidgetCity(widgetId, city, texts.name(city), parts)
+        return listOf(WidgetWeather(now, icon, temperature = "", text = text))
     }
 
     companion object {
@@ -152,32 +192,47 @@ class HomeWidgetSync(
         /**
          * The weather of [report] from when it was fetched on, so a widget
          * stays current while the app is closed. Like in the app, an hour of
-         * the forecast counts from 90 minutes before it.
+         * the forecast counts from 90 minutes before it, and the symbol changes
+         * when the sun rises or sets.
          */
         fun weatherOf(
             report: WeatherReport,
-            zone: ZoneRules,
+            city: City,
+            timeZones: TimeZones,
             fahrenheit: Boolean,
-            now: Instant,
         ): List<WidgetWeather> {
-            val current = WidgetWeather(
-                from = report.fetchedAt,
-                icon = report.current.symbolAt(report.fetchedAt),
-                temperature = "${report.current.temperature(fahrenheit)}°",
-                text = report.summary(fahrenheit, now),
-            )
-            val forecast = report.days.flatMap { day ->
-                day.hours.map { hour ->
-                    WidgetWeather(
-                        from = zone.instantOf(day.date.atStartOfDay().plusHours(hour.hour.toLong()))
-                            .minusSeconds(90 * 60),
-                        icon = hour.symbol,
-                        temperature = "${hour.temperature(fahrenheit)}°",
-                        text = hour.summary(fahrenheit),
-                    )
+            val place = report.current.location
+            val zone = timeZones.find(city.timeZone)
+            val hours = report.days
+                .flatMap { day ->
+                    day.hours.map { hour ->
+                        val time = zone.instantOf(day.date.atStartOfDay().plusHours(hour.hour.toLong()))
+                        time - Duration.ofMinutes(90) to hour
+                    }
                 }
+                .filter { (from) -> from > report.fetchedAt }
+            val end = hours.lastOrNull()?.let { (from) -> from + Duration.ofHours(3) } ?: report.fetchedAt
+            val sunChanges = report.days
+                .mapNotNull { timeZones.citySunTimes(city, zone.instantOf(it.date.atTime(12, 0)), place) }
+                .flatMap { listOfNotNull(it.sunrise, it.sunset) }
+                .filter { it > report.fetchedAt && it < end }
+
+            val parts = mutableListOf<WidgetWeather>()
+            for (from in (listOf(report.fetchedAt) + hours.map { it.first } + sunChanges).sorted()) {
+                // A minute later: at the very sunrise it is neither day nor night.
+                val night = isNightIn(city, from + Duration.ofMinutes(1), place)
+                val begun = hours.lastOrNull { (begin) -> begin <= from }
+                val hour = begun?.second
+                val part = WidgetWeather(
+                    from = from,
+                    icon = hour?.symbol(night) ?: report.current.symbol(night),
+                    temperature = "${hour?.temperature(fahrenheit) ?: report.current.temperature(fahrenheit)}°",
+                    text = hour?.summary(fahrenheit, night) ?: report.summary(fahrenheit, night),
+                )
+                // Where the sun does not show, its rise and set change nothing.
+                if (parts.isEmpty() || begun?.first == from || part.icon != parts.last().icon) parts += part
             }
-            return listOf(current) + forecast.filter { it.from > report.fetchedAt }
+            return parts
         }
     }
 }

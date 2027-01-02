@@ -21,7 +21,9 @@ import de.ericz.worldclockv2.ui.LocalAppContainer
 @Stable
 class SettingsPageState internal constructor(private val store: SettingsStore) {
     internal val server = TextFieldState(store.settings.value.wttrServer)
-    private val typedServer get() = server.text.toString()
+
+    /** Without the space that keyboards add after a suggestion. */
+    private val typedServer get() = server.text.trim().toString()
     private val isServerSaved get() = typedServer == store.settings.value.wttrServer
 
     /** The stored one counts as valid, although older versions of the app allowed more. */

@@ -4,7 +4,7 @@ import de.ericz.worldclockv2.data.WeatherFailure
 import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.model.WeatherReport
-import java.time.Duration
+import de.ericz.worldclockv2.time.isWithin
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -74,11 +74,10 @@ class CityWeather(
         get() {
             if (service.recentServerFailure(request) != null) return false
             val last = lastAttempt ?: return true
-            // Retry sooner while offline so the weather recovers quickly.
+            // Retry sooner after a failure so the weather recovers quickly.
             val interval =
-                if (state.value.failure == WeatherFailure.Network) WeatherService.RETRY_INTERVAL
-                else WeatherService.REFRESH_INTERVAL
-            return Duration.between(last, clock()) >= interval
+                if (state.value.failure != null) WeatherService.RETRY_INTERVAL else WeatherService.REFRESH_INTERVAL
+            return !isWithin(interval, since = last, now = clock())
         }
 
     /** To be called at first and whenever one of the values has changed. */
@@ -93,11 +92,12 @@ class CityWeather(
             !isActive || !isShown -> {}
             !wasActive && isDue -> startRefresh()
             !wasShown -> {
-                if (state.value.failure == WeatherFailure.Network) {
+                val failure = state.value.failure
+                if (failure == WeatherFailure.Network && service.recentServerFailure(request) == null) {
                     startRefresh()
-                } else if (isDue) {
-                    // From the cache if a sync of the home screen widgets got
-                    // it while the tab was hidden.
+                } else if (isDue || state.value.isLoading) {
+                    // A sync of the home screen widgets may have got it, or an
+                    // error, while the tab was hidden.
                     load()
                 }
             }

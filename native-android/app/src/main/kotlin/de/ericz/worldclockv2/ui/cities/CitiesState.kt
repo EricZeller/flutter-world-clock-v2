@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.CountryZone
@@ -86,7 +87,9 @@ class CitiesState(
     private val deviceOffset: (Instant) -> Duration = ::deviceTimeZoneOffset,
     private val computation: CoroutineContext = Dispatchers.Default,
 ) {
-    private var isLoaded = false
+    /** Whether the stored cities are there; until then Berlin stands for the favorites. */
+    var isLoaded: Boolean by mutableStateOf(false)
+        private set
 
     /** All bundled and custom cities. */
     var cities: List<City> by mutableStateOf(emptyList(), referentialEqualityPolicy())
@@ -94,6 +97,14 @@ class CitiesState(
 
     var favorites: List<City> by mutableStateOf(listOf(City.Berlin), referentialEqualityPolicy())
         private set
+
+    /** The names the user gave favorites, by the ID of the city. */
+    private val ownNames: Map<String, String> by derivedStateOf(structuralEqualityPolicy()) {
+        favorites.mapNotNull { city -> city.label?.let { city.id to it } }.toMap()
+    }
+
+    /** [cities] with the names the user gave the favorites, for the map. */
+    val namedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) { withOwnNames(cities) }
 
     private var deviceCity: City? by mutableStateOf(null)
 
@@ -119,10 +130,15 @@ class CitiesState(
      */
     private var order by mutableStateOf(Order(CitySort.City, emptyList()), referentialEqualityPolicy())
 
+    /** All cities in the order chosen, in which a name of the user's own does not count. */
+    private val sortedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
+        val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
+        withOwnNames(custom + order.bundled)
+    }
+
     /** The cities listed: in the order chosen, only those the search finds. */
     val visibleCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
-        val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
-        filterCities(custom + order.bundled, query(), this.names, now)
+        filterCities(sortedCities, query(), this.names, now)
     }
 
     val rows: List<CityRow> by derivedStateOf(referentialEqualityPolicy()) {
@@ -140,6 +156,12 @@ class CitiesState(
 
     var dialog: CitiesDialog? by mutableStateOf(null)
         private set
+
+    private fun withOwnNames(cities: List<City>): List<City> {
+        val ownNames = ownNames
+        return if (ownNames.isEmpty()) cities
+        else cities.map { city -> ownNames[city.id]?.let(city::withLabel) ?: city }
+    }
 
     suspend fun load() {
         val all = repository.loadAllCities()
@@ -178,10 +200,9 @@ class CitiesState(
 
     /** Works out what the cities are found by, so the first letter shows its results as fast as the others. */
     suspend fun prepareSearch() {
-        val all = cities
+        val all = namedCities
         val names = names
-        val now = now
-        withContext(computation) { all.forEach { names.searchText(it, now) } }
+        withContext(computation) { all.forEach(names::searchText) }
     }
 
     /**
@@ -282,14 +303,18 @@ class CitiesState(
     }
 
     /**
-     * Adds [city], or puts it in the place of [editing]. A new city is shown
+     * Adds [city], or puts it in the place of [editing]. An equal one is
+     * replaced, as the app could not tell the two apart. A new city is shown
      * right away; an edited one keeps its place and stays a favorite only if it
      * was one.
      */
     fun saveCustomCity(editing: City?, city: City) {
         takeBackMapTap()
-        val position = cities.indexOfFirst { it === editing }
-        cities = if (position < 0) cities + city else cities.toMutableList().also { it[position] = city }
+        val position = if (editing == null) -1 else cities.indexOf(editing)
+        val others = cities.mapIndexedNotNull { index, item ->
+            if (index == position) city else item.takeIf { it != city }
+        }
+        cities = if (position < 0) others + city else others
         val favoriteIndex = if (editing == null) -1 else favorites.indexOf(editing)
         if (favoriteIndex >= 0) {
             favorites = favorites.mapIndexedNotNull { index, item ->
@@ -308,7 +333,7 @@ class CitiesState(
 
     fun deleteCustomCity(city: City) {
         takeBackMapTap()
-        cities = cities.filter { it !== city }
+        cities = cities.filter { it != city }
         favorites = favorites.filter { it != city }.ifEmpty { listOf(City.Berlin) }
         store {
             repository.saveFavorites(favorites)

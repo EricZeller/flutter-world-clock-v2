@@ -449,7 +449,7 @@ class AppShellTest {
     fun `a lost connection is tried again when the clocks are shown`() = uiTest {
         val app = TestApp(this, wttr = FakeWttr(offline = true))
         startShell(app)
-        shown("🛜 Connection error").assertIsDisplayed()
+        shown("Connection error").assertIsDisplayed()
         openTab("Settings")
         app.wttr.offline = false
         openTab("Clocks")
@@ -463,7 +463,7 @@ class AppShellTest {
         assertEquals(1, app.wttr.requests.size)
         for (size in listOf(rail, tablet, rail, phone, tablet)) {
             resize(app, size)
-            shown("🛜 Couldn't connect to API").assertIsDisplayed()
+            shown("Weather unavailable").assertIsDisplayed()
         }
         assertEquals(1, app.wttr.requests.size)
 

@@ -70,7 +70,8 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) = AppDialog(
 /**
  * Flutter's `AlertDialog`, opened like with `showDialog`: as wide as its content needs, but at
  * least 280 dp wide and 40 dp away from the sides. The [actions] are in a row at the end, or below
- * each other if they are too wide for that. Screen readers announce the [name] when it opens.
+ * each other if they are too wide for that. Screen readers announce the [name] when it opens. For
+ * [isEntry] see [TrackModal].
  */
 @Composable
 fun AppDialog(
@@ -79,8 +80,9 @@ fun AppDialog(
     actions: @Composable () -> Unit,
     content: (@Composable () -> Unit)? = null,
     name: String = "",
+    isEntry: Boolean = false,
 ) {
-    TrackModal(onDismiss)
+    TrackModal(onDismiss, isEntry)
     val isDark = ThemeExtras.isDark
     Dialog(
         onDismissRequest = onDismiss,

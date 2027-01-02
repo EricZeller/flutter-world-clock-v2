@@ -57,19 +57,47 @@ class MapLabelsTest {
         assertEquals(13.sp to FontWeight.Bold, selected.fontSize to selected.fontWeight)
     }
 
-    @Test
-    fun `a label is 8 pixels beside its marker with 5 and 2 pixels around the text`() {
-        val cities = MapCities(listOf(City.Berlin))
-        val layouts = layouts()
+    /** The label of the only city, which is selected, on a screen of 400 x 800 with the map as in [viewer]. */
+    private fun labelOf(city: City, viewer: MapViewer, layouts: LabelLayouts = layouts()): LabelCanvas {
+        val cities = MapCities(listOf(city))
         val painter = MarkerPainter(
-            MapMarkers(cities, selected = listOf(City.Berlin), highlighted = null),
+            MapMarkers(cities, selected = listOf(city), highlighted = null),
             MapLabels(cities, City::name, layouts),
         )
-        val viewer = MapViewer().apply { resize(MapSize(400.0, 800.0), cityPosition(City.Berlin)) }
         val canvas = LabelCanvas()
         CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(800f, 1600f)) {
             with(painter) { drawMarkers(viewer, MarkerColors(Color.Blue, Color.Black, Color.White)) }
         }
+        return canvas
+    }
+
+    private fun viewerOn(city: City) = MapViewer().apply { resize(MapSize(400.0, 800.0), cityPosition(city)) }
+
+    @Test
+    fun `a name at the right edge is left of its marker`() {
+        val funafuti = city("Funafuti", "Pacific/Funafuti")
+        val viewer = viewerOn(funafuti)
+        val place = viewer.projection.project(cityPosition(funafuti))
+        fun marker() = (viewer.x + viewer.scale * place.x).toFloat()
+        assertEquals(2 * (marker() - 8), labelOf(funafuti, viewer).bubble!!.right, 0.01f)
+
+        // Also while the marker itself is right of the screen.
+        viewer.zoomTo(1.0, 430 - place.x, 0.0)
+        assertEquals(430f, marker(), 0.01f)
+        val label = labelOf(funafuti, viewer).bubble!!
+        assertEquals(2 * (430f - 8), label.right, 0.01f)
+        assertTrue("$label reaches into the screen", label.left < 800f)
+
+        // Zoomed in there is room for it on the right.
+        viewer.zoomTo(20.0, 200 - 20 * place.x, 400 - 20 * place.y)
+        assertEquals(2 * (marker() + 8), labelOf(funafuti, viewer).bubble!!.left, 0.01f)
+    }
+
+    @Test
+    fun `a label is 8 pixels beside its marker with 5 and 2 pixels around the text`() {
+        val layouts = layouts()
+        val viewer = viewerOn(City.Berlin)
+        val canvas = labelOf(City.Berlin, viewer, layouts)
         val marker = viewer.projection.project(cityPosition(City.Berlin))
         val x = 2 * (viewer.x + marker.x).toFloat()
         val y = 2 * (viewer.y + marker.y).toFloat()

@@ -164,7 +164,7 @@
   ],
   "flutter.widgetOpacity": [
    "Double",
-   0.0004
+   0.35
   ],
   "flutter.widgetLayout": [
    "String",

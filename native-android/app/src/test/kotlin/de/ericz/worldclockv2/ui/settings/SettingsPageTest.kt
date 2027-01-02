@@ -344,6 +344,17 @@ class SettingsPageTest {
     }
 
     @Test
+    fun `saves a server with a port and a space at the end`() = uiTest {
+        val app = showPage()
+        serverField.performTextReplacement("https://weather.example.org:8443 ")
+        onNodeWithText("Invalid URL").assertDoesNotExist()
+        serverField.performImeAction()
+        onNodeWithText("URL saved").assertIsDisplayed()
+        assertEquals("https://weather.example.org:8443", app.settings.wttrServer)
+        assertTrue("nothing is left to save", state.confirmLeave())
+    }
+
+    @Test
     fun `the button of a message is not translated, as in the Flutter app`() = uiTest(language = "es") {
         showPage()
         serverField.performImeAction()

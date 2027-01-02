@@ -16,16 +16,15 @@ sealed interface CityRow {
     }
 
     class Favorite(val city: City, val index: Int) : CityRow {
-        override val key get() = "favorite ${city.identity}"
+        override val key get() = "favorite ${city.rowId}"
     }
 
     data object CitiesHeading : CityRow {
         override val key get() = "cities"
     }
 
-    /** Nothing keeps the user from adding the same custom city twice, so equal ones are counted by [copy]. */
-    class Listed(val city: City, private val copy: Int) : CityRow {
-        override val key get() = "city $copy ${city.identity}"
+    class Listed(val city: City) : CityRow {
+        override val key get() = "city ${city.rowId}"
     }
 
     /** Room to scroll the last cities out from under the buttons. */
@@ -35,7 +34,7 @@ sealed interface CityRow {
 }
 
 /** With the lengths, as a name or country of a backup can contain the separator. */
-private val City.identity get() = "${name.length} ${country.length} $name|$country|$timeZone|$isCustom"
+private val City.rowId get() = "${name.length} ${country.length} $id"
 
 /** The rows of a search, which finds only [cities]. */
 fun cityRows(cities: List<City>): List<CityRow> = buildList(cities.size + 1) { addListed(cities) }
@@ -51,9 +50,6 @@ fun cityRows(cities: List<City>, favorites: List<City>, suggestion: City?): List
     }
 
 private fun MutableList<CityRow>.addListed(cities: List<City>) {
-    val copies = HashMap<City, Int>()
-    cities.mapTo(this) { city ->
-        CityRow.Listed(city, copy = if (city.isCustom) copies.merge(city, 1, Int::plus) ?: 1 else 1)
-    }
+    cities.mapTo(this) { CityRow.Listed(it) }
     add(CityRow.End)
 }

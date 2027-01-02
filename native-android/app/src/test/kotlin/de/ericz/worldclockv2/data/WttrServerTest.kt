@@ -13,9 +13,22 @@ class WttrServerTest {
     }
 
     @Test
+    fun `accepts a port`() {
+        for (url in listOf("https://wttr.in:8002", "https://192.168.1.10:8443", "https://weather.example.org:1")) {
+            assertTrue(url, WttrServer.isValidUrl(url))
+        }
+        for (url in listOf(
+            "https://wttr.in:", "https://wttr.in:123456", "https://wttr.in:80a", "https://wttr.in:8002/",
+            "https://wttr.in:80:80", "https://wttr.in:-1", "https://wttr.in:٨٠", "https://wttr:8002",
+        )) {
+            assertFalse(url, WttrServer.isValidUrl(url))
+        }
+    }
+
+    @Test
     fun `rejects everything else`() {
         for (url in listOf(
-            "", "wttr.in", "https://", "https://wttr", "https://wttr.in/", "https://wttr.in/x", "https://wttr.in:8002",
+            "", "wttr.in", "https://", "https://wttr", "https://wttr.in/", "https://wttr.in/x",
             "https://wttr..in", "https://.in", "https://wttr.in ", " https://wttr.in", "https://wttr.in\n",
             "https://wttr.in?x", "https://a@wttr.in", "https://wetter.köln", "HTTPS://wttr.in", "ftp://wttr.in",
         )) {
@@ -27,7 +40,7 @@ class WttrServerTest {
     // only loads over encrypted connections, so cleartext stays blocked.
     @Test
     fun `rejects http servers, since the native app only loads over https`() {
-        for (url in listOf("http://wttr.in", "http://weather.example.org", "http://192.168.1.5")) {
+        for (url in listOf("http://wttr.in", "http://weather.example.org", "http://192.168.1.5", "http://192.168.1.10:8002")) {
             assertFalse(url, WttrServer.isValidUrl(url))
         }
     }

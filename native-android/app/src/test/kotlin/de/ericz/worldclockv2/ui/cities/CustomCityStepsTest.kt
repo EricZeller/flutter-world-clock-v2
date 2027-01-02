@@ -56,6 +56,8 @@ class CustomCityStepsTest {
 
         fun does(step: String) {
             val argument = step.substringAfter(' ', "")
+            // The time zone cannot be entered before the country.
+            if (argument.substringBefore(' ') == "zone" && state.country == null) return
             when (step.substringBefore(' ')) {
                 "" -> Unit
                 "name" -> {

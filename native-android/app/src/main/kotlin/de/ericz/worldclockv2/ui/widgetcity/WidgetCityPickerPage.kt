@@ -87,11 +87,8 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         favorites = shown
         current = own ?: shown.first()
         // So the first letter typed shows its results as fast as the others.
-        withContext(container.computation) { sorted.forEach { names.searchText(it, now) } }
+        withContext(container.computation) { sorted.forEach(names::searchText) }
     }
-
-    fun sync(download: Boolean, isUrgent: Boolean = false) =
-        container.homeWidgetSync.sync(resources, names::name, widgetColors, download, isUrgent)
 
     fun choose(city: City) {
         if (isSaving) return
@@ -102,10 +99,11 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         val saving = container.scope.launch { container.cities.saveWidgetCity(widgetId, city) }
         scope.launch {
             saving.join()
-            // First from the cache, so the widget shows the chosen city even if the download below is
-            // cut short when the configuration ends. The app itself may still wait for a server.
-            sync(download = false, isUrgent = true).join()
-            withTimeoutOrNull(downloadLimit) { sync(download = true).join() }
+            // Shows the chosen city at once and its weather when it is there. If that takes too long,
+            // the widget no longer says that it is loading, but still gets it.
+            val sync = container.homeWidgetSync.sync(resources, names::name, widgetColors)
+            val isDone = withTimeoutOrNull(downloadLimit) { sync.join() } != null
+            if (!isDone) container.homeWidgetSync.stopLoading().join()
             onDone()
         }
     }

@@ -10,10 +10,9 @@
     <string name="source_code">Quellcode</string>
     <string name="report_bug">Fehler melden</string>
     <string name="local_time">Lokale Zeit: %1$s</string>
-    <string name="loading">Laden...</string>
-    <string name="weather_loading">🛰️ Lädt...</string>
-    <string name="connection_error">🛜 Verbindungsfehler</string>
-    <string name="api_error">🛜 Keine Verbindung zur API</string>
+    <string name="weather_loading">Lädt...</string>
+    <string name="connection_error">Verbindungsfehler</string>
+    <string name="api_error">Wetter nicht verfügbar</string>
     <string name="search_city">Stadt suchen</string>
     <string name="about_this_app">Über diese App</string>
     <string name="license">Lizenz</string>
@@ -71,6 +70,7 @@
     <string name="custom_city_offline_hint">Die Uhrzeit funktioniert offline. Das Wetter ist möglicherweise nicht verfügbar, wenn wttr.in diese Stadt nicht kennt.</string>
     <string name="add">Hinzufügen</string>
     <string name="cancel">Abbrechen</string>
+    <string name="link_failed">%1$s konnte nicht geöffnet werden</string>
     <string name="edit_custom_city">Eigene Stadt bearbeiten</string>
     <string name="edit">Bearbeiten</string>
     <string name="own_name">Eigener Name</string>
@@ -101,6 +101,7 @@
     <string name="humidity">Luftfeuchtigkeit</string>
     <string name="wind">Wind</string>
     <string name="chance_of_rain">Regenwahrscheinlichkeit</string>
+    <string name="weather_for">Wetter für %1$s</string>
     <string name="chance_of_snow">Schneewahrscheinlichkeit</string>
     <string name="uv_index">UV-Index</string>
     <string name="uv_index_value">UV %1$s · %2$s</string>
@@ -147,6 +148,7 @@
     <string name="backup_import_confirm_title">Backup wiederherstellen?</string>
     <string name="backup_import_confirm_body">Dies ersetzt deine aktuellen Städte und Einstellungen durch die aus dem Backup.\n\nFavoriten: %1$s\nEigene Städte: %2$s</string>
     <string name="backup_import_server">Der wttr.in Server ändert sich zu %1$s.</string>
+    <string name="backup_import_widgets">Städte, die du für einzelne Widgets gewählt hast, sind nicht Teil des Backups.</string>
     <string name="backup_restore_action">Wiederherstellen</string>
     <string name="backup_restored">Backup wiederhergestellt</string>
     <string name="backup_invalid_file">Die ausgewählte Datei ist kein gültiges World-Clock-Backup.</string>

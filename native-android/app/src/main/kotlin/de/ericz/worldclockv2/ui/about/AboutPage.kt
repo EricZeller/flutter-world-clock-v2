@@ -2,6 +2,7 @@ package de.ericz.worldclockv2.ui.about
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -20,8 +21,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +35,9 @@ import de.ericz.worldclockv2.ui.components.AppBar
 import de.ericz.worldclockv2.ui.components.AppBarTitle
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
+import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.openInBrowser
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.TextRole
@@ -46,38 +51,46 @@ fun AboutPage(onBack: () -> Unit) {
     val haptics = rememberHaptics()
     val scroll = rememberScrollState()
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
-    Column(Modifier.fillMaxSize().background(colors.secondaryContainer)) {
-        AppBar(
-            title = {
-                AppBarTitle(
-                    stringResource(R.string.about_this_app),
-                    color = colors.onSecondaryContainer,
-                    fontSize = 24f,
-                    weight = FontWeight.Bold,
-                )
-            },
-            containerColor = colors.secondaryContainer,
-            isScrolledUnder = isScrolled,
-            navigationIcon = {
-                AppIconButton(
-                    icon = R.drawable.ic_arrow_back,
-                    label = stringResource(R.string.ok),
-                    onClick = {
-                        haptics.lightImpact()
-                        onBack()
-                    },
-                    tooltip = null,
-                )
-            },
-        )
-        CompositionLocalProvider(LocalContentColor provides colors.onSecondaryContainer) {
-            Column(Modifier.verticalScroll(scroll).padding(16.dp)) { Sections() }
+    val snackBars = rememberSnackBars()
+    val resources = LocalResources.current
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(colors.secondaryContainer)) {
+            AppBar(
+                title = {
+                    AppBarTitle(
+                        stringResource(R.string.about_this_app),
+                        color = colors.onSecondaryContainer,
+                        fontSize = 24f,
+                        weight = FontWeight.Bold,
+                    )
+                },
+                containerColor = colors.secondaryContainer,
+                isScrolledUnder = isScrolled,
+                navigationIcon = {
+                    AppIconButton(
+                        icon = R.drawable.ic_arrow_back,
+                        label = stringResource(R.string.ok),
+                        onClick = {
+                            haptics.lightImpact()
+                            onBack()
+                        },
+                        tooltip = null,
+                    )
+                },
+            )
+            CompositionLocalProvider(LocalContentColor provides colors.onSecondaryContainer) {
+                Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
+                    Sections(onLinkFailed = { snackBars.show(resources.getString(R.string.link_failed, it)) })
+                }
+            }
         }
+        SnackBarHost(snackBars, Modifier.align(Alignment.BottomCenter))
     }
 }
 
+/** [onLinkFailed] gets the address of a source that no app can open. */
 @Composable
-private fun Sections() {
+private fun Sections(onLinkFailed: (String) -> Unit) {
     val context = LocalContext.current
     Heading(R.string.app_title)
     Text(stringResource(R.string.current_version, BuildConfig.VERSION_NAME), style = bodyText(20f))
@@ -94,7 +107,9 @@ private fun Sections() {
     Spacer(Modifier.height(10.dp))
     Paragraph(R.string.data_sources_description)
     Spacer(Modifier.height(4.dp))
-    for (source in dataSources) DataSourceTile(source, onClick = { context.openInBrowser(source.url) })
+    for (source in dataSources) {
+        DataSourceTile(source, onClick = { if (!context.openInBrowser(source.url)) onLinkFailed(source.url) })
+    }
 
     Divider()
     Heading(R.string.contact)

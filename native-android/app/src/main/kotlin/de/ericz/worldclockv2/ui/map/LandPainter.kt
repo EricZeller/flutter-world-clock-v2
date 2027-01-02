@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import de.ericz.worldclockv2.model.LatLng
 import de.ericz.worldclockv2.time.Daylight
+import de.ericz.worldclockv2.time.dayLimit
 import de.ericz.worldclockv2.time.twilightLimit
 import java.util.IdentityHashMap
 import kotlin.math.PI
@@ -123,7 +124,7 @@ class LandDots(private val grid: LandGrid) {
             val column = grid.cellColumns[cell].toInt()
             val elevation = rowOffsets[row] + rowFactors[row] * columnFactors[column]
             val daylight = when {
-                elevation > 0 -> Daylight.Day
+                elevation > dayLimit -> Daylight.Day
                 elevation > twilightLimit -> Daylight.Twilight
                 else -> Daylight.Night
             }

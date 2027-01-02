@@ -11,7 +11,6 @@ import de.ericz.worldclockv2.util.toDartJson
 import de.ericz.worldclockv2.util.weatherSymbol
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -46,8 +45,7 @@ class WeatherReferenceTest {
 
     @Test
     fun `an answer of the server makes the same report, or none if it is broken`() {
-        val fetchedAt = LocalDateTime.of(2026, 10, 3, 17, 20, 1, 234_567_000)
-            .atZone(ZoneId.systemDefault()).toInstant()
+        val fetchedAt = Instant.parse("2026-10-03T17:20:01.234567Z")
         assertTrue(samples("answers").size > 80)
         for (sample in samples("answers")) {
             val name = "${sample["name"].string} (${sample["lang"].string})"
@@ -78,19 +76,14 @@ class WeatherReferenceTest {
         assertEquals(
             "$name: symbols",
             values.getValue("symbols").jsonArray.map { it.string },
-            listOf("00", "06", "12", "18").map { report.current.symbolAt(Instant.parse("2026-10-03T$it:00:00Z")) },
-        )
-        assertEquals(
-            "$name: nights",
-            values.getValue("nights").jsonArray.map { it.string },
-            report.days.map { day -> day.hours.joinToString("") { if (it.isNight) "1" else "0" } },
+            listOf(false, true).map(report.current::symbol),
         )
         for ((index, day) in values.getValue("days").jsonArray.map { it.jsonArray }.withIndex()) {
             val forecast = report.days[index]
             assertEquals("$name: rain", day[0].int, forecast.chanceOfRain.toLong())
             assertEquals("$name: snow", day[1].int, forecast.chanceOfSnow.toLong())
             assertEquals("$name: representative", day[2].int, forecast.representative?.hour?.toLong())
-            assertEquals("$name: summary", day[3].string, forecast.representative?.summary(fahrenheit = true))
+            assertEquals("$name: summary", day[3].string, forecast.representative?.summary(fahrenheit = true, night = true))
         }
         for (upcoming in values["upcoming"]?.jsonArray.orEmpty().map { it.jsonObject }) {
             val now = LocalDateTime.parse(upcoming["now"].string!!)

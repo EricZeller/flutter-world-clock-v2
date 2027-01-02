@@ -15,11 +15,14 @@ import de.ericz.worldclockv2.MainActivity
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.testing.DataReference
+import de.ericz.worldclockv2.testing.LogicData
+import de.ericz.worldclockv2.time.utcOffset
 import de.ericz.worldclockv2.util.boolean
 import de.ericz.worldclockv2.util.isAbsent
 import de.ericz.worldclockv2.util.string
 import java.time.Duration
 import java.time.Instant
+import java.util.TimeZone
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -30,6 +33,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -80,7 +84,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         assertEquals(View.GONE, view.find<View>(R.id.widget_compact_layout).visibility)
         assertEquals("#ff042c4d" to 204, view.background())
         for (id in clocks) assertEquals("#ffffffff", hex(view.find<TextView>(id).currentTextColor))
-        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertEquals("for the clocks", nextClockChange("Europe/Berlin"), alarmTime())
     }
 
     @Test
@@ -119,7 +123,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             "city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(),
             "city_7" to "Paris", "timeZone_7" to "Europe/Paris",
             "weather_7" to HomeWidgetService.encodeWeather(
-                listOf(WidgetWeather(now, "🛜", "", "🛜 Connection error")),
+                listOf(WidgetWeather(now, "📡", "", "Connection error")),
             ),
             // Without a name this is no own city.
             "timeZone_8" to "Europe/Rome",
@@ -129,8 +133,8 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         val (first, own, nameless) = listOf(6, 7, 8).map { shadowOf(manager).getViewFor(it) }
         assertEquals("Paris", own.city())
         assertEquals("Europe/Paris", own.zone())
-        assertEquals("an icon alone has no space behind it", "🛜", own.shownWeather())
-        assertEquals("🛜 Connection error", own.find<View>(R.id.widget_weather_icon).contentDescription)
+        assertEquals("an icon alone has no space behind it", "📡", own.shownWeather())
+        assertEquals("Connection error", own.find<View>(R.id.widget_weather_icon).contentDescription)
         for (view in listOf(first, nameless)) {
             assertEquals("Tokyo", view.city())
             assertEquals("Asia/Tokyo", view.zone())
@@ -238,7 +242,67 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
         }
     }
 
-    // The weather over time
+    @Test
+    fun `texts grow with the font size of the phone as far as there is room`() {
+        for ((fontScale, factor) in listOf(1f to 1f, 1.15f to 1.15f, 2f to 1.3f, 0.85f to 0.85f)) {
+            RuntimeEnvironment.setFontScale(fontScale)
+            write("weather" to weather())
+            val view = draw()
+            fun assertSize(size: Float, id: Int) =
+                assertEquals("at $fontScale", size * factor, view.find<TextView>(id).textSize, 0.01f)
+            assertSize(16f, R.id.widget_weather_icon)
+            assertSize(12f, R.id.widget_date)
+            assertSize(25f, R.id.widget_time_compact)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) assertSize(32f, R.id.widget_time)
+        }
+    }
+
+    // The clocks
+
+    /** See [ClockZoneTest] for phones with old rules. */
+    @Test
+    fun `the clocks go by the time zone rules of the app`() {
+        for (zone in listOf("America/Vancouver", "America/Havana", "Africa/Casablanca", "Asia/Tokyo")) {
+            write("timeZone" to zone)
+            assertEquals(LogicData.timeZones.clockZone(zone, now), draw().zone())
+        }
+        write("timeZone" to "Asia/Calcutta")
+        assertEquals("the app takes a zone it does not know for UTC", "GMT+00:00", draw().zone())
+    }
+
+    /** Up to version 1.4 the app offered the city in this zone as well. */
+    @Test
+    fun `Kyiv keeps its time under the newer name of its zone`() {
+        write("city" to "Kyiv", "timeZone" to "Europe/Kyiv")
+        assertEquals(
+            LogicData.timeZones.utcOffset("Europe/Kiev", now).toMillis(),
+            TimeZone.getTimeZone(draw().zone()).getOffset(now.toEpochMilli()).toLong(),
+        )
+    }
+
+    @Test
+    fun `an alarm is set for when the clocks of a city change next`() {
+        write("city" to "Tokyo", "timeZone" to "Asia/Tokyo", "weather" to weather(age = hours(100)))
+        draw(6)
+        assertTrue("there they never do", alarms.scheduledAlarms.isEmpty())
+
+        write("city_7" to "New York", "timeZone_7" to "America/New_York", "timeZone_9" to "Europe/Berlin")
+        draw(7)
+        assertEquals(nextClockChange("America/New_York"), alarmTime())
+        write("weather_7" to weather())
+        update(7)
+        assertEquals(
+            "or when the weather does, if that is earlier",
+            minOf((now + hours(1, 30)).toEpochMilli(), nextClockChange("America/New_York")),
+            alarmTime(),
+        )
+    }
+
+    private fun nextClockChange(zone: String) = LogicData.timeZones.nextClockChange(zone, now)!!.toEpochMilli()
+
+    private fun alarmTime(): Long = alarms.scheduledAlarms.single().getTriggerAtMs()
+
+    // The weather over time. In Tokyo, where the clocks never change.
 
     @Test
     fun `shows the weather of the time, and none once the forecast is over`() {
@@ -272,7 +336,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             // Then the forecast is over.
             hours(4, 31) to hours(7, 30),
         )) {
-            write("weather" to weather(age))
+            write("weather" to weather(age), "timeZone" to "Asia/Tokyo")
             draw()
             val alarm = alarms.scheduledAlarms.single()
             assertEquals(AlarmManager.RTC, alarm.getType())
@@ -283,31 +347,36 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
 
     @Test
     fun `no alarm is set once the forecast is over`() {
-        write("weather" to weather(age = hours(7, 31)))
+        write("weather" to weather(age = hours(7, 31)), "timeZone" to "Asia/Tokyo")
         draw()
         assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 
     @Test
     fun `the alarm draws the widgets again`() {
-        write("weather" to weather())
+        write("weather" to weather(), "timeZone" to "Asia/Tokyo")
         val view = draw()
         val alarm = alarms.scheduledAlarms.single()
         write("weather" to weather(age = hours(1, 31)))
         alarms.fireAlarm(alarm)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("☁️ 19°", view.shownWeather())
+        // Robolectric updates the widget with the list as well, which sets an alarm of its own.
+        @Suppress("DEPRECATION")
+        val next = alarms.scheduledAlarms.single {
+            shadowOf(it.operation).savedIntent.component!!.className == WorldClockWidgetProvider::class.java.name
+        }
         assertEquals(
             "the next alarm is set",
             (now - hours(1, 31) + hours(4, 30)).toEpochMilli(),
-            alarms.scheduledAlarms.single().getTriggerAtMs(),
+            next.getTriggerAtMs(),
         )
     }
 
     @Test
     fun `the alarm is for the widget whose weather changes first, and updates all`() {
         write(
-            "weather" to weather(age = hours(0)),
+            "weather" to weather(age = hours(0)), "timeZone" to "Asia/Tokyo",
             "city_7" to "Paris", "weather_7" to weather(age = hours(1)),
             // This one is no longer on the home screen.
             "city_9" to "Rome", "weather_9" to weather(age = hours(1, 20)),
@@ -333,7 +402,7 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             "☀️ Sunny +20°C", "", "[", "{}", "[]", "[1]", """[{"from": 1}]""", "null",
             """[{"from": "soon", "icon": "☀️", "temperature": "20°", "text": ""}]""",
         )) {
-            write("weather" to stored)
+            write("weather" to stored, "timeZone" to "Asia/Tokyo")
             assertNull(stored, draw().shownWeather())
         }
         assertTrue(alarms.scheduledAlarms.isEmpty())

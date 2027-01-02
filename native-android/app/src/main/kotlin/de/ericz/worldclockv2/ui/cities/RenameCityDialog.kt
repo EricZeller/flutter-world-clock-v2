@@ -57,5 +57,6 @@ fun RenameCityDialog(city: City, onSave: (String) -> Unit, onDismiss: () -> Unit
             Button(onClick = save, contentPadding = buttonPadding()) { Text(stringResource(R.string.ok)) }
         },
         name = stringResource(R.string.alert),
+        isEntry = true,
     )
 }

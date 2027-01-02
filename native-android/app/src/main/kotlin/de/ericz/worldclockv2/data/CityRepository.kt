@@ -3,7 +3,6 @@ package de.ericz.worldclockv2.data
 import android.util.Log
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.CountryZone
-import de.ericz.worldclockv2.model.InvalidCityException
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.toDartJson
 import kotlinx.coroutines.CancellationException
@@ -15,7 +14,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 
 /**
  * Loads the bundled city list and persists custom cities, the favorites and
@@ -88,8 +86,8 @@ class CityRepository(
         }
     }.also { countryZones = it }
 
-    suspend fun loadCustomCities(): List<City> =
-        readCities(CUSTOM_CITIES) ?: emptyList()
+    /** Each only once; equal ones could be stored up to version 1.14. */
+    suspend fun loadCustomCities(): List<City> = loadCities(CUSTOM_CITIES).distinct()
 
     suspend fun saveCustomCities(cities: Iterable<City>): Boolean =
         write { setString(CUSTOM_CITIES, cities.toJson()) }
@@ -98,11 +96,8 @@ class CityRepository(
      * The cities shown on the home screen, never empty. Older versions stored
      * a single city, which becomes the first favorite.
      */
-    suspend fun loadFavorites(): List<City> {
-        val stored = readCities(FAVORITES)
-        if (!stored.isNullOrEmpty()) return resolveCities(stored)
-        return listOf(loadSelectedCity() ?: resolver()(City.Berlin))
-    }
+    suspend fun loadFavorites(): List<City> = resolveCities(loadCities(FAVORITES))
+        .ifEmpty { listOf(loadSelectedCity() ?: resolver()(City.Berlin)) }
 
     suspend fun saveFavorites(favorites: List<City>): Boolean {
         require(favorites.isNotEmpty()) { "at least one city must stay" }
@@ -124,9 +119,8 @@ class CityRepository(
      * Android widget ID. Other widgets show the first favorite.
      */
     suspend fun loadWidgetCities(): Map<Int, City> {
-        val stored = withContext(io) {
-            readOrNull { prefs.getString(WIDGET_CITIES)?.let(::parseWidgetCities) }
-        } ?: return emptyMap()
+        val stored = withContext(io) { readWidgetCities(prefs.getString(WIDGET_CITIES)) }
+        if (stored.isEmpty()) return stored
         val resolve = resolver()
         return stored.mapValues { (_, city) -> resolve(city) }
     }
@@ -168,35 +162,19 @@ class CityRepository(
 
     /** The single city of versions before 1.11, or `null` if there is none or it is broken. */
     suspend fun loadSelectedCity(): City? {
-        val stored = withContext(io) {
-            readOrNull {
-                prefs.getString(SELECTED_CITY)?.let { City.fromJson(StrictJson.parseToJsonElement(it)) }
-            }
-        }
+        val stored = withContext(io) { readStoredJson(prefs.getString(SELECTED_CITY))?.let(::readCity) }
         return stored?.let(resolver())
     }
 
-    /** `null` if there are none or one of them is broken. */
-    private suspend fun readCities(key: String): List<City>? = withContext(io) {
-        readOrNull {
-            prefs.getString(key)?.let { stored ->
-                StrictJson.parseToJsonElement(stored).jsonArray.map(City::fromJson)
-            }
+    private suspend fun loadCities(key: String): List<City> =
+        withContext(io) { readCities(prefs.getString(key)) }
+
+    /** Leaves out what cannot be read, like [readCities]. */
+    private fun readWidgetCities(stored: String?): Map<Int, City> = buildMap {
+        for ((id, json) in (readStoredJson(stored) as? JsonObject).orEmpty()) {
+            val widgetId = id.toIntOrNull() ?: continue
+            put(widgetId, readCity(json) ?: continue)
         }
-    }
-
-    private fun parseWidgetCities(stored: String): Map<Int, City> =
-        StrictJson.parseToJsonElement(stored).jsonObject.entries
-            .associate { (id, city) -> id.toInt() to City.fromJson(city) }
-
-    private fun <T> readOrNull(read: () -> T?): T? = try {
-        read()
-    } catch (e: IllegalArgumentException) {
-        Log.w(TAG, "Unreadable preference", e)
-        null
-    } catch (e: InvalidCityException) {
-        Log.w(TAG, "Unreadable preference", e)
-        null
     }
 
     /** What was begun to be stored is stored, also when the page that did so is closed. */

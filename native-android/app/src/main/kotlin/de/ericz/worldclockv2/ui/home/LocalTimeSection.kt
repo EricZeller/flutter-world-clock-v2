@@ -90,10 +90,12 @@ private fun MoreInfo(city: City, second: State<Instant>, deviceOffset: (Instant)
     val offsetHere by remember(second, deviceOffset) { derivedStateOf { deviceOffset(second.value) } }
     val resources = LocalResources.current
     val zones = LocalAppContainer.current.timeZones
-    val differenceChange = zones.differenceChangeText(resources, city, now, deviceOffset)
-    // Of interest on its own when the clocks here change along.
-    val change = differenceChange ?: zones.offsetChangeText(resources, city, now)
-    val facts = zones.facts(resources, currentSettings(), city, now, offsetHere)
+    val settings = currentSettings()
+    val differenceChange =
+        if (settings.showTimeDiff) zones.differenceChangeText(resources, city, now, deviceOffset) else null
+    // Of interest on its own when the clocks here change along, or without the time difference.
+    val change = differenceChange ?: zones.offsetChangeText(resources, city, now, deviceOffset)
+    val facts = zones.facts(resources, settings, city, now, offsetHere)
 
     if (change != null) {
         InfoChip(
@@ -125,9 +127,8 @@ private fun TimeZones.differenceChangeText(
     deviceOffset: (Instant) -> Duration,
 ): String? {
     val next = nextDifferenceChange(city.timeZone, now, deviceOffset) ?: return null
-    fun dayHere(instant: Instant) = deviceWallClock(instant, deviceOffset).toLocalDate()
     val difference = formatOffset(next.difference)
-    return when (val days = calendarDaysBetween(dayHere(now), dayHere(next.at))) {
+    return when (val days = daysUntil(next.at, now, deviceOffset)) {
         0 -> resources.getString(R.string.difference_change_today, difference)
         1 -> resources.getString(R.string.difference_change_tomorrow, difference)
         else -> resources.getString(R.string.difference_change_in_days, "$days", difference)
@@ -137,15 +138,28 @@ private fun TimeZones.differenceChangeText(
 /**
  * E.g. "Clocks change in 3 days: +01:00", or `null` without a change in the next two weeks.
  */
-private fun TimeZones.offsetChangeText(resources: Resources, city: City, now: Instant): String? {
+private fun TimeZones.offsetChangeText(
+    resources: Resources,
+    city: City,
+    now: Instant,
+    deviceOffset: (Instant) -> Duration,
+): String? {
     val next = nextOffsetChange(city.timeZone, now) ?: return null
-    fun dayThere(instant: Instant) = wallClock(city.timeZone, instant).toLocalDate()
     val change = formatOffset(next.change)
-    return when (val days = calendarDaysBetween(dayThere(now), dayThere(next.at))) {
+    return when (val days = daysUntil(next.at, now, deviceOffset)) {
         0 -> resources.getString(R.string.offset_change_today, change)
         1 -> resources.getString(R.string.offset_change_tomorrow, change)
         else -> resources.getString(R.string.offset_change_in_days, "$days", change)
     }
+}
+
+/**
+ * How many days from [now] on [instant] is by the date of the device, which the city can be a day ahead
+ * of or behind.
+ */
+private fun daysUntil(instant: Instant, now: Instant, deviceOffset: (Instant) -> Duration): Int {
+    fun dayHere(time: Instant) = deviceWallClock(time, deviceOffset).toLocalDate()
+    return calendarDaysBetween(dayHere(now), dayHere(instant))
 }
 
 /** The extra info chosen in the settings, in the order they list it. */

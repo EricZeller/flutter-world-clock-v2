@@ -103,6 +103,15 @@ class CityTest {
         assertEquals("nothing else is lost or stored", City.Berlin.toJson(), restored.withLabel(null).toJson())
     }
 
+    /** Such a favorite was shown without any name. */
+    @Test
+    fun `a blank name of the user is none`() {
+        for (blank in listOf("", " ", "\n\t ")) {
+            assertNull(City.fromJson(berlin("label" to JsonPrimitive(blank))).label)
+        }
+        assertEquals(" Oma ", City.fromJson(berlin("label" to JsonPrimitive(" Oma "))).label)
+    }
+
     @Test
     fun `compares by identity fields, not by reference`() {
         val restored = City.fromJson(City.Berlin.toJson())
@@ -117,6 +126,16 @@ class CityTest {
         }
         for (field in listOf("latitude", "longitude")) {
             assertEquals(field, City.Berlin, City.fromJson(berlin(field to JsonPrimitive(1.5))))
+        }
+    }
+
+    @Test
+    fun `the ID tells cities apart by what they are compared by`() {
+        assertEquals("Berlin|Germany|Europe/Berlin|false", City.Berlin.id)
+        assertEquals(City.Berlin.id, City.fromJson(berlin("flag" to JsonPrimitive("x"))).withLabel("Oma").id)
+        for (other in listOf("name", "country", "timeZone").map { berlin(it to JsonPrimitive("x")) } +
+            berlin("isCustom" to JsonPrimitive(true))) {
+            assertNotEquals("$other", City.Berlin.id, City.fromJson(other).id)
         }
     }
 

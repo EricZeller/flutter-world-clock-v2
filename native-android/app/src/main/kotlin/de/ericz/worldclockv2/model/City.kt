@@ -48,6 +48,9 @@ class City(
     var label: String? = label
         private set
 
+    /** Tells the city apart from all others, by what [equals] compares. */
+    val id: String get() = listOf(name, country, timeZone, isCustom).joinToString("|")
+
     /** This city with another [label], or without one. */
     fun withLabel(label: String?) = City(
         name, country, timeZone, flag, utc, weatherZone, latitude, longitude,
@@ -114,10 +117,11 @@ class City(
                 population = number("population")?.toInt(),
                 isCapital = city["capital"].boolean == true,
                 isCustom = city["isCustom"].boolean == true,
+                // A blank name would leave the city without one.
                 label = city["label"].let { value ->
                     if (value.isAbsent) null
                     else value.string ?: throw InvalidCityException("no text in label")
-                },
+                }?.takeIf { it.isNotBlank() },
             )
         }
 

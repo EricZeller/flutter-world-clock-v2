@@ -54,10 +54,10 @@ class WeatherTextsTest {
     @Test
     fun `tells why there is no weather`() {
         val en = resourcesIn("en")
-        assertEquals("🛰️ Loading...", weatherStatusText(en, failure = null, isLoading = true))
-        assertEquals("🛰️ Loading...", weatherStatusText(en, WeatherFailure.Server, isLoading = true))
-        assertEquals("🛜 Couldn't connect to API", weatherStatusText(en, WeatherFailure.Server, isLoading = false))
-        assertEquals("🛜 Connection error", weatherStatusText(en, WeatherFailure.Network, isLoading = false))
-        assertEquals("🛜 Connection error", weatherStatusText(en, failure = null, isLoading = false))
+        assertEquals("Loading...", weatherStatusText(en, failure = null, isLoading = true))
+        assertEquals("Loading...", weatherStatusText(en, WeatherFailure.Server, isLoading = true))
+        assertEquals("Weather unavailable", weatherStatusText(en, WeatherFailure.Server, isLoading = false))
+        assertEquals("Connection error", weatherStatusText(en, WeatherFailure.Network, isLoading = false))
+        assertEquals("Connection error", weatherStatusText(en, failure = null, isLoading = false))
     }
 }

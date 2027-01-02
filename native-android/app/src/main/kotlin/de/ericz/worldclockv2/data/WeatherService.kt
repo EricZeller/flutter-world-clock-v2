@@ -2,11 +2,14 @@ package de.ericz.worldclockv2.data
 
 import android.util.Log
 import de.ericz.worldclockv2.model.WeatherReport
+import de.ericz.worldclockv2.time.isWithin
+import de.ericz.worldclockv2.util.DartDateTime
 import de.ericz.worldclockv2.util.StrictJson
 import de.ericz.worldclockv2.util.decodeUtf8
 import de.ericz.worldclockv2.util.string
 import de.ericz.worldclockv2.util.toDartJson
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.time.Duration
 import java.time.Instant
@@ -43,8 +46,13 @@ data class WeatherResult(val report: WeatherReport? = null, val failure: Weather
     val isFresh: Boolean get() = failure == null
 }
 
-class WeatherException(val failure: WeatherFailure, message: String, cause: Throwable? = null) :
-    Exception(message, cause)
+class WeatherException(
+    val failure: WeatherFailure,
+    message: String,
+    cause: Throwable? = null,
+    /** Whether the server took too long. It may still work on the answer. */
+    val isTimeout: Boolean = false,
+) : Exception(message, cause)
 
 /** What a server is asked for; without a [lang] the descriptions are English. */
 data class WeatherRequest(val server: String, val zone: String, val lang: String? = null) {
@@ -92,7 +100,7 @@ class WeatherService(
     private class ServerFailure(val at: Instant, val result: WeatherResult)
 
     // Requests the server answered last with an error, such as one for too
-    // many requests, and when.
+    // many requests, or not in time, and when.
     private val serverFailures = ConcurrentHashMap<WeatherRequest, ServerFailure>()
 
     /** Fetches a fresh report, throwing a [WeatherException] on failure. */
@@ -104,8 +112,9 @@ class WeatherService(
         } catch (e: WeatherException) {
             throw e
         } catch (e: Exception) {
-            throw WeatherException(WeatherFailure.Network, "$e", e)
-        } ?: throw WeatherException(WeatherFailure.Network, "timeout")
+            // The connection has limits of its own and can be first.
+            throw WeatherException(WeatherFailure.Network, "$e", e, isTimeout = e is SocketTimeoutException)
+        } ?: throw WeatherException(WeatherFailure.Network, "timeout", isTimeout = true)
         return withContext(io) {
             try {
                 WeatherReport.fromWttr(StrictJson.parseToJsonElement(body.decodeUtf8()), clock(), request.lang)
@@ -161,13 +170,13 @@ class WeatherService(
     }
 
     /**
-     * The result of [request] if the server answered it with an error less
-     * than [RETRY_INTERVAL] ago. Until then only the user may ask it again. A
-     * failed connection does not count, since retrying it costs the server
-     * nothing.
+     * The result of [request] if the server answered it with an error or not in
+     * time less than [RETRY_INTERVAL] ago. Until then only the user may ask it
+     * again. A failed connection does not count, since retrying it costs the
+     * server nothing.
      */
     fun recentServerFailure(request: WeatherRequest): WeatherResult? =
-        serverFailures[request]?.takeIf { Duration.between(it.at, clock()) < RETRY_INTERVAL }?.result
+        serverFailures[request]?.takeIf { isWithin(RETRY_INTERVAL, since = it.at, now = clock()) }?.result
 
     /**
      * Lets every request be sent again at once, e.g. to a server the user just
@@ -181,9 +190,7 @@ class WeatherService(
      */
     suspend fun current(request: WeatherRequest): WeatherResult {
         val cached = loadCached(request)
-        if (cached != null && Duration.between(cached.fetchedAt, clock()) < REFRESH_INTERVAL) {
-            return WeatherResult(cached)
-        }
+        if (cached != null && cached.isYoungerThan(REFRESH_INTERVAL, clock())) return WeatherResult(cached)
         return recentServerFailure(request) ?: refresh(request)
     }
 
@@ -194,7 +201,9 @@ class WeatherService(
         } catch (e: WeatherException) {
             // Offline, an older report in another language beats none at all.
             val result = WeatherResult(loadCached(request) ?: loadAnyCached(request.zone), e.failure)
-            if (e.failure == WeatherFailure.Server) serverFailures[request] = ServerFailure(clock(), result)
+            if (e.failure == WeatherFailure.Server || e.isTimeout) {
+                serverFailures[request] = ServerFailure(clock(), result)
+            }
             return result
         }
         store(request.cacheKey, report)
@@ -221,7 +230,10 @@ class WeatherService(
         try {
             val cache = readCache() + (key to report.toJson())
             // Keep only the most recently fetched locations.
-            val stale = cache.keys.sortedByDescending { fetchedAt(cache[it]) }.drop(MAX_CACHED_LOCATIONS)
+            val stale = cache.map { (location, entry) -> location to fetchedAt(entry) }
+                .sortedByDescending { (_, time) -> time }
+                .drop(MAX_CACHED_LOCATIONS)
+                .map { (location) -> location }
             prefs.setString(CACHE_KEY, JsonObject(cache - stale.toSet()).toDartJson())
         } catch (e: IllegalArgumentException) {
             // A failing cache must not hide the fresh report.
@@ -253,8 +265,12 @@ class WeatherService(
         null
     }
 
-    /** Local times in one format, so they are compared as text. */
-    private fun fetchedAt(entry: JsonElement?): String = (entry as? JsonObject)?.get("fetchedAt").string ?: ""
+    /** An unreadable time counts as the oldest. */
+    private fun fetchedAt(entry: JsonElement): Instant = try {
+        (entry as? JsonObject)?.get("fetchedAt").string?.let { DartDateTime.parse(it).toInstant() }
+    } catch (_: IllegalArgumentException) {
+        null
+    } ?: Instant.MIN
 
     companion object {
         private const val TAG = "WeatherService"

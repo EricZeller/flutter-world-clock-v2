@@ -51,6 +51,9 @@ data class Settings(
         const val DEFAULT_WTTR_SERVER = "https://wttr.in"
         const val DEFAULT_COLOR_INDEX = 4
         const val DEFAULT_WIDGET_OPACITY = 0.8
+
+        /** Below this the widgets could not be seen. */
+        const val MIN_WIDGET_OPACITY = 0.1
     }
 }
 

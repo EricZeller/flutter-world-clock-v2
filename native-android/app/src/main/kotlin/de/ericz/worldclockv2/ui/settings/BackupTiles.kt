@@ -41,7 +41,7 @@ private const val TAG = "BackupTiles"
 internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onRestored: () -> Unit) {
     val backups = LocalAppContainer.current.backups
     val askWhereToSave = rememberFileDialog(CreateJsonFile)
-    val askWhatToOpen = rememberFileDialog(OpenJsonFile)
+    val askWhatToOpen = rememberFileDialog(OpenFile)
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var isBusy by remember { mutableStateOf(false) }
@@ -144,13 +144,14 @@ private fun RestoreDialog(backup: AppBackup, onAnswer: (Boolean) -> Unit) {
     val newServer =
         if (remember(backup) { server == currentServer }) null
         else stringResource(R.string.backup_import_server, server)
+    val widgets = stringResource(R.string.backup_import_widgets)
     val title = stringResource(R.string.backup_import_confirm_title)
     AppDialog(
         onDismiss = { onAnswer(false) },
         title = { Text(title) },
         content = {
             Text(
-                listOfNotNull(contents, newServer).joinToString("\n\n"),
+                listOfNotNull(contents, newServer, widgets).joinToString("\n\n"),
                 Modifier.verticalScroll(rememberScrollState()),
             )
         },

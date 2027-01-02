@@ -41,12 +41,15 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeMenuTest {
     private var aboutShown = 0
+    private val failedLinks = mutableListOf<String>()
     private lateinit var view: View
 
     private fun AndroidComposeUiTest<ComponentActivity>.openMenu(name: String = "Show menu") {
         setAppContent(TestApp(this, preferences = SectionsReference.preferences)) {
             view = LocalView.current
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) { HomeMenu { aboutShown++ } }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                HomeMenu(onShowAbout = { aboutShown++ }, onLinkFailed = failedLinks::add)
+            }
         }
         onNodeWithContentDescription(name).performClick()
         waitForIdle()
@@ -88,8 +91,16 @@ class HomeMenuTest {
     }
 
     @Test
+    fun `tells which link no app can open`() = uiTest {
+        openMenu()
+        shadowOf(activity!!.application).checkActivities(true)
+        choose("Source Code")
+        assertEquals(listOf("https://github.com/EricZeller/flutter-world-clock-v2"), failedLinks)
+    }
+
+    @Test
     fun `a long press on the button tells what it is for`() = uiTest {
-        setAppContent(TestApp(this)) { HomeMenu {} }
+        setAppContent(TestApp(this)) { HomeMenu(onShowAbout = {}, onLinkFailed = {}) }
         onNodeWithContentDescription("Show menu").performTouchInput { longClick() }
         waitForIdle()
         onAllNodesWithText("Show menu").assertCountEquals(1)

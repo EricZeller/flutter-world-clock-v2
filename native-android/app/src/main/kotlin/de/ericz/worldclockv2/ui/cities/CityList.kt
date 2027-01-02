@@ -46,11 +46,11 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CityList(
     state: CitiesState,
+    position: ListPosition,
     onScroll: (isScrolledUnder: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val list = remember { LazyListState() }
-    val position = remember(list) { ListPosition(list) }
+    val list = position.list
     val currentOnScroll by rememberUpdatedState(onScroll)
     val order = rememberFavoritesOrder(state, list, position) { currentOnScroll(list.canScrollBackward) }
     val rows = state.rows

@@ -54,7 +54,12 @@ data class WidgetCity(
 )
 
 /** A favorite as the list widget shows it. */
-data class ListedCity(val name: String, val timeZone: String)
+data class ListedCity(
+    /** See [City.id]. */
+    val id: String,
+    val name: String,
+    val timeZone: String,
+)
 
 /** The colors of the app's theme that the widgets are drawn in, as ARGB. */
 data class WidgetColors(val background: Int, val primary: Int, val secondary: Int)
@@ -121,13 +126,21 @@ class HomeWidgetService(
     /**
      * The city shown by the widget that opens [uri]: for
      * `worldclock://widget/42` its own city or, like the widget, the first
-     * favorite, for `worldclock://favorite/2` the third favorite in the list.
+     * favorite, and for `worldclock://city?id=` with [City.id] a city of the
+     * list, also if it was removed from the favorites since. A list that was
+     * drawn before it had IDs opens `worldclock://favorite/2`, the third one.
      */
     suspend fun cityOfTap(uri: Uri, cities: CityRepository): City {
         val number = uri.lastPathSegment?.toIntOrNull()
         val favorites = cities.loadFavorites()
-        val city = if (uri.host == "favorite") favorites.getOrNull(number ?: 0)
-        else cities.loadWidgetCities()[number]
+        val city = when (uri.host) {
+            "city" -> {
+                val id = uri.getQueryParameter("id")
+                favorites.find { it.id == id } ?: cities.loadAllCities().find { it.id == id }
+            }
+            "favorite" -> favorites.getOrNull(number ?: 0)
+            else -> cities.loadWidgetCities()[number]
+        }
         return city ?: favorites.first()
     }
 
@@ -175,6 +188,7 @@ class HomeWidgetService(
 
         fun encodeFavorites(favorites: List<ListedCity>): String = buildJsonArray {
             for (city in favorites) addJsonObject {
+                put("id", city.id)
                 put("name", city.name)
                 put("timeZone", city.timeZone)
             }

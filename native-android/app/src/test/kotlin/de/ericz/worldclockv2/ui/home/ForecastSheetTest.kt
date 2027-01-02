@@ -58,6 +58,7 @@ import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -98,13 +99,23 @@ class ForecastSheetTest {
 
     private fun reportOf(vararg days: JsonObject) = WeatherReport.fromWttr(
         buildJsonObject {
-            putJsonArray("current_condition") { addJsonObject { put("weatherCode", "326") } }
+            putJsonArray("current_condition") {
+                addJsonObject {
+                    put("weatherCode", "326")
+                    put("temp_C", "-3")
+                    put("temp_F", "27")
+                }
+            }
             put("weather", buildJsonArray { days.forEach(::add) })
         },
         fetchedAt,
     )
 
     private fun berlinAnswer() = Json.parseToJsonElement(resourceText("/fixtures/wttr_berlin_de.json")).jsonObject
+
+    /** This answer with every entry of the list [key] changed. */
+    private fun JsonObject.with(key: String, change: (JsonObject) -> JsonObject) =
+        JsonObject(this + (key to JsonArray(getValue(key).jsonArray.map { change(it.jsonObject) })))
 
     private fun AndroidComposeUiTest<ComponentActivity>.showForecast(
         report: WeatherReport = WeatherReport.fromWttr(berlinAnswer(), fetchedAt),
@@ -206,8 +217,6 @@ class ForecastSheetTest {
 
     @Test
     fun `hides the UV index and the moon phase without data`() = uiTest {
-        fun JsonObject.with(key: String, change: (JsonObject) -> JsonObject) =
-            JsonObject(this + (key to JsonArray(getValue(key).jsonArray.map { change(it.jsonObject) })))
         val answer = berlinAnswer()
             .with("current_condition") { JsonObject(it - "uvIndex") }
             .with("weather") { day ->
@@ -219,6 +228,23 @@ class ForecastSheetTest {
         onAllNodesWithText("UV", substring = true).assertCountEquals(0)
         onAllNodesWithContentDescription("UV", substring = true).assertCountEquals(0)
         onAllNodesWithText("quarter", substring = true).assertCountEquals(0)
+    }
+
+    /** It begins at sunset, whatever sunset wttr.in sends. */
+    @Test
+    fun `shows the moon in the hours after sunset`() = uiTest {
+        val clear = "weatherCode" to JsonPrimitive("113")
+        val answer = berlinAnswer().with("current_condition") { JsonObject(it + clear) }.with("weather") { day ->
+            day.with("hourly") { JsonObject(it + clear) }
+                .with("astronomy") { JsonObject(it + ("sunset" to JsonPrimitive("03:00 PM"))) }
+        }
+        showForecast(WeatherReport.fromWttr(answer, fetchedAt))
+        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("☀️"))))
+            .assertCountEquals(1)
+        for ((hour, symbol) in listOf("12:00" to "☀️", "15:00" to "☀️", "18:00" to "☀️", "21:00" to "🌙")) {
+            onNode(hasText(hour) and hasText(symbol)).assertExists(hour)
+        }
+        assertEquals("at midday", listOf("☀️", "☀️", "☀️"), days().map { it.first() })
     }
 
     @Test
@@ -240,6 +266,27 @@ class ForecastSheetTest {
         )
         onNodeWithText("07:11 – 18:39").assertExists()
         onNodeWithText("Last quarter · 53%").assertExists()
+    }
+
+    @Test
+    fun `says for a custom city where its weather is from`() {
+        val place = buildJsonObject {
+            put("latitude", "51.5")
+            put("longitude", "10.5")
+            putJsonArray("areaName") { addJsonObject { put("value", "Steinrode") } }
+        }
+        val report = WeatherReport.fromWttr(
+            JsonObject(berlinAnswer() + ("nearest_area" to JsonArray(listOf(place)))), fetchedAt,
+        )
+        for (isCustom in listOf(true, false)) uiTest {
+            showForecast(
+                report,
+                City("Hamburgg", "Germany", "Europe/Berlin", "de.webp", "+02:00", "Hamburgg", isCustom = isCustom),
+            )
+            onAllNodesWithText("Weather for Steinrode").assertCountEquals(if (isCustom) 1 else 0)
+            // Those of the place that was found, or of the time zone.
+            onAllNodesWithText(" – ", substring = true).assertCountEquals(1)
+        }
     }
 
     @Test
