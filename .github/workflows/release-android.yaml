@@ -38,9 +38,9 @@ jobs:
             echo "::error::Release tag $TAG does not match the pubspec.yaml version v$VERSION."
             exit 1
           fi
-          # The native app has those from 100 on and has to stay the newer one.
-          if [ "$(sed -n 's/^version:.*+\([0-9]*\).*/\1/p' pubspec.yaml)" -ge 100 ]; then
-            echo "::error::The version code of the Flutter app has to stay below 100."
+          # The native app has those from 200 on and has to stay the newer one.
+          if [ "$(sed -n 's/^version:.*+\([0-9]*\).*/\1/p' pubspec.yaml)" -ge 200 ]; then
+            echo "::error::The version code of the Flutter app has to stay below 200."
             exit 1
           fi
 
