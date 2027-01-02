@@ -1,6 +1,5 @@
-• Réécrite en application Android native : quatre fois plus légère, avec les mêmes villes, réglages et widgets
-• Nouveau widget avec jusqu'à cinq favoris ; toucher un widget ouvre sa ville
-• Donnez à vos favoris le nom de votre choix, par exemple « Maman »
-• Indique quand le décalage horaire avec une ville va bientôt changer
-• Lever et coucher du soleil même sans connexion
-• Un serveur météo personnel doit désormais avoir une adresse en https://
+• Réécrite en app Android native : quatre fois plus légère et plus rapide, avec vos villes, réglages et widgets
+• Les widgets chargent la météo sans ouvrir l'app
+• Les widgets étroits ne coupent plus l'heure, et les noms des villes y restent lisibles
+• L'écran de démarrage a les couleurs de l'app (à partir d'Android 12)
+• Un serveur météo personnel doit désormais être en https://

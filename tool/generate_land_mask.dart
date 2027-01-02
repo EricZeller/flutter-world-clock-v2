@@ -29,19 +29,7 @@ void main(List<String> args) {
     );
     exit(64);
   }
-  final features =
-      (jsonDecode(File(args.single).readAsStringSync())
-              as Map<String, dynamic>)['features']
-          as List;
-  final rings = <List<List<double>>>[
-    for (final feature in features)
-      for (final polygon in _polygons(feature['geometry']))
-        for (final ring in polygon)
-          [
-            for (final point in ring as List)
-              [(point[0] as num).toDouble(), (point[1] as num).toDouble()],
-          ],
-  ];
+  final rings = readCoastlines(args.single);
 
   final coarse = rasterize(rings, step);
   final fine = rasterize(rings, fineStep);
@@ -75,6 +63,23 @@ const landMaskFineBase64 =
     'Wrote ${coarse.landCells} land cells of ${coarse.columns * coarse.rows} '
     'and ${fine.landCells} of ${fine.columns * fine.rows} to $outputPath',
   );
+}
+
+/// The rings of all land polygons in the GeoJSON file at [path].
+List<List<List<double>>> readCoastlines(String path) {
+  final features =
+      (jsonDecode(File(path).readAsStringSync())
+              as Map<String, dynamic>)['features']
+          as List;
+  return [
+    for (final feature in features)
+      for (final polygon in _polygons(feature['geometry']))
+        for (final ring in polygon)
+          [
+            for (final point in ring as List)
+              [(point[0] as num).toDouble(), (point[1] as num).toDouble()],
+          ],
+  ];
 }
 
 /// Whether the center of each cell of a grid of [step] degrees is on land,

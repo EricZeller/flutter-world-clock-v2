@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.widget
 
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
@@ -32,12 +31,6 @@ class WidgetCityNameTest : WidgetTestBase(WorldClockWidgetProvider::class.java) 
         return detailed
     }
 
-    /** The color of the letters, apart from their smooth edges. */
-    private fun Bitmap.color(): Int {
-        val pixels = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
-        return pixels.filter { Color.alpha(it) == 255 }.groupingBy { it }.eachCount().maxBy { it.value }.key
-    }
-
     @Test
     fun `every name is drawn at the same scale`() {
         val berlin = picture("Berlin")
@@ -64,9 +57,9 @@ class WidgetCityNameTest : WidgetTestBase(WorldClockWidgetProvider::class.java) 
     @Test
     fun `is drawn in the second color of the app`() {
         write("secondaryColor" to "#ff778899")
-        assertEquals("#ff778899", hex(picture("Paris").color()))
+        assertEquals("#ff778899", hex(picture("Paris").colorOfLetters()))
         write("secondaryColor" to "blueish")
-        assertEquals("#ff0aaea6", hex(picture("Paris").color()))
+        assertEquals("#ff0aaea6", hex(picture("Paris").colorOfLetters()))
     }
 
     @Test

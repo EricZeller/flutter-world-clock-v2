@@ -86,7 +86,6 @@ class WidgetTapsInAppTest {
     @Test
     fun `a tap leaves a city or a name that is being entered alone`() = uiTest {
         val app = startApp()
-        // In the Flutter app the one on the map is closed.
         onNode(hasText("Map") and hasClickAction()).performClick()
         waitForIdle()
         onNodeWithContentDescription("Add custom city").performClick()

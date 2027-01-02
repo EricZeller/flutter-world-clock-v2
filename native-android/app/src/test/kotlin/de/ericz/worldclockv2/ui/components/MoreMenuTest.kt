@@ -1,4 +1,4 @@
-package de.ericz.worldclockv2.ui.home
+package de.ericz.worldclockv2.ui.components
 
 import android.content.Intent
 import android.view.HapticFeedbackConstants
@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class HomeMenuTest {
+class MoreMenuTest {
     private var aboutShown = 0
     private val failedLinks = mutableListOf<String>()
     private lateinit var view: View
@@ -48,7 +48,7 @@ class HomeMenuTest {
         setAppContent(TestApp(this, preferences = SectionsReference.preferences)) {
             view = LocalView.current
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
-                HomeMenu(onShowAbout = { aboutShown++ }, onLinkFailed = failedLinks::add)
+                MoreMenu(onShowAbout = { aboutShown++ }, onLinkFailed = failedLinks::add)
             }
         }
         onNodeWithContentDescription(name).performClick()
@@ -100,7 +100,7 @@ class HomeMenuTest {
 
     @Test
     fun `a long press on the button tells what it is for`() = uiTest {
-        setAppContent(TestApp(this)) { HomeMenu(onShowAbout = {}, onLinkFailed = {}) }
+        setAppContent(TestApp(this)) { MoreMenu(onShowAbout = {}, onLinkFailed = {}) }
         onNodeWithContentDescription("Show menu").performTouchInput { longClick() }
         waitForIdle()
         onAllNodesWithText("Show menu").assertCountEquals(1)

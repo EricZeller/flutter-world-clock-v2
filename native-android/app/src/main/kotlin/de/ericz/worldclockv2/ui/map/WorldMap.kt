@@ -1,6 +1,9 @@
 package de.ericz.worldclockv2.ui.map
 
 import android.view.ViewConfiguration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -31,10 +35,16 @@ import de.ericz.worldclockv2.time.TimeZones
 import de.ericz.worldclockv2.time.subsolarPoint
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import java.time.Instant
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+
+/** How long the dots take to split, or to join again, until the wave is over the whole screen. */
+private const val SPLIT_MILLIS = 750
 
 /**
  * Dot matrix world map with day and night shading. The map keeps its
@@ -86,7 +96,7 @@ fun WorldMap(
     val labels = remember(placed, nameOf, layouts) { MapLabels(placed, nameOf, layouts) }
     val painter = remember(markers, labels) { MarkerPainter(markers, labels) }
     val onTap by rememberUpdatedState<(MapPoint) -> Unit> { place ->
-        markers.closestTo(place, viewer.projection, viewer.drawnScale)?.let(onCityTap)
+        painter.cityAt(place, viewer, density)?.let(onCityTap)
     }
 
     LaunchedEffect(state, isActive) { state.followSun(isActive) }
@@ -94,11 +104,12 @@ fun WorldMap(
     LaunchedEffect(state, placed, highlighted, zones, isActive) {
         if (isActive) state.showStripOf(highlighted, placed, zones)
     }
-    LaunchedEffect(state) { state.prepareZoom() }
+    LaunchedEffect(state) { state.splitDots() }
+    LaunchedEffect(labels) { withContext(Dispatchers.Default) { labels.prepare() } }
 
     val description = stringResource(R.string.world_map)
     val color = MaterialTheme.colorScheme.primary
-    val stripColor = MaterialTheme.colorScheme.tertiary
+    val background = MaterialTheme.colorScheme.surfaceContainer
     val markerColors = MarkerColors(
         marker = MaterialTheme.colorScheme.secondary,
         labelBackground = MaterialTheme.colorScheme.inverseSurface,
@@ -120,7 +131,7 @@ fun WorldMap(
                 val canvas = drawContext.canvas.nativeCanvas
                 canvas.save()
                 canvas.scale(density.density, density.density)
-                state.land.draw(canvas, viewer, state.sun, state.strip, color, stripColor)
+                state.land.draw(canvas, viewer, state.sun, state.strip, color, background, state.level)
                 canvas.restore()
                 with(painter) { drawMarkers(viewer, markerColors) }
             },
@@ -170,8 +181,18 @@ class WorldMapState(private val mask: LandMask, private val now: () -> Instant =
         strip = city?.let { withContext(Dispatchers.Default) { cities.nearest.stripOf(it, zones, now()) } }
     }
 
-    /** Decodes the fine grid before it is needed, which would hold up the first zoom. */
-    suspend fun prepareZoom() {
-        withContext(Dispatchers.Default) { mask.fine }
+    /** Runs evenly; the painter has each dot speed up and slow down. */
+    private val splitting = Animatable(0f)
+
+    /** The dot grid that is drawn, and between two how far the dots are split. */
+    val level: Float get() = minOf(splitting.value, mask.finestAt(viewer.scale))
+
+    /** Splits the dots, and joins them again, whenever the map is zoomed far enough for it. */
+    suspend fun splitDots() {
+        var level = splitting.value.roundToInt()
+        snapshotFlow { mask.levelAt(viewer.drawnScale, level).also { level = it } }.collectLatest {
+            val way = abs(it - splitting.value)
+            splitting.animateTo(it.toFloat(), tween((way * SPLIT_MILLIS).roundToInt(), easing = LinearEasing))
+        }
     }
 }

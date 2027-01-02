@@ -54,6 +54,10 @@ class MapViewer {
      */
     private var middle: MapPoint? = null
 
+    /** Where on screen the map was zoomed last. */
+    var focus = MapPoint(0.0, 0.0)
+        private set
+
     private var gesture: Gesture? = null
     private var inertia: Inertia? = null
 
@@ -106,6 +110,7 @@ class MapViewer {
             gesture.kind = if (zoom == 1.0) GestureKind.Pan else GestureKind.Zoom
         }
         gesture.focus = focus
+        this.focus = focus
         val scale = if (gesture.kind == GestureKind.Zoom) limited(gesture.startScale * zoom) else scale
         keepUnder(focus, gesture.place, scale)
         // At an edge of the map another place is under the fingers now.
@@ -127,8 +132,10 @@ class MapViewer {
      * Zooms with a mouse wheel that would scroll down by [delta] logical
      * pixels, the place at [focus] staying where it is.
      */
-    fun zoomByWheel(delta: Double, focus: MapPoint) =
+    fun zoomByWheel(delta: Double, focus: MapPoint) {
+        this.focus = focus
         keepUnder(focus, toMap(focus), limited(scale * exp(-delta / PIXELS_PER_ZOOM)))
+    }
 
     /** Zooms to [scale] with the north west corner of the map at [x] and [y], if the edges allow. */
     fun zoomTo(scale: Double, x: Double, y: Double) = show(limited(scale), x, y)
@@ -214,7 +221,7 @@ class MapViewer {
 
         /**
          * How far the map zooms in: enough to tell cities 20 km apart on a
-         * phone, with the fine dot grid from [FINE_LAND_FROM] on.
+         * phone, with finer dot grids on the way, see [levelAt].
          */
         const val MAX_SCALE = 20.0
 

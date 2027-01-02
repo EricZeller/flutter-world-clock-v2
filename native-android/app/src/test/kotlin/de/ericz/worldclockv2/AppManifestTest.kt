@@ -2,6 +2,7 @@ package de.ericz.worldclockv2
 
 import android.Manifest
 import android.app.Application
+import android.app.job.JobService
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -11,7 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.repositoryFile
 import de.ericz.worldclockv2.testing.resourcesIn
+import de.ericz.worldclockv2.widget.WidgetWeatherService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,7 +58,8 @@ class AppManifestTest {
     @Test
     fun `is an update of the published app`() {
         assertEquals("de.ericz.worldclockv2", app.packageName)
-        val lastFlutterCode = 41
+        // Of version 1.15.0, which Google Play has taken.
+        val lastFlutterCode = 42
         assertTrue("$lastFlutterCode < ${BuildConfig.VERSION_CODE}", lastFlutterCode < BuildConfig.VERSION_CODE)
         assertEquals(24, app.applicationInfo.minSdkVersion)
         assertTrue(app.applicationInfo.targetSdkVersion >= 36)
@@ -74,6 +78,13 @@ class AppManifestTest {
             ),
             requested,
         )
+    }
+
+    @Test
+    fun `only Android can start the job that loads the weather of the widgets`() {
+        val job = app.packageManager.getServiceInfo(ComponentName(app, WidgetWeatherService::class.java), 0)
+        assertEquals(JobService.PERMISSION_BIND, job.permission)
+        assertFalse(job.exported)
     }
 
     @Test

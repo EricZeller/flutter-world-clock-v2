@@ -1,5 +1,5 @@
 <p><b>World Clock</b> é um relógio mundial simples e moderno para consultar o horário local e o clima de cidades de todo o mundo.</p>
-<p>O horário está disponível offline. Os dados meteorológicos são carregados online quando você quiser consultar as condições atuais.</p>
+<p>O horário está disponível offline. Os dados meteorológicos são carregados online enquanto você usa o app e, a cada poucas horas, em segundo plano para os widgets da tela inicial que mostram o clima.</p>
 <p><b>Recursos:</b></p>
 <ul>
     <li>Horário local atual de mais de 180 cidades</li>

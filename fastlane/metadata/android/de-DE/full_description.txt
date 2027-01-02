@@ -1,5 +1,5 @@
 <p><b>World Clock</b> ist eine einfache und moderne Weltzeituhr für die lokale Uhrzeit und das Wetter von Städten auf der ganzen Welt.</p>
-<p>Die Uhrzeit ist offline verfügbar. Wetterdaten werden bei Bedarf online geladen.</p>
+<p>Die Uhrzeit ist offline verfügbar. Wetterdaten werden online geladen, während du die App nutzt, und alle paar Stunden im Hintergrund für Homescreen-Widgets, die das Wetter anzeigen.</p>
 <p><b>Funktionen:</b></p>
 <ul>
     <li>Aktuelle Ortszeit für mehr als 180 Städte</li>

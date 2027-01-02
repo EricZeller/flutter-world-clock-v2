@@ -41,6 +41,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -409,11 +410,13 @@ class TextFieldsTest {
         fun MouseInjectionScope.word() = centerLeft + Offset(90f, 0f)
         input().performMouseInput { doubleClick(word()) }
         input().performMouseInput { rightClick(word()) }
-        waitForIdle()
+        val cut = checkNotNull(activity).getString(android.R.string.cut)
+        // Compose does not have the menu ready at once.
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(cut).fetchSemanticsNodes().isNotEmpty() }
         focusWindow(false)
         waitForIdle()
 
-        onNodeWithText(checkNotNull(activity).getString(android.R.string.cut)).performClick()
+        onNodeWithText(cut).performClick()
         waitForIdle()
         assertEquals("", state.text.toString())
         val clipboard = checkNotNull(activity).getSystemService(ClipboardManager::class.java)

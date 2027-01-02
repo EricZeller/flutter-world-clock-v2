@@ -1,6 +1,5 @@
-• Reescrito como app nativo para Android: um quarto do tamanho, com as mesmas cidades, configurações e widgets
-• Novo widget com até cinco favoritos; tocar em um widget abre a cidade dele
-• Dê aos favoritos um nome seu, por exemplo "Mãe"
-• Avisa quando a diferença de horário com uma cidade está para mudar
-• Nascer e pôr do sol mesmo sem conexão
-• Um servidor de clima próprio agora precisa de um endereço com https://
+• Reescrito como app nativo para Android: um quarto do tamanho e mais rápido, com suas cidades, configurações e widgets
+• Os widgets carregam o clima sem abrir o app
+• Widgets estreitos não cortam mais a hora, e os nomes das cidades continuam legíveis neles
+• A tela de abertura tem as cores do app (a partir do Android 12)
+• Um servidor de clima próprio agora precisa de https://

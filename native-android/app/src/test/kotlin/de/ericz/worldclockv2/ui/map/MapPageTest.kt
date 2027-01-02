@@ -71,22 +71,32 @@ class MapPageTest {
         tapOnMap(cairo, center = City.Berlin)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
         assertEquals("the tap alone adds nothing", listOf(City.Berlin), app.container.cities.loadFavorites())
-        mainClock.advanceTimeBy(60_000)
-        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
 
         onNodeWithText("Add").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin, cairo), app.container.cities.loadFavorites())
         assertEquals(1, changes)
-        onNodeWithText("Cairo added · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo added · 13:20").assertIsDisplayed()
         mainClock.advanceTimeBy(4_600)
-        onAllNodesWithText("Cairo added · 13:21").assertCountEquals(0)
+        onAllNodesWithText("Cairo added · 13:20").assertCountEquals(0)
 
         tapOnMap(cairo, center = City.Berlin)
         onNodeWithText("Remove").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
-        onNodeWithText("Cairo removed · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo removed · 13:20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the message of a tapped city goes after a while and leaves the city marked`() = uiTest {
+        showMap(TestApp(this, cities = listOf(City.Berlin, cairo)))
+        val before = screenshot("map/untouched", window())
+        tapOnMap(cairo, center = City.Berlin)
+        mainClock.advanceTimeBy(3_000)
+        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
+        mainClock.advanceTimeBy(1_600)
+        onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
+        assertFalse("still marked", screenshot("map/marked", window()).sameAs(before))
     }
 
     @Test
@@ -117,6 +127,7 @@ class MapPageTest {
     fun `a city of the user's own is added as a favorite, without a message or moving the map`() = uiTest {
         val app = TestApp(this, cities = listOf(City.Berlin, cairo))
         showMap(app)
+        tapOnMap(cairo, center = City.Berlin)
         onNodeWithContentDescription("Add custom city").performClick()
         waitForIdle()
         val fields = onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
@@ -125,13 +136,14 @@ class MapPageTest {
         waitForIdle()
         onNode(hasText("Germany") and hasClickAction() and !hasSetTextAction()).performClick()
         waitForIdle()
-        onNode(hasText("Add") and hasClickAction()).assertIsEnabled().performClick()
+        onNode(hasText("Add") and hasClickAction() and hasAnyAncestor(isDialog())).assertIsEnabled().performClick()
         waitForIdle()
         assertEquals(listOf("Berlin", "Cabin"), app.container.cities.loadFavorites().map { it.name })
         assertEquals(listOf("Cabin"), app.container.cities.loadCustomCities().map { it.name })
         assertEquals(1, changes)
 
         onAllNodes(hasText("Cabin", substring = true)).assertCountEquals(0)
+        onAllNodesWithText("Cairo · 13:20").assertCountEquals(0)
         tapOnMap(cairo, center = City.Berlin)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
     }

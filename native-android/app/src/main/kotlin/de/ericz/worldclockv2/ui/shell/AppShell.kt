@@ -184,6 +184,7 @@ private fun Pages(
                             }
                             Tab.Settings -> SettingsPage(
                                 state = settingsState,
+                                onShowAbout = onShowAbout,
                                 onShowWidgetSettings = onShowWidgetSettings,
                                 onRestored = state::onRestored,
                             )

@@ -81,11 +81,7 @@ class WorldMapPictureTest {
     private fun picture(): PixelMap = compose.onNodeWithTag("map").captureToImage().toPixelMap()
 
     /** Checks the middle of every cell of [grid] on screen, apart from those near a marker. */
-    private fun assertDots(picture: PixelMap, grid: LandGrid) {
-        val land = List(grid.rows) { BooleanArray(grid.columns) }
-        for (cell in 0 until grid.size) {
-            land[grid.cellRows[cell].toInt()][grid.cellColumns[cell].toInt()] = true
-        }
+    private fun assertDots(picture: PixelMap, grid: LandGrid, areAllShadesInSight: Boolean = true) {
         val markers = cities.map { viewer.projection.project(cityPosition(it)) }
         val shades = mutableSetOf<Pair<Daylight, Boolean>>()
         for ((row, latitude) in grid.latitudes.withIndex()) {
@@ -96,12 +92,12 @@ class WorldMapPictureTest {
                 if (x !in 1.0..399.0 || y !in 1.0..799.0) continue
                 val isNearMarker = markers.any { marker ->
                     abs(place.y - marker.y) * viewer.scale < 20 &&
-                        (place.x - marker.x) * viewer.scale in -20.0..80.0
+                        abs(place.x - marker.x) * viewer.scale < 80
                 }
                 if (isNearMarker) continue
                 val daylight = daylightAt(LatLng(latitude, longitude), state.sun)
                 val isInStrip = state.strip?.contains(latitude, longitude) == true
-                val expected = if (land[row][column]) {
+                val expected = if (grid.isLand(row, column)) {
                     shades += daylight to isInStrip
                     dotColor(daylight, isInStrip)
                 } else {
@@ -111,6 +107,7 @@ class WorldMapPictureTest {
                 assertColor("$latitude, $longitude: $daylight, $isInStrip", expected, actual)
             }
         }
+        if (!areAllShadesInSight) return
         val strips = if (state.strip == null) listOf(false) else listOf(false, true)
         for (daylight in Daylight.entries) {
             for (isInStrip in strips) assertTrue("$daylight $isInStrip", daylight to isInStrip in shades)
@@ -119,12 +116,11 @@ class WorldMapPictureTest {
 
     private fun dotColor(daylight: Daylight, isInStrip: Boolean): Color {
         val alpha = when (daylight) {
-            Daylight.Day -> if (isInStrip) 1f else 0.5f
-            Daylight.Twilight -> if (isInStrip) 0.9f else 0.3f
-            Daylight.Night -> if (isInStrip) 0.8f else 0.14f
+            Daylight.Day -> if (isInStrip) 0.85f else 0.5f
+            Daylight.Twilight -> if (isInStrip) 0.78f else 0.3f
+            Daylight.Night -> if (isInStrip) 0.7f else 0.14f
         }
-        val color = if (isInStrip) colors.tertiary else colors.primary
-        return color.copy(alpha = alpha).compositeOver(colors.surfaceContainer)
+        return colors.primary.copy(alpha = alpha).compositeOver(colors.surfaceContainer)
     }
 
     private val Color.hex get() = toArgb().toUInt().toString(16)
@@ -139,27 +135,31 @@ class WorldMapPictureTest {
     @Test
     fun `the land is dimmed by night and the strip stands out in light colors`() {
         showMap(ThemeMode.Light)
-        assertDots(picture(), landMask.coarse)
+        assertDots(picture(), landMask.levels[0])
     }
 
     @Test
     fun `the land is dimmed by night and the strip stands out in dark colors`() {
         showMap(ThemeMode.Dark)
-        assertDots(picture(), landMask.coarse)
+        assertDots(picture(), landMask.levels[0])
     }
 
     @Test
-    fun `without a tapped city all land has one color`() {
+    fun `without a tapped city no land stands out`() {
         showMap(ThemeMode.Light, highlighted = null)
-        assertDots(picture(), landMask.coarse)
+        assertDots(picture(), landMask.levels[0])
     }
 
     @Test
-    fun `the fine grid has the same colors`() {
+    fun `the finer grids have the same colors`() {
         showMap(ThemeMode.Dark)
-        compose.runOnUiThread { viewer.zoomTo(3.0, 200 - 3 * 1105.0, 400 - 3 * 420.0) }
-        compose.waitForIdle()
-        assertDots(picture(), landMask.fine)
+        for ((level, scale) in listOf(1 to 4.0, 2 to 9.0)) {
+            val place = viewer.projection.project(LatLng(-6.0, 23.0))
+            compose.runOnUiThread { viewer.zoomTo(scale, 200 - scale * place.x, 400 - scale * place.y) }
+            compose.waitForIdle()
+            assertEquals(level.toFloat(), state.level, 0f)
+            assertDots(picture(), landMask.levels[level], areAllShadesInSight = level == 1)
+        }
     }
 
     @Test

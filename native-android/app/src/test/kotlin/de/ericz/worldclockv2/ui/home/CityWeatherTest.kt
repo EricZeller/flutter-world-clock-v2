@@ -76,9 +76,15 @@ class CityWeatherTest {
         val temperature get() = shown.report?.current?.temperature(fahrenheit = false)
         val description get() = shown.report?.current?.description
 
+        private var isInSight = true
+
         init {
-            scope.launch { weather.keepCurrent() }
+            scope.launch { weather.keepCurrent { isInSight } }
             change()
+        }
+
+        fun leaveApp() {
+            isInSight = false
         }
 
         fun change(
@@ -94,6 +100,7 @@ class CityWeatherTest {
         }
 
         fun returnToApp() {
+            isInSight = true
             weather.onResume()
             test.runCurrent()
         }
@@ -486,6 +493,21 @@ class CityWeatherTest {
         page.service.current(request())
         assertEquals(1, asked.size)
         page.change(isShown = true)
+        assertEquals(1, asked.size)
+        assertEquals(now(), page.shown.report?.fetchedAt)
+    }
+
+    @Test
+    fun `a report the widgets got while the app was closed is shown at once`() = runTest {
+        cache(Duration.ofMinutes(14))
+        val page = Page(this)
+        val left = page.shown.report?.fetchedAt
+        page.leaveApp()
+        advanceTimeBy(Duration.ofHours(3).toMillis())
+        page.service.current(request())
+        assertEquals(1, asked.size)
+        assertEquals(left, page.shown.report?.fetchedAt)
+        page.returnToApp()
         assertEquals(1, asked.size)
         assertEquals(now(), page.shown.report?.fetchedAt)
     }

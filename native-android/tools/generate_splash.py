@@ -36,18 +36,46 @@ for folder, mode in (("values", 0), ("values-night", 1)):
         lines.append(f'    <color name="splash_{seed}_content">#{roles[text][2:].upper()}</color>')
     write(f"{folder}/splash_colors.xml", lines)
 
+def style(name, background, content, mode=None):
+    needs_12 = ' tools:targetApi="s"' if content.startswith("@android:") else ""
+    light = [] if mode is None else [
+        f'        <item name="android:windowLightStatusBar">{"true" if mode == 0 else "false"}</item>']
+    return "\n".join([
+        "",
+        f'    <style name="{name}" parent="LaunchTheme">',
+        f'        <item name="android:windowSplashScreenBackground" tools:targetApi="s">{background}</item>',
+        f'        <item name="splashContent"{needs_12}>{content}</item>',
+        *light,
+        "    </style>",
+    ])
+
+
+def array(name, first, suffix=""):
+    return [f'    <array name="{name}">', f"        <item>@style/{first}</item>",
+            *(f"        <item>@style/Splash.{seed.upper()}{suffix}</item>" for seed in seeds), "    </array>"]
+
+
+# Those of LaunchTheme in values-v31 and values-night-v31.
+device = (("@android:color/system_accent1_100", "@android:color/system_accent1_900"),
+          ("@android:color/system_accent1_700", "@android:color/system_accent1_100"))
+MODES = ("Light", "Dark")
+
+
+def fixed(seed, mode):
+    roles = colors["seeds"][f"ff{seed}"][mode].split()
+    return f"#{roles[page][2:].upper()}", f"#{roles[text][2:].upper()}"
+
+
 write("values/splash.xml", [
     "    <!-- The icon and the name of the app on the splash screen. -->",
     '    <attr name="splashContent" format="color" />',
     "",
     "    <!-- That for the colors of the device first and then one for each color of the settings. -->",
-    '    <array name="splash_themes">',
-    "        <item>@style/LaunchTheme</item>",
-    *(f"        <item>@style/Splash.{seed.upper()}</item>" for seed in seeds),
-    "    </array>",
-    *(f"""
-    <style name="Splash.{seed.upper()}" parent="LaunchTheme">
-        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_{seed}</item>
-        <item name="splashContent">@color/splash_{seed}_content</item>
-    </style>""" for seed in seeds),
+    *array("splash_themes", "LaunchTheme"),
+    "",
+    "    <!-- The same for the modes of the settings, whatever mode the device is in. -->",
+    *(line for mode in MODES for line in array(f"splash_themes_{mode.lower()}", f"Splash.{mode}", f".{mode}")),
+    *(style(f"Splash.{seed.upper()}", f"@color/splash_{seed}", f"@color/splash_{seed}_content") for seed in seeds),
+    *(style(f"Splash.{name}", *device[mode], mode) for mode, name in enumerate(MODES)),
+    *(style(f"Splash.{seed.upper()}.{name}", *fixed(seed, mode), mode) for seed in seeds for mode, name in enumerate(MODES)),
 ])

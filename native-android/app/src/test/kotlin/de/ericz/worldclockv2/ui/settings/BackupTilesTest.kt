@@ -82,6 +82,7 @@ class BackupTilesTest {
         view = LocalView.current
         SettingsPage(
             state = rememberSettingsPageState(),
+            onShowAbout = {},
             onShowWidgetSettings = {},
             onRestored = {
                 restores++

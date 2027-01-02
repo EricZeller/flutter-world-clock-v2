@@ -71,6 +71,21 @@ class ShellStateTest {
         assertEquals(1, state.favoritesRevision)
     }
 
+    /** The pages start anew with it and read the favorites then. */
+    @Test
+    fun `an edit before a restored backup is not read once more`() {
+        state.select(Tab.Cities)
+        state.onFavoritesChanged(Tab.Cities)
+        state.select(Tab.Settings)
+        state.onRestored()
+        state.select(Tab.Clocks)
+        assertEquals(0, state.favoritesRevision)
+        state.select(Tab.Cities)
+        state.onFavoritesChanged(Tab.Cities)
+        state.select(Tab.Clocks)
+        assertEquals("but one after it", 1, state.favoritesRevision)
+    }
+
     @Test
     fun `the map and the list of the cities read at once what the other has changed`() {
         state.select(Tab.Map)
@@ -105,7 +120,6 @@ class ShellStateTest {
         assertEquals(0, state.settingsRevision)
     }
 
-    /** On the map the Flutter app closes it. */
     @Test
     fun `a tapped widget does not throw away what is being entered`() {
         var closed = 0

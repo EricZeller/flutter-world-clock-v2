@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
+import android.os.LocaleList
 import android.os.Looper
 import android.view.View
 import android.widget.ImageView
@@ -22,6 +23,7 @@ import de.ericz.worldclockv2.util.isAbsent
 import de.ericz.worldclockv2.util.string
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 import java.util.TimeZone
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -315,6 +317,33 @@ class WorldClockWidgetProviderTest : WidgetTestBase(WorldClockWidgetProvider::cl
             val date = draw().find<TextClock>(R.id.widget_date)
             assertEquals(format, date.format12Hour)
             assertEquals(format, date.format24Hour)
+        }
+    }
+
+    /** Its clocks name the days and months in the language of the launcher, also if the app has another one. */
+    @Test
+    @Config(sdk = [35])
+    fun `the date is in the order of the language of the phone`() {
+        val language = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("pt-BR"))
+        try {
+            assertEquals("EEE, MMM d", draw().find<TextClock>(R.id.widget_date).format24Hour)
+        } finally {
+            Locale.setDefault(language)
+        }
+    }
+
+    /** The default is then the first language that the app has. */
+    @Test
+    fun `the language of the phone is its first one, also if the app does not have it`() {
+        val languages = LocaleList.getDefault()
+        LocaleList.setDefault(LocaleList.forLanguageTags("pl-PL,en-US"))
+        Locale.setDefault(Locale.forLanguageTag("en-US"))
+        try {
+            RuntimeEnvironment.setQualifiers("+pl-rPL")
+            assertEquals("pl", context.launcherLocale.language)
+        } finally {
+            LocaleList.setDefault(languages)
         }
     }
 

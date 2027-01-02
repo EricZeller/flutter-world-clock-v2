@@ -3,7 +3,7 @@ package de.ericz.worldclockv2.model
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.data.WidgetLayout
-import de.ericz.worldclockv2.data.WttrServer
+import de.ericz.worldclockv2.data.isServerAddress
 import de.ericz.worldclockv2.data.seedColors
 import de.ericz.worldclockv2.util.DartDateTime
 import de.ericz.worldclockv2.util.StrictJson
@@ -208,7 +208,9 @@ class AppBackup(
                 useCustomColor = flag("useCustomColor", default.useCustomColor),
                 colorIndex = json["colorIndex"].int?.takeIf { it in seedColors.indices }?.toInt()
                     ?: default.colorIndex,
-                wttrServer = json["wttrServer"].string?.takeIf(WttrServer::isValidUrl) ?: default.wttrServer,
+                // One with http:// is not asked, but stays as in the settings: wttr.in must not get the cities unasked.
+                wttrServer = json["wttrServer"].string?.takeIf { isServerAddress(it, allowCleartext = true) }
+                    ?: default.wttrServer,
                 widgetOpacity = Settings.widgetOpacityOf(widget["opacity"].double),
                 widgetLayout = WidgetLayout.of(widget["layout"].string),
                 homeOverview = flag("homeOverview", default.homeOverview),

@@ -26,9 +26,10 @@ class MapMarkers(val cities: MapCities, selected: Collection<City>, private val 
     val isSelected: BooleanArray
 
     /**
-     * The cities in the order they are drawn: the selected ones on top of the
-     * others, and the highlighted one on top of all, so that no favorite close
-     * to it covers its name.
+     * The cities by their importance: the highlighted one, whose name no
+     * favorite close to it may cover, the selected ones, custom ones and then
+     * the biggest. Whoever comes first is on top of the others, and their
+     * labels give way to its own.
      */
     val order: IntArray
 
@@ -42,7 +43,11 @@ class MapMarkers(val cities: MapCities, selected: Collection<City>, private val 
             }
         }
         isSelected = BooleanArray(layers.size) { layers[it] > 0 }
-        order = layers.indices.sortedBy { layers[it] }.toIntArray()
+        order = layers.indices.sortedWith(
+            compareByDescending<Int> { layers[it] }
+                .thenByDescending { cities.all[it].isCustom }
+                .thenByDescending { cities.all[it].population ?: 0 }
+        ).toIntArray()
     }
 
     /**

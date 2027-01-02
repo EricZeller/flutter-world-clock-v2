@@ -60,11 +60,22 @@ class MapMarkersTest {
         fun order(vararg selected: City, highlighted: City?) =
             MapMarkers(cities, selected.toList(), highlighted).order.map(cities.all::get)
 
-        assertEquals(listOf(tokyo, lagos, City.Berlin), order(City.Berlin, highlighted = null))
-        val berlinOnTop = listOf(lagos, tokyo, City.Berlin)
+        assertEquals(listOf(City.Berlin, tokyo, lagos), order(City.Berlin, highlighted = null))
+        val berlinOnTop = listOf(City.Berlin, tokyo, lagos)
         assertEquals("no favorite itself", berlinOnTop, order(tokyo, highlighted = City.Berlin))
         assertEquals("one of the favorites", berlinOnTop, order(City.Berlin, tokyo, highlighted = City.Berlin))
         val markers = MapMarkers(cities, selected = listOf(tokyo), highlighted = City.Berlin)
         assertEquals(listOf(true, true, false), markers.isSelected.toList())
+    }
+
+    @Test
+    fun `custom cities come before the others, and those by how many people live there`() {
+        val small = city("Small", "Europe/Berlin", population = 600_000)
+        val big = city("Big", "Europe/Berlin", population = 9_000_000)
+        val unknown = city("Unknown", "Europe/Berlin")
+        val cabin = city("Cabin", "Europe/Berlin", isCustom = true)
+        val cities = MapCities(listOf(unknown, small, big, cabin, tokyo))
+        val order = MapMarkers(cities, selected = listOf(tokyo), highlighted = null).order
+        assertEquals(listOf(tokyo, cabin, big, small, unknown), order.map(cities.all::get))
     }
 }

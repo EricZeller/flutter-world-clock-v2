@@ -1,5 +1,5 @@
 <p><b>World Clock</b> is a simple, modern world clock for checking the local time and weather in cities around the world.</p>
-<p>Time is available offline. Weather information is loaded online when you want to check the current conditions.</p>
+<p>Time is available offline. Weather information is loaded online while you use the app, and every few hours in the background for home screen widgets that show the weather.</p>
 <p><b>Features:</b></p>
 <ul>
     <li>Current local time for more than 180 cities</li>

@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.model.City
@@ -94,7 +96,10 @@ private fun rememberCityWeather(
     // wttr.in translates the descriptions; English is its default.
     val request = WeatherRequest(server, city.weatherZone, language.takeUnless { it == "en" })
     LaunchedEffect(weather, request, isActive, isShown) { weather.update(request, isActive, isShown) }
-    LaunchedEffect(weather) { weather.keepCurrent() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(weather, lifecycle) {
+        weather.keepCurrent { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+    }
     OnAppResumed(weather::onResume)
     return weather
 }

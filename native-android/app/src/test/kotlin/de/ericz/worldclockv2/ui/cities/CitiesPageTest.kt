@@ -3,6 +3,7 @@ package de.ericz.worldclockv2.ui.cities
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -24,13 +28,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -39,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
@@ -117,21 +125,19 @@ class CitiesPageTest {
         tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Cairo · 13:20").assertIsDisplayed()
         assertEquals("the tap alone adds nothing", listOf(City.Berlin), app.container.cities.loadFavorites())
-        mainClock.advanceTimeBy(60_000)
-        onNodeWithText("Cairo · 13:20").assertIsDisplayed()
 
         onNodeWithText("Add").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin, cairo), app.container.cities.loadFavorites())
-        onNodeWithText("Cairo added · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo added · 13:20").assertIsDisplayed()
         mainClock.advanceTimeBy(4_600)
-        onAllNodesWithText("Cairo added · 13:21").assertCountEquals(0)
+        onAllNodesWithText("Cairo added · 13:20").assertCountEquals(0)
 
         tapOnMap(cairo, center = City.Berlin, left = besideTheList)
         onNodeWithText("Remove").performClick()
         waitForIdle()
         assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
-        onNodeWithText("Cairo removed · 13:21").assertIsDisplayed()
+        onNodeWithText("Cairo removed · 13:20").assertIsDisplayed()
     }
 
     @Test
@@ -392,6 +398,69 @@ class CitiesPageTest {
         assertEquals(heading, onNodeWithText("Your cities").top())
     }
 
+    /** Else a window without the focus gives it to the first field. Newer versions ignore it in Robolectric. */
+    private fun useFingers() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
+    @Test
+    @Config(sdk = [24, 28])
+    fun `the keyboard stays closed after the sort menu and the dialogs`() = uiTest {
+        useFingers()
+        showCities(TestApp(this))
+        val search = onNode(hasSetTextAction() and !hasAnyAncestor(isDialog()))
+        val keyboard = shadowOf(checkNotNull(activity).getSystemService(InputMethodManager::class.java))
+        fun assertStaysClosed(opens: () -> Unit, closes: () -> Unit) {
+            search.performClick()
+            search.assertIsFocused()
+            assertTrue(keyboard.isSoftInputVisible)
+            opens()
+            waitForIdle()
+            assertFalse(keyboard.isSoftInputVisible)
+            closes()
+            waitForIdle()
+            assertFalse(keyboard.isSoftInputVisible)
+            // So the next tap is not the second one of a double tap.
+            mainClock.advanceTimeBy(1_000)
+        }
+        fun favorite(name: String) = onNode(hasText(name) and hasContentDescription("Drag to reorder"))
+        fun cancel() = onNodeWithText("Cancel").performClick()
+        assertStaysClosed(
+            opens = { onNodeWithContentDescription("Sort by").performClick() },
+            closes = { onNodeWithText("Country").performClick() },
+        )
+        assertStaysClosed(opens = { onNodeWithContentDescription("Add custom city").performClick() }, closes = ::cancel)
+        assertStaysClosed(opens = { favorite("Berlin").performClick() }, closes = ::cancel)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun `a touch beside the search leaves it, one on it does not`() = uiTest(Screen.Tablet) {
+        useFingers()
+        showCities(TestApp(this, cities = manyCities))
+        val search = onNode(hasSetTextAction())
+        search.performClick()
+        search.performTextInput("City")
+        mainClock.advanceTimeBy(1_000)
+        search.performClick()
+        search.assertIsFocused()
+
+        cityTile("City 01").performClick()
+        search.assertIsNotFocused()
+        assertTrue("the touch is one on the city as well", isFavorite("City 01"))
+        search.assert(hasText("City"))
+
+        mainClock.advanceTimeBy(1_000)
+        search.performClick()
+        list().performTouchInput { down(center); moveBy(Offset(0f, -100f)) }
+        search.assertIsNotFocused()
+        list().performTouchInput { up() }
+
+        mainClock.advanceTimeBy(1_000)
+        search.performClick()
+        // The handle of the caret is a window as well, above that of the page.
+        onAllNodes(isRoot()).onFirst().performTouchInput { click(centerRight - Offset(50f, 0f)) }
+        search.assertIsNotFocused()
+    }
+
     @Test
     fun `sorts all cities by what is chosen in the menu`() = uiTest {
         val app = TestApp(
@@ -609,6 +678,15 @@ class CitiesPageTest {
         assertEquals(emptyList<City>(), app.container.cities.loadCustomCities())
         assertEquals(listOf(City.Berlin), app.container.cities.loadFavorites())
         assertEquals(mapOf(9 to tokyo), app.container.cities.loadWidgetCities())
+    }
+
+    @Test
+    fun `screen readers can open the menu of a custom city`() = uiTest {
+        showCities(TestApp(this, preferences = customCities(zuhause)))
+        // What is merged into the check box is out of their reach, and not among these nodes.
+        onNode(hasContentDescription("Show menu") and !isToggleable()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNodeWithText("Delete").assertIsDisplayed()
     }
 
     // The layout

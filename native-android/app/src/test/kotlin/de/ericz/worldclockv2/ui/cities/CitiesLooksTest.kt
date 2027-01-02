@@ -204,6 +204,18 @@ class CitiesLooksTest {
     }
 
     @Test
+    fun `the flag of a custom city is as high up as any other, and its menu at the top of the row`() = uiTest {
+        showAll(custom(flag = "de.webp"))
+        val row = cityTile("Zuhause").getUnclippedBoundsInRoot()
+        val menu = onNodeWithContentDescription("Show menu").getUnclippedBoundsInRoot()
+        assertEquals(row.top.value + 24, (menu.top + menu.bottom).value / 2, 0.5f)
+        val middle = menu.right - 48.dp - 20.dp
+        val picture = picture("cities-flag-custom", onRoot())
+        picture.assertColor(colors.surfaceContainer, middle, row.top + 7.dp)
+        picture.assertColor(Color.Black, middle, row.top + 9.dp)
+    }
+
+    @Test
     fun `a thin line parts the list from the map`() = uiTest(Screen.Tablet) {
         showAll()
         val picture = picture("cities-line", onRoot())

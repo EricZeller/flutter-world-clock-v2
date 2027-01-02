@@ -44,8 +44,7 @@ class MapSpeedTest {
     @Test
     fun `is calculated and drawn fast enough`() {
         val data = File("src/main/assets/${LandMask.ASSET}").readBytes()
-        time("decode the coarse grid") { LandMask(data).coarse }
-        time("decode the fine grid") { LandMask(data).fine }
+        time("prepare the grids") { LandMask(data) }
         time("find the nearest of ${bundledCities.size} cities") { NearestCities(bundledCities) }
 
         val now = Instant.parse("2026-10-03T16:40:00Z")
@@ -59,18 +58,20 @@ class MapSpeedTest {
         val place = viewer.projection.project(LatLng(15.0, 20.0))
         val picture = Canvas(Bitmap.createBitmap(1079, 2205, Bitmap.Config.ARGB_8888))
         picture.scale(2.625f, 2.625f)
-        for (scale in listOf(1.0, 3.0, 10.0)) {
+        for (scale in listOf(1.0, 2.9, 3.0, 9.0, 20.0)) {
             viewer.zoomTo(scale, 205.5 - scale * place.x, 420 - scale * place.y)
             val painter = LandPainter(landMask)
+            val level = landMask.levelAt(viewer.drawnScale, level = 0).toFloat()
             val counter = Counter()
             time("calculate and hand over the land at zoom $scale") {
-                LandPainter(landMask).draw(counter, viewer, sun, strip, Color.Blue, Color.Red)
+                LandPainter(landMask).draw(counter, viewer, sun, strip, Color.Blue, Color.White, level)
             }
             counter.dots = 0
-            fun draw(canvas: Canvas) = painter.draw(canvas, viewer, sun, strip, Color.Blue, Color.Red)
-            time("hand it over again") { draw(counter) }
+            fun draw(canvas: Canvas, level: Float) = painter.draw(canvas, viewer, sun, strip, Color.Blue, Color.White, level)
+            time("hand it over again") { draw(counter, level) }
             println("    ${counter.dots / 5} dots")
-            time("rasterize it in software") { draw(picture) }
+            time("rasterize it in software") { draw(picture, level) }
+            if (level > 0) time("halfway split") { draw(counter, level - 0.5f) }
         }
     }
 }

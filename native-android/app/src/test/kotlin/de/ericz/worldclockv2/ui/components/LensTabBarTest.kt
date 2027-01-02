@@ -3,6 +3,7 @@ package de.ericz.worldclockv2.ui.components
 import android.graphics.Bitmap
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -48,6 +50,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runAndroidComposeUiTest
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -330,6 +333,28 @@ class LensTabBarTest {
         assertEquals("only the drag has let it go", 1, lens.releases)
         assertEquals(2f, lens.position, 0f)
         assertEquals("the page behind notices nothing", 0, tapsBehind)
+    }
+
+    /** It takes a few frames to notice, but not the 220 ms of the way down. */
+    @Test
+    fun `without animations the lens is down at once when it is let go`() {
+        val still = object : MotionDurationScale {
+            override val scaleFactor = 0f
+        }
+        runAndroidComposeUiTest<ComponentActivity>(effectContext = still) {
+            show()
+            mainClock.autoAdvance = false
+            touch { down(tab(0).center); moveTo(tab(1).center) }
+            waitForIdle()
+            repeat(4) { mainClock.advanceTimeByFrame() }
+            assertEquals(1f, lens.lift, 0f)
+            touch { up() }
+            waitForIdle()
+            repeat(4) { mainClock.advanceTimeByFrame() }
+            assertEquals(0f, lens.lift, 0f)
+            assertEquals(listOf(1), chosen)
+            assertEquals(1f, lens.position, 0f)
+        }
     }
 
     @Test

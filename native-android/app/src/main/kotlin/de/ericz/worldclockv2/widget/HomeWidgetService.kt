@@ -1,6 +1,7 @@
 package de.ericz.worldclockv2.widget
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -12,12 +13,16 @@ import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.WidgetLayout
+import de.ericz.worldclockv2.data.readStoredJson
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.util.dartString
+import de.ericz.worldclockv2.util.int
+import de.ericz.worldclockv2.util.string
 import de.ericz.worldclockv2.util.toDartJson
 import de.ericz.worldclockv2.widget.WidgetPreferences.putFlag
 import de.ericz.worldclockv2.widget.WidgetPreferences.putText
 import de.ericz.worldclockv2.widget.WidgetPreferences.removeValue
+import de.ericz.worldclockv2.widget.WidgetPreferences.text
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
@@ -33,7 +40,7 @@ import kotlinx.serialization.json.put
 /**
  * What a widget shows as the weather [from] a time until the next one begins.
  * The last one counts for three hours; after it the widget shows no weather,
- * rather than an old one, until the app is opened again.
+ * rather than an old one, until there is a new one.
  */
 data class WidgetWeather(
     val from: Instant,
@@ -93,12 +100,7 @@ class HomeWidgetService(
         colors: WidgetColors,
         settings: Settings,
     ) = write {
-        for (entry in cities) {
-            fun key(key: String) = WidgetPreferences.forWidget(key, entry.widgetId)
-            putText(key(WidgetPreferences.CITY), entry.name)
-            putText(key(WidgetPreferences.WEATHER), encodeWeather(entry.weather))
-            putText(key(WidgetPreferences.TIME_ZONE), entry.city.timeZone)
-        }
+        putCities(cities)
         for (widgetId in removedWidgetIds) {
             for (key in WidgetPreferences.cityKeys) removeValue(WidgetPreferences.forWidget(key, widgetId))
         }
@@ -109,6 +111,30 @@ class HomeWidgetService(
         putText(WidgetPreferences.OPACITY, settings.widgetOpacity.dartString())
         putText(WidgetPreferences.LAYOUT, settings.widgetLayout.storedName)
         putFlag(WidgetPreferences.USE_24_HOUR, settings.use24Hour)
+    }
+
+    /** Writes nothing but these [cities] with their weather. */
+    suspend fun updateCities(cities: List<WidgetCity>) = write { putCities(cities) }
+
+    /**
+     * Whether the widget has weather that is at least as new as that of [time]. What cannot be read, such as
+     * that of version 1.14 and older, does not count, nor one from the future or a status without a temperature.
+     */
+    fun hasWeatherSince(time: Instant, widgetId: Int?, now: Instant): Boolean {
+        val stored = WidgetPreferences.of(context).text(WidgetPreferences.forWidget(WidgetPreferences.WEATHER, widgetId))
+        val first = (readStoredJson(stored) as? JsonArray)?.firstOrNull() as? JsonObject
+        if (first?.get("temperature").string.isNullOrEmpty()) return false
+        val from = first?.get("from").int ?: return false
+        return from in time.toEpochMilli()..now.toEpochMilli()
+    }
+
+    private fun SharedPreferences.Editor.putCities(cities: List<WidgetCity>) {
+        for (entry in cities) {
+            fun key(key: String) = WidgetPreferences.forWidget(key, entry.widgetId)
+            putText(key(WidgetPreferences.CITY), entry.name)
+            putText(key(WidgetPreferences.WEATHER), encodeWeather(entry.weather))
+            putText(key(WidgetPreferences.TIME_ZONE), entry.city.timeZone)
+        }
     }
 
     fun updateTimeFormat(use24Hour: Boolean): Job = scope.launch {
@@ -123,7 +149,12 @@ class HomeWidgetService(
     }
 
     /** IDs of the widgets on the home screen, or `null` if unknown. */
-    fun installedWidgetIds(): List<Int>? = try {
+    fun installedWidgetIds(): List<Int>? = widgetIds(providers)
+
+    /** IDs of those with one city, the only ones that show weather. */
+    fun cityWidgetIds(): List<Int>? = widgetIds(listOf(WorldClockWidgetProvider::class.java))
+
+    private fun widgetIds(providers: List<Class<out AppWidgetProvider>>): List<Int>? = try {
         AppWidgetManager.getInstance(context)?.let { manager ->
             providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
         }
@@ -172,7 +203,8 @@ class HomeWidgetService(
             context.sendBroadcast(
                 Intent(context, provider)
                     .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    .putExtra(WidgetIntents.DRAW_ONLY, true),
             )
         }
     }

@@ -92,6 +92,7 @@ class ShellState(private val confirmLeaveSettings: () -> Boolean) {
     }
 
     fun onRestored() {
+        favoritesEdited = false
         restores++
     }
 

@@ -8,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PorterDuffColorFilter
 import android.view.View
 import android.widget.ImageView
@@ -77,6 +79,12 @@ abstract class WidgetTestBase(private val provider: Class<out AppWidgetProvider>
     protected fun View.background(): Pair<String, Int> {
         val image = find<ImageView>(R.id.widget_background_view)
         return hex(shadowOf(image.colorFilter as PorterDuffColorFilter).color) to image.imageAlpha
+    }
+
+    /** The color of the letters in the picture of a name, apart from their smooth edges. */
+    protected fun Bitmap.colorOfLetters(): Int {
+        val pixels = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+        return pixels.filter { Color.alpha(it) == 255 }.groupingBy { it }.eachCount().maxBy { it.value }.key
     }
 
     protected fun hex(color: Int): String = "#%08x".format(color)

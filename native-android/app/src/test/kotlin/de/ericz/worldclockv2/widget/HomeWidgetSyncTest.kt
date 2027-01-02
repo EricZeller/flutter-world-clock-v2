@@ -13,6 +13,7 @@ import de.ericz.worldclockv2.WorldClockListWidgetProvider
 import de.ericz.worldclockv2.WorldClockWidgetProvider
 import de.ericz.worldclockv2.data.HttpClient
 import de.ericz.worldclockv2.data.HttpResponse
+import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.data.WidgetLayout
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.LatLng
@@ -37,6 +38,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -75,8 +77,8 @@ class HomeWidgetSyncTest {
         return AppContainer(context, http, { now }, readAsset, store, backgroundScope, dispatcher, dispatcher)
     }
 
-    private suspend fun AppContainer.sync(language: String = "en", download: Boolean = true) =
-        homeWidgetSync.sync(resourcesIn(language), LogicData.placeNames(language)::name, colors, download).join()
+    private suspend fun AppContainer.sync(language: String = "en") =
+        homeWidgetSync.sync(resourcesIn(language), LogicData.placeNames(language)::name, colors).join()
 
     private fun placeWidgets(vararg ids: Int, provider: Class<*> = WorldClockWidgetProvider::class.java) {
         val shadow = shadowOf(AppWidgetManager.getInstance(context))
@@ -264,6 +266,30 @@ class HomeWidgetSyncTest {
         assertEquals("15 °C at midnight, 14 °C at three", "57°", parts()[1]["temperature"].string)
     }
 
+    @Test
+    fun `a sunrise at the very begin of a forecast does not list it twice`() = runTest {
+        val day = LocalDate.of(2026, 10, 3)
+        val zone = LogicData.timeZones.find("Africa/Nairobi")
+        now = zone.instantOf(day.atStartOfDay())
+        // That for six o'clock.
+        val begin = zone.instantOf(day.atTime(4, 30))
+        fun cityAt(longitude: Double) = City(
+            "Nairobi", "Kenya", "Africa/Nairobi", "ke.webp", "+03:00", "Nairobi", latitude = -1.28, longitude = longitude,
+        )
+        fun sunrise(longitude: Double) = LogicData.timeZones.citySunTimes(cityAt(longitude), now)!!.sunrise!!
+        var longitude = 60.0
+        // The sun rises four minutes earlier with each degree to the east.
+        repeat(5) { longitude += Duration.between(begin, sunrise(longitude)).toMillis() / 240_000.0 }
+        assertEquals(begin, sunrise(longitude))
+
+        val app = app(clearSkyOn(day))
+        app.cities.saveFavorites(listOf(cityAt(longitude)))
+        app.sync()
+        val times = parts().map { it["from"].int }
+        assertTrue(begin.toEpochMilli() in times)
+        assertEquals(times.distinct(), times)
+    }
+
     /** Where the server found it, as the app only knows its time zone. */
     @Test
     fun `the sun of a custom city is that of the place its weather is from`() = runTest {
@@ -406,22 +432,249 @@ class HomeWidgetSyncTest {
         assertEquals("#0000000a", written()["primaryColor"])
     }
 
-    // Beyond the Dart tests
+    /** In the Flutter app "a non-downloading sync does not discard an in-flight download". */
+    @Test
+    fun `another look chosen during a download stays and does not keep the weather away`() = runTest {
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        assertEquals(listOf("🛰️", "", "Loading..."), weather())
+
+        app.settings.setWidgetOpacity(0.5)
+        app.homeWidgets.updateAppearance(0.5, WidgetLayout.Detailed).join()
+        assertEquals("0.5", written()["widgetOpacity"])
+
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertEquals("0.5", written()["widgetOpacity"])
+        assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
+    }
+
+    // While the app is closed
+
+    /** The app is ended and started again by a widget: what was stored is all that is left. */
+    private suspend fun AppContainer.refresh(language: String = "en") =
+        homeWidgetSync.refreshWeather(resourcesIn(language), LogicData.placeNames(language)::name)
+
+    private val warmer get() = FakeWttr().body.replace("\"temp_C\": \"20\"", "\"temp_C\": \"25\"")
 
     @Test
-    fun `without a download only cached weather is used`() = runTest {
-        val wttr = FakeWttr()
-        val app = app(wttr)
-        app.sync(download = false)
-        assertEquals(listOf("🛰️", "", "Loading..."), weather())
-        assertTrue(wttr.requests.isEmpty())
+    fun `old weather is loaded again without the app, and nothing else is changed`() = runTest {
+        placeWidgets(7, 8)
+        app().run {
+            cities.saveFavorites(listOf(City.Berlin, tokyo.withLabel("Mama")))
+            cities.saveWidgetCity(7, tokyo)
+            settings.setWidgetOpacity(0.35)
+            sync()
+        }
+        val before = written()
+        now += WeatherService.REFRESH_INTERVAL
+        val wttr = FakeWttr(body = warmer)
+        app(wttr).refresh()
+        assertTrue("that of the last hour is new enough", wttr.requests.isEmpty())
 
-        app.sync()
-        now += Duration.ofDays(1)
-        app.sync(download = false)
+        now += Duration.ofHours(3)
+        val writes = writes()
+        app(wttr).refresh()
+        assertEquals(listOf("/Berlin", "/Tokyo"), wttr.requests.map { it.path }.sorted())
+        assertEquals("☁️ Cloudy +25°C", weather()[2])
+        assertEquals("☁️ Cloudy +25°C", weather(7)[2])
+        assertEquals("Mama", written()["city_7"])
+        assertEquals(before - "weather" - "weather_7", written() - "weather" - "weather_7")
+        assertEquals("they are drawn once", 1, writes() - writes)
+        assertTrue("which does not start all over", updates.all { it.getBooleanExtra(WidgetIntents.DRAW_ONLY, false) })
+    }
+
+    /** An error would take the place of a forecast that is still right, and drawing it would never end. */
+    @Test
+    fun `without a connection each city is asked for once, and the widgets stay as they are`() = runTest {
+        placeWidgets(7, 8)
+        app().run {
+            cities.saveWidgetCity(7, tokyo)
+            sync()
+        }
+        val before = written()
+        val writes = writes()
+        now += Duration.ofHours(5)
+        for (wttr in listOf(FakeWttr(offline = true), FakeWttr(status = 500))) {
+            app(wttr).refresh()
+            assertEquals(listOf("/Berlin", "/Tokyo"), wttr.requests.map { it.path }.sorted())
+        }
+        assertEquals(before, written())
+        assertEquals(writes, writes())
+    }
+
+    @Test
+    fun `only weather that is seen on the home screen is loaded`() = runTest {
+        val wttr = FakeWttr()
+        app(wttr).refresh()
+        placeWidgets(3, provider = WorldClockListWidgetProvider::class.java)
+        app(wttr).refresh()
+        assertTrue("there is none in the list", wttr.requests.isEmpty())
+
+        placeWidgets(7)
+        app(wttr).run {
+            cities.saveWidgetCity(7, tokyo)
+            settings.setWidgetLayout(WidgetLayout.Compact).join()
+            refresh()
+        }
+        assertTrue("nor in the compact widget", wttr.requests.isEmpty())
+        app(wttr).run {
+            settings.setWidgetLayout(WidgetLayout.Detailed).join()
+            refresh()
+        }
+        assertEquals("not that of the first favorite", listOf("/Tokyo"), wttr.requests.map { it.path })
+        assertFalse("city" in written())
+    }
+
+    @Test
+    fun `it comes from the chosen server, in the chosen unit and in the language of the app`() = runTest {
+        placeWidgets(7)
+        app().run {
+            settings.setWttrServer("https://wttr.example.org").join()
+            settings.setUseFahrenheit(true).join()
+        }
+        val wttr = FakeWttr()
+        app(wttr).refresh("de")
+        assertEquals("https://wttr.example.org/Berlin?format=j1&lang=de", "${wttr.requests.single()}")
+        assertEquals(listOf("☁️", "68°", "☁️ Wolkig +68°F"), weather())
+    }
+
+    /** Version 1.14 and older stored the weather as a text the widget cannot use any more. */
+    @Test
+    fun `after an update the widgets get weather without the app being opened`() = runTest {
+        placeWidgets(7)
+        WidgetPreferences.edit(context) {
+            with(WidgetPreferences) {
+                putText("city", "Berlin")
+                putText("weather", "☀️ Sunny +20°C")
+                putText("bgColor", "#ff112233")
+            }
+        }
+        app().refresh()
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+        assertEquals("#ff112233", written()["bgColor"])
+
+        // The old version may have loaded it just before, or there is no connection.
+        for ((age, wttr) in listOf(Duration.ofMinutes(30) to FakeWttr(), Duration.ofHours(5) to FakeWttr(offline = true))) {
+            WidgetPreferences.edit(context) { with(WidgetPreferences) { putText("weather", "☀️ Sunny +20°C") } }
+            now += age
+            app(wttr).refresh()
+            assertEquals("after $age", "☁️ Cloudy +20°C", weather()[2])
+            assertEquals(wttr.offline, wttr.requests.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `a widget only gets weather that is newer than what it has`() = runTest {
+        placeWidgets(7, 8)
+        app().run {
+            cities.saveWidgetCity(7, tokyo)
+            sync("en")
+            now += Duration.ofDays(1)
+            sync("de")
+        }
+        now += Duration.ofHours(5)
+        val before = written()
+        // The report in the language of the phone is a day older than the one shown.
+        val body = warmer.encodeToByteArray()
+        val app = app({ url -> if (url.path == "/Tokyo") throw IOException("lost") else HttpResponse(200, body) })
+        app.refresh("en")
+        assertEquals("☁️ Cloudy +25°C", weather()[2])
+        assertEquals(before["weather_7"], written()["weather_7"])
+    }
+
+    /** The language of the app was changed and changed back, and the app ended before the weather was there. */
+    @Test
+    fun `a widget that still says that it is loading gets the weather that is there`() = runTest {
+        placeWidgets(7)
+        app().sync()
+        now += Duration.ofMinutes(10)
+        val slow = FakeWttr().apply { hold = CompletableDeferred() }
+        app(slow).homeWidgetSync.sync(resourcesIn("de"), LogicData.placeNames("de")::name, colors)
+        runCurrent()
+        assertEquals("🛰️", weather()[0])
+
+        now += Duration.ofMinutes(10)
+        val wttr = FakeWttr()
+        app(wttr).refresh()
         assertEquals(listOf("☁️", "20°", "☁️ Cloudy +20°C"), weather())
+        assertTrue("it is new enough", wttr.requests.isEmpty())
+    }
+
+    @Test
+    fun `a new widget gets the weather that another one of the same city has already`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr()
+        app(wttr).cities.saveWidgetCity(7, City.Berlin)
+        app(wttr).refresh()
+        assertFalse("weather" in written())
+        placeWidgets(8)
+        app(wttr).refresh()
+        assertEquals(weather(7), weather())
         assertEquals(1, wttr.requests.size)
     }
+
+    @Test
+    fun `weather from the future is replaced, after the clock was set back`() = runTest {
+        placeWidgets(7)
+        app().refresh()
+        now -= Duration.ofDays(1)
+        app(FakeWttr(body = warmer)).refresh()
+        assertEquals("☁️ Cloudy +25°C", weather()[2])
+    }
+
+    @Test
+    fun `a city changed during the download does not get the weather of the one before`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        app.cities.saveWidgetCity(7, tokyo)
+        val refresh = launch { app.refresh() }
+        runCurrent()
+        app.cities.saveWidgetCity(7, City.Berlin)
+        wttr.hold!!.complete(Unit)
+        refresh.join()
+        assertEquals("the next update loads it", emptyMap<String, Any?>(), written())
+    }
+
+    /** Android restores the data of the app first; only then the launcher tells the widgets their new IDs. */
+    @Test
+    fun `the cities of widgets that are not there yet are kept`() = runTest {
+        placeWidgets(20)
+        val app = app()
+        app.cities.saveWidgetCity(7, tokyo)
+        app.refresh()
+        assertEquals(mapOf(7 to tokyo), app.cities.loadWidgetCities())
+        assertEquals("Berlin", written()["city"])
+    }
+
+    @Test
+    fun `a sync of the app that runs meanwhile is not disturbed`() = runTest {
+        placeWidgets(7)
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { "app" }, colors)
+        val refresh = launch { app.homeWidgetSync.refreshWeather(resourcesIn("en")) { "widget" } }
+        runCurrent()
+        assertEquals("Loading...", weather()[2])
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        refresh.join()
+        assertEquals("both wait for the same answer", 1, wttr.requests.size)
+        assertEquals("☁️ Cloudy +20°C", weather()[2])
+        assertEquals("#ff445566", written()["primaryColor"])
+    }
+
+    @Test
+    fun `an error while the app is closed is only logged`() = runTest {
+        placeWidgets(7)
+        app().homeWidgetSync.refreshWeather(resourcesIn("en")) { error("no name") }
+        assertTrue(written().isEmpty())
+    }
+
+    // Beyond the Dart tests
 
     @Test
     fun `weather is asked for in the language of the app`() = runTest {

@@ -84,6 +84,7 @@ class SettingsPageTest {
     private lateinit var state: SettingsPageState
     private lateinit var colors: ColorScheme
     private lateinit var view: View
+    private var aboutShown = 0
     private var widgetSettingsShown = 0
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPage(app: TestApp = TestApp(this)): TestApp {
@@ -91,7 +92,7 @@ class SettingsPageTest {
             colors = MaterialTheme.colorScheme
             view = LocalView.current
             state = rememberSettingsPageState()
-            SettingsPage(state, onShowWidgetSettings = { widgetSettingsShown++ }, onRestored = {})
+            SettingsPage(state, onShowAbout = { aboutShown++ }, onShowWidgetSettings = { widgetSettingsShown++ }, onRestored = {})
         }
         return app
     }
@@ -251,8 +252,9 @@ class SettingsPageTest {
         )
     }
 
+    /** Unlike in the Flutter app, where the icon can hardly be seen: a list tile gives it its own color. */
     @Test
-    fun `the button to save is round`() = uiTest {
+    fun `the button to save is round, with an icon in the color for it`() = uiTest {
         showPage()
         val button = onNodeWithContentDescription("Save server").performScrollTo().getBoundsInRoot()
         val pixels = onRoot().captureToImage().toPixelMap()
@@ -261,7 +263,7 @@ class SettingsPageTest {
         assertEquals(colors.primary, colorAt(2.dp, 20.dp))
         assertEquals(colors.primary, colorAt(20.dp, 2.dp))
         assertNotEquals(colors.primary, colorAt(4.dp, 4.dp))
-        assertEquals("the left edge of the icon", colors.onSurfaceVariant, colorAt(12.dp, 20.dp))
+        assertEquals("the left edge of the icon", colors.onPrimary, colorAt(12.dp, 20.dp))
     }
 
     @Test
@@ -334,6 +336,27 @@ class SettingsPageTest {
         onNodeWithText("Settings").assertIsDisplayed()
         onNodeWithContentDescription("Back").assertDoesNotExist()
         onNodeWithContentDescription("OK").assertDoesNotExist()
+    }
+
+    @Test
+    fun `has the menu of the clocks`() = uiTest {
+        showPage()
+        onNodeWithContentDescription("Show menu").performClick()
+        onNodeWithText("Source code").assertIsDisplayed()
+        onNodeWithText("About").performClick()
+        waitForIdle()
+        assertEquals(1, aboutShown)
+        onNodeWithText("Source code").assertDoesNotExist()
+    }
+
+    @Test
+    fun `shows the address of a link that no app can open`() = uiTest {
+        showPage()
+        shadowOf(activity!!.application).checkActivities(true)
+        onNodeWithContentDescription("Show menu").performClick()
+        onNodeWithText("Report a bug").performClick()
+        waitForIdle()
+        onNodeWithText("Could not open https://github.com/EricZeller/flutter-world-clock-v2/issues").assertIsDisplayed()
     }
 
     @Test
@@ -465,12 +488,12 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `icons say what the Flutter app says about them`() = uiTest {
+    fun `icons say what they are for, as in the Flutter app`() = uiTest {
         showPage()
         val icons = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
         val names = icons.fetchSemanticsNodes().flatMap { it.config[SemanticsProperties.ContentDescription] }
         // The others are beside their text.
-        assertEquals(setOf("Save server", "Reset to wttr.in"), names.toSet())
+        assertEquals(setOf("Show menu", "Save server", "Reset to wttr.in"), names.toSet())
         val nameless = onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
             it.label == null && it.config.getOrNull(SemanticsProperties.ContentDescription) == null &&
                 !it.config.contains(SemanticsActions.SetText)

@@ -1,6 +1,5 @@
 package de.ericz.worldclockv2.ui.theme
 
-import android.app.UiModeManager
 import android.content.res.Resources
 import android.os.Build
 import androidx.activity.compose.LocalActivity
@@ -21,23 +20,19 @@ import de.ericz.worldclockv2.ui.theme.color.hasSystemColors
  * and stays blue.
  *
  * The color is only used when the app is opened anew. If Android has ended it in the background, the splash has
- * the colors of the device, as at the first start.
+ * the colors and the mode of the device, as at the first start.
+ *
+ * The mode is part of the theme. Android could be told it with `setApplicationNightMode` as well, but once an
+ * app has done that, Android 13 to 17 no longer store the language chosen for it, which is then gone after a
+ * restart (`PackageConfigPersister.updateFromImpl`).
  */
 @Composable
 fun SplashColors(settings: Settings) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val activity = LocalActivity.current ?: return
     LaunchedEffect(activity, settings.themeMode, settings.useCustomColor, settings.customColor) {
-        // Both ask another process, which must not delay the first frame.
+        // It asks another process, which must not delay the first frame.
         withFrameNanos {}
-        activity.getSystemService(UiModeManager::class.java).setApplicationNightMode(
-            when (settings.themeMode) {
-                // For an app this is the mode of the system.
-                ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO
-                ThemeMode.Light -> UiModeManager.MODE_NIGHT_NO
-                ThemeMode.Dark -> UiModeManager.MODE_NIGHT_YES
-            },
-        )
         activity.splashScreen.setSplashScreenTheme(splashTheme(activity.resources, settings))
     }
 }
@@ -47,5 +42,10 @@ fun SplashColors(settings: Settings) {
 internal fun splashTheme(resources: Resources, settings: Settings): Int {
     val hasStoredColor = settings.useCustomColor || !hasSystemColors()
     val color = if (hasStoredColor) seedColors.indexOf(settings.customColor) + 1 else 0
-    return resources.obtainTypedArray(R.array.splash_themes).use { it.getResourceId(color, 0) }
+    val themes = when (settings.themeMode) {
+        ThemeMode.System -> R.array.splash_themes
+        ThemeMode.Light -> R.array.splash_themes_light
+        ThemeMode.Dark -> R.array.splash_themes_dark
+    }
+    return resources.obtainTypedArray(themes).use { it.getResourceId(color, 0) }
 }

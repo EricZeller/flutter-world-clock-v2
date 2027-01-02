@@ -1,5 +1,5 @@
 <p><b>World Clock</b> est une horloge mondiale simple et moderne pour consulter l’heure locale et la météo des villes du monde entier.</p>
-<p>L’heure est disponible hors ligne. Les données météo sont chargées en ligne lorsque vous souhaitez consulter les conditions actuelles.</p>
+<p>L’heure est disponible hors ligne. Les données météo sont chargées en ligne lorsque vous utilisez l’application et, à quelques heures d’intervalle, en arrière-plan pour les widgets d’écran d’accueil qui affichent la météo.</p>
 <p><b>Fonctionnalités :</b></p>
 <ul>
     <li>Heure locale actuelle de plus de 180 villes</li>

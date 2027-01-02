@@ -14,7 +14,7 @@ Exit code 0 means nothing to complain about, 1 at least one FAIL, 2 no compariso
 
 Made by the owner on 2026-12-28:
 
-- **Permissions.** `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` only came with WorkManager, which came with the Flutter widget plugin. The native app uses none of them, so they are removed. No source names an objection of a store to a removal.
+- **Permissions.** `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` only came with WorkManager, which came with the Flutter widget plugin. The native app uses none of them, so they are removed. No source names an objection of a store to a removal. The job that loads the weather of the widgets does without `ACCESS_NETWORK_STATE` too: it sets no condition for the network, which would need it since target 34, and simply fails without a connection. Its service is not exported.
 - **Weather servers need `https://`.** The Flutter app also accepts and uses `http://` servers ([Flutter does not block them](https://docs.flutter.dev/release/breaking-changes/network-policy-ios-android)). Android's own HTTP stack [blocks cleartext since target 28](https://developer.android.com/privacy-and-security/security-config#CleartextTrafficPermitted), and IzzyOnDroid flags `usesCleartextTraffic`, so the native app does not allow it. Whoever has stored an `http://` server sees no new weather until they change it: this belongs in the release notes.
 - **IzzyOnDroid's AI policy.** IzzyOnDroid [opposes apps created fully or in part with generative AI](https://izzyondroid.org/docs/general/AppInclusionPolicy/#ai-policy): the code should be free of it, a lack of transparency can get an app rejected, and listed apps that stop meeting the criteria [can be removed](https://izzyondroid.org/docs/general/AppInclusionPolicy/#app-removal). No build setting changes this. The owner talks to the maintainers before the release.
 
@@ -37,10 +37,10 @@ Still open:
 | Edge-to-edge | [No opt-out at target 36](https://developer.android.com/about/versions/16/behavior-changes-16#edge-to-edge) on Android 16. | Handle the insets on every screen, no `windowOptOutEdgeToEdgeEnforcement`. |
 | Predictive back | [On by default at target 36](https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back); `onBackPressed` is not called. | Use `BackHandler` or the navigation library. |
 | Large screens | From 600 dp, [orientation, aspect ratio and resizability limits are ignored](https://developer.android.com/about/versions/16/behavior-changes-16#ignore-orientation). | No orientation lock, test on tablet and foldable. |
-| Version code | [Higher than the last one, never reused, at most 2100000000](https://developer.android.com/studio/publish/versioning). | 42 or higher, the same in bundle and APK, no offset per ABI. |
+| Version code | [Higher than the last one, never reused, at most 2100000000](https://developer.android.com/studio/publish/versioning). | 43 or higher (1.15.0 took 42), the same in bundle and APK, no offset per ABI. |
 | Signing | The bundle is signed with the upload key, [Google signs the delivered APKs](https://support.google.com/googleplay/android-developer/answer/9842756). | Same keystore and secrets. Play and GitHub APKs have different keys and cannot update each other, as today. |
 | Permissions | [High-risk permissions](https://support.google.com/googleplay/android-developer/answer/9214102) need a declaration and block API uploads until approved. [Foreground service types](https://support.google.com/googleplay/android-developer/answer/13392821) need a declaration with a video. | None today. Do not add a `foregroundServiceType` or a `FOREGROUND_SERVICE_*` permission. Removing permissions needs no declaration. |
-| Data safety | The [form](https://support.google.com/googleplay/android-developer/answer/10787469) must match what the app and its libraries send. | No change if the app still only sends the chosen place to the weather server. The current form was not visible **[unverified]**. |
+| Data safety | The [form](https://support.google.com/googleplay/android-developer/answer/10787469) must match what the app and its libraries send. | No change if the app still only sends the chosen place to the weather server. It does so without being opened as well, for the city widgets on the home screen, about every three hours. The current form was not visible **[unverified]**. |
 | Devices | [Manifest and ABIs decide](https://support.google.com/googleplay/android-developer/answer/7353455) which devices get the app. Some permissions, such as `CAMERA`, [imply required features](https://developer.android.com/guide/topics/manifest/uses-feature-element#permissions). | Keep minSdk 24 and at least `armeabi-v7a`, `arm64-v8a` and `x86_64` in the bundle. None of today's permissions implies a feature. |
 | Languages | Play installs only the [languages of the device settings](https://developer.android.com/guide/app-bundle/app-bundle-format#user_language_changes) and downloads others later. Bundles are split by language by default. | Flutter has its texts in `libapp.so`, so today every install has all five. Native texts are Android resources: [`bundle.language.enableSplit = false`](https://developer.android.com/guide/app-bundle/configure-base#disable_config_apks) keeps it that way, also for the app language setting of Android 13. `compare_apks.sh` cannot see this. |
 | Pre-launch report | [Crashes, ANRs and restricted APIs](https://support.google.com/googleplay/android-developer/answer/9844487) are errors, slow start is a warning, missing labels, contrast and small touch targets are minor issues. [Only errors of the release itself block it](https://support.google.com/googleplay/android-developer/answer/9859751). | Labels on icon buttons, 48 dp targets, no crash when offline. |
@@ -69,7 +69,7 @@ Google ties package names and signing keys to [verified developers](https://deve
 - Size: about 30 MB per app as a rule of thumb, for up to three versions. That is the reason for the 10 MiB limit in our CI **[unverified]**; IzzyOnDroid itself has no 10 MiB rule.
 - A minimum targetSdk is not mentioned.
 
-**Fastlane.** [Read from the tagged commit](https://izzyondroid.org/docs/general/Fastlane/), at `fastlane/metadata/android` in the root of the repository. Keep the path. `changelogs/42.txt` (at most 500 bytes) must exist in all five languages before the tag. Descriptions and screenshots follow automatically.
+**Fastlane.** [Read from the tagged commit](https://izzyondroid.org/docs/general/Fastlane/), at `fastlane/metadata/android` in the root of the repository. Keep the path. `changelogs/43.txt` (at most 500 bytes) must exist in all five languages before the tag. Descriptions and screenshots follow automatically.
 
 ### Reproducible builds after the change
 
@@ -101,7 +101,7 @@ android {
         applicationId = "de.ericz.worldclockv2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 42
+        versionCode = 43
     }
     buildTypes {
         release {
@@ -132,20 +132,20 @@ android {
 
 Before the release:
 
-- [ ] `compare_apks.sh` against the **published** APK of 1.14.1, with the APK signed in CI: no FAIL, no certificate warning
+- [ ] `compare_apks.sh` against the **published** APK of 1.15.0, with the APK signed in CI: no FAIL, no certificate warning
 - [ ] The merged manifest of the bundle has the same permissions and no new exported component; `ui-test-manifest` and `ui-tooling` only as `debugImplementation`
 - [ ] `MainActivity` and both widget providers keep their class names, otherwise shortcuts and placed widgets break
 - [ ] `adi-registration.properties` is identical to the one of the Flutter app
 - [ ] Update from the Play version and from the GitHub version tested, each with its own key
 - [ ] Two clean builds of the same commit give the same APK
-- [ ] `changelogs/42.txt` and `distribution/whatsnew` in five languages, before the tag
+- [ ] `changelogs/43.txt` and `distribution/whatsnew` in five languages, before the tag
 - [ ] Release workflow: new version source, build commands and paths; asset name, tag format and upload stay
 - [ ] IzzyOnDroid informed about the build recipe, and the AI policy settled with them
 - [ ] Internal testing track first, to see the pre-launch report and the device numbers
 
 ## Facts of the Flutter release APK
 
-From a **local** build of commit `2de90ab` (`flutter-release.apk`, arm64, 10398232 bytes, SHA-256 `1c423ed9…99070ab`), signed with the debug key. The published APK was not downloaded. Its permissions, minSdk, targetSdk and ABI on the IzzyOnDroid page are the same.
+From a **local** build of commit `2de90ab` (`flutter-release.apk`, arm64, 10398232 bytes, SHA-256 `1c423ed9…99070ab`), signed with the debug key. The published APK was not downloaded. Its permissions, minSdk, targetSdk and ABI on the IzzyOnDroid page are the same. Version 1.15.0 (code 42) has one exported component more in its source, the activity `de.ericz.worldclockv2.WidgetConfigureActivity` (`APPWIDGET_CONFIGURE`, which `MainActivity` no longer has there). The native app keeps that in `MainActivity`, so `compare_apks.sh` will list the activity as removed.
 
 | | |
 |---|---|

@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -129,18 +130,26 @@ class MapLabelsTest {
     }
 
     @Test
-    fun `the highlighted city is on top of favorites at the same place`() {
+    fun `the highlighted city is labeled first of favorites at the same place`() {
         val alpha = city("Alpha", "Europe/Berlin")
         val beta = city("Beta", "Europe/Berlin")
         val favorites = listOf(alpha, beta)
         val viewer = viewerOn(alpha)
-        assertEquals(listOf("Alpha", "Beta"), labelsOf(favorites, highlighted = null, viewer).texts)
-        assertEquals(listOf("Beta", "Alpha"), labelsOf(favorites, highlighted = alpha, viewer).texts)
+        val x = 2 * (viewer.x + viewer.projection.project(cityPosition(alpha)).x).toFloat()
+        for ((highlighted, first, second) in listOf(
+            Triple(null, "Alpha", "Beta"), Triple(alpha, "Alpha", "Beta"), Triple(beta, "Beta", "Alpha"),
+        )) {
+            val canvas = labelsOf(favorites, highlighted, viewer)
+            assertEquals(listOf(first, second), canvas.texts)
+            assertEquals("beside its marker as always", x + 2 * 8, canvas.bubbles[0].left, 0.01f)
+            assertEquals("gives way to the other side", x - 2 * 8, canvas.bubbles[1].right, 0.01f)
+        }
     }
 
     /** Notes where the bubble of a label and its text are drawn, of several those of the last one. */
     private class LabelCanvas : Canvas() {
-        var bubble: RectF? = null
+        val bubbles = mutableListOf<RectF>()
+        val bubble get() = bubbles.lastOrNull()
         val texts = mutableListOf<String>()
         var textLeft = 0f
         var baseline = 0f
@@ -170,7 +179,7 @@ class MapLabelsTest {
         override fun drawRoundRect(
             left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint,
         ) {
-            bubble = RectF(left, top, right, bottom).apply { offset(origin.first, origin.second) }
+            bubbles += RectF(left, top, right, bottom).apply { offset(origin.first, origin.second) }
         }
 
         override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
@@ -214,5 +223,60 @@ class MapLabelsTest {
         assertEquals("Tokio", inGerman.of(1, isSelected = false).layoutInput.text.text)
         val again = MapLabels(cities, City::name, layouts)
         assertSame("the same text looks the same", label, again.of(1, isSelected = false))
+    }
+
+    /** Draws [cities], none of them selected, and returns what tells which city is at a place. */
+    private fun painted(cities: List<City>, viewer: MapViewer, canvas: LabelCanvas = LabelCanvas()): MarkerPainter {
+        val placed = MapCities(cities)
+        val markers = MapMarkers(placed, selected = emptyList(), highlighted = null)
+        val painter = MarkerPainter(markers, MapLabels(placed, City::name, layouts()))
+        CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(800f, 1600f)) {
+            with(painter) { drawMarkers(viewer, MarkerColors(Color.Blue, Color.Black, Color.White)) }
+        }
+        return painter
+    }
+
+    @Test
+    fun `no label covers another one, at any zoom level`() {
+        val viewer = MapViewer()
+        for (center in listOf("Tokyo", "Berlin", "Kathmandu").map(::bundledCity)) {
+            viewer.resize(MapSize(400.0, 800.0), cityPosition(center))
+            val place = viewer.projection.project(cityPosition(center))
+            for (scale in listOf(1.0, 1.6, 2.0, 3.0, 5.0, 9.0, 20.0)) {
+                viewer.zoomTo(1.0, 200 - place.x, 400 - place.y)
+                viewer.zoomTo(scale, 200 - scale * place.x, 400 - scale * place.y)
+                val canvas = LabelCanvas()
+                painted(bundledCities, viewer, canvas)
+                for ((index, label) in canvas.bubbles.withIndex()) {
+                    val others = canvas.bubbles.drop(index + 1)
+                    assertFalse("$center at $scale", others.any { RectF.intersects(it, label) })
+                }
+                if (scale >= 5) assertTrue("$center at $scale", canvas.texts.size >= 3)
+            }
+        }
+    }
+
+    @Test
+    fun `a tap on a label is for its city, also where the marker of another one is closer`() {
+        val big = city("Big", "Asia/Tokyo", latitude = 35.0, longitude = 139.0, population = 9_000_000)
+        val small = city("Small", "Asia/Tokyo", latitude = 35.0, longitude = 140.0, population = 600_000)
+        val viewer = viewerOn(big)
+        val place = viewer.projection.project(cityPosition(big))
+        viewer.zoomTo(5.0, 200 - 5 * place.x, 400 - 5 * place.y)
+        val canvas = LabelCanvas()
+        val painter = painted(listOf(small, big), viewer, canvas)
+        assertEquals("the big one chooses first", listOf("Big", "Small"), canvas.texts)
+        fun cityAt(x: Float, y: Float) =
+            painter.cityAt(viewer.toMap(MapPoint(x / 2.0, y / 2.0)), viewer, Density(2f))
+
+        for ((bubble, city) in canvas.bubbles.zip(listOf(big, small))) {
+            assertEquals(city, cityAt(bubble.centerX(), bubble.centerY()))
+            assertEquals(city, cityAt(bubble.left + 1, bubble.top + 1))
+            assertEquals(city, cityAt(bubble.right - 1, bubble.bottom - 1))
+        }
+        val last = canvas.bubbles.maxBy { it.right }
+        val city = if (last === canvas.bubbles[0]) big else small
+        assertEquals("a little beside it", city, cityAt(last.right + 2 * 9, last.centerY()))
+        assertNull("too far", cityAt(last.right + 2 * 11, last.centerY()))
     }
 }

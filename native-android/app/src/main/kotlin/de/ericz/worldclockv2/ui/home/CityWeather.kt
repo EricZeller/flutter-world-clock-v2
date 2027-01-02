@@ -106,16 +106,24 @@ class CityWeather(
 
     /** The user returned to the app. */
     fun onResume() = inTurn {
-        // After a failure the weather is due as soon as the server may be asked.
-        if (state.value.failure != null) lastAttempt = null
-        refreshIfDue()
+        if (state.value.failure != null) {
+            // After a failure the weather is due as soon as the server may be asked.
+            lastAttempt = null
+            refreshIfDue()
+        } else if (isActive && isShown && isDue) {
+            // The home screen widgets may have got it while the app was closed.
+            load()
+        }
     }
 
-    /** Checks from time to time whether the weather is due for a refresh; the clocks tick on their own. */
-    suspend fun keepCurrent() {
+    /**
+     * Checks from time to time whether the weather is due for a refresh; the clocks tick on their own. Nothing
+     * is asked while the app is not in sight. The widgets look after themselves then.
+     */
+    suspend fun keepCurrent(isInSight: () -> Boolean = { true }) {
         while (true) {
             delay(CHECK_INTERVAL_MILLIS)
-            inTurn { refreshIfDue() }
+            if (isInSight()) inTurn { refreshIfDue() }
         }
     }
 

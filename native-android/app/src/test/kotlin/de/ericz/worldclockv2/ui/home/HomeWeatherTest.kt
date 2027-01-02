@@ -269,6 +269,26 @@ class HomeWeatherTest : HomePageTesting() {
         assertEquals(1, app.wttr.requests.size)
     }
 
+    /** The widgets look after themselves then. */
+    @Test
+    fun `nothing is asked while the app is in the background`() = uiTest {
+        val app = TestApp(this)
+        app.cacheWeather(Duration.ofMinutes(14))
+        show(app)
+        runOnUiThread { app.leave() }
+        pass(app, Duration.ofMinutes(20))
+        assertEquals(0, app.wttr.requests.size)
+        // The page and the widgets share the answer if it takes a moment, as it always does.
+        val answer = CompletableDeferred<Unit>().also { app.wttr.hold = it }
+        runOnUiThread { app.comeBack() }
+        waitForIdle()
+        answer.complete(Unit)
+        waitForIdle()
+        assertEquals(1, app.wttr.requests.size)
+        pass(app, Duration.ofMinutes(15))
+        assertEquals("it goes on as before", 2, app.wttr.requests.size)
+    }
+
     @Test
     fun `returning to the app keeps the widgets current in any tab`() = uiTest {
         val app = TestApp(this, preferences = favorites(City.Berlin, tokyo, index = 1))
