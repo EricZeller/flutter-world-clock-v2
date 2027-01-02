@@ -2,11 +2,18 @@
 <p>L’heure est disponible hors ligne. Les données météo sont chargées en ligne lorsque vous utilisez l’application et, à quelques heures d’intervalle, en arrière-plan pour les widgets d’écran d’accueil qui affichent la météo.</p>
 <p><b>Fonctionnalités :</b></p>
 <ul>
-    <li>Heure locale actuelle de plus de 180 villes</li>
-    <li>Température et conditions météorologiques actuelles</li>
-    <li>Décalage horaire entre votre position et les villes sélectionnées</li>
-    <li>Design Material You avec les couleurs dynamiques du système</li>
-    <li>Paramètres personnalisables</li>
-    <li>Widget d’écran d’accueil pour la ville sélectionnée</li>
+    <li>Heure de vos villes favorites, avec le décalage par rapport à la vôtre et les prochains changements d’heure</li>
+    <li>850 villes, et les vôtres pour tout autre lieu</li>
+    <li>Vos propres noms pour les villes, comme « Maman »</li>
+    <li>Toutes vos villes en un coup d’œil</li>
+    <li>Météo actuelle et prévisions pour les prochaines heures et les prochains jours, avec indice UV et phase de la lune</li>
+    <li>Lever et coucher du soleil, calculés sur l’appareil</li>
+    <li>Carte du monde avec le jour et la nuit et les terres où il est la même heure</li>
+    <li>Widgets d’écran d’accueil pour une ville ou jusqu’à cinq</li>
+    <li>Design Material You avec des couleurs dynamiques ou personnalisées, clair et sombre</li>
+    <li>Pour téléphones et tablettes</li>
+    <li>Sauvegarde des villes et des paramètres dans un fichier</li>
+    <li>En français, anglais, allemand, espagnol et portugais</li>
+    <li>Sans compte, sans publicité, sans pistage</li>
 </ul>
 <p>Une idée ou une erreur de traduction ? Vos retours et suggestions sont les bienvenus sur la page GitHub du projet.</p>

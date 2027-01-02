@@ -13,7 +13,7 @@ IzzyOnDroid takes the APK of each release by itself and leaves pre-releases out.
 
 ## A new version
 
-1. Raise the version in `pubspec.yaml` and `app/build.gradle.kts` in the same way, e.g. `2.1.0-beta.1+50` and `versionName = "2.1.0-beta.1"`, `versionCode = 50`. Every beta and the final version need a higher version code, as Play takes each only once.
+1. Raise the version in `pubspec.yaml` and `app/build.gradle.kts` in the same way, e.g. `2.1.0-beta.1+110` and `versionName = "2.1.0-beta.1"`, `versionCode = 110`. Every beta and the final version need a higher version code, as Play takes each only once. They begin at 100: those up to 99 are kept for the [Flutter app](#if-izzyondroid-stays-with-the-flutter-app).
 2. Write what is new to `distribution/whatsnew`, in all five languages with at most 500 bytes each. A final version also needs the same texts as `fastlane/metadata/android/<language>/changelogs/<versionCode>.txt`, for IzzyOnDroid.
 3. Merge the pull request. `tools/check_release.sh`, which the CI runs, tells what is missing.
 4. Publish a release on GitHub with the tag `v<versionName>` on `main`. For a beta tick "Set as a pre-release"; the workflow refuses a beta without the tick, as it would go to all users.
@@ -56,7 +56,15 @@ They are committed. After a change of the source, run from the root of the repos
 3. Update an installation from Google Play and one with the APK from GitHub: they have different keys.
 4. Ask IzzyOnDroid whether they take the app written anew and tell them how it is built, before the first release that is not a pre-release: the APK is taken automatically.
 5. The texts in the Play Console have to say that widgets load weather in the background, which is true from the native app on. They are in `docs/google-play-listing-translations.md`.
-6. The Android part of the Flutter app in `android/` is not released any more. It can go once the native app has proven itself; the tests, `tool/subset_fonts.sh` and `tool/take_screenshots.py` still use it.
+6. The Android part of the Flutter app in `android/` is not released any more. It can go once the native app has proven itself and IzzyOnDroid takes it; the tests, `tool/subset_fonts.sh` and `tool/take_screenshots.py` still use it.
+
+## If IzzyOnDroid stays with the Flutter app
+
+The branch `flutter-1.x` has the Flutter app as it was before the native one, 1.15.0 with the libraries of January 2027. Its releases only build the APK for GitHub; nothing goes to Google Play, and the web and the desktop apps stay as they are.
+
+1. Fix it on that branch, take over new cities or texts from `main`, and raise the version in `pubspec.yaml`, e.g. `1.15.1+43`. The version code stays below 100. So whoever also has a source with the native app gets that one and never goes back.
+2. Publish a release with the tag `v1.15.1` on `flutter-1.x`.
+3. IzzyOnDroid takes the APK of every release with `arm64` in its name, also the native one. Agree with them first on how to tell the two apart, e.g. by another name for the native APK.
 
 ## Going back
 

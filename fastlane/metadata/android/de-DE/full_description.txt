@@ -2,11 +2,18 @@
 <p>Die Uhrzeit ist offline verfügbar. Wetterdaten werden online geladen, während du die App nutzt, und alle paar Stunden im Hintergrund für Homescreen-Widgets, die das Wetter anzeigen.</p>
 <p><b>Funktionen:</b></p>
 <ul>
-    <li>Aktuelle Ortszeit für mehr als 180 Städte</li>
-    <li>Aktuelle Temperatur und Wetterbedingungen</li>
-    <li>Zeitdifferenz zwischen deinem Standort und ausgewählten Städten</li>
-    <li>Material-You-Design mit dynamischen Systemfarben</li>
-    <li>Individuell anpassbare Einstellungen</li>
-    <li>Homescreen-Widget für die ausgewählte Stadt</li>
+    <li>Uhrzeit deiner Lieblingsstädte, mit Unterschied zu deiner Zeit und anstehenden Zeitumstellungen</li>
+    <li>850 Städte, und eigene für jeden anderen Ort</li>
+    <li>Eigene Namen für Städte, zum Beispiel „Mama“</li>
+    <li>Alle deine Städte auf einen Blick</li>
+    <li>Aktuelles Wetter und Vorhersage für die nächsten Stunden und Tage, mit UV-Index und Mondphase</li>
+    <li>Sonnenaufgang und Sonnenuntergang, auf dem Gerät berechnet</li>
+    <li>Weltkarte mit Tag und Nacht und dem Land, in dem es gleich spät ist</li>
+    <li>Homescreen-Widgets für eine Stadt oder bis zu fünf</li>
+    <li>Material-You-Design mit dynamischen oder eigenen Farben, hell und dunkel</li>
+    <li>Für Handys und Tablets</li>
+    <li>Sicherung von Städten und Einstellungen in eine Datei</li>
+    <li>Auf Deutsch, Englisch, Spanisch, Französisch und Portugiesisch</li>
+    <li>Kein Konto, keine Werbung, kein Tracking</li>
 </ul>
 <p>Du hast eine Idee oder einen Übersetzungsfehler gefunden? Feedback und Vorschläge sind auf der GitHub-Issues-Seite des Projekts willkommen.</p>

@@ -1,1 +1,1 @@
-Offline time and online weather for 180+ cities with Material You design.
+World clock for 850 cities with weather, a map, widgets and Material You design.

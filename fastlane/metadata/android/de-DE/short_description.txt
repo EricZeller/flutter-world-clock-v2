@@ -1,1 +1,1 @@
-Offline-Uhrzeit und Wetter für über 180 Städte im Material-You-Design.
+Weltzeituhr für 850 Städte mit Wetter, Karte, Widgets und Material-You-Design.

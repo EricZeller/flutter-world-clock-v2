@@ -2,11 +2,18 @@
 <p>La hora está disponible sin conexión. Los datos meteorológicos se cargan en línea mientras usas la aplicación y, cada pocas horas, en segundo plano para los widgets de la pantalla de inicio que muestran el clima.</p>
 <p><b>Funciones:</b></p>
 <ul>
-    <li>Hora local actual de más de 180 ciudades</li>
-    <li>Temperatura y condiciones meteorológicas actuales</li>
-    <li>Diferencia horaria entre tu ubicación y las ciudades seleccionadas</li>
-    <li>Diseño Material You con colores dinámicos del sistema</li>
-    <li>Ajustes personalizables</li>
-    <li>Widget de pantalla de inicio para la ciudad seleccionada</li>
+    <li>Hora de tus ciudades favoritas, con la diferencia respecto a la tuya y los próximos cambios de hora</li>
+    <li>850 ciudades, y las tuyas propias para cualquier otro lugar</li>
+    <li>Nombres propios para las ciudades, como «Mamá»</li>
+    <li>Todas tus ciudades de un vistazo</li>
+    <li>Clima actual y pronóstico para las próximas horas y días, con índice UV y fase lunar</li>
+    <li>Salida y puesta del sol, calculadas en el dispositivo</li>
+    <li>Mapa del mundo con el día y la noche y las tierras donde es la misma hora</li>
+    <li>Widgets de pantalla de inicio para una ciudad o hasta cinco</li>
+    <li>Diseño Material You con colores dinámicos o propios, claro y oscuro</li>
+    <li>Para teléfonos y tabletas</li>
+    <li>Copia de seguridad de ciudades y ajustes en un archivo</li>
+    <li>En español, inglés, alemán, francés y portugués</li>
+    <li>Sin cuenta, sin anuncios, sin rastreo</li>
 </ul>
 <p>¿Tienes una idea o has encontrado un error de traducción? Agradecemos tus comentarios y sugerencias en la página de GitHub del proyecto.</p>
