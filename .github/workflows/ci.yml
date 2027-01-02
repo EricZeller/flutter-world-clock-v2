@@ -1,7 +1,7 @@
 name: CI
 
 # Checks every pull request without secrets: the APK is signed with the debug
-# key. Signed builds of main come from release-apk.yaml.
+# key. Signed builds for a release come from release-android.yaml.
 on:
   pull_request:
   workflow_dispatch:

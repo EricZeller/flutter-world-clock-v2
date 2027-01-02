@@ -1,10 +1,10 @@
-name: Build & Release Signed APK + App Bundle
+name: Build & Release Flutter APK
 
+# Only for GitHub and IzzyOnDroid, should they not take the native app. Google
+# Play gets that one from main, so nothing is uploaded there.
 on:
   release:
     types: [published]
-  push:
-    branches: [main]
 
 # Uploading the release assets needs write access.
 permissions:
@@ -36,6 +36,11 @@ jobs:
         run: |
           if [ "$TAG" != "v$VERSION" ]; then
             echo "::error::Release tag $TAG does not match the pubspec.yaml version v$VERSION."
+            exit 1
+          fi
+          # The native app has those from 100 on and has to stay the newer one.
+          if [ "$(sed -n 's/^version:.*+\([0-9]*\).*/\1/p' pubspec.yaml)" -ge 100 ]; then
+            echo "::error::The version code of the Flutter app has to stay below 100."
             exit 1
           fi
 
@@ -104,52 +109,17 @@ jobs:
           done
           exit 1
 
-      - name: Build signed release App Bundle
-        run: |
-          for attempt in 1 2 3; do
-            flutter build appbundle --release && exit 0
-            if [ "$attempt" -lt 3 ]; then
-              echo "::warning::Build attempt $attempt failed, retrying in 60 seconds."
-              sleep 60
-            fi
-          done
-          exit 1
-
       - name: Rename APK with version and source
         id: rename_apk
         run: |
           VERSION=${{ steps.version.outputs.version }}
           
-          if [[ "${{ github.event_name }}" == "push" ]]; then
-            SHORT_SHA=$(git rev-parse --short=7 HEAD)
-            DATE=$(date +'%Y%m%d')
-            APK_NAME="worldclockv2_v${VERSION}_${DATE}_${SHORT_SHA}_android_arm64.apk"
-          else
-            APK_NAME="worldclockv2_v${VERSION}_android_arm64.apk"
-          fi
+          APK_NAME="worldclockv2_v${VERSION}_android_arm64.apk"
           
           mv build/app/outputs/flutter-apk/app-release.apk \
              build/app/outputs/flutter-apk/${APK_NAME}
           
           echo "apk_name=${APK_NAME}" >> $GITHUB_OUTPUT
-
-      - name: Rename App Bundle with version and source
-        id: rename_aab
-        run: |
-          VERSION=${{ steps.version.outputs.version }}
-          
-          if [[ "${{ github.event_name }}" == "push" ]]; then
-            SHORT_SHA=$(git rev-parse --short=7 HEAD)
-            DATE=$(date +'%Y%m%d')
-            AAB_NAME="worldclockv2_v${VERSION}_${DATE}_${SHORT_SHA}.aab"
-          else
-            AAB_NAME="worldclockv2_v${VERSION}.aab"
-          fi
-          
-          mv build/app/outputs/bundle/release/app-release.aab \
-             build/app/outputs/bundle/release/${AAB_NAME}
-          
-          echo "aab_name=${AAB_NAME}" >> $GITHUB_OUTPUT
 
       - name: Upload build artifacts (Workflow Artifacts)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -157,7 +127,6 @@ jobs:
           name: worldclockv2-android-build-${{ github.run_number }}
           path: |
             build/app/outputs/flutter-apk/worldclockv2*.apk
-            build/app/outputs/bundle/release/worldclockv2*.aab
           retention-days: 7
 
       - name: Upload Release Assets
@@ -166,22 +135,5 @@ jobs:
         with:
           files: |
             build/app/outputs/flutter-apk/${{ steps.rename_apk.outputs.apk_name }}
-            build/app/outputs/bundle/release/${{ steps.rename_aab.outputs.aab_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Last, since it cannot be repeated: Play takes each version code only
-      # once, and a second run would stop here.
-      - name: Upload to Google Play
-        # Pre-releases stay on GitHub.
-        if: github.event_name == 'release' && !github.event.release.prerelease
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
-          packageName: de.ericz.worldclockv2
-          releaseFiles: build/app/outputs/bundle/release/${{ steps.rename_aab.outputs.aab_name }}
-          tracks: production
-          status: completed
-          # One file per language: whatsnew-<locale>, at most 500 characters.
-          # Update them for every release.
-          whatsNewDirectory: distribution/whatsnew
