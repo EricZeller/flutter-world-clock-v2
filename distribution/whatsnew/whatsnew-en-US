@@ -1,5 +1,5 @@
 • Rewritten as a native Android app: a quarter of the size and faster, with your cities, settings and widgets
 • Widgets load their weather without the app being opened
 • Narrow widgets no longer cut off the time, and city names stay readable in them
-• The start screen has the colors of the app (Android 12 and later)
+• The splash screen has the colors of the app (Android 12 and later)
 • A weather server of your own now needs https://
