@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.sizeIn
@@ -74,8 +75,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.relocation.bringIntoView
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -94,7 +93,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -111,11 +109,13 @@ enum class FieldBorder { Outline, Underline }
  *
  * The [label] is in the place of the text until there is one or the field is used, then above it.
  * The [hint] is shown in an empty field once the label is above. Below the field is the [helper]
- * text, the [error] instead if there is one, and how much of the [maxLength] is used.
+ * text, or the [error] if there is one.
  *
  * What is typed is in [state]: read `state.text`, or collect it with `snapshotFlow`. "Done" on the
  * keyboard leaves the field and calls [onDone].
  *
+ * @param maxLength in characters; only the red caret of a text that is longer already tells about it
+ * @param suffix at the end of the line, about what is typed there; read by screen readers after the field
  * @param leadingIconName read by screen readers on its own, not as a part of the field
  * @param labelMaxLines a label of more than one line is not cut off with an ellipsis
  * @param verticalPadding above and below the text of a field with [FieldBorder.Underline]
@@ -134,6 +134,7 @@ fun AppTextField(
     helper: String? = null,
     error: String? = null,
     maxLength: Int? = null,
+    suffix: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     leadingIconName: String? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
@@ -151,10 +152,9 @@ fun AppTextField(
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
     val isHovered by interactions.collectIsHoveredAsState()
+    val look = fieldLook(enabled, isFocused, isHovered, isError = error != null, focusedErrorWidth)
     // A name from a backup can be longer than one that is typed.
     val isTooLong = maxLength != null && countCharacters(state.text) > maxLength
-    val shownError = error ?: "".takeIf { isTooLong }
-    val look = fieldLook(enabled, isFocused, isHovered, isError = shownError != null, focusedErrorWidth)
     val focusManager = LocalFocusManager.current
     val keyboard = rememberKeyboardUse(isFocused)
     val description = listOfNotNull(label, hint.takeIf { label == null || isFocused }).joinToString(", ")
@@ -183,7 +183,7 @@ fun AppTextField(
             },
             lineLimits = TextFieldLineLimits.SingleLine,
             interactionSource = interactions,
-            cursorBrush = SolidColor(look.caret),
+            cursorBrush = SolidColor(if (isTooLong) MaterialTheme.colorScheme.error else look.caret),
             decorator = { input ->
                 FieldDecoration(
                     isLabelAbove = isFocused || state.text.isNotEmpty(),
@@ -195,17 +195,19 @@ fun AppTextField(
                     label = label?.let {
                         {
                             val isAbove = isFocused || state.text.isNotEmpty()
-                            Label(it, labelMaxLines, look.label, isAbove, shownError)
+                            Label(it, labelMaxLines, look.label, isAbove, error)
                         }
                     },
                     hint = hint?.let {
                         { Hint(it, look.helper, state.text.isEmpty() && (label == null || isFocused)) }
                     },
-                    below = { TextBelow(helper, helperMaxLines, look.helper, shownError) },
-                    counter = maxLength?.let {
-                        { Counter(countCharacters(state.text), it, isFocused, look.counter) }
+                    below = { TextBelow(helper, helperMaxLines, look.helper, error) },
+                    input = {
+                        Row {
+                            Input(isFocused, Modifier.weight(1f), input)
+                            if (suffix != null) Suffix(suffix, look.helper)
+                        }
                     },
-                    input = { Input(isFocused, input) },
                 )
             },
         )
@@ -278,7 +280,6 @@ private class FieldLook(
     val leadingIcon: Color,
     val trailingIcon: Color,
     val helper: Color,
-    val counter: Color,
     val line: Color,
     val lineWidth: Dp,
 )
@@ -302,7 +303,6 @@ private fun fieldLook(
         leadingIcon = ifEnabled(colors.onSurfaceVariant),
         trailingIcon = ifEnabled(if (isError) error else colors.onSurfaceVariant),
         helper = ifEnabled(colors.onSurfaceVariant),
-        counter = if (isError) colors.error else ifEnabled(colors.onSurfaceVariant),
         line = when {
             !isEnabled -> colors.onSurface.copy(alpha = 0.12f)
             isError -> error
@@ -326,7 +326,6 @@ private fun FieldDecoration(
     label: (@Composable () -> Unit)?,
     hint: (@Composable () -> Unit)?,
     below: @Composable () -> Unit,
-    counter: (@Composable () -> Unit)?,
     input: @Composable () -> Unit,
 ) {
     val labelShare = animateFloatAsState(if (isLabelAbove) 1f else 0f, changeAnimation(), label = "label")
@@ -349,9 +348,7 @@ private fun FieldDecoration(
     }
     Layout(
         // In the order of FieldSlot.
-        contents = listOf(
-            line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below, counter ?: nothing,
-        ),
+        contents = listOf(line, leading ?: nothing, label ?: nothing, hint ?: nothing, input, below),
         measurePolicy = TextFieldLayout(
             border = border,
             verticalPadding = verticalPadding,
@@ -443,7 +440,7 @@ private fun Hint(text: String, color: Color, isShown: Boolean) = Text(
 
 /** Stays in view when the field is entered and while the keyboard opens. */
 @Composable
-private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
+private fun Input(isFocused: Boolean, modifier: Modifier, input: @Composable () -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
@@ -456,8 +453,19 @@ private fun Input(isFocused: Boolean, input: @Composable () -> Unit) {
             requester.bringIntoView()
         }
     }
-    Box(Modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
+    Box(modifier.bringIntoViewRequester(requester), propagateMinConstraints = true) { input() }
 }
+
+@Composable
+private fun Suffix(text: String, color: Color) = Text(
+    text = text,
+    // Read on its own, not as a part of the field.
+    modifier = Modifier.semantics(mergeDescendants = true) {},
+    color = color,
+    softWrap = false,
+    maxLines = 1,
+    style = MaterialTheme.typography.bodyLarge,
+)
 
 /** The [error] slides in over the [helper] text and fades out when that returns. */
 @Composable
@@ -505,24 +513,6 @@ private fun TextBelow(helper: String?, helperMaxLines: Int, helperColor: Color, 
             )
         }
     }
-}
-
-@Composable
-private fun Counter(length: Int, maxLength: Int, isFocused: Boolean, color: Color) {
-    val remaining = (maxLength - length).coerceAtLeast(0)
-    val description =
-        if (remaining == 0) stringResource(R.string.no_characters_remaining)
-        else pluralStringResource(R.plurals.characters_remaining, remaining, "$remaining")
-    Text(
-        text = "$length/$maxLength",
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = description
-            if (isFocused) liveRegion = LiveRegionMode.Polite
-        },
-        color = color,
-        maxLines = 1,
-        style = MaterialTheme.typography.bodySmall,
-    )
 }
 
 /**

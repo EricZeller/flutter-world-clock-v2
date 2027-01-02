@@ -131,7 +131,8 @@ class BackupService(
 
     /**
      * Stores all data from [backup] and updates the home screen widgets; once
-     * begun, to the end. Throws an [IOException] if it could not be stored.
+     * begun, to the end. If something could not be stored everything stays as
+     * it was, and an [IOException] is thrown.
      */
     suspend fun restoreBackup(backup: AppBackup) = withContext(NonCancellable) {
         val favorites = cities.resolveCities(backup.favorites)
@@ -141,21 +142,24 @@ class BackupService(
 
         val previousFavorites = cities.loadFavorites()
         val previousCustomCities = cities.loadCustomCities()
-        if (!cities.saveFavorites(favorites) || !cities.saveCustomCities(backup.customCities)) {
+        val previousIndex = cities.loadCurrentIndex()
+        val isStored = cities.saveFavorites(favorites) &&
+            cities.saveCustomCities(backup.customCities) &&
+            cities.saveCurrentIndex(favorites.indexOf(current)) &&
+            settings.replaceAll(backup.settings)
+        if (!isStored) {
             // Android keeps in memory what it could not store and would store it
             // along with the next change.
             cities.saveFavorites(previousFavorites)
             cities.saveCustomCities(previousCustomCities)
-            throw IOException("The cities of the backup could not be stored.")
+            cities.saveCurrentIndex(previousIndex)
+            throw IOException("The backup could not be stored.")
         }
+
         // Widgets let go of a custom city that is gone, as when it is deleted.
         for (city in previousCustomCities) {
             if (city !in backup.customCities) cities.replaceWidgetCity(city, null)
         }
-        if (!cities.saveCurrentIndex(favorites.indexOf(current)) || !settings.replaceAll(backup.settings)) {
-            throw IOException("The settings of the backup could not be stored.")
-        }
-
         widgets.updateTimeFormat(backup.settings.use24Hour)
         widgets.updateAppearance(backup.settings.widgetOpacity, backup.settings.widgetLayout)
         Unit

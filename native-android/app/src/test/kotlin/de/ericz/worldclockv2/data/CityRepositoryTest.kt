@@ -235,6 +235,23 @@ class CityRepositoryTest {
         }
     }
 
+    @Test
+    fun `ignores stored values of the wrong type`() = runTest {
+        store.values += mapOf(
+            "flutter.favoriteCities" to 42L,
+            "flutter.customCities" to true,
+            "flutter.widgetCities" to "${FlutterPreferences.DOUBLE_PREFIX}3.14",
+            "flutter.currentCityIndex" to "2",
+            "flutter.selectedOption" to 99L,
+        )
+        val repository = repository()
+        assertEquals(listOf(City.Berlin), repository.loadFavorites())
+        assertTrue(repository.loadCustomCities().isEmpty())
+        assertTrue(repository.loadWidgetCities().isEmpty())
+        assertEquals(0, repository.loadCurrentIndex())
+        assertNull(repository.loadSelectedCity())
+    }
+
     // Favorites
 
     @Test

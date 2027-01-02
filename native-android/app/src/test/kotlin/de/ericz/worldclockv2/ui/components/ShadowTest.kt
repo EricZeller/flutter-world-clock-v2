@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,7 +31,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 class ShadowTest {
     /**
-     * Pixels around the first card of the settings on a phone, in a screenshot of the Flutter app.
+     * Pixels around the first card of the settings on a phone, in a screenshot of the Flutter app up to
+     * version 1.14, where the cards had a shadow in the primary color.
      */
     private val flutter = mapOf(
         (10 to 290) to 0xe8eeec,
@@ -51,14 +54,21 @@ class ShadowTest {
         val teal = Settings(useCustomColor = true, colorIndex = 8, customColor = seedColors[8])
         setContent {
             WorldClockTheme(teal) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
-                    Box(Modifier.padding(top = 104.76.dp).padding(12.dp)) {
-                        SettingsCard { Spacer(Modifier.height(182.dp)) }
-                    }
+                val colors = MaterialTheme.colorScheme
+                val shape = RoundedCornerShape(12.dp)
+                Box(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
+                    Spacer(
+                        Modifier
+                            .padding(start = 16.dp, top = 120.76.dp, end = 16.dp)
+                            .fillMaxWidth()
+                            .height(182.dp)
+                            .flutterShadow(40.dp, shape, colors.primary)
+                            .background(colors.surfaceContainerLow, shape),
+                    )
                 }
             }
         }
-        val picture = screenshot("settings_card")
+        val picture = screenshot("shadow")
         val wrong = flutter.filter { (point, expected) ->
             val actual = picture.getPixel(point.first, point.second)
             listOf(0, 8, 16).any { abs((actual shr it and 255) - (expected shr it and 255)) > 3 }

@@ -26,6 +26,9 @@ import kotlinx.coroutines.launch
  * Moves the map of [viewer] with fingers, a mouse and a touchpad, and calls
  * [onTap] with the place of the map that was tapped. A mouse wheel, which
  * scrolls by [wheelStep] pixels elsewhere, zooms.
+ *
+ * Compose starts this anew when the page moves elsewhere, such as beside the
+ * rail. It does not hear then that a finger is lifted, so it lets go of the map.
  */
 fun Modifier.mapGestures(viewer: MapViewer, wheelStep: Float, onTap: (MapPoint) -> Unit): Modifier =
     this then MapGesturesElement(viewer, wheelStep, onTap)
@@ -51,21 +54,25 @@ private class MapGesturesNode(private var element: MapGesturesElement) : Delegat
         SuspendingPointerInputModifierNode {
             val viewer = element.viewer
             val input = MapInput(viewer, density, viewConfiguration.touchSlop, element.wheelStep) { element.onTap(it) }
-            coroutineScope {
-                var movement: Job? = null
-                fun moveOn() {
-                    if (viewer.isMoving && movement?.isActive != true) movement = launch { viewer.moveOn() }
-                }
-                onCancel = {
-                    input.cancelTouchpad()
-                    moveOn()
-                }
-                awaitPointerEventScope {
-                    while (true) {
-                        input.handle(awaitPointerEvent())
+            try {
+                coroutineScope {
+                    var movement: Job? = null
+                    fun moveOn() {
+                        if (viewer.isMoving && movement?.isActive != true) movement = launch { viewer.moveOn() }
+                    }
+                    onCancel = {
+                        input.cancelTouchpad()
                         moveOn()
                     }
+                    awaitPointerEventScope {
+                        while (true) {
+                            input.handle(awaitPointerEvent())
+                            moveOn()
+                        }
+                    }
                 }
+            } finally {
+                viewer.endGesture(0.0, 0.0, 0.0)
             }
         },
     )

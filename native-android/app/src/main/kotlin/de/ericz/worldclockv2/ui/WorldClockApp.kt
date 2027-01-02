@@ -28,6 +28,7 @@ import de.ericz.worldclockv2.ui.shell.AppShell
 import de.ericz.worldclockv2.ui.shell.LocalModals
 import de.ericz.worldclockv2.ui.shell.Modals
 import de.ericz.worldclockv2.ui.shell.ShellState
+import de.ericz.worldclockv2.ui.theme.SplashColors
 import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import de.ericz.worldclockv2.ui.widgetcity.WidgetCityPickerPage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,7 +55,9 @@ fun WorldClockApp(
         // device in Arabic or Hebrew, where the app is in English.
         LocalLayoutDirection provides LayoutDirection.Ltr,
     ) {
-        WorldClockTheme(currentSettings()) {
+        val settings = currentSettings()
+        SplashColors(settings)
+        WorldClockTheme(settings) {
             if (configuredWidgetId != null) {
                 WidgetCityPickerPage(configuredWidgetId, onDone = onWidgetConfigured)
             } else {
@@ -68,7 +71,7 @@ fun WorldClockApp(
 private sealed class Page(@param:StringRes val title: Int) {
     data object About : Page(R.string.about_this_app)
     data object WidgetSettings : Page(R.string.widget_settings)
-    data class WidgetCity(val city: City) : Page(R.string.app_title)
+    data class WidgetCity(val city: City) : Page(R.string.nav_clocks)
 }
 
 @Composable

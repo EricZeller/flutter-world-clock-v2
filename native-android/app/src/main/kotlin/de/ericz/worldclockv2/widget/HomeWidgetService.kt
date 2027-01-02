@@ -41,6 +41,8 @@ data class WidgetWeather(
     val temperature: String,
     /** Read by screen readers. */
     val text: String,
+    /** When it is over already, for what counts only for a short time. */
+    val until: Instant? = null,
 )
 
 data class WidgetCity(
@@ -60,6 +62,13 @@ data class ListedCity(
     val name: String,
     val timeZone: String,
 )
+
+/**
+ * This city with the name of the user's own that it has as one of the
+ * [favorites]. One that is no favorite any more has none, since the user could
+ * not change it.
+ */
+fun City.namedAsIn(favorites: List<City>): City = favorites.find { it == this } ?: withLabel(null)
 
 /** The colors of the app's theme that the widgets are drawn in, as ARGB. */
 data class WidgetColors(val background: Int, val primary: Int, val secondary: Int)
@@ -139,7 +148,7 @@ class HomeWidgetService(
                 favorites.find { it.id == id } ?: cities.loadAllCities().find { it.id == id }
             }
             "favorite" -> favorites.getOrNull(number ?: 0)
-            else -> cities.loadWidgetCities()[number]
+            else -> cities.loadWidgetCities()[number]?.namedAsIn(favorites)
         }
         return city ?: favorites.first()
     }
@@ -180,6 +189,7 @@ class HomeWidgetService(
         fun encodeWeather(weather: List<WidgetWeather>): String = buildJsonArray {
             for (part in weather) addJsonObject {
                 put("from", part.from.toEpochMilli())
+                if (part.until != null) put("until", part.until.toEpochMilli())
                 put("icon", part.icon)
                 put("temperature", part.temperature)
                 put("text", part.text)

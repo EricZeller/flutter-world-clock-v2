@@ -21,7 +21,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,10 +92,25 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
         writeFavorites(5)
         place(7)
         for ((height, rows) in listOf(
-            0 to 5, 1 to 2, 67 to 2, 101 to 2, 102 to 3, 135 to 3, 136 to 4, 170 to 5, 900 to 5,
+            0 to 5, 1 to 2, 113 to 2, 114 to 3, 147 to 3, 148 to 4, 181 to 4, 182 to 5, 900 to 5,
         )) {
             setHeight(7, portrait = height, landscape = 0)
             assertEquals("$height dp", rows, draw().names().size)
+        }
+    }
+
+    /** As far as the letters grow with it. */
+    @Test
+    fun `with larger letters fewer cities fit`() {
+        writeFavorites(5)
+        place(7)
+        for ((fontScale, height, rows) in listOf(
+            Triple(1.3f, 144, 2), Triple(1.3f, 145, 3), Triple(2f, 188, 3), Triple(2f, 189, 4),
+            Triple(0.85f, 98, 2), Triple(0.85f, 99, 3), Triple(0.3f, 96, 4), Triple(0.3f, 97, 5),
+        )) {
+            RuntimeEnvironment.setFontScale(fontScale)
+            setHeight(7, portrait = height, landscape = 0)
+            assertEquals("$height dp at $fontScale", rows, draw().names().size)
         }
     }
 
@@ -113,7 +127,7 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
     fun `turned on its side the widget has the rows for the lower height, without an update`() {
         writeFavorites(5)
         place(7)
-        setHeight(7, portrait = 170, landscape = 102)
+        setHeight(7, portrait = 182, landscape = 114)
         assertEquals(5, draw().names().size)
         RuntimeEnvironment.setQualifiers("+land")
         shadowOf(manager).reconstructWidgetViewAsIfPhoneWasRotated(7)
@@ -176,6 +190,25 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
         draw()
         val changes = zones.take(3).mapNotNull { LogicData.timeZones.nextClockChange(it, Instant.now()) }
         assertEquals(changes.min().toEpochMilli(), alarms.scheduledAlarms.single().getTriggerAtMs())
+        writeFavorites(1)
+        draw()
+        assertTrue("it is of no use any more", alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `without a widget there is no alarm`() {
+        writeFavorites(3)
+        place(7, 8)
+        update(7, 8)
+        remove(7)
+        assertEquals(1, alarms.scheduledAlarms.size)
+        remove(8)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+
+        draw(9)
+        assertEquals(1, alarms.scheduledAlarms.size)
+        send(AppWidgetManager.ACTION_APPWIDGET_DISABLED)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 
     // Taps
@@ -207,8 +240,9 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
 
     // Before the app has handed over the favorites
 
-    private val withoutFavorites =
-        listOf(null, "[", "{}", "null", "[]", "[1]", """[{"name": "Tokyo"}]""", """[{"name": 1, "timeZone": 2}]""")
+    private val withoutFavorites = listOf(
+        null, "[", "{}", "null", "[]", "[1]", """[{"name": "Tokyo"}]""", """[{"name": 1, "timeZone": 2}]""", 5L, true,
+    )
 
     @Test
     fun `without favorites for the widget it shows those the app has stored`() {
@@ -217,8 +251,8 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
         for (favorites in withoutFavorites) {
             write("favorites" to favorites)
             val view = draw()
-            assertEquals(favorites, listOf("Mama", "Berlin"), view.names())
-            assertEquals(favorites, listOf(tokyo.id, City.Berlin.id), view.uris().map { it!!.getQueryParameter("id") })
+            assertEquals("$favorites", listOf("Mama", "Berlin"), view.names())
+            assertEquals(listOf(tokyo.id, City.Berlin.id), view.uris().map { it!!.getQueryParameter("id") })
         }
     }
 
@@ -240,17 +274,29 @@ class WorldClockListWidgetProviderTest : WidgetTestBase(WorldClockListWidgetProv
     fun `without any favorites it shows Berlin`() {
         for (favorites in withoutFavorites) {
             write("favorites" to favorites)
-            assertEquals(favorites, listOf("Berlin"), draw().names())
+            assertEquals("$favorites", listOf("Berlin"), draw().names())
         }
+        appData.edit().putLong("flutter.favoriteCities", 5L).commit()
+        assertEquals("of another type", listOf("Berlin"), draw().names())
     }
 
-    /** A fault of the Flutter app that is kept. The app never writes such colors. */
     @Test
-    fun `unreadable colors end the update with an error`() {
+    fun `an unreadable color falls back to that of the first start, the rest stays`() {
         writeFavorites(1)
-        for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
-            write("bgColor" to null, "primaryColor" to null, "secondaryColor" to null, key to "blueish")
-            assertThrows(key, IllegalArgumentException::class.java) { draw() }
+        for (unreadable in listOf<Any>("blueish", "", 5L)) {
+            for (key in listOf("bgColor", "primaryColor", "secondaryColor")) {
+                write("bgColor" to "#ff112233", "primaryColor" to "#ff445566", "secondaryColor" to "#ff778899")
+                write("widgetOpacity" to "0.5", key to unreadable)
+                val view = draw()
+                val row = view.rows().single()
+                fun color(id: Int) = hex(row.find<TextView>(id).currentTextColor)
+                val background = if (key == "bgColor") "#ff042c4d" else "#ff112233"
+                assertEquals("$key $unreadable", background to 128, view.background())
+                val primary = if (key == "primaryColor") "#ffffffff" else "#ff445566"
+                assertEquals(listOf(primary, primary), listOf(R.id.widget_row_day, R.id.widget_row_time).map(::color))
+                val secondary = if (key == "secondaryColor") "#ff0aaea6" else "#ff778899"
+                assertEquals("$key $unreadable", secondary, color(R.id.widget_row_city))
+            }
         }
     }
 }

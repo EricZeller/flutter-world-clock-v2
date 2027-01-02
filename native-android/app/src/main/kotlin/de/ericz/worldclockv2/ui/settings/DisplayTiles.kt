@@ -2,22 +2,15 @@ package de.ericz.worldclockv2.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.SettingsStore
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.CheckboxTile
-import de.ericz.worldclockv2.ui.components.ListTile
-import de.ericz.worldclockv2.ui.components.SettingsSwitch
 import de.ericz.worldclockv2.ui.components.SwitchSettingTile
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.currentSettings
@@ -28,9 +21,20 @@ internal fun DisplayTiles() {
     val container = LocalAppContainer.current
     val store = container.settings
     val settings = currentSettings()
-    SecondsTile(settings, store)
     SwitchSettingTile(
-        icon = R.drawable.ic_travel_explore,
+        icon = R.drawable.ic_timer_outlined,
+        title = stringResource(R.string.show_seconds_cities),
+        value = settings.showSeconds,
+        onChange = store::setShowSeconds,
+    )
+    SwitchSettingTile(
+        icon = R.drawable.ic_timer_outlined,
+        title = stringResource(R.string.show_seconds_local),
+        value = settings.showSecondsLocal,
+        onChange = store::setShowSecondsLocal,
+    )
+    SwitchSettingTile(
+        icon = R.drawable.ic_schedule,
         title = stringResource(R.string.use24hr_format),
         value = settings.use24Hour,
         onChange = {
@@ -51,52 +55,6 @@ internal fun DisplayTiles() {
         onChange = store::setShowMoreInfo,
     )
     if (settings.showMoreInfo) InfoTiles(settings, store)
-}
-
-@Composable
-private fun SecondsTile(settings: Settings, store: SettingsStore) {
-    val title = stringResource(R.string.show_seconds)
-    ListTile(
-        title = { Text(title) },
-        subtitle = {
-            SpreadRow {
-                Text(stringResource(R.string.world_clock))
-                SettingsSwitch(
-                    value = settings.showSeconds,
-                    onChange = store::setShowSeconds,
-                    onIcon = R.drawable.ic_public,
-                    offIcon = R.drawable.ic_public_off,
-                )
-                Text(stringResource(R.string.local))
-                SettingsSwitch(
-                    value = settings.showSecondsLocal,
-                    onChange = store::setShowSecondsLocal,
-                    onIcon = R.drawable.ic_location_on,
-                    offIcon = R.drawable.ic_location_off,
-                )
-            }
-        },
-        leading = { Icon(painterResource(R.drawable.ic_schedule), title) },
-    )
-}
-
-/**
- * Spreads its [content] over the width. On a narrow screen it goes on beyond that at the end like a
- * `Row` in Flutter, where the one of Compose would squeeze the last switch.
- */
-@Composable
-private fun SpreadRow(content: @Composable () -> Unit) = Layout(content) { measurables, constraints ->
-    val placeables = measurables.map { it.measure(Constraints()) }
-    val width = constraints.maxWidth
-    val height = placeables.maxOf { it.height }
-    val gap = (width - placeables.sumOf { it.width }).coerceAtLeast(0) / (placeables.size - 1f)
-    layout(width, height) {
-        var x = 0f
-        for (placeable in placeables) {
-            placeable.placeRelative(x.toInt(), Alignment.CenterVertically.align(placeable.height, height))
-            x += placeable.width + gap
-        }
-    }
 }
 
 private class Info(

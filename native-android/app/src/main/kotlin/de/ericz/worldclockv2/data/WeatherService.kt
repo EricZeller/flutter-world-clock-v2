@@ -216,14 +216,24 @@ class WeatherService(
     }
 
     /**
-     * The newest cached report of [zone] from any server or language,
-     * including those of version 1.10, which cached them by zone alone.
+     * The newest cached report of [zone] that can be read, from any server or
+     * language, including those of version 1.10, which cached them by zone alone.
      */
     private suspend fun loadAnyCached(zone: String): WeatherReport? = withContext(io) {
         readCache().entries
-            .filter { (key) -> key == zone || key.split('|').getOrNull(1) == zone }
-            .maxByOrNull { (_, entry) -> fetchedAt(entry) }
-            ?.let { readReport(it.value) }
+            .filter { (key) -> key == zone || zoneIn(key) == zone }
+            .sortedByDescending { (_, entry) -> fetchedAt(entry) }
+            .firstNotNullOfOrNull { (_, entry) -> readReport(entry) }
+    }
+
+    /**
+     * What a [WeatherRequest.cacheKey] has between the server and the language.
+     * The name of a custom city can have a `|` in it.
+     */
+    private fun zoneIn(cacheKey: String): String? {
+        val start = cacheKey.indexOf('|') + 1
+        val end = cacheKey.lastIndexOf('|')
+        return if (start <= end) cacheKey.substring(start, end) else null
     }
 
     private suspend fun store(key: String, report: WeatherReport) = withContext(io) {

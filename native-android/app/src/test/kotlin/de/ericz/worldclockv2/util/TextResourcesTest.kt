@@ -23,6 +23,8 @@ class TextResourcesTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val placeholder = Regex("""\{(\w+)\}""")
     private val plural = Regex("""\{(\w+), plural, =1\{(.*)\} other\{(.*)\}\}""")
+    private val select = Regex("""\{\w+, select, (.*)\}""")
+    private val case = Regex("""(\w+)\{((?:[^{}]|\{\w+\})*)\}""")
 
     private fun messages(language: String): Map<String, String> =
         StrictJson.parseToJsonElement(repositoryFile("lib/l10n/app_$language.arb").readText()).jsonObject
@@ -30,6 +32,22 @@ class TextResourcesTest {
             .mapValues { it.value.string!! }
 
     private val english = messages("en")
+
+    /**
+     * The texts by the name of their resource; each case of a select is one of its own, and so are the two
+     * of a plural, where the number is a placeholder also if the message has a 1.
+     */
+    private fun textsOf(messages: Map<String, String>): Map<String, String> = buildMap {
+        for ((key, text) in messages) {
+            val cases = select.matchEntire(text)?.groupValues?.get(1)
+            val forms = plural.matchEntire(text)?.groupValues
+            if (forms != null) {
+                put("${key}_one", forms[2].replaceFirst("1", "{${forms[1]}}"))
+                put("${key}_other", forms[3])
+            } else if (cases == null) put(key, text)
+            else for (match in case.findAll(cases)) put("${key}_${match.groupValues[1]}", match.groupValues[2])
+        }
+    }
 
     /** `chipIanaZone` is the resource `chip_iana_zone`. */
     private fun nameOf(key: String) = key.replace(Regex("[A-Z]")) { "_" + it.value.lowercase() }
@@ -58,18 +76,18 @@ class TextResourcesTest {
         for (language in LogicData.languages) {
             assertEquals(language, english.keys, messages(language).keys)
             val folder = if (language == "en") "values" else "values-$language"
-            val names = Regex("""<(?:string|plurals) name="(\w+)"""")
+            val names = Regex("""<string name="(\w+)"""")
                 .findAll(repositoryFile("native-android/app/src/main/res/$folder/strings.xml").readText())
                 .map { it.groupValues[1] }.toList()
-            assertEquals(language, listOf("language") + english.keys.map(::nameOf), names)
+            assertEquals(language, listOf("language") + textsOf(english).keys.map(::nameOf), names)
         }
     }
 
     @Test
     fun `every translation uses the placeholders of the English text`() {
-        // `{time}`, or `{count, plural, ...}` for a plural.
+        // `{time}`, `{count, plural, ...}` for a plural or `{direction, select, ...}`.
         fun placeholdersOf(text: String) =
-            Regex("""\{(\w+)[,}]""").findAll(text).map { it.groupValues[1] }.toSet()
+            Regex("""\{(\w+)(?:[}]|, (?:plural|select),)""").findAll(text).map { it.groupValues[1] }.toSet()
         for (language in LogicData.languages) {
             for ((key, text) in messages(language)) {
                 assertTrue("$key in $language", text.isNotBlank())
@@ -81,11 +99,12 @@ class TextResourcesTest {
     @Test
     fun `every text is the one of the Flutter app, with its placeholders filled`() {
         var compared = 0
+        val englishTexts = textsOf(english)
         for (language in LogicData.languages) {
             val resources = resourcesIn(language)
-            for ((key, text) in messages(language)) {
-                if (plural.matches(text) || key == "aboutDescription") continue
-                val names = placeholder.findAll(english.getValue(key)).map { "‹${it.groupValues[1]}›" }.toList()
+            for ((key, text) in textsOf(messages(language))) {
+                val names = placeholder.findAll(englishTexts.getValue(key))
+                    .map { "‹${it.groupValues[1]}›" }.toList()
                 val id = idOf(key, "string")
                 val shown =
                     if (names.isEmpty()) resources.getString(id) else resources.getString(id, *names.toTypedArray())
@@ -96,38 +115,36 @@ class TextResourcesTest {
         assertTrue("$compared texts", compared > 700)
     }
 
-    // The owner's decision: the text about the app names what it is made with,
-    // which is no longer Flutter.
     @Test
-    fun `only the description of the app says that it is an Android app`() {
+    fun `no text says that the app is made with Flutter`() {
         for (language in LogicData.languages) {
-            val text = messages(language).getValue("aboutDescription")
-            assertTrue(language, "Flutter" in text)
-            assertEquals(
-                language,
-                text.replace("a Flutter", "an Android").replace("Flutter", "Android"),
-                resourcesIn(language).getString(R.string.about_description),
-            )
+            assertEquals(language, emptySet<String>(), messages(language).filterValues { "Flutter" in it }.keys)
         }
     }
 
     @Test
-    fun `only the number of days has a plural`() {
+    fun `only the numbers of days and results have a plural`() {
         for (language in LogicData.languages) {
-            assertEquals(language, setOf("forecast"), messages(language).filterValues { "plural," in it }.keys)
+            val plurals = messages(language).filterValues { "plural," in it }.keys
+            assertEquals(language, setOf("forecast", "searchHint"), plurals)
         }
     }
 
     @Test
-    fun `the number of days has its own text for one day`() {
-        for (language in LogicData.languages) {
-            val (_, _, one, other) = plural.matchEntire(messages(language).getValue("forecast"))!!.groupValues
-            for (count in listOf(1, 2, 3, 7, 1_000_000)) {
-                assertEquals(
-                    "$count in $language",
-                    (if (count == 1) one else other).replace("{count}", "$count"),
-                    resourcesIn(language).getQuantityString(R.plurals.forecast, count, "$count"),
-                )
+    fun `days and results have their own text for one`() {
+        for ((key, ids) in listOf(
+            "forecast" to (R.string.forecast_one to R.string.forecast_other),
+            "searchHint" to (R.string.search_hint_one to R.string.search_hint_other),
+        )) {
+            for (language in LogicData.languages) {
+                val (_, _, one, other) = plural.matchEntire(messages(language).getValue(key))!!.groupValues
+                for (count in listOf(0, 1, 2, 3, 7, 852, 1_000_000)) {
+                    assertEquals(
+                        "$count in $language",
+                        (if (count == 1) one else other).replace("{count}", "$count"),
+                        resourcesIn(language).getString(if (count == 1) ids.first else ids.second, "$count"),
+                    )
+                }
             }
         }
     }

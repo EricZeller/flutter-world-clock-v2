@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,9 @@ private val dotSize = 8.dp
 private val dotExtent = 16.dp
 private val activeExtra = 10.dp
 
+/** A finger needs more height than a dot has. */
+private val touchHeight = 40.dp
+
 /**
  * Which of the [count] pages is shown, the one at [index]. A tap on a dot calls [onSelected]. For screen
  * readers they are one text, as they change the page by scrolling.
@@ -48,7 +52,12 @@ fun PageDots(count: Int, index: Int, onSelected: (Int) -> Unit, modifier: Modifi
     ) {
         // Too many cities for dots: the position as text instead.
         if (dotExtent * count + activeExtra > maxWidth) {
-            Text("${index + 1} / $count", color = color, style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = "${index + 1} / $count",
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = color,
+                style = MaterialTheme.typography.labelLarge,
+            )
         } else {
             Row { repeat(count) { Dot(isActive = it == index, color, onClick = { onSelected(it) }) } }
         }
@@ -66,7 +75,7 @@ private fun Dot(isActive: Boolean, color: Color, onClick: () -> Unit) {
     Box(
         Modifier
             .width(dotExtent + activeExtra * share)
-            .height(dotSize)
+            .height(touchHeight)
             .pointerInput(Unit) { detectTapGestures { currentOnClick() } },
         contentAlignment = Alignment.Center,
     ) {

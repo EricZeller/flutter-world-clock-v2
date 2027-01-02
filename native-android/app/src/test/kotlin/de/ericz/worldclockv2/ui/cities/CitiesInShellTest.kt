@@ -151,7 +151,7 @@ class CitiesInShellTest {
         )
         openCities()
         // Beside the rail, the list and the lines that part them.
-        tapOnMap(cabin, center = City.Berlin, left = (80 + 1 + 380 + 1).dp)
+        tapOnMap(cabin, center = City.Berlin, left = 81.dp + besideTheList)
         onNodeWithText("Cabin · 12:20").assertIsDisplayed()
         onNodeWithText("Add").assertIsDisplayed()
 
@@ -266,7 +266,7 @@ class CitiesInShellTest {
         openCities()
         onNode(hasContentDescription("Show all cities")).assertExists("the clocks are still there")
         val (shown, hidden) = nodes().partition { it.layoutInfo.isPlaced }
-        assertTrue("Manage cities" in shown.map { it.spoken() })
+        assertEquals("the title and the tab", 2, shown.count { it.spoken() == "Cities" })
         assertEquals(emptyList<String>(), hidden.mapNotNull { it.spoken() })
     }
 

@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.ui.widgetcity
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,10 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalResources
@@ -38,14 +36,14 @@ import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.LocalPlaceNames
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
-import de.ericz.worldclockv2.ui.components.AppTextField
-import de.ericz.worldclockv2.ui.components.Flag
+import de.ericz.worldclockv2.ui.cities.ownNames
+import de.ericz.worldclockv2.ui.cities.withNames
+import de.ericz.worldclockv2.ui.components.CityFlag
 import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.PageAppBar
+import de.ericz.worldclockv2.ui.components.SearchField
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.pageInsets
-import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.LocalWidgetColors
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
@@ -72,17 +70,19 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
     val widgetColors = LocalWidgetColors.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
-    var cities by remember { mutableStateOf(emptyList<City>()) }
-    var favorites by remember { mutableStateOf(emptyList<City>()) }
+    var cities by remember { mutableStateOf(emptyList<City>(), referentialEqualityPolicy()) }
+    var favorites by remember { mutableStateOf(emptyList<City>(), referentialEqualityPolicy()) }
     var current by remember { mutableStateOf<City?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(container, widgetId) {
+        val own = container.cities.loadWidgetCities()[widgetId]
         val all = container.cities.loadAllCities()
         val shown = container.cities.loadFavorites()
-        val own = container.cities.loadWidgetCities()[widgetId]
         val now = container.clock()
-        val sorted = withContext(container.computation) { sortCities(all, CitySort.City, names, now) }
+        val sorted = withContext(container.computation) {
+            sortCities(all.withNames(shown.ownNames()), CitySort.City, names, now)
+        }
         cities = sorted
         favorites = shown
         current = own ?: shown.first()
@@ -108,7 +108,6 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
         }
     }
 
-    val colors = MaterialTheme.colorScheme
     val list = rememberLazyListState()
     val search = rememberTextFieldState()
     val query = search.text.toString()
@@ -116,30 +115,20 @@ fun WidgetCityPickerPage(widgetId: Int, onDone: () -> Unit) {
     val results = remember(cities, query, names) { filterCities(cities, query, names, now) }
     val tile = @Composable { city: City ->
         CityTile(
-            city = city,
+            flag = city.flag,
             name = names.name(city),
             details = names.details(city, now),
             isCurrent = city == current,
             onClick = { choose(city) },
         )
     }
-    Column(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
-        AppBar(
-            title = {
-                AppBarTitle(stringResource(R.string.widget_city), fontSize = 24f, font = AppFont.Pacifico)
-            },
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        PageAppBar(
+            title = stringResource(R.string.widget_city),
             isScrolledUnder = list.canScrollBackward,
             bottom = { if (isSaving) SavingBar() },
         )
-        AppTextField(
-            state = search,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp),
-            label = stringResource(R.string.search_hint, results.size),
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            leadingIconName = stringResource(R.string.search_city),
-        )
+        SearchField(search, results.size)
         LazyColumn(
             modifier = Modifier.weight(1f),
             state = list,
@@ -174,7 +163,7 @@ private fun Heading(text: String) = Text(
 
 @Composable
 private fun CityTile(
-    city: City,
+    flag: String,
     name: String,
     details: String,
     isCurrent: Boolean,
@@ -184,15 +173,7 @@ private fun CityTile(
         Text(name, style = textStyle(TextRole.BodyLarge, fontSize = 18f, weight = FontWeight.Bold))
     },
     subtitle = { Text(details) },
-    leading = {
-        if (city.flag.isEmpty()) {
-            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_star_rounded), contentDescription = null)
-            }
-        } else {
-            Flag(city.flag)
-        }
-    },
+    leading = { CityFlag(flag) },
     trailing = {
         if (isCurrent) {
             Icon(

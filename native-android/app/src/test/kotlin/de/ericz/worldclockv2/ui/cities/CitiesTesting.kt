@@ -22,7 +22,6 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -33,8 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import de.ericz.worldclockv2.data.CityRepository
+import de.ericz.worldclockv2.data.PrefKeys
+import de.ericz.worldclockv2.data.seedColors
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.offsetsOf
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.ui.map.MapSize
@@ -55,15 +58,44 @@ internal val manyCities = listOf(City.Berlin) + (1..30).map {
 internal fun customCities(vararg cities: City): Map<String, Any> =
     mapOf(CityRepository.CUSTOM_CITIES to JsonArray(cities.map(City::toJson)).toString())
 
+private val bergdorf = City(
+    name = "Bergdorf",
+    country = "Australia",
+    timeZone = "Australia/Eucla",
+    flag = "au.webp",
+    utc = "+08:45",
+    weatherZone = "Bergdorf, Australia",
+    latitude = -31.7167,
+    longitude = 128.8667,
+    isCustom = true,
+)
+
+/** The cities and colors of the user whose Flutter app the reference pictures show. */
+internal val userOfPictures: Map<String, Any> = favorites(
+    LogicData.city("Berlin"),
+    LogicData.city("Honolulu").withLabel("Mama"),
+    LogicData.city("Havana"),
+    LogicData.city("Kathmandu"),
+    LogicData.city("Reykjavik"),
+    bergdorf,
+) + customCities(bergdorf) + mapOf(
+    PrefKeys.USE_CUSTOM_COLOR to true,
+    PrefKeys.COLOR_INDEX to 8L,
+    PrefKeys.CUSTOM_COLOR to (seedColors[8].toLong() and 0xffffffffL),
+)
+
 /** Shows the page on a device in the time zone [deviceZone], by default one without any of the cities. */
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.showCities(
     app: TestApp,
     deviceZone: () -> String = { "Asia/Kolkata" },
+    favoritesRevision: () -> Int = { 0 },
     onFavoritesChanged: () -> Unit = {},
 ) {
     setAppContent(app) {
-        CitiesPage(onFavoritesChanged, { offsetsOf(deviceZone())(it) }, EmptyCoroutineContext)
+        CitiesPage(
+            favoritesRevision(), onFavoritesChanged, { offsetsOf(deviceZone())(it) }, EmptyCoroutineContext,
+        )
     }
     waitForIdle()
 }
@@ -134,20 +166,25 @@ internal fun PageTest.handle(index: Int): SemanticsNodeInteraction =
 @OptIn(ExperimentalTestApi::class)
 internal fun PageTest.window(): SemanticsNodeInteraction = onAllNodes(isRoot()).onLast()
 
+/** Where the map begins beside the list of the cities and the line that parts them. */
+internal val besideTheList = (380 + 1).dp
+
+/** The lower edge of the app bar, whose title is in the middle of its 56 dp. */
+@OptIn(ExperimentalTestApi::class)
+internal fun PageTest.appBarEnd(): Dp {
+    val title = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced)
+        .getUnclippedBoundsInRoot()
+    return title.top + title.height / 2 + 28.dp
+}
+
 /**
  * Taps on [city] on the map, which is centered on [center] and covers the page below its app bar. Returns
  * where that is.
  */
 @OptIn(ExperimentalTestApi::class)
-internal fun PageTest.tapOnMap(
-    city: City,
-    center: City,
-    left: Dp = 0.dp,
-    sortLabel: String = "Sort the list",
-): Offset {
+internal fun PageTest.tapOnMap(city: City, center: City, left: Dp = 0.dp): Offset {
     val page = window().getUnclippedBoundsInRoot()
-    val bar = onNodeWithContentDescription(sortLabel).getUnclippedBoundsInRoot()
-    val map = DpRect(left, bar.top + bar.height / 2 + 28.dp, page.width, page.height)
+    val map = DpRect(left, appBarEnd(), page.width, page.height)
     val viewer = MapViewer()
     viewer.resize(MapSize(map.width.value.toDouble(), map.height.value.toDouble()), cityPosition(center))
     val place = viewer.projection.project(cityPosition(city))

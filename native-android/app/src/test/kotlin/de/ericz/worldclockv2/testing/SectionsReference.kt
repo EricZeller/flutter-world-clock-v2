@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.unit.IntRect
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.model.WeatherReport
 import java.time.Instant
@@ -40,11 +41,25 @@ class SectionsReference(name: String) {
     val isDark = values["isDark"]?.jsonPrimitive?.boolean == true
     val fontScale = values.getValue("fontScale").jsonPrimitive.float
     val statusBar = values.getValue("top").jsonPrimitive.int
+
+    /** On the clocks; the forecast was opened without a connection on all devices. */
     val isOffline = values["isOffline"]?.jsonPrimitive?.boolean == true
+
+    /** On the clocks: Berlin with its weather, or another city without any. */
+    val city: City by lazy { values["city"]?.let { LogicData.city(it.jsonPrimitive.content) } ?: berlin }
+
+    /** Where on the screen the page of the city is, without what the dots or a bar cover at its end. */
+    val page: IntRect get() {
+        val (left, right, bottom) = values.getValue("page").jsonArray.map { it.jsonPrimitive.int }
+        return IntRect(left, 0, right, bottom)
+    }
 
     /** When the picture was taken, on the clocks of Berlin and of the device. */
     val time: Instant =
         Instant.parse("2026-12-28T${values["time"]?.jsonPrimitive?.content ?: "07:33:00"}+01:00")
+
+    /** Whether there is a picture of this page scrolled down. */
+    fun has(page: String): Boolean = page in values
 
     fun elements(page: String): List<Element> = values.getValue(page).jsonArray.map { element ->
         val (left, top, right, bottom) = element.jsonArray.take(4).map { it.jsonPrimitive.int }
@@ -89,6 +104,12 @@ fun AndroidComposeUiTest<ComponentActivity>.elements(): List<Element> =
                 bounds.bottom.roundToInt(),
             )
         }
+
+/** The upper edge of the element [label] in pixels, also if it is out of sight. */
+@OptIn(ExperimentalTestApi::class)
+fun AndroidComposeUiTest<ComponentActivity>.topOf(label: String): Float =
+    onAllNodes(SemanticsMatcher("is labeled $label") { it.label == label }).fetchSemanticsNodes().first()
+        .positionInRoot.y
 
 private val SemanticsNode.label: String
     get() {

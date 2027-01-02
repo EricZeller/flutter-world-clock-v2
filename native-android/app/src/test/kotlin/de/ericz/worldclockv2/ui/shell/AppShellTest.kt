@@ -3,8 +3,8 @@ package de.ericz.worldclockv2.ui.shell
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -13,6 +13,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -27,17 +30,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.BackupService
-import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.data.WeatherService
 import de.ericz.worldclockv2.model.City
@@ -49,6 +52,7 @@ import de.ericz.worldclockv2.testing.newYork
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
+import de.ericz.worldclockv2.ui.cities.besideTheList
 import de.ericz.worldclockv2.ui.cities.isPlaced
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.components.screenEdges
@@ -63,6 +67,7 @@ import org.robolectric.annotation.Config
 private typealias UiTest = AndroidComposeUiTest<ComponentActivity>
 
 private val phone = DpSize(480.dp, 840.dp)
+private val low = DpSize(480.dp, 480.dp)
 private val rail = DpSize(700.dp, 840.dp)
 private val tablet = DpSize(1024.dp, 768.dp)
 
@@ -92,14 +97,20 @@ class AppShellTest {
         assertTrue(tab("Clocks").getUnclippedBoundsInRoot().top > 700.dp)
         assertTrue(tab("Cities").getUnclippedBoundsInRoot().left > tab("Clocks").getUnclippedBoundsInRoot().left)
         shown("Berlin").assertIsDisplayed()
-        onNodeWithText("Manage cities").assertDoesNotExist()
+        assertTitle("Clocks")
+        onNodeWithText("Your cities").assertDoesNotExist()
         onNodeWithText("Default theme").assertDoesNotExist()
 
+        openTab("Map")
+        assertTitle("Map")
+        onNodeWithContentDescription("Reset map view").assertIsDisplayed()
+
         openTab("Cities")
-        shown("Manage cities").assertIsDisplayed()
-        onNodeWithContentDescription("Show map").assertIsDisplayed()
+        assertTitle("Cities")
+        shown("Your cities").assertIsDisplayed()
 
         openTab("Settings")
+        assertTitle("Settings")
         shown("Default theme").assertIsDisplayed()
 
         openTab("Clocks")
@@ -107,11 +118,11 @@ class AppShellTest {
     }
 
     @Test
-    fun `all three tabs fit on narrow phones`() {
+    fun `all four tabs fit on narrow phones`() {
         for ((width, fontScale) in listOf(320 to 1f, 360 to 1f, 400 to 1f, 320 to 2f)) uiTest(fontScale = fontScale) {
             startShell(TestApp(this), DpSize(width.dp, 700.dp))
             var end = 0.dp
-            for (label in listOf("Clocks", "Cities", "Settings")) {
+            for (label in listOf("Clocks", "Map", "Cities", "Settings")) {
                 val bounds = tab(label).assertIsDisplayed().getUnclippedBoundsInRoot()
                 assertTrue("$label at $width dp", bounds.left >= end && bounds.right <= width.dp)
                 end = bounds.right
@@ -146,8 +157,8 @@ class AppShellTest {
         assertEquals(2, countShown("Tokyo"))
 
         openTab("Cities")
-        onNode(hasSetTextAction()).assertIsDisplayed()
-        onNodeWithContentDescription("Show map").assertDoesNotExist()
+        val search = onNode(hasSetTextAction()).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("room for the map", search.right <= clocks.right + besideTheList)
         onNodeWithContentDescription("Add custom city").assertIsDisplayed()
     }
 
@@ -176,14 +187,19 @@ class AppShellTest {
         app.insets = keyboard(0)
         startShell(app)
         openTab("Cities")
-        val before = onNodeWithContentDescription("Add custom city").getUnclippedBoundsInRoot()
+        fun endOfMessage(): Dp {
+            onNodeWithContentDescription("Remove").performClick()
+            waitForIdle()
+            return shown("At least one city must stay").getUnclippedBoundsInRoot().bottom
+        }
+        val before = endOfMessage()
 
         app.insets = keyboard(height = with(density) { 300.dp.roundToPx() })
         waitForIdle()
         onAllNodes(isTab).assertCountEquals(0)
-        val above = onNodeWithContentDescription("Add custom city").getUnclippedBoundsInRoot()
-        assertTrue(above.bottom <= 540.dp)
-        assertTrue("without the room for the bar", before.bottom - above.bottom < 300.dp)
+        val above = endOfMessage()
+        assertTrue(above <= 540.dp)
+        assertTrue("without the room for the bar", before - above < 300.dp)
 
         app.insets = keyboard(0)
         waitForIdle()
@@ -203,7 +219,7 @@ class AppShellTest {
     fun `back leads to the clocks and from there out of the app`() = uiTest {
         val shell = startShell(TestApp(this))
         assertFalse(back().hasEnabledCallbacks())
-        for (label in listOf("Cities", "Settings")) {
+        for (label in listOf("Map", "Cities", "Settings")) {
             openTab(label)
             assertTrue(back().hasEnabledCallbacks())
             runOnUiThread { back().onBackPressed() }
@@ -211,6 +227,84 @@ class AppShellTest {
             assertEquals(Tab.Clocks, shell.selected)
             assertFalse(back().hasEnabledCallbacks())
         }
+    }
+
+    @Test
+    fun `the lens can be dragged to another tab, but not away from an unsaved server`() = uiTest {
+        val shell = startShell(TestApp(this))
+        dragLens(from = "Clocks", to = "Settings")
+        assertEquals(Tab.Settings, shell.selected)
+        assertTitle("Settings")
+
+        typeServer("https://wttr.example.org")
+        dragLens(from = "Settings", to = "Clocks")
+        onNodeWithText("Unsaved changes").assertIsDisplayed()
+        onNodeWithText("OK").performClick()
+        assertEquals(Tab.Settings, shell.selected)
+        tab("Settings").assertIsSelected()
+        tab("Clocks").assertIsNotSelected()
+
+        saveServer()
+        dragLens(from = "Settings", to = "Map")
+        assertEquals(Tab.Map, shell.selected)
+    }
+
+    private fun UiTest.dragLens(from: String, to: String) {
+        val (start, end) = listOf(from, to).map { tab(it).fetchSemanticsNode().boundsInRoot.center }
+        onRoot().performTouchInput { swipe(start, end) }
+        waitForIdle()
+    }
+
+    // What is scrolled
+
+    @Test
+    fun `every tab stays where it was scrolled to`() = uiTest {
+        val app = TestApp(this, places, preferences = favorites(places[0], places[1]))
+        startShell(app, low)
+        val tabs = listOf("Clocks", "Cities", "Settings")
+        val positions = tabs.map { label ->
+            openTab(label)
+            scroll(60.dp)
+        }
+        assertTrue("$positions", positions.all { it > 0 })
+        assertEquals(positions, tabs.map { label ->
+            openTab(label)
+            scrolled()
+        })
+    }
+
+    @Test
+    fun `a city stays where it was scrolled to behind the overview`() = uiTest {
+        startShell(TestApp(this, places, preferences = favorites(*places.toTypedArray())), low)
+        onRoot().performTouchInput { swipeLeft() }
+        waitForIdle()
+        val position = scroll(50.dp)
+        assertTrue("$position", position > 0)
+
+        onNodeWithContentDescription("Show all cities").performClick()
+        waitForIdle()
+        assertEquals("the overview starts at its top", 0f, scrolled(), 0f)
+        assertTrue(scroll(150.dp) > 0)
+        onNodeWithContentDescription("Show one city").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("City 2 of 15").assertIsDisplayed()
+        assertEquals(position, scrolled(), 0f)
+    }
+
+    private val places = (1..15).map { City("Place $it", "Germany", "Europe/Berlin", "", "+02:00", "Place $it") }
+
+    private fun UiTest.scrollable() =
+        onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and isPlaced)
+
+    private fun UiTest.scrolled(): Float =
+        scrollable().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /** Returns the new position. */
+    private fun UiTest.scroll(distance: Dp): Float {
+        val pixels = with(density) { distance.toPx() }
+        scrollable().performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, pixels) }
+        waitForIdle()
+        return scrolled()
     }
 
     // The shown city
@@ -503,7 +597,7 @@ class AppShellTest {
     }
 
     private fun UiTest.saveServer() {
-        onNodeWithContentDescription("URL saved").performClick()
+        onNodeWithContentDescription("Save server").performClick()
         onNodeWithText("OK").performClick()
     }
 
@@ -540,16 +634,17 @@ class AppShellTest {
             assertTrue(bar.bottom <= phone.height - inset.dp)
             val dots = onNodeWithContentDescription("City 1 of 2").getUnclippedBoundsInRoot()
             assertTrue(dots.bottom < bar.top)
+            assertTrue(scrollable().getUnclippedBoundsInRoot().bottom <= dots.top)
 
             openTab("Cities")
-            assertTrue(onNodeWithContentDescription("Show map").getUnclippedBoundsInRoot().bottom < bar.top)
+            assertTrue(onNodeWithContentDescription("Add custom city").getUnclippedBoundsInRoot().bottom < bar.top)
 
-            // A message moves the buttons up and belongs to its tab.
-            onNodeWithContentDescription("Show map").performClick()
+            // A message belongs to its tab.
+            openTab("Map")
             tapOnMap(City.Berlin, center = City.Berlin)
             val message = shown("Berlin · 12:20").assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(message.bottom < bar.top)
-            assertTrue(onNodeWithContentDescription("Show list").getUnclippedBoundsInRoot().bottom < message.top)
+            assertTrue(title().getUnclippedBoundsInRoot().bottom < message.top)
             openTab("Clocks")
             assertEquals(0, countShown("Berlin · 12:20"))
         }
@@ -576,6 +671,12 @@ class AppShellTest {
         assertTrue(rail.left >= 40.dp)
         val list = onNode(hasText("Tokyo", substring = true)).getUnclippedBoundsInRoot()
         assertTrue("${list.left} beside a rail that ends at ${rail.right}", list.left - rail.right < 40.dp)
+    }
+
+    private fun UiTest.title() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and isPlaced)
+
+    private fun UiTest.assertTitle(title: String) {
+        title().assertTextEquals(title)
     }
 
     private fun UiTest.leaveAndComeBack(app: TestApp) {

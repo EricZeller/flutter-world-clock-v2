@@ -39,7 +39,7 @@ class TooltipTest {
     private fun AndroidComposeUiTest<ComponentActivity>.show(trigger: TooltipTrigger) {
         setContent {
             WorldClockTheme(Settings()) {
-                Tooltip("Sort the list", trigger = trigger) {
+                Tooltip("Sort by", trigger = trigger) {
                     when (trigger) {
                         TooltipTrigger.Tap -> Text("Sort")
                         TooltipTrigger.LongPress -> ListTile({ Text("Sort") }, onClick = { taps++ })
@@ -53,15 +53,15 @@ class TooltipTest {
     @Test
     fun `a tap shows it for a moment`() = uiTest(Screen.Tablet) {
         show(TooltipTrigger.Tap)
-        onNodeWithText("Sort the list").assertDoesNotExist()
+        onNodeWithText("Sort by").assertDoesNotExist()
         onNodeWithText("Sort").performTouchInput { click() }
         mainClock.advanceTimeBy(400)
-        onNodeWithText("Sort the list").assertIsDisplayed()
+        onNodeWithText("Sort by").assertIsDisplayed()
             .assertLeftPositionInRootIsEqualTo(16.dp).assertTopPositionInRootIsEqualTo(6.dp)
         mainClock.advanceTimeBy(900)
-        onNodeWithText("Sort the list").assertIsDisplayed()
+        onNodeWithText("Sort by").assertIsDisplayed()
         mainClock.advanceTimeBy(500)
-        onNodeWithText("Sort the list").assertDoesNotExist()
+        onNodeWithText("Sort by").assertDoesNotExist()
     }
 
     @Test
@@ -69,18 +69,18 @@ class TooltipTest {
         show(TooltipTrigger.LongPress)
         onNodeWithText("Sort").performTouchInput { down(center) }
         mainClock.advanceTimeBy(700)
-        onNodeWithText("Sort the list").assertIsDisplayed()
+        onNodeWithText("Sort by").assertIsDisplayed()
         mainClock.advanceTimeBy(3000)
-        onNodeWithText("Sort the list").assertIsDisplayed()
+        onNodeWithText("Sort by").assertIsDisplayed()
         onNodeWithText("Sort").performTouchInput { up() }
         mainClock.advanceTimeBy(1700)
-        onNodeWithText("Sort the list").assertDoesNotExist()
+        onNodeWithText("Sort by").assertDoesNotExist()
         assertEquals(0, taps)
 
         onNodeWithText("Sort").performTouchInput { click() }
         mainClock.advanceTimeBy(100)
         assertEquals(1, taps)
-        onNodeWithText("Sort the list").assertDoesNotExist()
+        onNodeWithText("Sort by").assertDoesNotExist()
     }
 
     @Test

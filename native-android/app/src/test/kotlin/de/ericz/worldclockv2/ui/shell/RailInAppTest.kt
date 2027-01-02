@@ -1,10 +1,11 @@
 package de.ericz.worldclockv2.ui.shell
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
@@ -40,22 +41,23 @@ class RailInAppTest {
         waitForIdle()
     }
 
-    private fun UiTest.boundsOf(text: String) = onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+    private fun UiTest.tabBounds() = tab("Clocks").fetchSemanticsNode().boundsInRoot
 
     @Test
     fun `a cutout moves the pages beside the rail only once`() = uiTest(Screen.Tablet) {
         start(cutout = 80)
-        val rail = boundsOf("Clocks")
+        val rail = tabBounds()
         assertEquals(80f, rail.left, 0f)
         // The title is in the middle of the page.
-        val page = 2 * boundsOf("World Clock v2").center.x - 2560
+        val title = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        val page = 2 * title.fetchSemanticsNode().boundsInRoot.center.x - 2560
         assertEquals("only the line is between them", rail.right + 2, page, 2f)
     }
 
     @Test
     fun `a line separates the rail from the page`() = uiTest(Screen.Tablet) {
         start()
-        val end = boundsOf("Clocks").right
+        val end = tabBounds().right
         val colors = onAllNodes(isRoot()).onLast().colorsAt(List(4) { Offset(end - 1 + it, 1000f) })
         // Rail, line, line, page in the screenshot of the Flutter app.
         for ((expected, color) in listOf("ffeff5f2", "ffe4ece9", "ffe4ece9", "ff9ef2e4").zip(colors)) {

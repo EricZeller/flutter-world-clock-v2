@@ -92,7 +92,7 @@ class ShellPagesTest {
         open(Tab.Clocks)
         onNodeWithContentDescription("City 1 of 2").assertDoesNotExist()
         app.store { saveFavorites(listOf(City.Berlin, tokyo)) }
-        runOnUiThread { shell.onFavoritesChanged() }
+        runOnUiThread { shell.onFavoritesChanged(Tab.Cities) }
         waitForIdle()
         onNodeWithContentDescription("City 1 of 2").assertIsDisplayed()
     }

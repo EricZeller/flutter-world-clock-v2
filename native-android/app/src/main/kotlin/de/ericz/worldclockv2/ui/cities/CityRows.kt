@@ -27,7 +27,7 @@ sealed interface CityRow {
         override val key get() = "city ${city.rowId}"
     }
 
-    /** Room to scroll the last cities out from under the buttons. */
+    /** Room to scroll the last cities out from under what is at the bottom of the screen. */
     data object End : CityRow {
         override val key get() = "end"
     }

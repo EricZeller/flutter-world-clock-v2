@@ -101,13 +101,13 @@ class WidgetTapTest : HomePageTesting() {
         val app = TestApp(this, preferences = favorites(City.Berlin, tokyo))
         var backs = 0
         setAppContent(app) { WidgetCityPage(newYork, onBack = { backs++ }) }
-        assertShown("World Clock v2", "New York", "United States, UTC-04:00", "☁️ Cloudy +20°C")
+        assertShown("Clocks", "New York", "United States, UTC-04:00", "☁️ Cloudy +20°C")
         assertEquals(0, count(positionOfCity))
         assertEquals("/New%20York", app.paths.first())
         assertEquals("its answer updates the widgets", "Berlin", app.widgets.current["city"])
 
         onNodeWithText("☁️ Cloudy +20°C").performClick()
-        assertShown("Feels like +20°C")
+        assertShown("Feels like")
         app.modals.dismissAll()
         waitForIdle()
         assertNotShown("Feels like")

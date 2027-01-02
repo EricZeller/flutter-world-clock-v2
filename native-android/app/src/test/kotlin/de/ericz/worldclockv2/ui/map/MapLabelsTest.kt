@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.ui.theme.AppFont
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -39,14 +42,16 @@ class MapLabelsTest {
     }
 
     @Test
-    fun `labels are as big as in the system font of the Flutter app`() {
-        // Roboto as Flutter lays it out: 55.7 x 15 and 46.9 x 13 logical pixels.
-        val selected = layouts().of("New York", isSelected = true)
-        assertEquals(55.7f, selected.size.width / 2f, 0.6f)
-        assertEquals(15f, selected.size.height / 2f, 0.6f)
-        val plain = layouts().of("New York", isSelected = false)
-        assertEquals(46.9f, plain.size.width / 2f, 0.6f)
-        assertEquals(13f, plain.size.height / 2f, 0.6f)
+    fun `labels are as big as in the Flutter app`() {
+        val layouts = layouts()
+        for ((name, bubbles) in mapReference("map_labels").getValue("bubbles").jsonObject) {
+            for ((isSelected, bubble) in listOf(false, true).zip(bubbles.jsonArray)) {
+                val (width, height) = bubble.doubles()
+                val label = layouts.of(name, isSelected).size
+                assertEquals(name, width, label.width / 2.0 + 10, 0.6)
+                assertEquals(name, height, label.height / 2.0 + 4, 0.6)
+            }
+        }
     }
 
     @Test
@@ -55,13 +60,24 @@ class MapLabelsTest {
         assertEquals(11.sp to FontWeight.Medium, plain.fontSize to plain.fontWeight)
         val selected = layouts().of("Berlin", isSelected = true).layoutInput.style
         assertEquals(13.sp to FontWeight.Bold, selected.fontSize to selected.fontWeight)
+        assertEquals(AppFont.RedHatDisplay.family, plain.fontFamily)
+        assertEquals(AppFont.RedHatDisplay.family, selected.fontFamily)
     }
 
     /** The label of the only city, which is selected, on a screen of 400 x 800 with the map as in [viewer]. */
-    private fun labelOf(city: City, viewer: MapViewer, layouts: LabelLayouts = layouts()): LabelCanvas {
-        val cities = MapCities(listOf(city))
+    private fun labelOf(city: City, viewer: MapViewer, layouts: LabelLayouts = layouts()): LabelCanvas =
+        labelsOf(listOf(city), highlighted = null, viewer, layouts)
+
+    /** The labels of [favorites] on that screen. */
+    private fun labelsOf(
+        favorites: List<City>,
+        highlighted: City?,
+        viewer: MapViewer,
+        layouts: LabelLayouts = layouts(),
+    ): LabelCanvas {
+        val cities = MapCities(favorites)
         val painter = MarkerPainter(
-            MapMarkers(cities, selected = listOf(city), highlighted = null),
+            MapMarkers(cities, selected = favorites, highlighted),
             MapLabels(cities, City::name, layouts),
         )
         val canvas = LabelCanvas()
@@ -107,15 +123,25 @@ class MapLabelsTest {
         assertEquals(label.size.width + 2 * 10f, bubble.width(), 0.01f)
         assertEquals(label.size.height + 2 * 4f, bubble.height(), 0.01f)
         assertEquals("in the middle beside the marker", y, bubble.centerY(), 0.01f)
-        assertEquals("Berlin", canvas.text)
+        assertEquals(listOf("Berlin"), canvas.texts)
         assertEquals(bubble.left + 2 * 5, canvas.textLeft, 0.01f)
         assertEquals(bubble.top + 2 * 2 + label.firstBaseline, canvas.baseline, 0.01f)
     }
 
-    /** Notes where the bubble of a label and its text are drawn. */
+    @Test
+    fun `the highlighted city is on top of favorites at the same place`() {
+        val alpha = city("Alpha", "Europe/Berlin")
+        val beta = city("Beta", "Europe/Berlin")
+        val favorites = listOf(alpha, beta)
+        val viewer = viewerOn(alpha)
+        assertEquals(listOf("Alpha", "Beta"), labelsOf(favorites, highlighted = null, viewer).texts)
+        assertEquals(listOf("Beta", "Alpha"), labelsOf(favorites, highlighted = alpha, viewer).texts)
+    }
+
+    /** Notes where the bubble of a label and its text are drawn, of several those of the last one. */
     private class LabelCanvas : Canvas() {
         var bubble: RectF? = null
-        var text: String? = null
+        val texts = mutableListOf<String>()
         var textLeft = 0f
         var baseline = 0f
         private val saved = ArrayDeque<Pair<Float, Float>>()
@@ -148,7 +174,7 @@ class MapLabelsTest {
         }
 
         override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
-            this.text = text
+            texts += text
             textLeft = origin.first + x
             baseline = origin.second + y
         }

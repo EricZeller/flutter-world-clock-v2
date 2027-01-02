@@ -98,13 +98,12 @@ class CitiesState(
     var favorites: List<City> by mutableStateOf(listOf(City.Berlin), referentialEqualityPolicy())
         private set
 
-    /** The names the user gave favorites, by the ID of the city. */
     private val ownNames: Map<String, String> by derivedStateOf(structuralEqualityPolicy()) {
-        favorites.mapNotNull { city -> city.label?.let { city.id to it } }.toMap()
+        favorites.ownNames()
     }
 
     /** [cities] with the names the user gave the favorites, for the map. */
-    val namedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) { withOwnNames(cities) }
+    val namedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) { cities.withNames(ownNames) }
 
     private var deviceCity: City? by mutableStateOf(null)
 
@@ -130,10 +129,13 @@ class CitiesState(
      */
     private var order by mutableStateOf(Order(CitySort.City, emptyList()), referentialEqualityPolicy())
 
+    /** The order chosen, which is not stored. */
+    val sort: CitySort get() = order.sort
+
     /** All cities in the order chosen, in which a name of the user's own does not count. */
     private val sortedCities: List<City> by derivedStateOf(referentialEqualityPolicy()) {
         val custom = sortCities(cities.filter { it.isCustom }, order.sort, this.names, now)
-        withOwnNames(custom + order.bundled)
+        (custom + order.bundled).withNames(ownNames)
     }
 
     /** The cities listed: in the order chosen, only those the search finds. */
@@ -146,22 +148,12 @@ class CitiesState(
         else cityRows(visibleCities, favorites, suggestion)
     }
 
-    /** Whether the map takes the place of the list, where there is room for only one of them. */
-    var isMapShown: Boolean by mutableStateOf(false)
-        private set
-
     /** The city last tapped on the map. */
     var tappedCity: City? by mutableStateOf(null, referentialEqualityPolicy())
         private set
 
     var dialog: CitiesDialog? by mutableStateOf(null)
         private set
-
-    private fun withOwnNames(cities: List<City>): List<City> {
-        val ownNames = ownNames
-        return if (ownNames.isEmpty()) cities
-        else cities.map { city -> ownNames[city.id]?.let(city::withLabel) ?: city }
-    }
 
     suspend fun load() {
         val all = repository.loadAllCities()
@@ -171,6 +163,25 @@ class CitiesState(
         favorites = stored
         order = sorted
         isLoaded = true
+    }
+
+    /**
+     * Reads the cities again, which another tab has changed. The order stays, as that can only be done to
+     * custom cities. What is changed here in the meantime is not lost.
+     */
+    suspend fun reload() {
+        takeBackMapTap()
+        do {
+            val before = edits
+            val all = repository.loadAllCities()
+            val stored = repository.loadFavorites()
+            val isCurrent = edits == before
+            if (isCurrent) {
+                cities = all
+                favorites = stored
+                isLoaded = true
+            }
+        } while (!isCurrent)
     }
 
     suspend fun sortBy(sort: CitySort) {
@@ -258,11 +269,6 @@ class CitiesState(
     private fun timeIn(city: City): String =
         names.zones.formatTime(city.timeZone, clock(), use24Hour(), showSeconds = false)
 
-    fun toggleMap() {
-        takeBackMapTap()
-        isMapShown = !isMapShown
-    }
-
     /**
      * Takes back the message of a city tapped on the map, whose button would
      * add a city as it was before it was edited or deleted.
@@ -306,7 +312,8 @@ class CitiesState(
      * Adds [city], or puts it in the place of [editing]. An equal one is
      * replaced, as the app could not tell the two apart. A new city is shown
      * right away; an edited one keeps its place and stays a favorite only if it
-     * was one.
+     * was one. If it was none but equals a favorite now, that one is updated and
+     * keeps its place and the name the user gave it.
      */
     fun saveCustomCity(editing: City?, city: City) {
         takeBackMapTap()
@@ -322,6 +329,8 @@ class CitiesState(
             }
         } else if (editing == null) {
             favorites = favorites.filter { it != city } + city
+        } else if (city in favorites) {
+            favorites = favorites.map { if (it == city) city.withLabel(it.label) else it }
         }
         store {
             // The favorites first: the clocks read them again as soon as they are shown.
@@ -344,7 +353,11 @@ class CitiesState(
 
     private suspend fun storeCustomCities() = repository.saveCustomCities(cities.filter { it.isCustom })
 
+    /** Counts what was stored. */
+    private var edits = 0
+
     private fun store(write: suspend () -> Unit) {
+        edits++
         writes.launch {
             write()
             screen.onFavoritesChanged()

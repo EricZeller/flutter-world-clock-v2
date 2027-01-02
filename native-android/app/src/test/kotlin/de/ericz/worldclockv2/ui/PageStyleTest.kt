@@ -112,6 +112,8 @@ class PageStyleTest {
         assertBackground(bar = colors.primaryContainer, page = colors.primaryContainer)
         assertClockColor("Berlin", "Germany, UTC+02:00")
 
+        select(Tab.Map)
+        assertBackground(bar = colors.primaryContainer, page = colors.surfaceContainer)
         select(Tab.Cities)
         assertBackground(bar = colors.primaryContainer, page = colors.surfaceContainer)
         select(Tab.Settings)
@@ -131,12 +133,12 @@ class PageStyleTest {
         }
         uiTest {
             show { AboutPage(onBack = {}) }
-            assertBackground(bar = colors.secondaryContainer, page = colors.secondaryContainer)
+            assertBackground(bar = colors.primaryContainer, page = colors.surfaceContainer)
         }
         uiTest {
             // The preview below the bar has a background of its own.
             show { WidgetSettingsPage(onBack = {}) }
-            assertBackground(bar = colors.surface, page = colors.surface, isPageTakenBelow = true)
+            assertBackground(bar = colors.primaryContainer, page = colors.surface, isPageTakenBelow = true)
         }
     }
 
@@ -149,15 +151,11 @@ class PageStyleTest {
         assertTintedBar { SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = {}) }
         assertTintedBar { WidgetCityPage(tokyo, onBack = {}) }
         assertTintedBar { WidgetCityPickerPage(widgetId = 5, onDone = {}) }
-        assertTintedBar(bar = { surface }, below = { surfaceContainer }) { WidgetSettingsPage(onBack = {}) }
+        assertTintedBar { WidgetSettingsPage(onBack = {}) }
     }
 
-    /** Scrolled, the bar of the [page] has the tint over the color [below] instead of the color [bar]. */
-    private fun assertTintedBar(
-        bar: ColorScheme.() -> Color = { primaryContainer },
-        below: ColorScheme.() -> Color = bar,
-        page: @Composable (TestApp) -> Unit,
-    ) = uiTest(Screen.Landscape) {
+    /** Scrolled, the bar of the [page] has the tint over its color. */
+    private fun assertTintedBar(page: @Composable (TestApp) -> Unit) = uiTest(Screen.Landscape) {
         show(page = page)
         fun scrollBy(distance: Float) {
             onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
@@ -168,11 +166,11 @@ class PageStyleTest {
             val picture = onNodeWithTag("page").captureToImage().asAndroidBitmap()
             assertEquals(Color(color.toArgb()), Color(picture.getPixel(picture.width / 5, 4)))
         }
-        assertBar(colors.bar())
+        assertBar(colors.primaryContainer)
         scrollBy(60f)
-        assertBar(colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.below()))
+        assertBar(colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.primaryContainer))
         scrollBy(-60f)
-        assertBar(colors.bar())
+        assertBar(colors.primaryContainer)
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.texts(): List<TextLayoutInput> {
@@ -202,19 +200,21 @@ class PageStyleTest {
     fun `on the tabs only the city and the titles are in Pacifico`() {
         uiTest {
             show { Tabs(it) }
-            assertFonts("Berlin" to 55f)
+            assertFonts("Clocks" to 24f, "Berlin" to 55f)
+            select(Tab.Map)
+            assertFonts("Map" to 24f)
             select(Tab.Cities)
-            assertFonts("Manage cities" to 24f)
+            assertFonts("Cities" to 24f)
             select(Tab.Settings)
             assertFonts("Settings" to 24f)
             select(Tab.Clocks)
             onNodeWithText("☁️ Cloudy +20°C").performClick()
             waitForIdle()
-            assertFonts("Berlin" to 55f, "Berlin" to 28f)
+            assertFonts("Clocks" to 24f, "Berlin" to 55f, "Berlin" to 28f)
         }
         uiTest {
             show(mapOf("homeOverview" to true)) { Tabs(it) }
-            assertFonts()
+            assertFonts("Clocks" to 24f)
         }
     }
 
@@ -222,7 +222,7 @@ class PageStyleTest {
     fun `on the other pages only cities, titles and headings are in Pacifico`() {
         uiTest {
             show { WidgetCityPage(tokyo, onBack = {}) }
-            assertFonts("Tokyo" to 55f)
+            assertFonts("Clocks" to 24f, "Tokyo" to 55f)
         }
         uiTest {
             show { WidgetCityPickerPage(widgetId = 5, onDone = {}) }
@@ -231,6 +231,7 @@ class PageStyleTest {
         uiTest {
             show { AboutPage(onBack = {}) }
             assertFonts(
+                "About" to 24f,
                 "World Clock v2" to 24f,
                 "License" to 24f,
                 "Data sources" to 24f,
@@ -239,7 +240,7 @@ class PageStyleTest {
         }
         for ((layout, size) in listOf("detailed" to 28f, "compact" to 20f)) uiTest {
             show(mapOf("widgetLayout" to layout)) { WidgetSettingsPage(onBack = {}) }
-            assertFonts("Berlin" to size)
+            assertFonts("Widget settings" to 24f, "Berlin" to size)
         }
     }
 
@@ -248,13 +249,13 @@ class PageStyleTest {
         uiTest {
             show { Tabs(it) }
             onNodeWithContentDescription("Show menu").performClick()
-            assertPlain("Source Code", "Berlin" to 55f)
+            assertPlain("Source code", "Clocks" to 24f, "Berlin" to 55f)
         }
         uiTest {
             show { Tabs(it) }
             select(Tab.Cities)
-            onNodeWithContentDescription("Sort the list").performClick()
-            assertPlain("Sort by country", "Manage cities" to 24f)
+            onNodeWithContentDescription("Sort by").performClick()
+            assertPlain("Country", "Cities" to 24f)
         }
         uiTest {
             show { Tabs(it) }
@@ -271,10 +272,10 @@ class PageStyleTest {
             assertPlain("Undo")
         }
         uiTest {
-            show { Tooltip("Sort the list") { Text("Sort") } }
+            show { Tooltip("Sort by") { Text("Sort") } }
             onNodeWithText("Sort").performTouchInput { down(center) }
             mainClock.advanceTimeBy(1000)
-            assertPlain("Sort the list")
+            assertPlain("Sort by")
         }
     }
 

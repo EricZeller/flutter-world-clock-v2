@@ -4,12 +4,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.testing.LogicData
@@ -47,6 +49,7 @@ class DialogLayoutTest {
         "phone" to Screen.Phone,
         "narrow" to Screen.Narrow,
         "landscape" to Screen.Landscape,
+        "medium" to Screen.Medium,
         "tablet" to Screen.Tablet,
     )
     private val differences = mutableListOf<String>()
@@ -75,6 +78,24 @@ class DialogLayoutTest {
                     if (case in unsettled) assertEquals("the menu $case", "menu" in places, isMenuOpen())
                     else CustomCityPlaces(this, language.text!!).compare(case, places)
                 }
+            }
+        }
+        assertEquals("", differences.joinToString("\n"))
+    }
+
+    @Test
+    fun `the dialog for an existing city is laid out as in the Flutter app`() {
+        for (layout in reference.list("editing")) {
+            val (device, language, scale, places) = layout.jsonArray
+            uiTest(screens.getValue(device.text!!), language.text!!, fontScale = scale.number) {
+                val city = custom(country = "Japan", flag = "jp.webp")
+                setAppContent(TestApp(this)) {
+                    CustomCityDialog(LogicData.cities, allCountryZones, city, onSave = {}, onDismiss = {})
+                }
+                val insets = DeviceInsets(device.text!!)
+                setDialogInsets(0.dp, insets.top.dp, insets.bottom.dp)
+                CustomCityPlaces(this, language.text!!, isEditing = true)
+                    .compare("editing: ${device.text} ${language.text} x $scale", places.jsonObject)
             }
         }
         assertEquals("", differences.joinToString("\n"))
@@ -157,12 +178,14 @@ class DialogLayoutTest {
             edges: String,
             inset: Float = 0f,
             pixels: Int = 3,
-        ) = check("$case: $part", node, places.getValue(part), edges, inset, pixels * pixel)
+            bounds: DpRect = node.getUnclippedBoundsInRoot(),
+        ) = check("$case: $part", bounds, places.getValue(part), edges, inset, pixels * pixel)
         check("title", text(R.string.own_name), "ltb")
         check("field", field(DialogField.Name), "ltrb")
         val (_, top, _, bottom) = places.getValue("label 1").jsonArray.map { it.number }
         // In landscape the keyboard leaves no room for it.
-        if (bottom > top) check("label 1", text(R.string.own_name_help, cityName), "ltb")
+        val help = text(R.string.own_name_help, cityName)
+        if (bottom > top) check("label 1", help, "ltb", bounds = help.getBoundsInRoot())
         check("cancel", onNodeWithText(texts.getString(R.string.cancel)), "ltrb", inset = 4f, pixels = 5)
         check("confirm", onNodeWithText(texts.getString(R.string.ok)), "ltrb", inset = 4f)
         // The hint is where the text was.
@@ -170,8 +193,14 @@ class DialogLayoutTest {
         check("label", onNodeWithText(cityName, useUnmergedTree = true), "lt")
     }
 
-    private inner class CustomCityPlaces(private val test: PageTest, language: String) {
+    private inner class CustomCityPlaces(
+        private val test: PageTest,
+        language: String,
+        isEditing: Boolean = false,
+    ) {
         private val texts = resourcesIn(language)
+        private val title = if (isEditing) R.string.edit_custom_city else R.string.add_custom_city
+        private val save = if (isEditing) R.string.save else R.string.add
 
         private fun text(id: Int) = test.onNodeWithText(texts.getString(id), useUnmergedTree = true)
 
@@ -183,8 +212,11 @@ class DialogLayoutTest {
                 edges: String,
                 inset: Float = 0f,
                 pixels: Int = 3,
-            ) = check("$case: $part", node, places.getValue(part), edges, inset, pixels * pixel)
-            check("title", text(R.string.add_custom_city), "ltb")
+            ) {
+                val bounds = node.getUnclippedBoundsInRoot()
+                check("$case: $part", bounds, places.getValue(part), edges, inset, pixels * pixel)
+            }
+            check("title", text(title), "ltb")
             check("field", test.field(DialogField.Name), "ltrb")
             check("field 1", test.field(DialogField.Country), "ltrb")
             check("field 2", test.field(DialogField.TimeZone), "ltrb")
@@ -193,7 +225,7 @@ class DialogLayoutTest {
             check("label 2", text(R.string.iana_time_zone), "lt")
             val cancel = test.onNodeWithText(texts.getString(R.string.cancel))
             check("cancel", cancel, "ltrb", inset = 4f, pixels = 5)
-            check("confirm", test.onNodeWithText(texts.getString(R.string.add)), "ltrb", inset = 4f)
+            check("confirm", test.onNodeWithText(texts.getString(save)), "ltrb", inset = 4f)
             check("content", test.dialogContent(), "ltrb")
 
             val isOpen = test.isMenuOpen()
@@ -216,7 +248,7 @@ class DialogLayoutTest {
         onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * Notes if the [edges] of a node are elsewhere. The reference is [inset] higher: a button there has
+     * Notes if the [edges] of [bounds] are elsewhere. The reference is [inset] higher: a button there has
      * the space for fingers, and a menu the space around its entries.
      *
      * Compose rounds the place of everything and makes the box of a text up to two pixels wider than its
@@ -224,13 +256,12 @@ class DialogLayoutTest {
      */
     private fun check(
         case: String,
-        node: SemanticsNodeInteraction,
+        bounds: DpRect,
         expected: JsonElement,
         edges: String,
         inset: Float,
         tolerance: Float,
     ) {
-        val bounds = node.getUnclippedBoundsInRoot()
         val actual = listOf(bounds.left, bounds.top, bounds.right, bounds.bottom).map { it.value }
         val (left, top, right, bottom) = expected.jsonArray.map { it.number }
         val wanted = listOf(left, top + inset, right, bottom - inset)

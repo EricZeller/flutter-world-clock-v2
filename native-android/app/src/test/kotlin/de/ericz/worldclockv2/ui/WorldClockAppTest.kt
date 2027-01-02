@@ -1,11 +1,16 @@
 package de.ericz.worldclockv2.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -132,10 +137,10 @@ class WorldClockAppTest {
         assertShows("Berlin", 1)
 
         openTab("Settings")
-        onNodeWithText("Widget Settings").performScrollTo().performClick()
-        onNodeWithText("Widget transparency").assertIsDisplayed()
+        onNodeWithText("Widget settings").performScrollTo().performClick()
+        onNodeWithText("Background opacity").assertIsDisplayed()
         tapFavorite(app, 1)
-        onNodeWithText("Widget transparency").assertDoesNotExist()
+        onNodeWithText("Background opacity").assertDoesNotExist()
         assertShows("Tokyo", 2)
 
         shown("☁️ Cloudy +20°C").performClick()
@@ -164,14 +169,14 @@ class WorldClockAppTest {
         startApp()
         openTab("Settings")
         onNode(hasSetTextAction()).performScrollTo().performTextReplacement("https://wttr.example.org")
-        onNodeWithText("Widget Settings").performScrollTo().performClick()
+        onNodeWithText("Widget settings").performScrollTo().performClick()
         onNodeWithText("Preview").assertIsDisplayed()
 
         runOnUiThread { activity!!.onBackPressedDispatcher.onBackPressed() }
         waitForIdle()
         onNodeWithText("Preview").assertDoesNotExist()
         onNodeWithText("Unsaved changes").assertDoesNotExist()
-        shown("Widget Settings").assertIsDisplayed()
+        shown("Widget settings").assertIsDisplayed()
     }
 
     @Test
@@ -180,9 +185,7 @@ class WorldClockAppTest {
         fun rename(from: String, to: String) {
             openTab("Cities")
             onAllNodesWithText(from, substring = true).onFirst().performClick()
-            // Neither the search nor the weather server.
-            onNode(hasSetTextAction() and !hasText("Search city", substring = true) and !hasText("https://wttr.in"))
-                .performTextReplacement(to)
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(to)
             onNodeWithText("OK").performClick()
             waitForIdle()
         }
@@ -194,7 +197,7 @@ class WorldClockAppTest {
         onNodeWithContentDescription("Show all cities").performClick()
         shown("Oma").assertIsDisplayed()
         openTab("Settings")
-        onNodeWithText("Widget Settings").performScrollTo().performClick()
+        onNodeWithText("Widget settings").performScrollTo().performClick()
         waitForIdle()
         assertEquals("in the preview of the widgets", 1, countShown("Oma"))
         onNodeWithContentDescription("Back").performClick()
@@ -211,8 +214,8 @@ class WorldClockAppTest {
         val app = startApp()
         openTab("Cities")
         onAllNodesWithText("Berlin", substring = true).onFirst().performClick()
-        onNodeWithText("Your own name").assertIsDisplayed()
-        onNode(hasSetTextAction() and !hasText("Search city", substring = true)).performTextReplacement("Oma")
+        onNodeWithText("Custom name").assertIsDisplayed()
+        onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Oma")
         tapFavorite(app, 1)
         onNodeWithText("Oma").assertIsDisplayed()
         onNodeWithText("Cancel").performClick()
@@ -242,6 +245,7 @@ class WorldClockAppTest {
             activity!!.recreate()
             startApp()
             tab(label).assertIsDisplayed()
+            onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertTextEquals(label)
         }
     }
 

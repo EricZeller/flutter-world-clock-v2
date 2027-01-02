@@ -290,7 +290,7 @@ class HomeWidgetSyncTest {
         app.cities.saveWidgetCity(8, City.Berlin.withLabel("Home"))
         app.sync()
         assertEquals("Mama", written()["city_7"])
-        assertEquals("it is no favorite", "Home", written()["city_8"])
+        assertEquals("it is no favorite", "Berlin", written()["city_8"])
     }
 
     @Test
@@ -334,11 +334,29 @@ class HomeWidgetSyncTest {
         app.sync()
         assertEquals(listOf("📡", "", "Connection error"), weather(7))
         assertEquals(now.toEpochMilli(), parts(7).single()["from"].int)
+        assertFalse("until" in parts(7).single())
 
         wttr.offline = false
         wttr.status = 500
         app.sync("de")
         assertEquals(listOf("📡", "", "Wetter nicht verfügbar"), weather(7))
+    }
+
+    // Port of "loading status expires quickly so it cannot get stuck".
+    @Test
+    fun `loading is over after two minutes, in case the app is ended meanwhile`() = runTest {
+        val wttr = FakeWttr().apply { hold = CompletableDeferred() }
+        val app = app(wttr)
+        val sync = app.homeWidgetSync.sync(resourcesIn("en"), { it.name }, colors)
+        runCurrent()
+        val from = now.toEpochMilli()
+        assertEquals(
+            """[{"from":$from,"until":${from + 120_000},"icon":"🛰️","temperature":"","text":"Loading..."}]""",
+            written()["weather"],
+        )
+        wttr.hold!!.complete(Unit)
+        sync.join()
+        assertTrue(parts().none { "until" in it })
     }
 
     @Test

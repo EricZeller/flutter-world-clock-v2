@@ -1,20 +1,18 @@
 package de.ericz.worldclockv2.ui.home
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,22 +26,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
@@ -60,16 +54,18 @@ import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.LocalPlaceNames
 import de.ericz.worldclockv2.ui.components.AppSheet
-import de.ericz.worldclockv2.ui.components.InfoChip
-import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.Emoji
+import de.ericz.worldclockv2.ui.components.FactList
 import de.ericz.worldclockv2.ui.components.Tooltip
 import de.ericz.worldclockv2.ui.currentSettings
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.bodyText
 import de.ericz.worldclockv2.ui.theme.breakingAtHyphens
+import de.ericz.worldclockv2.ui.theme.scaledWithText
 import de.ericz.worldclockv2.ui.theme.textStyle
 import de.ericz.worldclockv2.util.DateNames
+import de.ericz.worldclockv2.util.moonPhaseText
 import de.ericz.worldclockv2.util.uvIndexText
 import java.time.Instant
 import java.time.LocalDate
@@ -126,19 +122,24 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
         Spacer(Modifier.height(8.dp))
         CurrentConditions(report.current, isNight(now))
         Spacer(Modifier.height(16.dp))
-        Details(city, report.current, report.dayOf(cityNow), now)
+        FactList(
+            facts = currentFacts(city, report.current, report.dayOf(cityNow), now),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         if (hours.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.next_hours), style = typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            LazyRow(
-                Modifier.height(hourTileHeight).clipToBounds(),
+            // As high as its texts are with the font size of the device.
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) { items(hours) { HourTile(it, isNight(zone.instantOf(it.time))) } }
+            ) { for (hour in hours) HourTile(hour, isNight(zone.instantOf(hour.time))) }
         }
         if (days.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text(pluralStringResource(R.plurals.forecast, days.size, "${days.size}"), style = typography.titleMedium)
+            val title = if (days.size == 1) R.string.forecast_one else R.string.forecast_other
+            Text(stringResource(title, "${days.size}"), style = typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))) {
                 for (day in days) {
@@ -157,7 +158,7 @@ private fun Forecast(city: City, report: WeatherReport, isOffline: Boolean, now:
 private fun CurrentConditions(current: CurrentWeather, isNight: Boolean) {
     val fahrenheit = currentSettings().useFahrenheit
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(current.symbol(isNight), style = bodyText(48f))
+        Emoji(current.symbol(isNight), bodyText(48f))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -169,44 +170,35 @@ private fun CurrentConditions(current: CurrentWeather, isNight: Boolean) {
     }
 }
 
+/** What else there is to say about the weather now. The settings of the page do not count here. */
 @Composable
-private fun Details(city: City, current: CurrentWeather, today: DailyForecast?, now: Instant) {
-    val fahrenheit = currentSettings().useFahrenheit
-    val sunTimes = LocalAppContainer.current.timeZones.citySunTimes(city, now, current.location)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        InfoChip(
-            label = stringResource(
-                R.string.feels_like,
-                formatTemperature(current.feelsLike(fahrenheit), fahrenheit),
-            ),
-            icon = R.drawable.ic_thermostat_rounded,
-        )
-        InfoChip(
-            label = "${current.humidity}%",
-            icon = R.drawable.ic_water_drop_outlined,
-            tooltip = stringResource(R.string.humidity),
-        )
-        InfoChip(
-            label = if (fahrenheit) "${current.windMph} mph" else "${current.windKmph} km/h",
-            icon = R.drawable.ic_air_rounded,
-            tooltip = stringResource(R.string.wind),
-        )
-        if (current.uvIndex != null) {
-            InfoChip(
-                label = uvIndexText(LocalResources.current, current.uvIndex),
-                icon = R.drawable.ic_wb_sunny_rounded,
-                tooltip = stringResource(R.string.uv_index),
-            )
+private fun currentFacts(
+    city: City,
+    current: CurrentWeather,
+    today: DailyForecast?,
+    now: Instant,
+): List<Pair<String, String>> {
+    val resources = LocalResources.current
+    val settings = currentSettings()
+    val fahrenheit = settings.useFahrenheit
+    val zones = LocalAppContainer.current.timeZones
+    val sunTimes = zones.citySunTimes(city, now, current.location)
+    val moonPhase = today?.moonPhase
+    return buildList {
+        fun fact(@StringRes label: Int, value: String) = add(resources.getString(label) to value)
+        fact(R.string.feels_like, formatTemperature(current.feelsLike(fahrenheit), fahrenheit))
+        fact(R.string.humidity, "${current.humidity}%")
+        fact(R.string.wind, if (fahrenheit) "${current.windMph} mph" else "${current.windKmph} km/h")
+        if (current.uvIndex != null) fact(R.string.uv_index, uvIndexText(resources, current.uvIndex))
+        if (sunTimes != null) {
+            add(describeSunTimes(resources, sunTimes, city.timeZone, zones, settings.use24Hour))
         }
-        if (sunTimes != null) SunTimesChip(sunTimes, city.timeZone)
-        if (today != null) MoonPhaseChip(today)
+        if (moonPhase != null) {
+            val phase = moonPhaseText(resources, moonPhase, today.moonIllumination)
+            fact(R.string.moon_phase, "${moonPhase.symbol} $phase")
+        }
     }
 }
-
-private val hourTileHeight = 112.dp
 
 @Composable
 private fun HourTile(slot: HourlySlot, isNight: Boolean) {
@@ -217,21 +209,20 @@ private fun HourTile(slot: HourlySlot, isNight: Boolean) {
         Column(
             Modifier
                 .semantics(mergeDescendants = true) { stateDescription = forecast.description }
-                .size(68.dp, hourTileHeight)
+                .widthIn(min = scaledWithText(68f))
                 .background(colors.primaryContainer, RoundedCornerShape(16.dp))
-                .padding(vertical = 8.dp)
-                .atLeast(hourTileHeight - 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(formatHour(slot.time, settings.use24Hour), style = MaterialTheme.typography.labelMedium)
-            Text(forecast.symbol(isNight), style = bodyText(24f))
+            Emoji(forecast.symbol(isNight), bodyText(24f))
             Text(
                 "${forecast.temperature(settings.useFahrenheit)}°",
                 color = colors.onPrimaryContainer,
                 style = textStyle(TextRole.TitleMedium, weight = FontWeight.SemiBold),
             )
-            RainOrSnowChance(forecast.chanceOfRain, forecast.chanceOfSnow, TextRole.BodyMedium)
+            RainOrSnowChance(forecast.chanceOfRain, forecast.chanceOfSnow)
         }
     }
 }
@@ -241,54 +232,41 @@ private fun DayTile(day: DailyForecast, today: LocalDate, isNight: Boolean) {
     val fahrenheit = currentSettings().useFahrenheit
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val representative = day.representative
-    ListTile(
-        leading = {
-            Text(representative?.symbol(isNight) ?: "✨", style = textStyle(TextRole.LabelSmall, fontSize = 28f))
-        },
-        title = { Text(dayName(day.date, today), fontWeight = FontWeight.Bold) },
-        subtitle = {
+    Row(
+        Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Emoji(representative?.symbol(isNight) ?: "✨", bodyText(28f))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(dayName(day.date, today), color = color, style = bodyText(16f, FontWeight.Bold))
             if (representative != null) {
-                Text(representative.description, overflow = TextOverflow.Ellipsis, maxLines = 1)
+                Text(representative.description, color = color, overflow = TextOverflow.Ellipsis, maxLines = 2)
             }
-        },
-        trailing = {
-            Column(
-                Modifier.height(sideHeight).atLeast(sideHeight),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(
-                    "${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°",
-                    color = color,
-                    style = textStyle(TextRole.LabelSmall, fontSize = 16f, weight = FontWeight.SemiBold),
-                )
-                Row {
-                    RainOrSnowChance(day.chanceOfRain, day.chanceOfSnow, TextRole.LabelSmall)
-                    if (day.uvIndex != null) {
-                        Spacer(Modifier.width(8.dp))
-                        SmallFact(
-                            icon = R.drawable.ic_wb_sunny_rounded,
-                            text = "UV ${day.uvIndex}",
-                            description = uvIndexText(LocalResources.current, day.uvIndex),
-                            role = TextRole.LabelSmall,
-                        )
-                    }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                "${day.min(fahrenheit)}° / ${day.max(fahrenheit)}°",
+                color = color,
+                style = bodyText(16f, FontWeight.SemiBold),
+            )
+            Row {
+                RainOrSnowChance(day.chanceOfRain, day.chanceOfSnow)
+                // From 3 on the WHO recommends protection.
+                if (day.uvIndex != null && day.uvIndex >= 3) {
+                    Spacer(Modifier.width(8.dp))
+                    SmallFact(
+                        icon = R.drawable.ic_wb_sunny_rounded,
+                        text = "UV ${day.uvIndex}",
+                        description = stringResource(R.string.uv_index) + " " +
+                            uvIndexText(LocalResources.current, day.uvIndex),
+                    )
                 }
             }
-        },
-        textColor = color,
-    )
+        }
+    }
 }
-
-/** The most that a list tile leaves to what is at its end. */
-private val sideHeight = 56.dp
-
-/**
- * For a column that is [height] high, or higher with large fonts: what does not fit sticks out at the
- * bottom, as in Flutter. Compose would squeeze it.
- */
-private fun Modifier.atLeast(height: Dp) =
-    wrapContentHeight(Alignment.Top, unbounded = true).heightIn(min = height)
 
 @Composable
 private fun dayName(date: LocalDate, today: LocalDate): String = when (calendarDaysBetween(today, date)) {
@@ -299,20 +277,19 @@ private fun dayName(date: LocalDate, today: LocalDate): String = when (calendarD
 
 /** The chance of rain in percent, or that of snow if it is more likely. */
 @Composable
-private fun RainOrSnowChance(rain: Int, snow: Int, role: TextRole) {
+private fun RainOrSnowChance(rain: Int, snow: Int) {
     val isSnow = snow > rain
     val percent = "${if (isSnow) snow else rain}%"
     SmallFact(
         icon = if (isSnow) R.drawable.ic_ac_unit_rounded else R.drawable.ic_umbrella_rounded,
         text = percent,
         description = "${stringResource(if (isSnow) R.string.chance_of_snow else R.string.chance_of_rain)} $percent",
-        role = role,
     )
 }
 
 /** A [text] that needs its [description] to be understood without the [icon]. */
 @Composable
-private fun SmallFact(@DrawableRes icon: Int, text: String, description: String, role: TextRole) {
+private fun SmallFact(@DrawableRes icon: Int, text: String, description: String) {
     val color = MaterialTheme.colorScheme.primary
     Row(
         Modifier.clearAndSetSemantics { contentDescription = description },
@@ -320,7 +297,7 @@ private fun SmallFact(@DrawableRes icon: Int, text: String, description: String,
     ) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(12.dp), tint = color)
         Spacer(Modifier.width(2.dp))
-        Text(text, color = color, style = textStyle(role, fontSize = 12f, weight = FontWeight.SemiBold))
+        Text(text, color = color, style = bodyText(12f, FontWeight.SemiBold))
     }
 }
 
@@ -330,11 +307,16 @@ private fun LastUpdate(report: WeatherReport, isOffline: Boolean, now: Instant) 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             painterResource(if (isOffline) R.drawable.ic_cloud_off_rounded else R.drawable.ic_update_rounded),
-            contentDescription = null,
+            contentDescription = if (isOffline) stringResource(R.string.connection_error) else null,
             modifier = Modifier.size(14.dp),
             tint = color,
         )
         Spacer(Modifier.width(4.dp))
-        Text(lastUpdatedText(report, now), color = color, style = MaterialTheme.typography.bodySmall)
+        Text(
+            lastUpdatedText(report, now),
+            modifier = Modifier.weight(1f, fill = false),
+            color = color,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

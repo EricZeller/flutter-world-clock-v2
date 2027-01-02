@@ -21,8 +21,8 @@ class ShellStateTest {
     @Test
     fun `edited favorites are read again when the clocks are shown`() {
         state.select(Tab.Cities)
-        state.onFavoritesChanged()
-        state.onFavoritesChanged()
+        state.onFavoritesChanged(Tab.Cities)
+        state.onFavoritesChanged(Tab.Cities)
         assertEquals(0, state.favoritesRevision)
         state.select(Tab.Clocks)
         assertEquals(1, state.favoritesRevision)
@@ -34,7 +34,7 @@ class ShellStateTest {
     @Test
     fun `edited favorites are read again when the app is left`() {
         state.select(Tab.Cities)
-        state.onFavoritesChanged()
+        state.onFavoritesChanged(Tab.Cities)
         state.onInactive()
         assertEquals(1, state.favoritesRevision)
         assertEquals("the settings are not concerned", 0, state.settingsRevision)
@@ -44,10 +44,10 @@ class ShellStateTest {
     fun `favorites saved after the app was left are read at once`() {
         state.select(Tab.Cities)
         state.onInactive()
-        state.onFavoritesChanged()
+        state.onFavoritesChanged(Tab.Cities)
         assertEquals(1, state.favoritesRevision)
         state.onActive()
-        state.onFavoritesChanged()
+        state.onFavoritesChanged(Tab.Cities)
         assertEquals("back in the app they wait again", 1, state.favoritesRevision)
     }
 
@@ -67,8 +67,19 @@ class ShellStateTest {
 
     @Test
     fun `favorites saved after the change of the tab are read at once`() {
-        state.onFavoritesChanged()
+        state.onFavoritesChanged(Tab.Cities)
         assertEquals(1, state.favoritesRevision)
+    }
+
+    @Test
+    fun `the map and the list of the cities read at once what the other has changed`() {
+        state.select(Tab.Map)
+        state.onFavoritesChanged(Tab.Map)
+        assertEquals(listOf(0, 1), listOf(state.mapRevision, state.citiesRevision))
+        state.select(Tab.Cities)
+        repeat(2) { state.onFavoritesChanged(Tab.Cities) }
+        assertEquals(listOf(2, 1), listOf(state.mapRevision, state.citiesRevision))
+        assertEquals("the clocks wait until they are shown", 0, state.favoritesRevision)
     }
 
     @Test
@@ -94,26 +105,30 @@ class ShellStateTest {
         assertEquals(0, state.settingsRevision)
     }
 
+    /** On the map the Flutter app closes it. */
     @Test
-    fun `a tapped widget does not throw away what is being entered in the cities`() {
+    fun `a tapped widget does not throw away what is being entered`() {
         var closed = 0
-        state.select(Tab.Cities)
-        assertFalse(state.openForTap(isEntryOpen = true) { closed++ })
-        assertEquals(Tab.Cities, state.selected)
-        assertEquals(0, closed)
+        for (tab in listOf(Tab.Map, Tab.Cities)) {
+            state.select(tab)
+            assertFalse(state.openForTap(isEntryOpen = true) { closed++ })
+            assertEquals(tab, state.selected)
+            assertEquals(0, closed)
+        }
         assertTrue(state.openForTap(isEntryOpen = false) { closed++ })
         assertEquals(Tab.Clocks, state.selected)
         assertEquals(1, closed)
     }
 
     @Test
-    fun `a tapped widget closes what is open above the other tabs`() {
+    fun `a tapped widget closes what is open above any tab`() {
         var closed = 0
-        assertTrue(state.openForTap(isEntryOpen = true) { closed++ })
-        state.select(Tab.Settings)
-        assertTrue(state.openForTap(isEntryOpen = true) { closed++ })
-        assertEquals(Tab.Clocks, state.selected)
-        assertEquals(2, closed)
+        for (tab in Tab.entries) {
+            state.select(tab)
+            assertTrue(state.openForTap(isEntryOpen = false) { closed++ })
+            assertEquals(Tab.Clocks, state.selected)
+        }
+        assertEquals(4, closed)
     }
 
     /** Else each tap would put another question about the server on top of the last. */

@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,16 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.ui.pageInsets
 import de.ericz.worldclockv2.ui.theme.AppFont
 import de.ericz.worldclockv2.ui.theme.ProvideTextScale
@@ -42,63 +40,60 @@ import de.ericz.worldclockv2.ui.theme.TextRole
 import de.ericz.worldclockv2.ui.theme.textStyle
 
 /**
- * Flutter's `AppBar` in Material 3 with a centered [title]. Material's own bars in Compose are higher and
- * have their titles and icons elsewhere. It draws behind the status bar and keeps clear of it.
+ * The header of every page: Flutter's `AppBar` in Material 3 with a centered [title], which is drawn smaller
+ * if it is too long. Material's own bars in Compose are higher and have their titles and icons elsewhere. It
+ * draws behind the status bar and keeps clear of it.
  *
- * @param containerColor `surface` by default, or `surfaceContainer` while content is scrolled under it
- * @param contentColor of the title and all icons. By default they are `onSurface`, and those in [actions]
- * `onSurfaceVariant`.
  * @param isScrolledUnder tints the bar, at once as in Flutter. There all vertical scroll areas of the page
  * count that are not inside a pager or another one, and the last that moved decides. So the page changes this
  * only when one scrolls: the bar stays tinted when a scrolled area makes way for another.
  * @param bottom below the title, adds to the height
  */
 @Composable
-fun AppBar(
-    title: @Composable () -> Unit,
+fun PageAppBar(
+    title: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = Color.Unspecified,
-    contentColor: Color = Color.Unspecified,
     isScrolledUnder: Boolean = false,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottom: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val background = if (isScrolledUnder) {
-        val tint = colors.surfaceTint.copy(alpha = 0.08f)
-        tint.compositeOver(containerColor.takeOrElse { colors.surfaceContainer })
-    } else {
-        containerColor.takeOrElse { colors.surface }
-    }
+    val background =
+        if (isScrolledUnder) colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.primaryContainer)
+        else colors.primaryContainer
     Column(
         modifier
             .background(background)
             .windowInsetsPadding(pageInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor.takeOrElse { colors.onSurface }) {
+        CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
             Toolbar(
                 navigationIcon = navigationIcon,
                 title = {
                     // Large texts would leave too little room for the icons.
                     ProvideTextScale(maxScale = 1.34f) {
-                        val style = MaterialTheme.typography.titleLarge
-                        CompositionLocalProvider(LocalTextStyle provides style) {
-                            Box(Modifier.semantics(mergeDescendants = true) { heading() }) { title() }
+                        Box(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                            FitScaleDown {
+                                Text(title, softWrap = false, maxLines = 1, style = titleStyle())
+                            }
                         }
                     }
                 },
-                actions = {
-                    val color = contentColor.takeOrElse { colors.onSurfaceVariant }
-                    CompositionLocalProvider(LocalContentColor provides color) {
-                        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-                    }
-                },
+                actions = { Row(verticalAlignment = Alignment.CenterVertically, content = actions) },
             )
         }
         bottom()
     }
 }
+
+@Composable
+private fun titleStyle() = textStyle(TextRole.TitleLarge, fontSize = 24f, font = AppFont.Pacifico)
+
+/** Flutter's `BackButton`, the navigation icon on the pages above the tabs. */
+@Composable
+fun BackButton(onBack: () -> Unit) =
+    AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onBack)
 
 /** Flutter's `NavigationToolbar`: the title is in the middle of the bar unless an icon is in the way. */
 @Composable
@@ -127,25 +122,6 @@ private fun Toolbar(
         place(buttons, end)
     }
 }
-
-/** The text of an [AppBar], in `titleLarge` with these changes. */
-@Composable
-fun AppBarTitle(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = LocalContentColor.current,
-    fontSize: Float = TextRole.TitleLarge.fontSize,
-    weight: FontWeight = TextRole.TitleLarge.weight,
-    font: AppFont = AppFont.RedHatDisplay,
-) = Text(
-    text = text,
-    modifier = modifier,
-    color = color,
-    overflow = TextOverflow.Ellipsis,
-    softWrap = false,
-    maxLines = 1,
-    style = textStyle(TextRole.TitleLarge, fontSize, weight, font),
-)
 
 /**
  * Flutter's `IconButton`: 48 dp to touch, with a ripple of 40 dp.

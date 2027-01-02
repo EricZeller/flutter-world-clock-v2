@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
 import de.ericz.worldclockv2.testing.newYork
@@ -43,6 +44,7 @@ import de.ericz.worldclockv2.ui.cities.showCities
 import de.ericz.worldclockv2.ui.cities.tapOnMap
 import de.ericz.worldclockv2.ui.components.UiTest
 import de.ericz.worldclockv2.ui.home.HomePage
+import de.ericz.worldclockv2.ui.map.MapPage
 import de.ericz.worldclockv2.ui.settings.FakeFileDialogs
 import de.ericz.worldclockv2.ui.settings.SettingsPage
 import de.ericz.worldclockv2.ui.settings.WidgetSettingsPage
@@ -90,18 +92,18 @@ class FeltTapsTest {
         }
         assertFelt(VIRTUAL_KEY, "the theme") { chooseInMenu("System", "Dark") }
         assertFelt(null, "the color") { chooseInMenu("Violet Blue", "Smalt Blue") }
-        assertFelt(VIRTUAL_KEY, "the row of the widget settings") { tap("Widget Settings") }
+        assertFelt(VIRTUAL_KEY, "the row of the widget settings") { tap("Widget settings") }
         assertFelt(VIRTUAL_KEY, "a switch") { tap("Use °F") }
         assertFelt(VIRTUAL_KEY, "a check box") { tap("Moon phase") }
 
         val server = onNode(hasSetTextAction())
         server.performTextReplacement("https://example.org")
         assertFelt(VIRTUAL_KEY, "saving the server") {
-            onNodeWithContentDescription("URL saved").performScrollTo().performClick()
+            onNodeWithContentDescription("Save server").performScrollTo().performClick()
         }
         assertFelt(null, "the button of a dialog") { onNodeWithText("OK").performClick() }
         assertFelt(KEYBOARD_TAP, "back to the public server") {
-            server.performScrollTo().performTouchInput { click(Offset(right - 24.dp.toPx(), centerY)) }
+            onNodeWithContentDescription("Reset to wttr.in").performScrollTo().performClick()
         }
         onNodeWithText("OK").performClick()
 
@@ -135,8 +137,8 @@ class FeltTapsTest {
         val cities = listOf(City.Berlin, tokyo, newYork)
         showCities(TestApp(this, cities, preferences = favorites(City.Berlin) + custom))
         assertFelt(VIRTUAL_KEY, "the order") {
-            onNodeWithContentDescription("Sort the list").performClick()
-            onNode(hasText("Sort by country") and hasClickAction()).performClick()
+            onNodeWithContentDescription("Sort by").performClick()
+            onNode(hasText("Country") and hasClickAction()).performClick()
         }
         assertFelt(VIRTUAL_KEY, "a new favorite") { cityTile("Tokyo").performClick() }
         assertFelt(null, "the menu of a city of the user's own") {
@@ -148,10 +150,19 @@ class FeltTapsTest {
             onNode(hasContentDescription("Drag to reorder") and hasText("Berlin")).performClick()
         }
         onNodeWithText("Cancel").performClick()
-        assertFelt(null, "a city on the map") {
-            onNodeWithContentDescription("Show map").performClick()
-            waitForIdle()
-            tapOnMap(newYork, center = City.Berlin)
+    }
+
+    @Test
+    fun `on the map its buttons, but not a tapped city`() = uiTest(Screen.Tablet) {
+        val app = TestApp(this, listOf(City.Berlin, tokyo, newYork), preferences = favorites(City.Berlin))
+        setAppContent(app) { MapPage(favoritesRevision = 0, onFavoritesChanged = {}) }
+        assertFelt(null, "a city on the map") { tapOnMap(newYork, center = City.Berlin) }
+        assertFelt(VIRTUAL_KEY, "a new favorite") { onNodeWithText("Add").performClick() }
+        assertFelt(VIRTUAL_KEY, "the first view") {
+            onNodeWithContentDescription("Reset map view").performClick()
+        }
+        assertFelt(VIRTUAL_KEY, "a city of the user's own") {
+            onNodeWithContentDescription("Add custom city").performClick()
         }
     }
 

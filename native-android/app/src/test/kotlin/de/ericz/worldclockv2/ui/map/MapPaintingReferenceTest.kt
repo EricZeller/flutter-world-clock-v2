@@ -88,8 +88,9 @@ class MapPaintingReferenceTest {
             viewer.zoomTo(entry.number("drawnScale"), entry.number("x"), entry.number("y"))
             viewer.zoomTo(entry.number("scale"), entry.number("x"), entry.number("y"))
             assertEquals(entry.number("drawnScale"), viewer.drawnScale, 0.0)
+            val favorites = entry.getValue("favorites").jsonArray.map { bundledCity(it.jsonPrimitive.content) }
             val highlighted = entry.text("highlighted")?.let(::bundledCity)
-            val painter = MarkerPainter(MapMarkers(cities, listOf(City.Berlin), highlighted), labels)
+            val painter = MarkerPainter(MapMarkers(cities, favorites, highlighted), labels)
             val sketch = Sketch()
             CanvasDrawScope().draw(density, LayoutDirection.Ltr, ComposeCanvas(sketch), Size(400f, 800f)) {
                 val colors = MarkerColors(markerColor, labelBackground, Color.White)

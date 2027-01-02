@@ -76,7 +76,7 @@ class LeavingAtOnceTest {
             shell.select(Tab.Cities)
             looper.idleFor(Duration.ofSeconds(1))
             runBlocking { container.cities.saveFavorites(listOf(tokyo)) }
-            shell.onFavoritesChanged()
+            shell.onFavoritesChanged(Tab.Cities)
             looper.idleFor(Duration.ofSeconds(1))
             assertEquals("not with every edit", "Berlin", widgets.current["city"])
 
@@ -86,7 +86,7 @@ class LeavingAtOnceTest {
             assertEquals("Tokyo", widgets.current["city"])
 
             runBlocking { container.cities.saveFavorites(listOf(City.Berlin)) }
-            shell.onFavoritesChanged()
+            shell.onFavoritesChanged(Tab.Cities)
             looper.idleFor(Duration.ofSeconds(1))
             assertEquals("saving took longer than leaving the app", "Berlin", widgets.current["city"])
         }

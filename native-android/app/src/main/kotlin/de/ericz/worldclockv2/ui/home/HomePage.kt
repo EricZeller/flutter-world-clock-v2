@@ -38,10 +38,9 @@ import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.ui.LocalAppContainer
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
 import de.ericz.worldclockv2.ui.components.AppIconButton
 import de.ericz.worldclockv2.ui.components.LocalPageActive
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
@@ -107,10 +106,8 @@ fun HomePage(
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(colors.primaryContainer)) {
-            AppBar(
-                title = { AppBarTitle(stringResource(R.string.app_title)) },
-                containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
+            PageAppBar(
+                title = stringResource(R.string.nav_clocks),
                 isScrolledUnder = isScrolledUnder,
                 navigationIcon = {
                     if (!isSplit) {
@@ -227,7 +224,7 @@ private fun SplitView(
         FavoritesOverview(
             cities = favorites,
             onSelected = onSelected,
-            modifier = Modifier.width(340.dp),
+            modifier = Modifier.width(400.dp),
             selectedIndex = index,
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             onScrolledUnder = onScrolledUnder,
@@ -315,7 +312,7 @@ private fun SingleView(
                 count = favorites.size,
                 index = state.index,
                 onSelected = onDotTapped,
-                modifier = Modifier.padding(top = 12.dp, bottom = bottomInset + 16.dp),
+                modifier = Modifier.padding(bottom = bottomInset + 2.dp),
             )
         }
     }

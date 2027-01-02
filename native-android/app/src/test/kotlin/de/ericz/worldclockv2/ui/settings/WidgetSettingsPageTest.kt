@@ -28,6 +28,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -41,6 +42,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.FlutterPreferences
@@ -116,7 +119,7 @@ class WidgetSettingsPageTest {
         val page = onRoot().captureToImage().toPixelMap()
         // It is between the app bar and the text below, which keeps 16 dp away.
         val top = with(density) { 56.dp.roundToPx() }
-        val textBelow = onNodeWithText("Widget transparency").getBoundsInRoot()
+        val textBelow = onNodeWithText("Background opacity").getBoundsInRoot()
         val bottom = with(density) { (textBelow.top - 16.dp).roundToPx() }
         assertNear(from, page[1, top + 1])
         assertNear(to, page[page.width - 2, bottom - 2])
@@ -167,10 +170,45 @@ class WidgetSettingsPageTest {
     }
 
     @Test
+    fun `the preview respects Fahrenheit`() = uiTest {
+        val app = showPage(mapOf(PrefKeys.USE_FAHRENHEIT to true))
+        onNodeWithText("☀️ 64°").assertIsDisplayed()
+        app.container.settings.setUseFahrenheit(false)
+        onNodeWithText("☀️ 18°").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the page keeps clear of a cutout and the system bars`() = uiTest(Screen.Landscape) {
+        val app = TestApp(this)
+        app.insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(80, 0, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 100, 60))
+            .build()
+        setAppContent(app) { WidgetSettingsPage(onBack = {}) }
+        waitForIdle()
+        val window = checkNotNull(activity).window.decorView
+        val page = onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals(80f, page.left, 0f)
+        assertEquals(window.width - 100f, page.right, 0f)
+        assertEquals(window.height - 60f, page.bottom, 0f)
+        // The settings are 680 dp wide in the middle of that.
+        val width = with(density) { 680.dp.toPx() }
+        val space = with(density) { 16.dp.toPx() }
+        val left = page.center.x - width / 2 + space
+        assertEquals(left, onNodeWithText("Layout").fetchSemanticsNode().positionInRoot.x, 1f)
+    }
+
+    @Test
     fun `the preview shows the date in the app language`() = uiTest(language = "de") {
         showPage()
         onNodeWithText("Vorschau").assertIsDisplayed()
         onNodeWithText("Sa., 3. Okt.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the date is in the order of the language`() = uiTest {
+        showPage()
+        onNodeWithText("Sat, Oct 3").assertIsDisplayed()
     }
 
     @Test
@@ -199,7 +237,7 @@ class WidgetSettingsPageTest {
             mapOf(PrefKeys.USE_24_HOUR to false, PrefKeys.WIDGET_LAYOUT to "compact") +
                 favorites(tokyo.withLabel("The city with the longest name of them all")),
         )
-        onNodeWithText("Sat, 3. Oct").assertDoesNotExist()
+        onNodeWithText("Sat, Oct 3").assertDoesNotExist()
         val clock = onNodeWithText("07:20 PM").assertIsDisplayed().getBoundsInRoot()
         val name = onNodeWithText("The city with the longest name of them all").getBoundsInRoot()
         assertTrue("$name beside $clock", name.right <= clock.left)
@@ -388,9 +426,9 @@ class WidgetSettingsPageTest {
 
         // The buttons react a bit above and below what is drawn, like those of Flutter.
         onNodeWithText("Compact").assertIsNotSelected()
-            .performTouchInput { click(Offset(centerX, -3.dp.toPx())) }
+            .performTouchInput { click(Offset(centerX, 1f)) }
         onNodeWithText("Compact").assertIsSelected()
-        onNodeWithText("Sat, 3. Oct").assertDoesNotExist()
+        onNodeWithText("Sat, Oct 3").assertDoesNotExist()
         assertEquals(WidgetLayout.Compact, app.container.settings.settings.value.widgetLayout)
         assertEquals("compact", app.widgets.current["widgetLayout"])
         assertEquals("0.8", app.widgets.current["widgetOpacity"])

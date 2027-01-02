@@ -4,7 +4,7 @@ import android.os.Looper
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.MaterialTheme
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -32,7 +32,6 @@ import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.seedColors
 import de.ericz.worldclockv2.ui.designReference
 import de.ericz.worldclockv2.ui.text
-import de.ericz.worldclockv2.ui.theme.AppFont
 import java.time.Duration
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -49,98 +48,47 @@ typealias UiTest = AndroidComposeUiTest<ComponentActivity>
 /** The colors of the reference screenshots of the Flutter app. */
 val teal = Settings(useCustomColor = true, colorIndex = 8, customColor = seedColors[8])
 
-/** The tabs of the app. */
-@Composable
-fun appTabs() = listOf(
-    TabItem(R.drawable.ic_schedule_outlined, R.drawable.ic_schedule, stringResource(R.string.nav_clocks)),
-    TabItem(R.drawable.ic_public_outlined, R.drawable.ic_public, stringResource(R.string.nav_cities)),
-    TabItem(R.drawable.ic_settings_outlined, R.drawable.ic_settings, stringResource(R.string.nav_settings)),
-)
-
-/** The app bars of the pages, the first three beside or above the tabs. */
-enum class BarPage {
-    Home, Cities, Settings, About, WidgetSettings;
+/** The app bars of the pages, the first four beside or above the tabs. */
+enum class BarPage(@param:StringRes val title: Int) {
+    Home(R.string.nav_clocks),
+    Map(R.string.nav_map),
+    Cities(R.string.nav_cities),
+    Settings(R.string.settings),
+    About(R.string.about_this_app),
+    WidgetSettings(R.string.widget_settings),
+    ;
 
     val isTab get() = this <= Settings
 }
 
 @Composable
-fun PageAppBar(
+fun AppBarOf(
     page: BarPage,
     modifier: Modifier = Modifier,
     isScrolledUnder: Boolean = false,
     onClick: () -> Unit = {},
-) {
-    val colors = MaterialTheme.colorScheme
-    when (page) {
-        BarPage.Home -> AppBar(
-            title = { AppBarTitle(stringResource(R.string.app_title)) },
-            modifier = modifier,
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-            isScrolledUnder = isScrolledUnder,
-            navigationIcon = {
-                // The overview is always there on wide screens.
-                if (LocalWindowInfo.current.containerDpSize.width < 840.dp) {
-                    val label = stringResource(R.string.show_overview)
-                    AppIconButton(R.drawable.ic_view_agenda_outlined, label, onClick)
-                }
-            },
-            actions = { AppIconButton(R.drawable.ic_more_vert, stringResource(R.string.show_menu), onClick) },
-        )
-        BarPage.Cities -> AppBar(
-            title = { AccentTitle(stringResource(R.string.manage_cities)) },
-            modifier = modifier,
-            containerColor = colors.primaryContainer,
-            isScrolledUnder = isScrolledUnder,
-            actions = {
-                AppIconButton(
-                    icon = R.drawable.ic_sort,
-                    label = stringResource(R.string.sort_list),
-                    onClick = onClick,
-                    tint = colors.onPrimaryContainer,
-                )
-            },
-        )
-        BarPage.Settings -> AppBar(
-            title = { AccentTitle(stringResource(R.string.settings)) },
-            modifier = modifier,
-            containerColor = colors.primaryContainer,
-            isScrolledUnder = isScrolledUnder,
-        )
-        BarPage.About -> AppBar(
-            title = {
-                AppBarTitle(
-                    text = stringResource(R.string.about_this_app),
-                    color = colors.onSecondaryContainer,
-                    fontSize = 24f,
-                    weight = FontWeight.Bold,
-                )
-            },
-            modifier = modifier,
-            containerColor = colors.secondaryContainer,
-            isScrolledUnder = isScrolledUnder,
-            navigationIcon = {
-                AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.ok), onClick, tooltip = null)
-            },
-        )
-        BarPage.WidgetSettings -> AppBar(
-            title = { AppBarTitle(stringResource(R.string.widget_settings)) },
-            modifier = modifier,
-            isScrolledUnder = isScrolledUnder,
-            navigationIcon = {
-                AppIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onClick)
-            },
-        )
-    }
-}
-
-@Composable
-private fun AccentTitle(text: String) = AppBarTitle(
-    text = text,
-    color = MaterialTheme.colorScheme.onPrimaryContainer,
-    fontSize = 24f,
-    font = AppFont.Pacifico,
+) = PageAppBar(
+    title = stringResource(page.title),
+    modifier = modifier,
+    isScrolledUnder = isScrolledUnder,
+    navigationIcon = {
+        if (!page.isTab) {
+            BackButton(onClick)
+        } else if (page == BarPage.Home && LocalWindowInfo.current.containerDpSize.width < 840.dp) {
+            // The overview is always there on wide screens.
+            AppIconButton(R.drawable.ic_view_agenda_outlined, stringResource(R.string.show_overview), onClick)
+        }
+    },
+    actions = {
+        val addCity = R.drawable.ic_add_location_alt_outlined to R.string.add_custom_city
+        val buttons = when (page) {
+            BarPage.Home -> listOf(R.drawable.ic_more_vert to R.string.show_menu)
+            BarPage.Map -> listOf(R.drawable.ic_center_focus_strong_outlined to R.string.reset_map_zoom, addCity)
+            BarPage.Cities -> listOf(R.drawable.ic_sort to R.string.sort_list, addCity)
+            else -> emptyList()
+        }
+        for ((icon, label) in buttons) AppIconButton(icon, stringResource(label), onClick)
+    },
 )
 
 /** What the system covers, in pixels: its bars, a [cutout] at the left and the keyboard. */
@@ -161,6 +109,8 @@ fun screenEdges(
 val phoneEdges = screenEdges(statusBar = 128, navigationBar = 63)
 val narrowEdges = screenEdges(statusBar = 90, navigationBar = 63)
 val landscapeEdges = screenEdges(statusBar = 63, navigationBar = 63, cutout = 128)
+/** From 600 dp on Android shows its taskbar. */
+val mediumEdges = screenEdges(statusBar = 126, navigationBar = 158)
 val tabletEdges = screenEdges(statusBar = 85)
 
 /**
@@ -172,7 +122,7 @@ fun SemanticsNodeInteraction.assertBounds(left: Int, top: Int, right: Int, botto
     assertNull(fetchSemanticsNode().differenceTo(expected))
 }
 
-fun SemanticsNode.differenceTo(expected: Rect): String? {
+fun SemanticsNode.differenceTo(expected: Rect, slack: Int = 0): String? {
     val actual = touchBoundsInRoot
     val difference = listOf(
         actual.left - expected.left,
@@ -180,7 +130,8 @@ fun SemanticsNode.differenceTo(expected: Rect): String? {
         actual.right - expected.right,
         actual.bottom - expected.bottom,
     ).maxOf(::abs)
-    return if (difference <= ceil(layoutInfo.density.density)) null else "$actual instead of $expected"
+    val isThere = difference <= ceil(layoutInfo.density.density) + slack
+    return if (isThere) null else "$actual instead of $expected"
 }
 
 fun SemanticsNode.textLayout(): TextLayoutResult {

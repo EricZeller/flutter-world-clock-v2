@@ -13,6 +13,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -158,12 +161,12 @@ class AppMenuTest {
     fun `is as wide as in Flutter, in steps of 56 dp`() = uiTest {
         showButton(
             item("About", R.drawable.ic_info),
-            item("Source Code", R.drawable.ic_code),
+            item("Source code", R.drawable.ic_code),
             item("Report a bug", R.drawable.ic_bug_report),
         )
         onNodeWithContentDescription("Show menu").performClick()
 
-        val entries = SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick) and hasText("Source Code")
+        val entries = SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick) and hasText("Source code")
         val bounds = onNode(entries).getBoundsInRoot()
         assertNear(168.dp, bounds.width)
         assertNear(56.dp, bounds.height)
@@ -180,6 +183,29 @@ class AppMenuTest {
         assertNear(112.dp, bounds.width)
         assertNear(48.dp, bounds.height)
         assertNear(56.dp, bounds.top - menuTop())
+    }
+
+    @Test
+    fun `one of the entries below a title can be checked`() = uiTest {
+        val sizes = listOf("Small" to true, "Large" to false).map { (label, isChecked) ->
+            MenuItem(label, isChecked = isChecked) { chosen += label }
+        }
+        showButton(MenuItem("Size", isEnabled = false), *sizes.toTypedArray())
+        onNodeWithContentDescription("Show menu").performClick()
+        onNodeWithText("Size").assertIsNotEnabled().performClick()
+        assertEquals(emptyList<String>(), chosen)
+        val title = onNodeWithText("Size").getBoundsInRoot()
+        assertNear(48.dp, title.height)
+        onNodeWithText("Small").assertIsOn()
+        val large = onNodeWithText("Large").assertIsOff()
+        assertNear(56.dp, large.getBoundsInRoot().height)
+        // Both have the same room for a mark in front.
+        for (label in listOf("Small", "Large")) {
+            val text = onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
+            assertNear(52.dp, text.left - title.left)
+        }
+        large.performClick()
+        assertEquals(listOf("Large"), chosen)
     }
 
     /** The bounds are those of the Flutter app in pixels, on a phone, a narrow phone and a tablet. */

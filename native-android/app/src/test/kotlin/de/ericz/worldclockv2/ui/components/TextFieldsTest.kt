@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +40,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -113,6 +118,51 @@ class TextFieldsTest {
     private fun AndroidComposeUiTest<ComponentActivity>.part(text: String) =
         onNodeWithText(text, useUnmergedTree = true)
 
+    /** Where a picture of the Flutter app has it, in pixels. */
+    @Test
+    fun `the number of results is at the end of the line and read after the field`() = uiTest {
+        var results by mutableIntStateOf(11)
+        setContent {
+            WorldClockTheme(Settings()) { Box(Modifier.testTag("field")) { SearchField(state, results) } }
+        }
+        input().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        onAllNodesWithContentDescription("Search", substring = true).assertCountEquals(0)
+
+        input().performTextInput("york")
+        onNodeWithText("11 results").assert(hasSetTextAction().not())
+        onAllNodes(isSilentStop).assertCountEquals(0)
+        val picture = screenshot("dialogs/field_results", onNodeWithTag("field"))
+        val dark = (picture.width / 2 until picture.width - 30).filter { x ->
+            (60 until 120).any { y -> Color(picture.getPixel(x, y)).luminance() < 0.4f }
+        }
+        // The text ends 16 dp before the field does.
+        assertEquals(849f, dark.first().toFloat(), 8f)
+        assertEquals(1017f, dark.last().toFloat(), 8f)
+
+        results = 1
+        onNodeWithText("1 result").assertExists()
+        results = 0
+        onNodeWithText("0 results").assertExists()
+    }
+
+    @Test
+    fun `no results are more than one in every language`() {
+        val texts = mapOf("fr" to "0 résultats", "pt" to "0 resultados", "de" to "0 Treffer")
+        state.setTextAndPlaceCursorAtEnd("nowhere")
+        for ((language, text) in texts) uiTest(language = language) {
+            setContent { WorldClockTheme(Settings()) { SearchField(state, results = 0) } }
+            onNodeWithText(text).assertExists()
+        }
+    }
+
+    /** Android would choose the form by the language of the device, not by that of the text. */
+    @Test
+    fun `one result is one on a device in a language without a singular`() = uiTest(language = "ja") {
+        state.setTextAndPlaceCursorAtEnd("york")
+        setContent { WorldClockTheme(Settings()) { SearchField(state, results = 1) } }
+        onNodeWithText("1 result").assertExists()
+    }
+
     @Test
     fun `the label moves from the place of the text onto the outline`() = uiTest {
         showField(395.4.dp) { modifier ->
@@ -121,12 +171,12 @@ class TextFieldsTest {
                 modifier,
                 label = "Search city",
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                leadingIconName = "Search for city",
+                leadingIconName = "Search city or country",
             )
         }
         assertAt(input(), 0.dp, 0.dp, 395.4.dp, 56.dp)
         assertAt(part("Search city"), left = 52.dp, top = 20.dp, bottom = 36.dp)
-        assertAt(onNodeWithContentDescription("Search for city"), 0.dp, 4.dp, 48.dp, 52.dp)
+        assertAt(onNodeWithContentDescription("Search city or country"), 0.dp, 4.dp, 48.dp, 52.dp)
         screenshot("dialogs/field_search")
 
         input().performClick()
@@ -140,7 +190,7 @@ class TextFieldsTest {
     }
 
     @Test
-    fun `the texts below an outlined field share its width`() = uiTest {
+    fun `the text below an outlined field has its width`() = uiTest {
         state.edit { append("Mama") }
         showField(232.dp) { modifier ->
             AppTextField(
@@ -153,10 +203,8 @@ class TextFieldsTest {
             )
         }
         input().performClick()
-        assertAt(input(), 0.dp, 0.dp, 232.dp, 92.dp)
-        assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 92.dp)
-        val counter = onNodeWithContentDescription("36 characters remaining")
-        assertAt(counter, left = 187.dp, top = 60.dp, right = 216.dp)
+        assertAt(input(), 0.dp, 0.dp, 232.dp, 76.dp)
+        assertAt(onNodeWithText("Leave empty to show Honolulu."), left = 16.dp, top = 60.dp, bottom = 76.dp)
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "Honolulu"))
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.MaxTextLength, 40))
         screenshot("dialogs/field_name")
@@ -259,8 +307,6 @@ class TextFieldsTest {
         showField(232.dp) { AppTextField(state, it, maxLength = 5) }
         input().performTextInput("Mama🏝️")
         assertEquals("an emoji is one character", "Mama🏝️", state.text.toString())
-        onNodeWithText("5/5").assertExists()
-        onNodeWithContentDescription("No characters remaining").assertExists()
 
         input().performTextInput("x")
         assertEquals("a full field stays", "Mama🏝️", state.text.toString())
@@ -286,17 +332,14 @@ class TextFieldsTest {
     }
 
     @Test
-    fun `a text that is too long already is marked`() = uiTest {
+    fun `a text that is too long already stays until it is changed`() = uiTest {
         state.edit { append("Honolulu") }
         showField(232.dp) { AppTextField(state, it, helper = "Leave empty", maxLength = 5) }
-        onNodeWithText("8/5").assertExists()
-        onNodeWithContentDescription("No characters remaining").assertExists()
-        onNodeWithText("Leave empty").assertDoesNotExist()
-        screenshot("dialogs/field_too_long")
+        assertEquals("Honolulu", state.text.toString())
+        onNodeWithText("Leave empty").assertExists()
 
         input().performTextInput("x")
         assertEquals("Honol", state.text.toString())
-        onNodeWithText("Leave empty").assertExists()
     }
 
     @Test

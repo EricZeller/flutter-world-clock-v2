@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/generate_splash.py. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="splash_f44336">#FFDAD5</color>
+    <color name="splash_f44336_content">#73342C</color>
+    <color name="splash_e91e63">#FFD9DE</color>
+    <color name="splash_e91e63_content">#71333F</color>
+    <color name="splash_9c27b0">#FFD6FE</color>
+    <color name="splash_9c27b0_content">#613766</color>
+    <color name="splash_673ab7">#EBDDFF</color>
+    <color name="splash_673ab7_content">#4F3D74</color>
+    <color name="splash_3f51b5">#DEE0FF</color>
+    <color name="splash_3f51b5_content">#394379</color>
+    <color name="splash_2196f3">#D1E4FF</color>
+    <color name="splash_2196f3_content">#194975</color>
+    <color name="splash_03a9f4">#CAE6FF</color>
+    <color name="splash_03a9f4_content">#004B70</color>
+    <color name="splash_00bcd4">#A1EFFF</color>
+    <color name="splash_00bcd4_content">#004E59</color>
+    <color name="splash_009688">#9EF2E4</color>
+    <color name="splash_009688_content">#005048</color>
+    <color name="splash_4caf50">#BCF0B4</color>
+    <color name="splash_4caf50_content">#235024</color>
+    <color name="splash_8bc34a">#CCEDA4</color>
+    <color name="splash_8bc34a_content">#344E16</color>
+    <color name="splash_cddc39">#E1E994</color>
+    <color name="splash_cddc39_content">#444B04</color>
+    <color name="splash_ffeb3b">#F1E48A</color>
+    <color name="splash_ffeb3b_content">#4F4800</color>
+    <color name="splash_ffc107">#FFDF9E</color>
+    <color name="splash_ffc107_content">#5B4300</color>
+    <color name="splash_ff9800">#FFDCBE</color>
+    <color name="splash_ff9800_content">#693C00</color>
+    <color name="splash_ff5722">#FFDBD1</color>
+    <color name="splash_ff5722_content">#723523</color>
+    <color name="splash_795548">#FFDBCF</color>
+    <color name="splash_795548_content">#72361E</color>
+    <color name="splash_9e9e9e">#9EEFFD</color>
+    <color name="splash_9e9e9e_content">#004F58</color>
+    <color name="splash_607d8b">#BDE9FF</color>
+    <color name="splash_607d8b_content">#004D64</color>
+</resources>

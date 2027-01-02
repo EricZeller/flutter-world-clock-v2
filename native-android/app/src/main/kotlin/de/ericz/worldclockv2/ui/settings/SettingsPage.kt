@@ -31,36 +31,26 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
-import de.ericz.worldclockv2.ui.components.AppBar
-import de.ericz.worldclockv2.ui.components.AppBarTitle
 import de.ericz.worldclockv2.ui.components.ListTile
+import de.ericz.worldclockv2.ui.components.PageAppBar
 import de.ericz.worldclockv2.ui.components.SettingsCard
 import de.ericz.worldclockv2.ui.components.SnackBarHost
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSnackBars
 import de.ericz.worldclockv2.ui.isKeyboardOpen
 import de.ericz.worldclockv2.ui.pageInsets
-import de.ericz.worldclockv2.ui.theme.AppFont
 
 /** The tab with the settings. [onRestored] is called after a backup replaced the cities and settings. */
 @Composable
 fun SettingsPage(state: SettingsPageState, onShowWidgetSettings: () -> Unit, onRestored: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     val isScrolled by remember { derivedStateOf { scroll.value > 0 } }
     val snackBars = rememberSnackBars()
     val exported = stringResource(R.string.backup_exported)
     val restored = stringResource(R.string.backup_restored)
-    Box(Modifier.fillMaxSize().background(colors.surfaceContainer)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
         Column {
-            AppBar(
-                title = {
-                    AppBarTitle(stringResource(R.string.settings), fontSize = 24f, font = AppFont.Pacifico)
-                },
-                containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-                isScrolledUnder = isScrolled,
-            )
+            PageAppBar(stringResource(R.string.settings), isScrolledUnder = isScrolled)
             Cards(scroll, Modifier.weight(1f)) {
                 SettingsCard { AppearanceTiles() }
                 SettingsCard { WidgetSettingsTile(onShowWidgetSettings) }

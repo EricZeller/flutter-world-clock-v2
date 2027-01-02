@@ -1,5 +1,6 @@
 package de.ericz.worldclockv2.ui.cities
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -66,7 +67,10 @@ fun CustomCityDialog(
     LaunchedEffect(state, names) { state.relabel(names) }
     AppDialog(
         onDismiss = onDismiss,
-        title = { Title(if (editing == null) R.string.add_custom_city else R.string.edit_custom_city) },
+        title = {
+            if (editing == null) Title(R.drawable.ic_add_location_alt_outlined, R.string.add_custom_city)
+            else Title(R.drawable.ic_edit_location_alt_outlined, R.string.edit_custom_city)
+        },
         content = {
             val scroll = rememberScrollState()
             Column(Modifier.verticalScroll(scroll)) {
@@ -96,7 +100,7 @@ fun CustomCityDialog(
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 ),
                 contentPadding = buttonPadding(),
-            ) { Text(stringResource(R.string.add)) }
+            ) { Text(stringResource(if (editing == null) R.string.add else R.string.save)) }
         },
         name = stringResource(R.string.alert),
         isEntry = true,
@@ -104,15 +108,12 @@ fun CustomCityDialog(
 }
 
 @Composable
-private fun Title(@StringRes text: Int) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Icon(
-        painterResource(R.drawable.ic_add_location_alt_rounded),
-        contentDescription = null,
-        tint = ThemeExtras.iconColor,
-    )
-    Spacer(Modifier.width(12.dp))
-    Text(stringResource(text))
-}
+private fun Title(@DrawableRes icon: Int, @StringRes text: Int) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), contentDescription = null, tint = ThemeExtras.iconColor)
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(text))
+    }
 
 @Composable
 private fun CountryField(state: CustomCityState, scroll: ScrollState) {

@@ -33,8 +33,10 @@ import de.ericz.worldclockv2.data.CityRepository
 import de.ericz.worldclockv2.data.PrefKeys
 import de.ericz.worldclockv2.data.Settings
 import de.ericz.worldclockv2.data.ThemeMode
+import de.ericz.worldclockv2.data.WeatherRequest
 import de.ericz.worldclockv2.model.AppBackup
 import de.ericz.worldclockv2.model.City
+import de.ericz.worldclockv2.testing.FakeWttr
 import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.favorites
@@ -47,6 +49,8 @@ import de.ericz.worldclockv2.ui.theme.WorldClockTheme
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,6 +70,7 @@ class BackupTilesTest {
     private lateinit var provider: BackupServiceTest.FileProvider
     private lateinit var view: View
     private var restores = 0
+    private var onRestored = {}
 
     @Before
     fun setUp() {
@@ -75,7 +80,14 @@ class BackupTilesTest {
     @Composable
     private fun Page() = CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) {
         view = LocalView.current
-        SettingsPage(rememberSettingsPageState(), onShowWidgetSettings = {}, onRestored = { restores++ })
+        SettingsPage(
+            state = rememberSettingsPageState(),
+            onShowWidgetSettings = {},
+            onRestored = {
+                restores++
+                onRestored()
+            },
+        )
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.showPage(app: TestApp = TestApp(this)): TestApp {
@@ -201,7 +213,7 @@ class BackupTilesTest {
 
         answer { choose(file) }
         onNodeWithText("Restore backup?").assertIsDisplayed()
-        onNodeWithText("Favorites: 1\nCustom cities: 0", substring = true).assertIsDisplayed()
+        onNodeWithText("Your cities: 1\nCustom cities: 0", substring = true).assertIsDisplayed()
         onNodeWithText("The wttr.in server changes to https://restored.example.org.", substring = true)
             .assertIsDisplayed()
         onNodeWithText("\n\nCities chosen for single widgets are not part of a backup.", substring = true)
@@ -218,6 +230,25 @@ class BackupTilesTest {
     }
 
     @Test
+    fun `the server of a restored backup is asked at once`() = uiTest {
+        provider.content = backup(Settings(wttrServer = "https://restored.example.org")).toJsonString()
+            .encodeToByteArray()
+        val app = showPage(TestApp(this, wttr = FakeWttr(status = 503)))
+        val request = WeatherRequest("https://restored.example.org", "Berlin")
+        val weather = app.container.weather
+        weather.current(request)
+        assertNotNull(weather.recentServerFailure(request))
+        onRestored = { assertNull("before the clocks start anew", weather.recentServerFailure(request)) }
+
+        tap("Import backup")
+        answer { choose(file) }
+        assertNotNull("not before it is restored", weather.recentServerFailure(request))
+        onNodeWithText("Restore").performClick()
+        waitForIdle()
+        assertEquals(1, restores)
+    }
+
+    @Test
     fun `a backup is not restored without confirmation`() = uiTest {
         provider.content = backup(Settings(useFahrenheit = true)).toJsonString().encodeToByteArray()
         val app = showPage()
@@ -225,7 +256,7 @@ class BackupTilesTest {
         answer { choose(file) }
         onNodeWithText("server changes", substring = true).assertDoesNotExist()
         onNodeWithText(
-            "Favorites: 1\nCustom cities: 0\n\nCities chosen for single widgets are not part of a backup.",
+            "Your cities: 1\nCustom cities: 0\n\nCities chosen for single widgets are not part of a backup.",
             substring = true,
         ).assertIsDisplayed()
         onNodeWithText("Cancel").performClick()

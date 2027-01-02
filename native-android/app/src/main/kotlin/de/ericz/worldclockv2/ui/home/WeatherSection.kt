@@ -1,7 +1,11 @@
 package de.ericz.worldclockv2.ui.home
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +27,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.WeatherFailure
@@ -34,7 +39,6 @@ import de.ericz.worldclockv2.time.formatUpdateTime
 import de.ericz.worldclockv2.time.isNightIn
 import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
-import de.ericz.worldclockv2.ui.components.FitScaleDown
 import de.ericz.worldclockv2.ui.components.InfoChip
 import de.ericz.worldclockv2.ui.components.rememberHaptics
 import de.ericz.worldclockv2.ui.components.rememberSecondTick
@@ -76,7 +80,7 @@ fun WeatherSection(
             hasFailed = report == null && failure != null,
             onClick = if (report == null) null else onClick,
         )
-        if (report != null && (failure != null || isOld)) OutdatedLine(report, now)
+        if (report != null && (failure != null || isOld)) AgeLine(report, failure, now)
         if (settings.showMoreInfo && (sunTimes != null || moonDay != null)) {
             FlowRow(
                 Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp),
@@ -95,15 +99,18 @@ private fun WeatherLine(text: String, hasFailed: Boolean, onClick: (() -> Unit)?
     val color = MaterialTheme.colorScheme.onPrimaryContainer
     val showForecast = stringResource(R.string.show_forecast)
     val haptics = rememberHaptics()
+    val touches = remember { MutableInteractionSource() }
     var line = Modifier.padding(horizontal = 16.dp)
     if (onClick != null) {
-        line = line.clip(CircleShape).clickable(onClickLabel = showForecast, role = Role.Button) {
+        line = line.clickable(touches, indication = null, onClickLabel = showForecast, role = Role.Button) {
             haptics.lightImpact()
             onClick()
         }
     }
-    FitScaleDown(line.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(line) {
+        // Only the wave has round ends. They would cut off the first and the last line of a longer text.
+        Spacer(Modifier.matchParentSize().clip(CircleShape).indication(touches, LocalIndication.current))
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (hasFailed) {
                 Icon(
                     painterResource(R.drawable.ic_cloud_off_rounded),
@@ -113,12 +120,18 @@ private fun WeatherLine(text: String, hasFailed: Boolean, onClick: (() -> Unit)?
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = color, style = bodyText(20f))
+            Text(
+                text,
+                modifier = Modifier.weight(1f, fill = false),
+                color = color,
+                textAlign = TextAlign.Center,
+                style = bodyText(20f),
+            )
             if (onClick != null) {
                 Spacer(Modifier.width(6.dp))
                 Icon(
                     painterResource(R.drawable.ic_expand_more_rounded),
-                    contentDescription = showForecast,
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -126,19 +139,24 @@ private fun WeatherLine(text: String, hasFailed: Boolean, onClick: (() -> Unit)?
     }
 }
 
-/** Tells how old the weather is while there is no newer one. */
+/** Tells how old the weather is while there is no newer one, and why if that failed. */
 @Composable
-private fun OutdatedLine(report: WeatherReport, now: Instant) {
-    val color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+private fun AgeLine(report: WeatherReport, failure: WeatherFailure?, now: Instant) {
+    val color = MaterialTheme.colorScheme.onPrimaryContainer
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            painterResource(R.drawable.ic_cloud_off_rounded),
-            contentDescription = null,
+            painterResource(if (failure != null) R.drawable.ic_cloud_off_rounded else R.drawable.ic_update_rounded),
+            contentDescription = failure?.let { weatherStatusText(LocalResources.current, it, isLoading = false) },
             modifier = Modifier.size(14.dp),
             tint = color,
         )
         Spacer(Modifier.width(4.dp))
-        Text(lastUpdatedText(report, now), color = color, style = bodyText(13f))
+        Text(
+            lastUpdatedText(report, now),
+            modifier = Modifier.weight(1f, fill = false),
+            color = color,
+            style = bodyText(13f),
+        )
     }
 }
 
@@ -156,7 +174,7 @@ internal fun lastUpdatedText(report: WeatherReport, now: Instant): String = stri
 
 /** The moon on [day], e.g. `Last quarter · 53%`. Nothing if the server did not send it. */
 @Composable
-internal fun MoonPhaseChip(day: DailyForecast) {
+private fun MoonPhaseChip(day: DailyForecast) {
     val phase = day.moonPhase ?: return
     InfoChip(
         label = moonPhaseText(LocalResources.current, phase, day.moonIllumination),

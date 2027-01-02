@@ -3,13 +3,18 @@ package de.ericz.worldclockv2.ui.cities
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -18,6 +23,7 @@ import androidx.compose.ui.text.TextRange
 import de.ericz.worldclockv2.model.City
 import de.ericz.worldclockv2.testing.LogicData
 import de.ericz.worldclockv2.testing.TestApp
+import de.ericz.worldclockv2.testing.screenshot
 import de.ericz.worldclockv2.testing.setAppContent
 import de.ericz.worldclockv2.testing.tokyo
 import de.ericz.worldclockv2.testing.uiTest
@@ -35,9 +41,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class RenameCityDialogTest {
+    private lateinit var colors: ColorScheme
+
     private fun PageTest.showDialog(city: City = tokyo): DialogResult<String> {
         val result = DialogResult<String>()
         setAppContent(TestApp(this)) {
+            colors = MaterialTheme.colorScheme
             if (!result.isClosed) RenameCityDialog(city, result::close, onDismiss = { result.close() })
         }
         waitForIdle()
@@ -47,7 +56,7 @@ class RenameCityDialogTest {
     @Test
     fun `starts at the end of the current name`() = uiTest {
         val result = showDialog(tokyo.withLabel("Mama"))
-        onNodeWithText("Your own name").assertExists()
+        onNodeWithText("Custom name").assertExists()
         onNodeWithText("Leave empty to show Tokyo.").assertExists()
         field(DialogField.Name).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(4)),
@@ -111,15 +120,33 @@ class RenameCityDialogTest {
     }
 
     @Test
-    fun `takes at most 40 characters`() = uiTest {
+    fun `takes at most 40 characters, without counting them`() = uiTest {
         val result = showDialog()
-        onNodeWithText("0/40").assertExists()
         type(DialogField.Name, "x".repeat(50))
-        onNodeWithText("40/40").assertExists()
-        onNodeWithContentDescription("No characters remaining").assertExists()
+        onAllNodesWithText("40", substring = true).assertCountEquals(0)
         onNodeWithText("OK").performClick()
         waitForIdle()
         assertEquals("x".repeat(40), result.value)
+    }
+
+    @Test
+    fun `only the caret tells that a name from a backup is longer`() {
+        val red = listOf("Mama", "Mama ".repeat(9)).map { name ->
+            var pixels = 0
+            uiTest {
+                showDialog(tokyo.withLabel(name))
+                focusDialog()
+                onNodeWithText("Leave empty to show Tokyo.").assertExists()
+                val picture = screenshot("dialogs/name_${name.length}", onNode(isDialog()))
+                val all = IntArray(picture.width * picture.height)
+                picture.getPixels(all, 0, picture.width, 0, 0, picture.width, picture.height)
+                pixels = all.count { it == colors.error.toArgb() }
+            }
+            pixels
+        }
+        assertEquals(0, red[0])
+        // 2 dp wide and as high as the text, not the line around the field.
+        assertTrue("$red", red[1] in 200..500)
     }
 
     @Test

@@ -1,7 +1,6 @@
 package de.ericz.worldclockv2.ui.about
 
 import android.content.Intent
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
@@ -35,9 +34,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ericz.worldclockv2.BuildConfig
 import de.ericz.worldclockv2.R
+import de.ericz.worldclockv2.testing.Screen
 import de.ericz.worldclockv2.testing.SectionsReference
 import de.ericz.worldclockv2.testing.TestApp
 import de.ericz.worldclockv2.testing.TextLook
@@ -70,14 +72,17 @@ class AboutPageTest {
     private var barColor = 0
     private var tintedBarColor = 0
 
-    private fun AndroidComposeUiTest<ComponentActivity>.showPage(statusBar: Int = 0) {
+    private fun AndroidComposeUiTest<ComponentActivity>.showPage(
+        insets: WindowInsetsCompat = keyboard(height = 0),
+    ) {
         val app = TestApp(this, preferences = SectionsReference.preferences)
-        app.insets = keyboard(height = 0, statusBar = statusBar)
+        app.insets = insets
         setAppContent(app) {
             view = LocalView.current
             colors = MaterialTheme.colorScheme
-            barColor = colors.secondaryContainer.toArgb()
-            tintedBarColor = colors.surfaceTint.copy(alpha = 0.08f).compositeOver(colors.secondaryContainer).toArgb()
+            barColor = colors.primaryContainer.toArgb()
+            val tint = colors.surfaceTint.copy(alpha = 0.08f)
+            tintedBarColor = tint.compositeOver(colors.primaryContainer).toArgb()
             Box(Modifier.testTag("page")) { AboutPage(onBack = { backs++ }) }
         }
         waitForIdle()
@@ -109,7 +114,7 @@ class AboutPageTest {
         showPage()
         onNodeWithText("Current version: v${BuildConfig.VERSION_NAME}").assertExists()
         assertFalse(BuildConfig.VERSION_NAME.contains('+'))
-        onNodeWithText("World Clock is an Android app", substring = true).assertExists()
+        onNodeWithText("World Clock shows the time and weather", substring = true).assertExists()
     }
 
     @Test
@@ -145,12 +150,12 @@ class AboutPageTest {
     @Test
     fun `texts, icons and dividers look like in the Flutter app`() = uiTest {
         showPage()
-        val color = colors.onSecondaryContainer
+        val color = colors.onSurface
         val heading = TextLook(24f, color, font = AppFont.Pacifico)
         val body = TextLook(18f, color)
         fun text(@StringRes id: Int) = checkNotNull(activity).getString(id)
         assertLooks(
-            "About this app" to TextLook(24f, color, FontWeight.Bold),
+            "About" to TextLook(24f, colors.onPrimaryContainer, font = AppFont.Pacifico),
             "World Clock v2" to heading,
             "Current version: v${BuildConfig.VERSION_NAME}" to TextLook(20f, color),
             text(R.string.about_description) to body,
@@ -163,27 +168,29 @@ class AboutPageTest {
             text(R.string.contact_description) to body,
         )
         with(picture("sections/looks-about", onNodeWithTag("page"))) {
-            assertColor(colors.secondaryContainer, 5.dp, 900.dp)
+            assertColor(colors.surfaceContainer, 5.dp, 900.dp)
             val source = onNodeWithText("GeoNames").getBoundsInRoot()
-            assertIcon(R.drawable.ic_open_in_new, color, source.copy(left = source.right).squareBefore(24.dp, 0.dp))
+            val end = source.copy(left = source.right).squareBefore(24.dp, 0.dp)
+            assertIcon(R.drawable.ic_open_in_new, color, end)
             val description = onNodeWithText(text(R.string.about_description)).getBoundsInRoot()
             val license = onNodeWithText("License").getBoundsInRoot()
-            assertDivider(colors.secondary, description.bottom, license.top, height = 60.dp, indent = 16.dp)
+            val line = colors.outlineVariant
+            assertDivider(line, description.bottom, license.top, height = 60.dp, indent = 16.dp)
         }
     }
 
     @Test
     fun `the button in the app bar leads back`() = uiTest {
         showPage()
-        onNodeWithContentDescription("OK").performClick()
+        onNodeWithContentDescription("Back").performClick()
         waitForIdle()
         assertEquals(1, backs)
-        assertEquals(HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(view).lastHapticFeedbackPerformed())
+        assertEquals("cannot be felt", -1, shadowOf(view).lastHapticFeedbackPerformed())
     }
 
     @Test
     fun `the app bar is tinted while the page is scrolled`() = uiTest {
-        showPage(statusBar = 128)
+        showPage(keyboard(height = 0, statusBar = 128))
         assertNotEquals(barColor, tintedBarColor)
         fun colorOfBar() = screenshot("sections/about-tint", onNodeWithTag("page")).getPixel(300, 20)
         assertEquals(Color(barColor), Color(colorOfBar()))
@@ -193,44 +200,47 @@ class AboutPageTest {
         assertEquals(Color(barColor), Color(colorOfBar()))
     }
 
-    /**
-     * The description is another one than in the Flutter app and may take more or fewer lines, which
-     * moves everything below it.
-     */
     @Test
     fun `everything is where it is in the Flutter app`() {
-        val devices = listOf(
-            "en-light", "de-dark", "de-font2", "en-320", "fr-320-font13", "en-land", "en-tablet", "de-tablet-dark",
-        )
-        for (name in devices) {
+        for (name in listOf("en-light", "de-dark", "en-320-font2", "en-700", "en-land", "en-tablet")) {
             val reference = SectionsReference(name)
             uiTest(reference.screen, reference.language, reference.isDark, reference.fontScale) {
-                showPage(reference.statusBar)
+                val bottom = 63
+                showPage(keyboard(height = 0, statusBar = reference.statusBar, navigationBar = bottom))
                 screenshot("sections/about-$name", onNodeWithTag("page"))
-                val actual = elements()
-                // The button is that of every app bar, see AppBarTest, and the version is another one.
-                val (above, below) = reference.elements("about").filter { it.label != "OK" && "1.14.1" !in it.label }
-                    .partition { it.label in aboveDescription }
-                val moved = below.firstOrNull()?.let { first ->
-                    actual.first { it.label == first.label }.top - first.top
-                } ?: 0
-                assertSamePlaces(above + below.map { it.movedDown(moved) }.filter { it.bottom < windowHeight }, actual)
+                // The version is another one.
+                val expected = reference.elements("about").filter { "1.14.1" !in it.label }
+                // Each line of text is a whole number of pixels high here, which adds up down the page.
+                assertSamePlaces(expected, elements()) { 4 }
+
                 scrollBy(100_000f)
                 screenshot("sections/about-end-$name", onNodeWithTag("page"))
+                val end = onNodeWithText(checkNotNull(activity).getString(R.string.contact_description))
+                assertEquals(
+                    "$name ends above the system bar",
+                    checkNotNull(activity).window.decorView.height - bottom - with(density) { 16.dp.toPx() },
+                    end.fetchSemanticsNode().boundsInRoot.bottom,
+                    1f,
+                )
             }
         }
     }
 
-    private val aboveDescription = setOf(
-        "About this app",
-        "Über diese App",
-        "À propos de cette application",
-        "World Clock v2",
-        "Horloge Mondiale v2",
-    )
-
-    private val AndroidComposeUiTest<ComponentActivity>.windowHeight: Int
-        get() = checkNotNull(activity).window.decorView.height
+    @Test
+    fun `keeps clear of a cutout and a system bar at the side only once`() = uiTest(Screen.Narrow) {
+        showPage(
+            WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(80, 0, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 100, 0))
+                .build(),
+        )
+        val space = with(density) { 16.dp.roundToPx() }
+        val width = checkNotNull(activity).window.decorView.width
+        fun boundsOf(text: String) = onNodeWithText(text).performScrollTo().fetchSemanticsNode().boundsInRoot
+        assertEquals(80f + space, boundsOf("License").left, 1f)
+        assertEquals(80f + space, boundsOf("GeoNames").left, 1f)
+        assertEquals(width - 100f - space, boundsOf("GeoNames").right, 1f)
+    }
 
     @Test
     fun `screen readers hear a source once, with what a tap does`() = uiTest {

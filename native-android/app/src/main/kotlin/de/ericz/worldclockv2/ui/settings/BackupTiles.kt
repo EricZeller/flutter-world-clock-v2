@@ -39,7 +39,8 @@ private const val TAG = "BackupTiles"
 /** Saves the cities and settings to a file and restores them, with the file dialogs of the system. */
 @Composable
 internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onRestored: () -> Unit) {
-    val backups = LocalAppContainer.current.backups
+    val container = LocalAppContainer.current
+    val backups = container.backups
     val askWhereToSave = rememberFileDialog(CreateJsonFile)
     val askWhatToOpen = rememberFileDialog(OpenFile)
     val haptics = rememberHaptics()
@@ -103,6 +104,8 @@ internal fun BackupTiles(onNotice: (Notice) -> Unit, onExported: () -> Unit, onR
             // Not before: a city chosen while the backup is stored would bring the old list back.
             question = null
         }
+        // The backup may have brought another server.
+        container.weather.forgetServerFailures()
         onRestored()
     }
 

@@ -18,6 +18,7 @@ enum class Screen(private val size: String, private val orientation: String, pri
     Phone("w411dp-h914dp", "port", "420dpi"),
     Narrow("w320dp-h640dp", "port", "420dpi"),
     Landscape("w914dp-h411dp", "land", "420dpi"),
+    Medium("w700dp-h900dp", "port", "420dpi"),
     Tablet("w1280dp-h800dp", "land", "320dpi"),
     ;
 

@@ -40,6 +40,19 @@ class FlutterPreferences(private val store: SharedPreferences) {
     fun setDouble(key: String, value: Double): Boolean =
         edit { putString(PREFIX + key, DOUBLE_PREFIX + value) }
 
+    /** Stores all [values], which are texts, booleans, longs and doubles, or if that fails none of them. */
+    fun setAll(values: Map<String, Any>): Boolean = edit {
+        for ((key, value) in values) {
+            when (value) {
+                is String -> putString(PREFIX + key, value)
+                is Boolean -> putBoolean(PREFIX + key, value)
+                is Long -> putLong(PREFIX + key, value)
+                is Double -> putString(PREFIX + key, DOUBLE_PREFIX + value)
+                else -> error("$key is no preference: $value")
+            }
+        }
+    }
+
     fun remove(key: String): Boolean = edit { remove(PREFIX + key) }
 
     private fun value(key: String): Any? = store.all[PREFIX + key]

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -38,6 +37,7 @@ import de.ericz.worldclockv2.time.wallClock
 import de.ericz.worldclockv2.ui.LocalAppContainer
 import de.ericz.worldclockv2.ui.components.FactList
 import de.ericz.worldclockv2.ui.components.InfoChip
+import de.ericz.worldclockv2.ui.components.SteadyTime
 import de.ericz.worldclockv2.ui.components.rememberSecondTick
 import de.ericz.worldclockv2.ui.currentSettings
 import de.ericz.worldclockv2.ui.map.cityPosition
@@ -75,11 +75,12 @@ internal fun State<Instant>.rememberMinute(): State<Instant> =
 private fun DeviceClock(second: State<Instant>, deviceOffset: (Instant) -> Duration) {
     val settings = currentSettings()
     val time = deviceWallClock(second.value, deviceOffset)
-    Text(
+    SteadyTime(
         stringResource(R.string.local_time, formatClock(time, settings.use24Hour, settings.showSecondsLocal)),
-        color = MaterialTheme.colorScheme.primary,
-        textAlign = TextAlign.Center,
         style = bodyText(30f),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        textAlign = TextAlign.Center,
     )
 }
 
@@ -128,15 +129,16 @@ private fun TimeZones.differenceChangeText(
 ): String? {
     val next = nextDifferenceChange(city.timeZone, now, deviceOffset) ?: return null
     val difference = formatOffset(next.difference)
-    return when (val days = daysUntil(next.at, now, deviceOffset)) {
-        0 -> resources.getString(R.string.difference_change_today, difference)
-        1 -> resources.getString(R.string.difference_change_tomorrow, difference)
+    val days = daysUntil(next.at, now, deviceOffset)
+    return when {
+        days <= 0 -> resources.getString(R.string.difference_change_today, difference)
+        days == 1 -> resources.getString(R.string.difference_change_tomorrow, difference)
         else -> resources.getString(R.string.difference_change_in_days, "$days", difference)
     }
 }
 
 /**
- * E.g. "Clocks change in 3 days: +01:00", or `null` without a change in the next two weeks.
+ * E.g. "Clocks go forward 1 h in 3 days", or `null` without a change in the next two weeks.
  */
 private fun TimeZones.offsetChangeText(
     resources: Resources,
@@ -145,17 +147,24 @@ private fun TimeZones.offsetChangeText(
     deviceOffset: (Instant) -> Duration,
 ): String? {
     val next = nextOffsetChange(city.timeZone, now) ?: return null
-    val change = formatOffset(next.change)
-    return when (val days = daysUntil(next.at, now, deviceOffset)) {
-        0 -> resources.getString(R.string.offset_change_today, change)
-        1 -> resources.getString(R.string.offset_change_tomorrow, change)
-        else -> resources.getString(R.string.offset_change_in_days, "$days", change)
+    val isForward = !next.change.isNegative
+    val minutes = next.change.abs().toMinutes()
+    val amount = if (minutes % 60 == 0L) "${minutes / 60} h" else "$minutes min"
+    fun text(@StringRes forward: Int, @StringRes back: Int, vararg values: String) =
+        resources.getString(if (isForward) forward else back, *values)
+    val days = daysUntil(next.at, now, deviceOffset)
+    return when {
+        days <= 0 -> text(R.string.offset_change_today_forward, R.string.offset_change_today_other, amount)
+        days == 1 -> text(R.string.offset_change_tomorrow_forward, R.string.offset_change_tomorrow_other, amount)
+        else -> text(
+            R.string.offset_change_in_days_forward, R.string.offset_change_in_days_other, amount, "$days",
+        )
     }
 }
 
 /**
  * How many days from [now] on [instant] is by the date of the device, which the city can be a day ahead
- * of or behind.
+ * of or behind. In the night in which the clocks here are put back, that can be yesterday.
  */
 private fun daysUntil(instant: Instant, now: Instant, deviceOffset: (Instant) -> Duration): Int {
     fun dayHere(time: Instant) = deviceWallClock(time, deviceOffset).toLocalDate()

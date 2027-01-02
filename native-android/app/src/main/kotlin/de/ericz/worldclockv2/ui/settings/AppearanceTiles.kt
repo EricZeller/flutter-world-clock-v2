@@ -1,22 +1,20 @@
 package de.ericz.worldclockv2.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import de.ericz.worldclockv2.R
 import de.ericz.worldclockv2.data.ThemeMode
 import de.ericz.worldclockv2.ui.LocalAppContainer
@@ -38,13 +36,11 @@ internal fun AppearanceTiles() {
         value = settings.useCustomColor,
         onChange = store::setUseCustomColor,
     )
-    val height by animateDpAsState(
-        targetValue = if (settings.useCustomColor) 70.dp else 0.dp,
-        animationSpec = tween(durationMillis = 750, easing = EaseInOut),
-        label = "color row",
-    )
     // Only the room for the tile unfolds and folds. The tile itself comes and goes at once.
-    Box(Modifier.height(height), propagateMinConstraints = true) {
+    Box(
+        Modifier.fillMaxWidth().animateContentSize(tween(durationMillis = 300, easing = EaseInOut)),
+        propagateMinConstraints = true,
+    ) {
         if (settings.useCustomColor) ColorPickerTile(settings.colorIndex, store::setColorIndex)
     }
 }
@@ -52,11 +48,10 @@ internal fun AppearanceTiles() {
 @Composable
 private fun ThemeModeTile(selected: ThemeMode, onSelected: (ThemeMode) -> Unit) {
     val haptics = rememberHaptics()
-    val title = stringResource(R.string.default_theme)
     ListTile(
-        title = { Text(title) },
+        title = { Text(stringResource(R.string.default_theme)) },
         modifier = Modifier.semantics { role = Role.Button },
-        leading = { Icon(painterResource(R.drawable.ic_light_mode_outlined), title) },
+        leading = { Icon(painterResource(R.drawable.ic_light_mode_outlined), contentDescription = null) },
         trailing = {
             DropdownButton(
                 selected = selected,

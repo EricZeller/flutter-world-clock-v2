@@ -17,12 +17,12 @@ class WeatherTextsTest {
     fun `the UV index names its risk level`() {
         val en = resourcesIn("en")
         assertEquals(
-            listOf("UV 0 · low", "UV 3 · moderate", "UV 6 · high", "UV 8 · very high", "UV 11 · extreme"),
+            listOf("0 · low", "3 · moderate", "6 · high", "8 · very high", "11 · extreme"),
             listOf(0, 3, 6, 8, 11).map { uvIndexText(en, it) },
         )
         val de = resourcesIn("de")
         assertEquals(
-            listOf("UV 2 · niedrig", "UV 5 · mäßig", "UV 7 · hoch", "UV 10 · sehr hoch", "UV 14 · extrem"),
+            listOf("2 · niedrig", "5 · mäßig", "7 · hoch", "10 · sehr hoch", "14 · extrem"),
             listOf(2, 5, 7, 10, 14).map { uvIndexText(de, it) },
         )
     }

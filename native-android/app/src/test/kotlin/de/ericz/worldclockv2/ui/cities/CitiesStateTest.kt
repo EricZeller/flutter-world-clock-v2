@@ -41,8 +41,13 @@ class CitiesStateTest {
     /** The keys written to the preferences, in order. */
     private val writes = mutableListOf<String>()
     private val stored = FakePreferences()
+
+    /** Runs after something was read and before anybody gets it. */
+    private var onRead = {}
     private val preferences = FlutterPreferences(
         object : SharedPreferences by stored {
+            override fun getAll(): Map<String, *> = stored.all.toMap().also { onRead() }
+
             override fun edit(): SharedPreferences.Editor {
                 val editor = stored.edit()
                 return object : SharedPreferences.Editor by editor {
@@ -87,25 +92,21 @@ class CitiesStateTest {
             if (path == CityRepository.CITIES_ASSET) JsonArray(bundled.map(City::toJson)).toString() else "{}"
         }
 
+    private fun state(repository: CityRepository, language: String = "en") = CitiesState(
+        repository = repository,
+        names = LogicData.placeNames(language),
+        writes = CoroutineScope(Dispatchers.Unconfined),
+        screen = screen,
+        query = { query },
+        use24Hour = { true },
+        clock = { now },
+        deviceOffset = { offsetsOf(deviceZone)(it) },
+        computation = EmptyCoroutineContext,
+    )
+
     /** The page as it is once it has loaded. */
-    private fun open(
-        repository: CityRepository,
-        language: String = "en",
-    ): CitiesState {
-        val state = CitiesState(
-            repository = repository,
-            names = LogicData.placeNames(language),
-            writes = CoroutineScope(Dispatchers.Unconfined),
-            screen = screen,
-            query = { query },
-            use24Hour = { true },
-            clock = { now },
-            deviceOffset = { offsetsOf(deviceZone)(it) },
-            computation = EmptyCoroutineContext,
-        )
-        runBlocking { state.load() }
-        return state
-    }
+    private fun open(repository: CityRepository, language: String = "en"): CitiesState =
+        state(repository, language).also { runBlocking { it.load() } }
 
     private fun open(vararg bundled: City) = open(repository(bundled.toList()))
 
@@ -185,8 +186,6 @@ class CitiesStateTest {
     fun `a city tapped on the map is added on request only`() = runBlocking {
         val repository = repository(listOf(City.Berlin, tokyo))
         val state = open(repository)
-        state.toggleMap()
-        assertTrue(state.isMapShown)
 
         state.onMapTap(tokyo)
         assertEquals(tokyo, state.tappedCity)
@@ -230,16 +229,46 @@ class CitiesStateTest {
         assertSame(CitiesMessage.KeepOneCity, messages.last())
     }
 
+    // What another tab has changed
+
     @Test
-    fun `changing between list and map takes back the tapped city`() {
-        val state = open(City.Berlin, tokyo)
-        state.toggleMap()
+    fun `cities changed elsewhere are read again and take back the tapped city`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo, newYork))
+        val state = open(repository)
+        val home = custom()
         state.onMapTap(tokyo)
         takenBack = 0
-        state.toggleMap()
-        assertFalse(state.isMapShown)
+        repository.saveCustomCities(listOf(home))
+        repository.saveFavorites(listOf(home, City.Berlin))
+        state.reload()
+        assertEquals(listOf(home, City.Berlin), state.favorites)
+        assertEquals("in the order chosen", listOf("Zuhause", "Berlin", "New York", "Tokyo"), state.listed())
         assertEquals(1, takenBack)
         assertNull(state.tappedCity)
+    }
+
+    @Test
+    fun `reading the cities again does not lose what is changed meanwhile`() = runBlocking {
+        val repository = repository(listOf(City.Berlin, tokyo, newYork))
+        val state = open(repository)
+        repository.saveFavorites(listOf(City.Berlin, tokyo))
+        // The custom cities are read, then the favorites.
+        var reads = 0
+        onRead = { if (++reads == 2) state.toggleFavorite(newYork) }
+        state.reload()
+        assertEquals("both are read again", 4, reads)
+        assertEquals(listOf(City.Berlin, newYork), state.favorites)
+        assertEquals(state.favorites, repository.loadFavorites())
+    }
+
+    /** The map needs no order, so it reads its cities the same way from the start. */
+    @Test
+    fun `the cities can be read without an order`() = runBlocking {
+        val state = state(repository(listOf(City.Berlin, tokyo)))
+        assertFalse(state.isLoaded)
+        state.reload()
+        assertTrue(state.isLoaded)
+        assertEquals(listOf(City.Berlin, tokyo), state.namedCities)
     }
 
     // The list
@@ -553,6 +582,20 @@ class CitiesStateTest {
         state.saveCustomCity(state.cities.last(), custom("Home"))
         assertEquals(listOf(City.Berlin), state.favorites)
         assertEquals(listOf("Home", "Berlin", "Tokyo"), state.listed())
+    }
+
+    @Test
+    fun `a custom city that is edited until it equals a favorite updates that one`() = runBlocking {
+        val repository = repository(listOf(City.Berlin))
+        repository.saveCustomCities(listOf(custom("Home"), custom("Office", flag = "jp.webp")))
+        repository.saveFavorites(listOf(custom("Home").withLabel("My Home"), City.Berlin))
+        val state = open(repository)
+        state.saveCustomCity(state.cities.last(), custom("Home", flag = "jp.webp"))
+        assertEquals("in its place", listOf(custom("Home"), City.Berlin), state.favorites)
+        assertEquals("jp.webp", state.favorites.first().flag)
+        assertEquals("with its name", "My Home", state.favorites.first().label)
+        assertEquals(listOf("jp.webp"), repository.loadCustomCities().map { it.flag })
+        assertEquals("My Home", repository.loadFavorites().first().label)
     }
 
     @Test
