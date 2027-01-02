@@ -2,11 +2,18 @@
 <p>Time is available offline. Weather information is loaded online while you use the app, and every few hours in the background for home screen widgets that show the weather.</p>
 <p><b>Features:</b></p>
 <ul>
-    <li>Current local time for more than 180 cities</li>
-    <li>Current temperature and weather conditions</li>
-    <li>Time difference between your location and selected cities</li>
-    <li>Material You design with dynamic system colors</li>
-    <li>Customizable settings</li>
-    <li>Home screen widget for your selected city</li>
+    <li>Time of your favorite cities, with the difference to yours and upcoming clock changes</li>
+    <li>850 cities, and your own for any other place</li>
+    <li>Your own names for cities, such as “Mom”</li>
+    <li>All your cities at a glance</li>
+    <li>Current weather and forecast for the next hours and days, with UV index and moon phase</li>
+    <li>Sunrise and sunset, calculated on your device</li>
+    <li>World map with day and night and the land where it is the same time</li>
+    <li>Home screen widgets for one city or up to five</li>
+    <li>Material You design with dynamic or custom colors, light and dark</li>
+    <li>Made for phones and tablets</li>
+    <li>Backup of cities and settings to a file</li>
+    <li>In English, German, Spanish, French and Portuguese</li>
+    <li>No account, no ads, no tracking</li>
 </ul>
 <p>Have an idea or found a translation issue? Feedback and suggestions are welcome through the project’s GitHub page.</p>
