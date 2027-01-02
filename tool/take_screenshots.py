@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Takes the screenshots of the README and the stores on an Android emulator.
 
-  flutter build apk --release --target-platform android-x64
+  (cd native-android && ./gradlew :app:assembleRelease)
   tool/take_screenshots.py [--serial emulator-5554] [--only 03 08]
 
 Needs Python with Pillow, adb and a running emulator of a Pixel 9 (1080x2424)
@@ -40,7 +40,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "de.ericz.worldclockv2"
-APK = ROOT / "build/app/outputs/flutter-apk/app-release.apk"
+APK = ROOT / "native-android/app/build/outputs/apk/release/app-release.apk"
 SCREEN = (1080, 2424)
 
 # Tablets for Google Play, which wants 16:9 or 9:16: the size of the screen in
@@ -129,6 +129,10 @@ class Device:
     def set_clock(self):
         self.sh(f"date -u {NOW:%m%d%H%M%Y.%S} >/dev/null")
 
+    def clear_notifications(self):
+        """Android tells about the clock change that lies between today and [NOW]."""
+        self.sh("service call notification 1 >/dev/null")
+
     def screenshot(self):
         """The screen a few seconds after [NOW], always the same number."""
         self.set_clock()
@@ -211,25 +215,42 @@ def preferences(arb):
 
 
 def framed(screen):
-    """[screen] in a drawn phone, on a transparent 2:1 canvas."""
+    """[screen] in a drawn Pixel 10, on a transparent 2:1 canvas.
+
+    The sizes are those of the phone, in pixels of its screen.
+    """
     scale = 2  # Drawn larger, so the edges are smooth.
-    width, height = 1152 * scale, 2304 * scale
-    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    width, height = 1266, 2532
+    canvas = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
+    left, right = 34, 1232
 
-    def box(left, top, right, bottom):
-        return [left * scale, top * scale, right * scale - 1, bottom * scale - 1]
+    def rounded(margin, radius, color):
+        box = [left + margin, margin, right - margin, height - margin]
+        draw.rounded_rectangle([side * scale - (i > 1) for i, side in enumerate(box)], radius * scale, fill=color)
 
-    draw.rounded_rectangle(box(43, 0, 1103, 2304), 104 * scale, fill=(79, 80, 84, 255))
-    draw.rounded_rectangle(box(48, 5, 1098, 2299), 99 * scale, fill=(13, 13, 15, 255))
-    inner = (1000 * scale, 2244 * scale)
+    # Power and volume.
+    for top, bottom in ((709, 906), (1023, 1371)):
+        draw.rounded_rectangle(
+            [(right - 8) * scale, top * scale, (right + 6) * scale, bottom * scale], 4 * scale, fill=(58, 59, 63)
+        )
+    # The metal is round: dark at both edges, light in between.
+    metal = 24
+    for step in range(metal * scale):
+        at = step / (metal * scale)
+        shade = round(52 + 92 * max(0.0, 1 - abs(at - 0.42) / 0.42) ** 1.4)
+        rounded(step / scale, 200 - step / scale, (shade, shade + 1, shade + 5))
+    rounded(metal, 200 - metal, (0, 0, 0))
+
+    inner = (SCREEN[0] * scale, SCREEN[1] * scale)
     mask = Image.new("L", inner, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, inner[0] - 1, inner[1] - 1], 74 * scale, fill=255)
-    canvas.paste(screen.resize(inner, Image.LANCZOS), (73 * scale, 30 * scale), mask)
-    x, y = 573 * scale, 64 * scale
-    for radius, color in ((18, (32, 33, 36)), (16, (5, 5, 6)), (4, (36, 42, 52))):
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, inner[0] - 1, inner[1] - 1], 145 * scale, fill=255)
+    canvas.paste(screen.resize(inner, Image.LANCZOS), ((left + 59) * scale, 54 * scale), mask)
+
+    x, y = (left + 59 + 539.5) * scale, (54 + 89) * scale
+    for radius, color in ((39, (0, 0, 0)), (27, (24, 24, 26)), (19, (36, 36, 39)), (11, (16, 16, 24)), (5, (44, 42, 70))):
         r = radius * scale
-        draw.ellipse([x - r, y - r, x + r, y + r], fill=(*color, 255))
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=color)
     return canvas
 
 
@@ -304,6 +325,7 @@ class Session:
         device.sh(f"cmd locale set-app-locales {PACKAGE} --user 0 --locales {self.locale}")
         folder = f"/data/data/{PACKAGE}/shared_prefs"
         file = ROOT / "build/screenshot_preferences.xml"
+        file.parent.mkdir(exist_ok=True)
         file.write_text(preferences(self.language["arb"]))
         device.adb("push", str(file), "/data/local/tmp/preferences.xml")
         file.unlink()
@@ -319,6 +341,8 @@ class Session:
         self.device.sh(f"am start -W -n {PACKAGE}/.MainActivity >/dev/null")
         self.device.find(self.text("navClocks"))
         time.sleep(2)
+        # On a device that just started the message comes late.
+        self.device.clear_notifications()
 
     def tab(self, key):
         self.device.tap(self.text(key), last=True, wait=2)
@@ -367,7 +391,7 @@ class Session:
         self.device.sh(f"input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}")
         time.sleep(1.5)
         self.device.type(self.language["country"])
-        self.device.tap(f"^{self.language['country']}$", kind="ImageView")
+        self.device.tap(f"^{self.language['country']}$", kind="TextView")
         image = self.typed()
         self.device.close_keyboard()
         self.device.back()
@@ -438,10 +462,9 @@ def prepare(device, form):
     device.sh("settings put global auto_time 0; settings put global auto_time_zone 0")
     device.sh(f"cmd alarm set-timezone {TIME_ZONE} >/dev/null")
     device.sh("settings put system time_12_24 24; settings put system screen_off_timeout 1800000")
-    # Android tells about the clock change that lies between today and [NOW].
     device.set_clock()
     time.sleep(3)
-    device.sh("service call notification 1 >/dev/null")
+    device.clear_notifications()
     demo = "am broadcast -a com.android.systemui.demo -e command"
     device.sh("settings put global sysui_demo_allowed 1")
     device.sh(

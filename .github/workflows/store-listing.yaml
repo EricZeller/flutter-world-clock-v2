@@ -1,0 +1,37 @@
+name: Store listing on Google Play
+
+# Texts and screenshots, started by hand. Without the tick Google Play only
+# checks them. The apps themselves are uploaded by release-android.yaml.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Change the listing (otherwise it is only checked)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Google Play throws an edit away when another one is finished meanwhile.
+concurrency:
+  group: store-listing
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    # Has the key of the service account; only main and the v* tags may use it.
+    environment: release
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Upload texts and screenshots
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
+          PUBLISH: ${{ inputs.publish && '--publish' || '' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet google-auth==2.63.7 requests==2.34.2
+          "$RUNNER_TEMP/venv/bin/python" tool/upload_store_listing.py $PUBLISH

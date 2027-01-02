@@ -56,7 +56,13 @@ They are committed. After a change of the source, run from the root of the repos
 3. Update an installation from Google Play and one with the APK from GitHub: they have different keys.
 4. Ask IzzyOnDroid whether they take the app written anew and tell them how it is built, before the first release that is not a pre-release: the APK is taken automatically.
 5. The texts in the Play Console have to say that widgets load weather in the background, which is true from the native app on. They are in `docs/google-play-listing-translations.md`.
-6. The Android part of the Flutter app in `android/` is not released any more. It can go once the native app has proven itself and IzzyOnDroid takes it; the tests, `tool/subset_fonts.sh` and `tool/take_screenshots.py` still use it.
+6. The Android part of the Flutter app in `android/` is not released any more. It can go once the native app has proven itself and IzzyOnDroid takes it; the tests and `tool/subset_fonts.sh` still use it.
+
+## Texts and screenshots in the stores
+
+- `tool/take_screenshots.py` takes the screenshots of both languages on an emulator, for the phone and with `--form` for the tablets.
+- IzzyOnDroid reads texts and screenshots from `fastlane/metadata/android` by itself.
+- For Google Play start the workflow "Store listing on Google Play" on `main`. It uploads the texts of fastlane and the screenshots of `docs/play-store-screenshots`. Without the tick it only checks them. The service account needs the permission to manage the store presence.
 
 ## If IzzyOnDroid stays with the Flutter app
 
