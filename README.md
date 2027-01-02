@@ -18,9 +18,11 @@
   </a>
 </p>
 
-World Clock is a Flutter app that displays the current time and weather for various cities. The app uses the Material You theme to provide a modern and customizable user experience.
+World Clock is an app that displays the current time and weather for various cities. The app uses the Material You theme to provide a modern and customizable user experience.
 
 It also runs in the browser: [open the web app](https://ericzeller.github.io/flutter-world-clock-v2/).
+
+The Android app is written in Kotlin with Jetpack Compose (`native-android/`), the one for the web, Linux, macOS and Windows with Flutter (`lib/`).
 
 ## Features
 

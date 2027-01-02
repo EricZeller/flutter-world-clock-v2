@@ -1,6 +1,7 @@
-# Draft, not active: copy to .github/workflows/ to use it, and remove the
-# Android jobs of release-apk.yaml at the same time.
-name: Build & Release Signed APK + App Bundle (native)
+name: Build & Release Android App
+
+# A pre-release goes to the open test of Google Play (beta), any other release to
+# all users. Both are built anew: Play takes each version code only once.
 
 on:
   release:
@@ -30,7 +31,7 @@ jobs:
       - name: Get version from build.gradle.kts
         id: version
         run: |
-          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          VERSION=$(tools/check_release.sh --name)
           test -n "$VERSION"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
@@ -39,12 +40,26 @@ jobs:
         if: github.event_name == 'release'
         env:
           TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$TAG" != "v$VERSION" ]; then
             echo "::error::Release tag $TAG does not match the version v$VERSION of build.gradle.kts."
             exit 1
           fi
+          # Without the tick a beta would go to all users.
+          case "$VERSION" in *-*) BETA=true ;; *) BETA=false ;; esac
+          if [ "$PRERELEASE" != "$BETA" ]; then
+            echo "::error::Only versions like 2.1.0-beta.1 are pre-releases, and they have to be marked as such."
+            exit 1
+          fi
+
+      # Google Play would refuse a used one only after the APK is on GitHub.
+      - name: Check that the version code is unused
+        if: github.event_name == 'release'
+        run: |
+          git fetch --quiet --depth=1 --tags origin
+          tools/check_release.sh --code
 
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -155,14 +170,13 @@ jobs:
       # Last, since it cannot be repeated: Play takes each version code only
       # once, and a second run would stop here.
       - name: Upload to Google Play
-        # Pre-releases stay on GitHub.
-        if: github.event_name == 'release' && !github.event.release.prerelease
+        if: github.event_name == 'release'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_JSON_KEY }}
           packageName: de.ericz.worldclockv2
           releaseFiles: ${{ steps.files.outputs.aab }}
-          tracks: production
+          tracks: ${{ github.event.release.prerelease && 'beta' || 'production' }}
           status: completed
           # One file per language: whatsnew-<locale>, at most 500 characters.
           # Update them for every release.

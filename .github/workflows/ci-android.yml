@@ -1,9 +1,8 @@
-# Draft, not active: copy to .github/workflows/ to use it.
-name: CI native Android
+name: CI Android
 
 # Checks every pull request without secrets: the APK is signed with the debug
-# key. The Flutter checks in ci.yml stay for the desktop apps, but their APK
-# steps can go once the native app is released.
+# key. Signed builds of main come from release-android.yaml, the Flutter app for
+# the web and the desktop is checked by ci.yml.
 on:
   pull_request:
   workflow_dispatch:
@@ -12,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-native-${{ github.ref }}
+  group: ci-android-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -20,7 +19,7 @@ defaults:
     working-directory: native-android
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
 
     steps:
@@ -36,15 +35,11 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-            git fetch --no-tags --unshallow origin "$BASE"
+            git fetch --tags --unshallow origin "$BASE"
           else
-            git fetch --no-tags origin "$BASE"
+            git fetch --tags origin "$BASE"
           fi
-          if git diff --quiet FETCH_HEAD...HEAD -- app/build.gradle.kts; then
-            echo "app/build.gradle.kts is unchanged relative to $BASE."
-            exit 0
-          fi
-          tools/check_release.sh FETCH_HEAD
+          tools/check_release.sh "$(git merge-base FETCH_HEAD HEAD)"
 
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -99,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: worldclockv2-native-${{ github.run_number }}
+          name: worldclockv2-android-${{ github.run_number }}
           path: |
             native-android/app/build/outputs/apk/release/*.apk
             native-android/app/build/reports/lint-results-release.html

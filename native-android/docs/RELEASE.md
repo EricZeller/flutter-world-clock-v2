@@ -1,6 +1,26 @@
 # Releasing the native app
 
-Nothing here is active. The workflows of the repository still build the Flutter app; [workflows/ci-native.yml](workflows/ci-native.yml) and [workflows/release-native.yaml](workflows/release-native.yaml) are drafts to copy to `.github/workflows/`. The rules of the stores behind them are in [STORES.md](STORES.md).
+The Android app is this one, the Flutter app is built for the web, Linux, macOS and Windows. Both have the same version. The rules of the stores are in [STORES.md](STORES.md).
+
+| Event | Workflow | Result |
+|---|---|---|
+| Pull request | `ci-android.yml`, `ci.yml` | Tests and builds of both apps, no secrets |
+| Push to `main` | `release-android.yaml` | Signed APK and bundle as files of the run |
+| Pre-release, e.g. `v2.1.0-beta.1` | `release-android.yaml` | APK on GitHub, bundle in the open test of Google Play (track `beta`) |
+| Release, e.g. `v2.1.0` | `release-android.yaml`, `release-web.yaml`, `release-desktop.yaml` | APK and desktop apps on GitHub, bundle for all users of Google Play, web app on GitHub Pages |
+
+IzzyOnDroid takes the APK of each release by itself and leaves pre-releases out.
+
+## A new version
+
+1. Raise the version in `pubspec.yaml` and `app/build.gradle.kts` in the same way, e.g. `2.1.0-beta.1+50` and `versionName = "2.1.0-beta.1"`, `versionCode = 50`. Every beta and the final version need a higher version code, as Play takes each only once.
+2. Write what is new to `distribution/whatsnew`, in all five languages with at most 500 bytes each. A final version also needs the same texts as `fastlane/metadata/android/<language>/changelogs/<versionCode>.txt`, for IzzyOnDroid.
+3. Merge the pull request. `tools/check_release.sh`, which the CI runs, tells what is missing.
+4. Publish a release on GitHub with the tag `v<versionName>` on `main`. For a beta tick "Set as a pre-release"; the workflow refuses a beta without the tick, as it would go to all users.
+
+Publish the final version as a release of its own. A pre-release that is turned into a release later does not start the workflows, because GitHub reports only the first time it is published.
+
+A fix for the published version while `main` is already further: branch off its tag, fix it there and raise the version code above all that were used, betas included. Publish the release from a tag on this branch and bring the fix to `main`.
 
 ## Local builds
 
@@ -24,23 +44,19 @@ They are committed. After a change of the source, run from the root of the repos
 | `lib/l10n/*.arb` | `dart run native-android/tools/generate_strings.dart` | `res/values*/strings.xml` |
 | `lib/data/place_names.g.dart` | `dart run native-android/tools/generate_place_names.dart` | `assets/place_names/` |
 | Dart package `intl` | `dart run native-android/tools/generate_date_names.dart` | `util/DateNamesData.kt` |
-| `lib/widgets/world_map/land_mask.dart` | `dart run native-android/tools/generate_land_mask.dart` | `assets/data/land_mask.bin` |
+| `lib/widgets/world_map/land_mask.dart` | `dart run native-android/tools/generate_land_mask.dart` | `assets/data/land_mask.dat` |
 | Icons used in `lib/` | `python3 native-android/tools/generate_icons.py` (needs fonttools) | `res/drawable/ic_*.xml` |
 | `seedColors` in `data/Settings.kt` and `reference/colors.json` | `python3 native-android/tools/generate_splash.py` | `res/values*/splash*.xml`, the splash screens in the colors of the app |
 | The Dart code itself | `TZ=Europe/Berlin flutter test native-android/tools/reference` | `app/src/test/resources/reference/`, the values the Kotlin tests compare with; also after a change of `assets/data` |
 
-## Changing over from Flutter
+## Before the first native release
 
-1. Add `fastlane/metadata/android/<language>/changelogs/43.txt` with at most 500 bytes and the same texts in `distribution/whatsnew`, in all five languages. Drafts are in [release-notes/](release-notes/); they cover what is new since 1.15.0, which already had pull requests 82 to 86: the native app, the widgets that load their weather by themselves, the narrow widgets, the splash screen in the colors of the app, and that weather servers need `https://` now. If an earlier state is released first, leave out what it does not have. `full_description.txt` in the same folders already says that widgets load weather in the background every few hours, which is only true from the native app on. The texts in the Play Console have to say the same; they are in `docs/google-play-listing-translations.md`. `tools/check_release.sh origin/main` tells what is missing; the draft of the CI runs it for every pull request that changes `app/build.gradle.kts`, against the branch it goes into.
-2. Copy the drafts to `.github/workflows/`. Remove the Android steps of `ci.yml` and the whole `release-apk.yaml`; `release-desktop.yaml` stays, since Linux, macOS and Windows are still built with Flutter.
-3. Decide where the version lives. The native app has its own in `app/build.gradle.kts` (`versionCode`, `versionName`), the desktop apps theirs in `pubspec.yaml`. One release tag for both only works if both name the same version. `tool/check_release.sh` in `ci.yml` asks for release notes for the version code in `pubspec.yaml` as well, so with another version for the desktop apps that step has to go. The last Flutter version, 1.15.0, took the version code 42, so the native app has 43. If another Flutter version is released before the native one, it takes 43 and the native app needs a higher one; raise it in `AppManifestTest` as well.
-4. Compare the signed APK with the published one: `tools/compare_apks.sh`.
-5. Release to the internal testing track of Google Play first, and update a real installation from Play there. Play and GitHub sign with different keys, so test both ways of updating.
-6. Tell IzzyOnDroid about the new build steps before the tag is pushed.
-
-## Pre-releases
-
-They stay on GitHub: `release-native.yaml` uploads only other releases to Google Play, as its last step, since a version code cannot be used twice. A pre-release that is turned into a release later does not reach Google Play either, because GitHub starts the workflow only when it is published for the first time. Publish a new release for that.
+1. Set up the open test in the Play Console (countries, feedback address) and let the service account of the workflow release to test tracks.
+2. Make `android`, the job of `ci-android.yml`, a required check of `main` beside `build`.
+3. Update an installation from Google Play and one with the APK from GitHub: they have different keys.
+4. Ask IzzyOnDroid whether they take the app written anew and tell them how it is built, before the first release that is not a pre-release: the APK is taken automatically.
+5. The texts in the Play Console have to say that widgets load weather in the background, which is true from the native app on. They are in `docs/google-play-listing-translations.md`.
+6. The Android part of the Flutter app in `android/` is not released any more. It can go once the native app has proven itself; the tests, `tool/subset_fonts.sh` and `tool/take_screenshots.py` still use it.
 
 ## Going back
 

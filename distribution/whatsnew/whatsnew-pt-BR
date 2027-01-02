@@ -1,9 +1,5 @@
-• Novo design: relógios mais calmos, abas embaixo e uma para o mapa; nada é cortado com letras grandes
-• Novo widget com até cinco cidades; toque em uma para abri-la
-• Dê nomes próprios às cidades, como "Mãe"
-• Nascer e pôr do sol offline
-• Backup de cidades e configurações em um arquivo
-• Layout para tablets
-• Escolha quais informações extras ver
-• Avisa sobre mudanças de horário
-• Corrigido: diferença UTC no inverno, clima antigo no widget e muito mais
+• Reescrito como app nativo para Android: um quarto do tamanho e mais rápido, com suas cidades, configurações e widgets
+• Os widgets carregam o clima sem abrir o app
+• Widgets estreitos não cortam mais a hora, e os nomes das cidades continuam legíveis neles
+• A tela de abertura tem as cores do app (a partir do Android 12)
+• Um servidor de clima próprio agora precisa de https://

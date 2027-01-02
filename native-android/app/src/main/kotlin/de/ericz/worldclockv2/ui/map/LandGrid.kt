@@ -53,7 +53,7 @@ class LandMask(data: ByteArray) {
     }
 
     companion object {
-        const val ASSET = "data/land_mask.bin"
+        const val ASSET = "data/land_mask.dat"
         private var loaded: LandMask? = null
 
         /** The grids, kept from one opening of the map to the next. */
